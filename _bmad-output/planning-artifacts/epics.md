@@ -4620,7 +4620,7 @@ So that I can answer the main questions about my city.
 - **Then** SIOPS, SIOPE, CNES, ObrasGov, Siconfi (RREO e RGF) e farmácia carregam para o município, sem tabela ou schema novo por município (Epic 26).
 - **And** o **código de 6 dígitos** da API de farmácia é coberto por teste ao lado de `codigo_ibge6` (com 7 dígitos a API devolve vazio), e a ausência de estoque é registrada como coleta **sem dado**, nunca como falha ou apagão.
 - **And** o SIOPS é conferido contra a tela do SIOPS (o extrator devolveu 3 indicadores por ano) para confirmar que o conjunto é o que o mínimo de saúde usa.
-- **And** um indicador calculado pela camada de dados mostra **quantos municípios do mesmo estado têm estoque na base**; a queda brusca (hoje 66 de 92 no RJ) serve de sinal da migração Hórus para e-SUS AF, com alerta no log da carga.
+- **And** um indicador calculado pela camada de dados mostra **quantos municípios do mesmo estado têm estoque na base, por sistema de origem** (`sigla_sistema_origem`: `HORUS` e `SI_BNAFAR`); a queda brusca serve de sinal da migração Hórus para e-SUS AF, com alerta no log da carga. **Linha de base em 18/11/2026, RJ (92 municípios):** 66 com estoque, sendo 57 só `HORUS`, 3 só `SI_BNAFAR` (Armação dos Búzios, Cachoeiras de Macacu com posição parada em 30/04/2026, e Petrópolis) e 6 nas duas origens (Carmo, Comendador Levy Gasparian, Cordeiro, Mendes, Sumidouro e São José do Vale do Rio Preto); 26 sem dado.
 - **And** fica registrada no teste ou na documentação a data de vencimento prevista do Hórus (por volta de 15/12/2026) como motivo para vigiar a fonte.
 - **And** `make test`, `make test/ts` e `pnpm typecheck` passam.
 
