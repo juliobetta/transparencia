@@ -99,6 +99,7 @@ This document provides the complete epic and story breakdown for transparencia, 
 - [Epic 25: Saúde: a Prefeitura aplica o mínimo exigido?](#epic-25-saúde-a-prefeitura-aplica-o-mínimo-exigido)
 - [Epic 26: Camada Raw por Fonte (Fim do Schema por Município) (esboço)](#epic-26-camada-raw-por-fonte-fim-do-schema-por-município-esboço)
 - [Epic 27: Home: a Situação da Cidade Primeiro](#epic-27-home-a-situação-da-cidade-primeiro)
+- [Epic 28: Cidade com Dados Federais e Estaduais: Piloto de Itaperuna (esboço)](#epic-28-cidade-com-dados-federais-e-estaduais-piloto-de-itaperuna-esboço)
 
 ---
 
@@ -4509,6 +4510,215 @@ So that I decide where to go without guessing, the person I share with sees the 
 **Fora do escopo:** "Reportar erro" por indicador (Story 23.5); "Direito de resposta" está no backlog; lembrar a sidebar recolhida; mudanças no menu do celular.
 
 **Dependências:** Stories 27.2 e 27.3 (done).
+
+---
+
+## Epic 28: Cidade com Dados Federais e Estaduais: Piloto de Itaperuna (esboço)
+
+Abrir o portal para uma cidade nova **sem esperar o código do portal dela**: o piloto de Itaperuna nasce só com dados de fontes federais e estaduais (SIOPS, SIOPE, CNES, Siconfi, obras, emendas, farmácia, TCE-RJ), com a tela dizendo com honestidade o que cobre e o que ainda não cobre. Se o piloto provar que o caminho é viável, a ideia é ampliar por região (começando pelo noroeste fluminense) e depois por estado (RJ, SP, MG e ES), enquanto a ingestão dos portais municipais entra aos poucos. Origem: party mode de 2026-11-18 com o Julio.
+
+**Pergunta do cidadão (Regra 27):** "O que os órgãos federais e estaduais registram sobre a minha cidade, mesmo sem o portal da prefeitura aqui?"
+
+**Decisões fechadas em 2026-11-18:**
+- **Piloto: Itaperuna** (`3302205`). Usa o portal Cidade360, que vira a fase 2 (Story 28.7, opcional).
+- **Tenant novo com slug `nome-uf`** (`itaperuna-rj`), derivado do nome e da UF no cadastro de municípios. Sem tenant sintético tipo `ibge_3302205`. **A migração dos slugs antigos** (`porciuncula_prefeitura`, `natividade_prefeitura`) para o padrão novo fica **depois do piloto**, em story própria, com redirecionamento 301 dos links antigos (sem isso quebra link compartilhado). Os dois padrões convivem por pouco tempo e essa dívida é documentada.
+- **Mostrar a lacuna primeiro, esconder só se ficar estranho.** Critério de "estranho" (do John): seções vazias **acima da dobra**, não o total da página.
+- **Farmácia sai da dobra para cidade sem estoque na base federal**, mas não some: aviso curto fora da dobra e a página `/farmacia` continua com a explicação.
+- **Não citar obrigatoriedade nem usar "descumpre"** por enquanto (ver Estado verificado). O texto é fato mais régua.
+- **Foto de partida (brasão e entidades):** brasão vem do Wikidata/Commons, sem passo manual.
+
+**Estado verificado em 2026-11-18 (consultas pontuais para `3302205`, nada gravado):**
+
+| Fonte | Resultado | Leitura |
+|---|---|---|
+| SIOPE | anual 2022 a 2025 e bimestres 1 a 3 de 2026 | cobertura boa |
+| SIOPS | 2023, 2024 e 2025 (3 indicadores por ano pelo extrator) | ok, conferir o conjunto completo |
+| CNES | estabelecimentos retornados | ok |
+| Siconfi RREO | bimestres 3 e 4 de 2026 presentes; 5 e 6 ainda não | defasagem normal |
+| Obras (ObrasGov) | 76 geometrias, só obras com recurso federal | ok, com ressalva de escopo |
+| Farmácia (estoque federal) | **vazio** | ver abaixo |
+| PNCP | 10 contratos (2024) e 22 (2025); 26 pregões (2025) | volume baixo |
+| **TCE-RJ** (`dados.tcerj.tc.br/api/v1`) | contratos 339, 302, 118, 216 e 149 (2022 a 2026); licitações 84, 69, 33, 43 e 26 | **bem mais rico que o PNCP**; vale só para o RJ |
+| Emendas (CGU, download em lote) | 11 linhas de 2021 em diante por localidade de aplicação; 61 linhas com a prefeitura como favorecida (2014 a 2026) | viável; Portal da Transparência exige chave na API, o download em lote não |
+| Transferegov (transferências especiais) | 6 planos (2024 e 2025) | não bate com o arquivo da CGU; conciliar |
+
+**Farmácia (verificado):** a API exige o código IBGE de **6 dígitos** (`330220`); com 7 dígitos devolve vazio mesmo havendo dado (armadilha para quem testa na mão). Com 6 dígitos, Itaperuna devolve vazio em 2021 a 2026 e nos controles, mas a API **não guarda histórico mensal** (Porciúncula só aparece em 2023-12 e 2026-11), então só dá para afirmar que hoje não há estoque na base, não que "nunca enviou". No RJ, 66 de 92 municípios têm estoque na base (63 via `HORUS`, 5 via `SI_BNAFAR`); 26 não têm, incluindo os maiores. O Itaperuna usa sistema próprio no Cidade360 (relatório de estoque diário, exportável em CSV, códigos locais).
+
+**Hórus será substituído pelo e-SUS AF** (Portaria GM/MS 11.585/2026, lida no DOU): prazo de 180 dias da publicação (por volta de 15/12/2026) para encerrar registros no Hórus. A sanção prevista (art. 391-I) é condicional ("poderá ensejar") e ligada a incentivos do Qualifar-SUS. O Itaperuna não está na lista de habilitados ao Eixo Estrutura da Portaria 7.556/2025, mas há outras rodadas de habilitação, então não é conclusão. **Por isso a epic não cita obrigatoriedade.** Memória do projeto: `horus-substituido-por-esus-af`.
+
+**Restrições:** Regra 2 (camada burra: a cobertura é calculada em `@transparencia/db`), Regras 9, 10 e 18 (nomes claros, códigos em snake_case, `camelCase`), Regra 15 (nada em produção sem autorização), Regra 23 (nenhum literal de município, UF ou ano no código; "Itaperuna" só aparece nesta epic como piloto), Regra 25 (ler `DESIGN.md` e `EXPERIENCE.md` antes de mexer na UI), Regra 27 (pergunta primeiro; dado derivado diz que é derivado), Regra 12 (`llms.txt` e `llms-full.txt`) e **Epic 26**: toda fonte nova nasce em `raw_<fonte>` com `portal_slug` (ou o código IBGE, nas fontes nacionais) na chave.
+
+**Fora do escopo (backlog, com motivo):**
+- Migração dos slugs antigos para `nome-uf`, com redirecionamento 301 (depois do piloto).
+- Outras cidades e regiões; MG, SP e ES (cada tribunal de contas estadual precisa da própria sondagem, e só o TCE-RJ foi confirmado).
+- Mensagem de obrigatoriedade da farmácia: exigiria tabela de habilitação ao Qualifar por município, mantida e atualizada.
+- Portaria do Qualifar que o §5º-D previa em até 30 dias: não achei confirmação de que saiu.
+
+**Release:** as Stories 28.1 a 28.6 formam o piloto. A 28.7 é opcional e pode ir depois.
+
+---
+
+### Story 28.1: Identidade do Município: Tenant `nome-uf` e Brasão pelo Wikidata
+
+As a maintainer,  
+I want a new municipality to be registered from its IBGE code, with its slug and coat of arms resolved automatically,  
+So that onboarding a city no longer depends on manual steps or on a municipal portal.
+
+**Origem:** party mode de 2026-11-18. O brasão era um passo manual; o Wikidata guarda o código IBGE (`P1585`) e a imagem do brasão (`P94`) no mesmo item.
+
+**Estado verificado:** consulta SPARQL pública e sem chave. Cobertura de brasão: RJ 92 de 92, SP 620 de 652, ES 58 de 78, MG 644 de 854. Itaperuna, Porciúncula e Natividade têm brasão.
+
+**Acceptance Criteria:**
+- **Given** um município identificado pelo código IBGE
+- **When** o cadastro é criado
+- **Then** o tenant recebe slug `nome-uf` em minúsculas e sem acento, derivado do cadastro de municípios (sem literal de município ou UF no código, Regra 23), e o portal **não exige** provedor de portal municipal (`provider` vazio é válido).
+- **And** o brasão é buscado no Wikidata pelo código IBGE, **baixado e guardado no nosso armazenamento** (sem hotlink ao Commons) e a página do arquivo no Commons é registrada para conferir a licença.
+- **And** quando o município não tem brasão no Wikidata, a UI usa um selo neutro por UF, sem assumir município algum (Regra 23).
+- **And** quando o nome do município repete em outra UF, o slug já se diferencia pela UF (por isso `nome-uf`).
+- **And** a execução repetida não duplica o tenant nem baixa de novo o brasão sem mudança.
+- **And** nenhum slug antigo é alterado nesta story (a migração é story própria, depois do piloto).
+- **And** testes cobrem derivação do slug (acento, espaço, apóstrofo), município sem brasão e repetição; `make test` e `make test/ts` passam.
+
+**Fora do escopo:** migrar Porciúncula e Natividade; definir entidades do portal municipal (segue manual até existir fonte).
+
+**Dependências:** nenhuma.
+
+---
+
+### Story 28.2: Nível de Cobertura por Seção (Camada de Dados)
+
+As a citizen,  
+I want each section to say whether the city's data is complete, partial or missing, and from which source,  
+So that an empty section is never read as "the city hides something".
+
+**Origem:** decisão do party mode de 2026-11-18.
+
+**Acceptance Criteria:**
+- **Given** um município e uma seção (saúde, educação, farmácia, obras, contratos, licitações, emendas, receitas e despesas)
+- **When** a camada de dados calcula a cobertura
+- **Then** `@transparencia/db` devolve, por seção, um valor tipado em snake_case (por exemplo `completa`, `parcial`, `defasada`, `sem_dado_na_fonte`), a **fonte** (código), a **descrição do que a seção cobre** (por exemplo "obras financiadas com recursos federais") e o **último período entregue**, sem ternário aninhado (Regra 13) e sem literal de município, UF ou ano (Regra 23).
+- **And** a farmácia ganha um estado próprio, **`sem_envio_base_federal`**, distinto de `apagao` (dado parado) e de `indisponivel` (falha de fonte): município que não aparece na base nacional não pode cair em apagão. Confirmar antes como a home trata hoje `indisponivel` e `sem_dado`.
+- **And** a cobertura de cada fonte guarda o **último período entregue**, e não só "existe dado", porque o SIOPE e o SIOPS são declaratórios e a defasagem varia por município.
+- **And** a UI não recalcula nada (Regra 2); a tradução em frase é da camada de apresentação.
+- **And** testes de paridade cobrem município completo, só federal, e fonte que falha sem derrubar a página.
+
+**Dependências:** nenhuma (a 28.3 a 28.5 alimentam; a 28.6 consome).
+
+---
+
+### Story 28.3: Fontes Federais para o Piloto (SIOPS, SIOPE, CNES, Obras, Siconfi e Farmácia)
+
+As a citizen of a city without a municipal portal in the system,  
+I want health, education, works and fiscal data from federal sources,  
+So that I can answer the main questions about my city.
+
+**Origem:** sondagem de 2026-11-18. Os extratores já existem e chaveiam por código IBGE; falta rodá-los para um portal sem provedor municipal.
+
+**Acceptance Criteria:**
+- **Given** o portal do piloto (Story 28.1)
+- **When** as cargas rodam no banco local do Docker (Regra 15)
+- **Then** SIOPS, SIOPE, CNES, ObrasGov, Siconfi (RREO e RGF) e farmácia carregam para o município, sem tabela ou schema novo por município (Epic 26).
+- **And** o **código de 6 dígitos** da API de farmácia é coberto por teste ao lado de `codigo_ibge6` (com 7 dígitos a API devolve vazio), e a ausência de estoque é registrada como coleta **sem dado**, nunca como falha ou apagão.
+- **And** o SIOPS é conferido contra a tela do SIOPS (o extrator devolveu 3 indicadores por ano) para confirmar que o conjunto é o que o mínimo de saúde usa.
+- **And** um indicador calculado pela camada de dados mostra **quantos municípios do mesmo estado têm estoque na base**; a queda brusca (hoje 66 de 92 no RJ) serve de sinal da migração Hórus para e-SUS AF, com alerta no log da carga.
+- **And** fica registrada no teste ou na documentação a data de vencimento prevista do Hórus (por volta de 15/12/2026) como motivo para vigiar a fonte.
+- **And** `make test`, `make test/ts` e `pnpm typecheck` passam.
+
+**Dependências:** 28.1.
+
+---
+
+### Story 28.4: Contratos e Licitações do TCE-RJ
+
+As a citizen,  
+I want to see the contracts and bidding processes the city reported to the state audit court,  
+So that I can find out who the city hires, even when the city's own portal is not in the system.
+
+**Pergunta do cidadão (Regra 27):** "Com quem a prefeitura fechou contratos e por quanto?"
+
+**Origem:** sondagem de 2026-11-18. O TCE-RJ publica API aberta e sem chave: `contratos_municipio` (fornecedor, objeto, valor, **empenhado, liquidado e pago**, percentual de recurso da União) e `licitacoes`. O PNCP traz só de 10 a 22 contratos por ano no mesmo município, contra 118 a 339 do TCE-RJ.
+
+**Acceptance Criteria:**
+- **Given** a documentação da API do TCE-RJ
+- **When** o spike da story roda
+- **Then** o mapa completo de endpoints fica registrado (a página `/api/v1/openapi` não devolveu o formato esperado; o endpoint de despesas testado não existe) e a **completude** é conferida: em 2025 os contratos vieram de uma única unidade gestora, o que pode indicar que fundos municipais ficam de fora.
+- **And** os dados entram em `raw_tcerj` (padrão por fonte da Epic 26), com a data da carga e a chave por município (nome do ente mais código IBGE da dimensão de portais; havendo ambiguidade, não cruza).
+- **And** a tela diz que os dados são **declarados pelo próprio município ao tribunal** e que a completude é de responsabilidade dele; o PNCP aparece como fonte complementar, sem somar os dois (conferir duplicidade).
+- **And** valores em `valor_contrato`, `empenhado_contrato`, `liquidado_contrato` e `pago_contrato` (Regra 9), códigos de modalidade em snake_case (Regra 10).
+- **And** só de 2021 em diante (regra do projeto) e sem literal de município, UF ou ano.
+
+**Fora do escopo:** MG, SP e ES (cada tribunal de contas precisa de sondagem própria).
+
+**Dependências:** 28.1.
+
+---
+
+### Story 28.5: Emendas Federais para o Piloto
+
+As a citizen,  
+I want to see how much federal money reached my city through parliamentary amendments, and how much was actually paid,  
+So that I can tell the difference between an intention and money that arrived.
+
+**Pergunta do cidadão (Regra 27):** "Quanto dinheiro de Brasília chegou aqui e para quê?"
+
+**Origem:** o método está no spike da Story 25.1a (feita, `spike-emendas-fonte-federal.md`). A carga e os modelos de emendas federais foram **retirados do código** (Story 25.5 está `not-planned`; só restam artefatos antigos em `elt/transform/target/`, sem fonte em `models/`), porque a tela conflitava com as emendas do portal municipal. Esta story **recria** o loader e os modelos, no padrão por fonte da Epic 26 (`raw_emendas_federais`). No piloto não há portal municipal para conflitar, mas o problema volta na fase 2 (Story 28.7).
+
+**Estado verificado:** download em lote público (`EmendasParlamentares.zip`, 2014 a 2026). Itaperuna: 11 linhas de 2021 em diante por localidade de aplicação (individual com finalidade definida, comissão, relator e transferência especial) e 61 linhas com a prefeitura como favorecida. Transferegov: 6 planos de transferência especial, que **não batem** com o arquivo da CGU.
+
+**Acceptance Criteria:**
+- **Given** o download em lote da CGU, método do spike da Story 25.1a
+- **When** a carga roda no banco local
+- **Then** o piloto lê as emendas pela parcela do município (`PorFavorecido`), nunca pelo total do arquivo principal, e segue o método do spike da 25.1a (loader e modelos novos, sem copiar código legado do `target/`).
+- **And** cada emenda traz **origem** (`federal`), **empenhado, liquidado e pago**, e a tela só diz que o dinheiro "chegou" com base no valor **pago**.
+- **And** quando não existe portal municipal, a tela diz que **não há conferência** com o município (o spike da 25.1a trata esse caso).
+- **And** a conciliação entre o arquivo da CGU e o Transferegov é documentada (por que 6 planos não batem), com parecer do `contador-publico`.
+- **And** só de 2021 em diante; sem literal de município, UF ou ano.
+
+**Dependências:** 28.1 e o spike da Story 25.1a (feito). A Story 25.5 está `not-planned` e **não** é pré-requisito.
+
+---
+
+### Story 28.6: Tela de Cidade Só com Dados Federais e Estaduais
+
+As a citizen opening a city with only federal and state data,  
+I want the page to show what exists, say what it covers, and not pretend to be complete,  
+So that I trust what I see and know what is still missing.
+
+**Pergunta do cidadão (Regra 27):** "Que dados deste portal vêm de fontes oficiais, e o que ainda falta?"
+
+**Origem:** party mode de 2026-11-18. **Ler `DESIGN.md` e `EXPERIENCE.md` antes de começar** (Regra 25).
+
+**Acceptance Criteria:**
+- **Given** um município com o nível de cobertura da Story 28.2
+- **When** a home abre
+- **Then** uma **faixa curta** no topo diz que os dados vêm de fontes federais e estaduais e que o portal da prefeitura ainda não está integrado, em linguagem comum, sem jargão.
+- **And** cada seção diz **o que cobre** (por exemplo "obras financiadas com recursos federais"), e não só "fonte: governo federal".
+- **And** **cards da dobra sem dado não aparecem** (decisão da Epic 27: cidade sem dado não ganha card vazio); a lacuna aparece como aviso curto **fora da dobra**.
+- **And** a farmácia, quando o estado é `sem_envio_base_federal`, **sai da dobra**: o painel de saúde mostra só o que existe (mínimo constitucional e rede), com uma linha "O estoque de medicamentos desta cidade não aparece na base nacional" fora da dobra, e a página `/farmacia` continua existindo com a explicação do que a base cobre. Esse estado nunca gera "Merece atenção" (mesma regra da Epic 27 para apagão).
+- **And** **critério de "estranho" (do John):** se mais da metade das seções **acima da dobra** estiver vazia, a faixa é revista ou a lacuna é escondida; o limite inicial é "mais da metade" e **precisa de confirmação do Julio** no piloto.
+- **And** **nenhum texto cita obrigatoriedade, lei ou "descumpre"** sobre a farmácia; todo texto novo passa pelo `editor-cidadao` e pelo `jurista-fiscal`.
+- **And** dado derivado ou parcial diz que é (Regra 27); `llms.txt` e `llms-full.txt` atualizados (Regra 12); testes de página e de view-model; `pnpm test` e `pnpm typecheck` passam.
+
+**Dependências:** 28.2 (obrigatória); 28.3, 28.4 e 28.5 para ter conteúdo.
+
+---
+
+### Story 28.7 (opcional): Carga dos Dados do Portal Cidade360 de Itaperuna
+
+As a citizen of the pilot city,  
+I want the data from my city's own portal added to the federal data,  
+So that every section is complete.
+
+**Origem:** fase 2 do piloto. Relaciona-se com a **Epic 16** (extratores do cluster Pronim/Cidade360), hoje só um esboço de uma frase; esta story depende do que a Epic 16 entregar e pode ser detalhada lá.
+
+**Escopo inicial (a detalhar antes de executar):**
+- Extrator do Cidade360 para o município, entrando como **fonte adicional do mesmo tenant** (`itaperuna-rj`), sem trocar a chave.
+- **Farmácia:** o Cidade360 tem relatório de estoque com atualização diária, exportável em CSV, com códigos locais de material e a coluna "Saldo ant." (saldo anterior, não necessariamente o atual). Modelo diferente do federal (sem lote, validade ou unidade); abrir o relatório completo e confirmar se o saldo atual existe e se a exportação é automatizável.
+- **Emendas:** voltam a existir duas origens (federal e municipal); definir a conciliação com origem identificada (a Story 25.5 que previa isso está `not-planned`, então o desenho entra aqui).
+- **Faixa de cobertura:** some por seção à medida que o portal cobre (Story 28.6).
+- Entidades do portal e brasão: o brasão já vem da 28.1; as entidades seguem manuais enquanto não houver fonte.
+
+**Dependências:** 28.1 a 28.6 e Epic 16.
 
 ---
 
