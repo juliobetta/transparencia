@@ -306,6 +306,16 @@ development_status:
   27-5-ajustes-da-home-e-do-layout-resumo-nos-atalhos-compartilhar-a-pagina-sidebar-recolhivel: done
   epic-27-retrospective: optional
 
+  epic-28: backlog
+  28-1-identidade-do-municipio-tenant-nome-uf-e-brasao-pelo-wikidata: backlog
+  28-2-nivel-de-cobertura-por-secao-camada-de-dados: backlog
+  28-3-fontes-federais-para-o-piloto-siops-siope-cnes-obras-siconfi-e-farmacia: backlog
+  28-4-contratos-e-licitacoes-do-tce-rj: backlog
+  28-5-emendas-federais-para-o-piloto: backlog
+  28-6-tela-de-cidade-so-com-dados-federais-e-estaduais: backlog
+  28-7-opcional-carga-dos-dados-do-portal-cidade360-de-itaperuna: backlog
+  epic-28-retrospective: optional
+
   td-backlog: in-progress
   td-2-gasto-com-pessoal-pelo-numero-oficial-do-rgf: review
   td-3-13o-salario-em-pessoal-com-regua-do-ano-anterior: done
