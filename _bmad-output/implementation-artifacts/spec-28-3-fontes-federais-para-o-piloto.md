@@ -47,6 +47,13 @@ context:
 5. **Pós-implementação, amostra por município:** a coleta estadual passa a paginar por completo, para um município com `HORUS` e `SI_BNAFAR` não aparecer com um só sistema.
 6. **Pós-implementação, saúde `parcial` no piloto:** investigar se `periodos_candidatos` (28.2) precisa estender para o SIOPS e corrigir se a seção estiver `parcial` indevidamente.
 
+7. **Review, D1:** criar `raw_farmacia_sus.municipios_por_sistema` em `ensure_farmacia_sus_tables`, para `make elt/farmacia-sus` não quebrar em banco novo.
+8. **Review, D2:** `sem_dado` da farmácia tem tratamento próprio e sai da lista de "vazio suspeito"; antes de corrigir, confirmar o filtro de `coletas.json`.
+9. **Review, D3:** o estoque preservado e visível vale sobre `sem_dado_na_fonte` na cobertura; alinhar `docs/fontes-federais-piloto.md` ao SQL e à spec.
+10. **Review, D4:** alarme de `HORUS` ganha limiar mínimo de queda e distingue resposta vazia de erro; continua só em log.
+11. **Review, D5:** renomear `total_municipios_com_estoque` (conta municípios sem estoque na linha `sem_estoque`, Regra 9) e ajustar o contrato do DTO.
+12. **Review, patches 1 a 10:** testes de `load/run.py` com `provider=""` e do `SystemExit` de `pipeline.py`; testes do caminho de sucesso da coleta estadual; `municipios_por_sistema.json` fora da pasta `farmacia_sus/` (falha isolada); `rows_loaded["farmacia_sus_uf"]` pelo retorno do loader, com log no pulo; `sistema_nao_informado`; filtro de `data_hora_coleta` nula; testes dbt (`not_null`, `accepted_values`); validação do slug em `farmacia.ts`; comparação de data do alarme como data; retry na chamada de municípios do IBGE.
+
 ## Code Map
 
 - `elt/extract/run.py` -- importa `elt.extract.{provider}.{slug}.api_endpoints` e `portal.load_orgaos()` (seed `seed_<slug>_orgaos.csv`, inexistente no piloto); fontes nacionais já chaveiam por `cod_ibge` (siconfi 106-137, obrasgov 168, farmacia 184, siope/siops 224+).
