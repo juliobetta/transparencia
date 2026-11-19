@@ -31,6 +31,9 @@ DEFAULT_USER_AGENT = "Mozilla/5.0 (compatible; TransparenciaPublica/1.0)"
 TAMANHO_PAGINA = 1000
 MAXIMO_PAGINAS = 100
 CHAVE_REGISTROS_ESTOQUE = "parametros"
+IBGE_MUNICIPIOS_UF_URL = "https://servicodados.ibge.gov.br/api/v1/localidades/estados/{codigo_uf}/municipios"
+SEM_ESTOQUE = "sem_estoque"
+SISTEMA_NAO_INFORMADO = "sistema_nao_informado"
 
 CAMPOS_CNES = ("codigo_cnes", "co_cnes", "cnes")
 CAMPOS_LOTE = ("numero_lote", "lote")
@@ -194,7 +197,9 @@ class FarmaciaSusExtractor:
             time.sleep(self.min_interval_seconds - elapsed)
 
     def _request(self, endpoint: str, params: dict[str, Any], session: requests.Session) -> Any:
-        url = f"{self.base_url}/{endpoint.lstrip('/')}"
+        return self.fetch_json(f"{self.base_url}/{endpoint.lstrip('/')}", params, session)
+
+    def fetch_json(self, url: str, params: dict[str, Any], session: requests.Session) -> Any:
         headers = {"User-Agent": self.user_agent, "Accept": "application/json"}
         last_err: Exception | None = None
 
@@ -224,6 +229,13 @@ class FarmaciaSusExtractor:
 
         raise last_err or SourceUnavailableError(f"Falha ao consultar {url} após {self.max_retries} tentativas")
 
+    def municipios_da_uf(self, codigo_uf: str, session: requests.Session) -> list[str]:
+        corpo = self.fetch_json(IBGE_MUNICIPIOS_UF_URL.format(codigo_uf=codigo_uf), {}, session)
+        return [str(m["id"]) for m in corpo or []]
+
+    def estoque_do_municipio(self, ibge6: str, session: requests.Session) -> list[dict[str, Any]]:
+        return self._extract_paginado(ENDPOINT_ESTOQUE, ibge6, session)
+
     def _extract_paginado(self, endpoint: str, ibge6: str, session: requests.Session) -> list[dict[str, Any]]:
         acumulado: list[dict[str, Any]] = []
         anterior: str | None = None
@@ -247,7 +259,7 @@ class FarmaciaSusExtractor:
     def extract(self, portal_slug: str, cod_ibge: int | str) -> dict[str, list[dict[str, Any]]]:
         """Extrai estoque e estabelecimentos do município.
 
-        Retorna sempre a chave `coletas` (uma linha). As chaves `estoque_medicamentos` e
+        Retorna sempre a chave `coletas` (uma linha); API sem registros de estoque vira `sem_dado`. As chaves `estoque_medicamentos` e
         `estabelecimentos_cnes` só existem quando a coleta do estoque foi bem-sucedida;
         em falha, a coleta é registrada como `falha` (nunca como apagão).
         """
@@ -322,7 +334,8 @@ class FarmaciaSusExtractor:
             {
                 "portal_slug": portal_slug,
                 "codigo_ibge6": ibge6,
-                "status_coleta": "sucesso",
+                # API vazia não é falha nem apagão: o município pode não usar o sistema (estoque anterior fica).
+                "status_coleta": "sucesso" if registros_estoque else "sem_dado",
                 "total_registros_estoque": str(len(estoque)),
                 "total_registros_cnes": str(len(resultado.get("estabelecimentos_cnes", []))),
                 "mensagem_erro": None,
@@ -330,3 +343,46 @@ class FarmaciaSusExtractor:
             }
         ]
         return resultado
+
+
+def codigo_uf(cod_ibge: int | str) -> str:
+    """Código IBGE da UF (2 primeiros dígitos do código de 7 dígitos do município)."""
+    return str(int(cod_ibge) // 100_000)
+
+
+def extract_municipios_por_sistema(
+    extractor: FarmaciaSusExtractor, cod_ibge: int | str, session: requests.Session | None = None
+) -> list[dict[str, Any]]:
+    """Município da UF -> sistema de origem do estoque (`sem_estoque` quando a API não devolve registros).
+
+    Não cadastra portais: a chave é o código IBGE. Qualquer falha aborta a coleta inteira, para que uma
+    resposta parcial nunca pareça queda de sistema: só resposta vazia vira `sem_estoque`, erro nunca.
+    """
+    session = session or requests.Session()
+    uf = codigo_uf(cod_ibge)
+    data_coleta = datetime.now(timezone.utc).isoformat()
+    municipios = extractor.municipios_da_uf(uf, session)
+    if not municipios:
+        raise SourceUnavailableError(f"IBGE não listou municípios para a UF {uf}")
+
+    def siglas(municipio: str) -> list[str]:
+        # Página completa: um município com HORUS e SI_BNAFAR não pode aparecer com um só sistema.
+        registros = extractor.estoque_do_municipio(codigo_ibge6(municipio), session)
+        encontradas = {
+            sigla.upper() for registro in registros if (sigla := _primeiro_valor(registro, CAMPOS_SIGLA_SISTEMA_ORIGEM))
+        }
+        if not registros:
+            return [SEM_ESTOQUE]
+        # Estoque sem sigla em todos os registros não é ausência de estoque.
+        return sorted(encontradas) or [SISTEMA_NAO_INFORMADO]
+
+    return [
+        {
+            "codigo_uf": uf,
+            "codigo_ibge6": codigo_ibge6(municipio),
+            "sigla_sistema_origem": sigla,
+            "data_coleta": data_coleta,
+        }
+        for municipio in municipios
+        for sigla in siglas(municipio)
+    ]

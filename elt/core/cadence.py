@@ -49,4 +49,5 @@ UNSCHEDULED_SOURCES: dict[str, str] = {
     "inep_ideb_estados": "anual, verificado por check-inep-ideb-updates.yml",
     "inep_ideb_brasil": "anual, verificado por check-inep-ideb-updates.yml",
     "emendas_estaduais": "sob demanda",
+    "farmacia_sus_uf": "sob demanda, `make elt/farmacia-sus-uf`",
 }

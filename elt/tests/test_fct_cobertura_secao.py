@@ -314,3 +314,34 @@ def test_pharmacy_join_does_not_leak_into_other_sources_or_other_portals(conn, r
     assert rows == []
     assert _levels(conn, portal_a)["obras"] == "completa"
     assert _levels(conn, portal_b)["farmacia"] == "fonte_nao_configurada"
+
+
+def test_pharmacy_api_without_stock_is_no_data_at_the_source_never_unavailable(conn, raw, portais):
+    raw.collection(portais[0], "farmacia_sus", total_rows=0)
+    conn.execute(
+        text(
+            "INSERT INTO raw_farmacia_sus.coletas (portal_slug, status_coleta, total_registros_estoque, data_coleta) "
+            "VALUES (:p, 'sem_dado', '0', :d)"
+        ),
+        {"p": portais[0], "d": f"{_day(0)}T12:00:00"},
+    )
+    conn.commit()
+
+    assert _levels(conn, portais[0])["farmacia"] == "sem_dado_na_fonte"
+
+
+def test_pharmacy_stale_stock_prevails_over_an_empty_collection(conn, raw, portais):
+    raw.collection(portais[0], "farmacia_sus", total_rows=0)
+    raw.pharmacy_collection(portais[0])
+    raw.stock(portais[0], 40)
+    conn.commit()
+
+    assert _levels(conn, portais[0])["farmacia"] == "defasada"
+
+
+def test_pharmacy_failure_after_an_empty_collection_is_not_no_data_at_the_source(conn, raw, portais):
+    raw.collection(portais[0], "farmacia_sus", total_rows=0, days_ago=1)
+    raw.collection(portais[0], "farmacia_sus", result="falha", total_rows=None, error_code="fonte_fora_do_ar")
+    conn.commit()
+
+    assert _levels(conn, portais[0])["farmacia"] == "fonte_indisponivel"

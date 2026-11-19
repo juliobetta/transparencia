@@ -47,3 +47,13 @@ sources:
           - name: total_registros_cnes
           - name: mensagem_erro
           - name: data_coleta
+
+      - name: municipios_por_sistema
+        description: "Coleta estadual leve: sistema de origem do estoque de cada município da UF, por código IBGE (sem portal_slug, não cria tenants)"
+        meta:
+          primary_key: [codigo_uf, codigo_ibge6, sigla_sistema_origem, data_coleta]
+        columns:
+          - name: codigo_uf
+          - name: codigo_ibge6
+          - name: sigla_sistema_origem
+          - name: data_coleta

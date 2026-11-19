@@ -1296,6 +1296,38 @@ export async function seedFarmaciaSentinela(
     .execute();
 }
 
+export interface FarmaciaMunicipiosPorSistemaRow {
+  codigoUf: string;
+  siglaSistemaOrigem: string;
+  totalMunicipiosNoSistema: number;
+  totalMunicipiosUf: number;
+  dataColeta?: string;
+}
+
+export async function seedFarmaciaMunicipiosPorSistema(
+  row: FarmaciaMunicipiosPorSistemaRow,
+): Promise<void> {
+  await db
+    .insertInto("fct_farmacia_municipios_por_sistema")
+    .values({
+      codigo_uf: row.codigoUf,
+      sigla_sistema_origem: row.siglaSistemaOrigem,
+      total_municipios_no_sistema: row.totalMunicipiosNoSistema,
+      total_municipios_uf: row.totalMunicipiosUf,
+      data_coleta: row.dataColeta ?? "2026-11-01",
+    })
+    .execute();
+}
+
+export async function cleanupFarmaciaMunicipiosPorSistema(
+  codigoUf: string,
+): Promise<void> {
+  await db
+    .deleteFrom("fct_farmacia_municipios_por_sistema")
+    .where("codigo_uf", "=", codigoUf)
+    .execute();
+}
+
 export interface ObraEmpenhoRow {
   portalSlug: string;
   idProjeto: string;

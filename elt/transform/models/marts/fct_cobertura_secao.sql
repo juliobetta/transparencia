@@ -38,12 +38,16 @@ fontes_secao as (
             when c.situacao_monitoramento = 'nao_monitorado' then 'nao_monitorada'
             when c.ultima_falha_em is not null and c.ultima_coleta_em is null then 'fonte_indisponivel'
             when c.ultima_coleta_em is null then 'fonte_nao_configurada'
+            -- Estoque anterior ainda visivel ou falha mais recente que a coleta vazia valem sobre sem_dado_na_fonte.
+            when s.fonte = 'farmacia_sus' and c.ultima_coleta_total_linhas = 0
+                and f.data_posicao_mais_recente is null
+                and not coalesce(c.ultima_falha_em > c.ultima_coleta_em, false) then 'sem_dado_na_fonte'
             when s.fonte = 'farmacia_sus' and (f.portal_slug is null or f.status_conformidade = 'indisponivel') then 'fonte_indisponivel'
             when s.fonte = 'farmacia_sus' and f.status_conformidade = 'apagao' and f.data_posicao_mais_recente is null then 'sem_envio_base_federal'
             when s.fonte = 'farmacia_sus' and f.status_conformidade = 'apagao' then 'defasada'
             when c.tolerancia_dias is not null
                 and hoje.data_referencia - (c.ultima_coleta_em at time zone 'UTC')::date > c.tolerancia_dias then 'defasada'
-            when c.ultima_coleta_total_linhas = 0 then 'sem_dado_na_fonte'
+            when s.fonte <> 'farmacia_sus' and c.ultima_coleta_total_linhas = 0 then 'sem_dado_na_fonte'
             when c.periodo_mais_recente_fim is not null
                 and c.defasagem_publicacao_dias is not null
                 and hoje.data_referencia - c.periodo_mais_recente_fim > c.defasagem_publicacao_dias then 'defasada'
