@@ -1,0 +1,92 @@
+---
+title: 'Fontes federais para o piloto (SIOPS, SIOPE, CNES, obras, Siconfi e farmácia)'
+type: 'feature'
+created: '2026-11-19'
+status: 'ready-for-dev'
+route: 'dispatch'
+review_loop_iteration: 0
+context:
+  - '{project-root}/_bmad-output/implementation-artifacts/epic-28-context.md'
+  - '{project-root}/_bmad-output/implementation-artifacts/spec-28-2-nivel-de-cobertura-por-secao-camada-de-dados.md'
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** o portal do piloto (`itaperuna-rj`, `provider: ''`) não tem provedor municipal, e os alvos `make elt/*` e os CLIs `extract/run.py` e `load/run.py` importam o módulo do provedor e leem o seed de órgãos; sem isso, as fontes nacionais (que só precisam do código IBGE) nem rodam.
+
+**Approach:** o extrator e o carregador passam a ignorar o provedor quando ele é vazio e rodam só as fontes nacionais; SIOPS, SIOPE, CNES, ObrasGov, Siconfi (RREO/MSC e RGF) e farmácia carregam no banco local do Docker, sem tabela ou schema novo por município. Um indicador da camada de dados mostra quantos municípios da UF têm estoque na base por `sigla_sistema_origem`, com alerta no log da carga.
+
+## Boundaries & Constraints
+
+**Always:** só banco local (`localhost:5544`, Regra 15); `make db/backup` antes da primeira carga; `portal_slug`/código IBGE na chave (Regras 23 e Epic 26); nenhum literal de município, UF ou ano; cálculo do indicador em `@transparencia/db`/dbt (Regra 2); códigos em snake_case (Regra 10); identificadores e logs novos em inglês; commits sem story/task (Regra 19).
+
+**Never:** não mexer nos portais `porciuncula_prefeitura` e `natividade_prefeitura`; não criar schema por município; não rodar nada contra produção; não afirmar obrigatoriedade ou "descumpre" sobre farmácia; não tratar ausência de estoque como falha ou apagão.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|--------------|---------------------------|----------------|
+| Portal sem provedor | `provider: ''`, sem seed de órgãos, `--only farmacia_sus` | extrai e carrega só a fonte nacional | N/A |
+| Sem `--only` | portal sem provedor | roda as fontes nacionais; pula portal municipal com log informativo | N/A |
+| Farmácia sem estoque | API devolve vazio para o código de 6 dígitos | coleta registrada como `sem_dado`, estoque anterior preservado | nunca falha nem apagão |
+| Código de 7 dígitos | `3302205` | `codigo_ibge6` → `330220`; teste cobre os dois formatos | N/A |
+| Fonte falha | HTTP/timeout | `fonte_indisponivel` via `registro_coletas`; demais fontes seguem | exit 1 só pela fonte |
+| Queda de `HORUS` | contagem de municípios com estoque em `HORUS` cai entre duas cargas sem subida correspondente em `SI_BNAFAR` (inclui queda dos dois) | `WARNING` no log da carga | N/A |
+
+</frozen-after-approval>
+
+## Decisões (Julio, 2026-11-19)
+
+1. **Universo do indicador de farmácia por sistema:** opção (c), coleta estadual leve só com a contagem por município e `sigla_sistema_origem`, em tabela própria e sem cadastrar portais (sem criar tenants). Exige extrator e tabela novos.
+2. **Limiar da "queda brusca":** queda de `HORUS` sem subida correspondente de `SI_BNAFAR`; a queda simultânea dos dois também dispara.
+3. **Alcance do CNES:** ambos (estabelecimentos que a farmácia já traz e `make elt/saude-datasus` do município), com as competências limitadas aos últimos 12 meses; roda só no Docker local (Regra 15).
+
+## Code Map
+
+- `elt/extract/run.py` -- importa `elt.extract.{provider}.{slug}.api_endpoints` e `portal.load_orgaos()` (seed `seed_<slug>_orgaos.csv`, inexistente no piloto); fontes nacionais já chaveiam por `cod_ibge` (siconfi 106-137, obrasgov 168, farmacia 184, siope/siops 224+).
+- `elt/load/run.py` -- linha 230 importa o módulo do provedor; `resolve_raw_schema` (linha 232) levanta erro sem provedor; linha 455 `raw_{provider}`; ramos de siconfi, siope, siops, obrasgov, farmácia já usam schema próprio.
+- `elt/core/config.py` -- `resolve_raw_schema`, `PortalConfig.load_orgaos`; `provider` vazio é válido desde a 28.1.
+- `elt/core/pipeline.py` -- importa o provedor no import do módulo; verificar se `make pipeline*` precisa do mesmo tratamento.
+- `Makefile:76-123` -- `elt/siconfi`, `siconfi-rgf`, `siope`, `siops`, `farmacia-sus` (percorre `elt/portals/*.yml`; `elt/farmacia-sus` roda dbt no fim); `elt/saude-datasus` já iterava portais sem provedor.
+- `elt/extract/farmacia_sus.py` -- `codigo_ibge6`, `coleta_com_falha`, `sigla_sistema_origem`; `elt/load/farmacia_sus.py` -- carga e coleta.
+- `elt/extract/siops.py:49-64` -- `INDICADORES_TELA` (2.1, 3.1, 3.2) e `INDICADOR_MINIMO = "3.2"`; `consulta_ano` lê a mesma tela do SIOPS.
+- `elt/scripts/register_municipio.py` -- cadastra o portal sem provedor (28.1); reaproveitar nos testes.
+- `elt/transform/models/marts/fct_farmacia_estoque*.sql`, `fct_cobertura_secao.sql` (28.2) -- onde o indicador e a cobertura se apoiam; `packages/db/src/queries/{farmacia,cobertura-secao}.ts`.
+- Testes: `elt/extract/__tests__/test_run_siope_siops.py`, `test_farmacia_sus.py`, `elt/load/__tests__/test_farmacia_sus_loader.py`, `elt/tests/test_multitenant_integrity.py`.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] `elt/core/config.py`, `elt/extract/run.py`, `elt/load/run.py`, `elt/core/pipeline.py` -- ignorar provedor e seed de órgãos quando `provider` é vazio; pular só o ramo municipal -- destrava as fontes nacionais
+- [ ] `Makefile` -- conferir cada `elt/*` federal com portal sem provedor; `elt/farmacia-sus` sem quebrar no loop -- AC do `make`
+- [ ] `elt/extract/__tests__/test_run_portal_sem_provedor.py` -- portal sem provedor para siope, siops, siconfi, obrasgov e farmácia -- evita regressão
+- [ ] `elt/extract/__tests__/test_farmacia_sus.py` -- 6 dígitos ao lado de `codigo_ibge6`; vazio vira `sem_dado`; nota da data de vencimento do Hórus (~15/12/2026) -- AC de farmácia
+- [ ] `elt/transform/models/marts/fct_farmacia_municipios_por_sistema.sql`, yml, `packages/db/src/queries/farmacia.ts` -- municípios da UF com estoque por `sigla_sistema_origem` (universo conforme Questão 1) -- camada de dados
+- [ ] `elt/load/farmacia_sus.py` -- `WARNING` quando a contagem cai além do limiar (Questão 2) -- sinal da migração
+- [ ] `elt/extract/__tests__/test_siops.py` e nota em `docs/` -- conferir os 3 indicadores contra a tela do SIOPS e registrar a conclusão sobre o mínimo de saúde -- AC do SIOPS
+- [ ] Execução local das cargas para o município do piloto e registro em Implementation Notes (linhas por fonte e cobertura da 28.2) -- prova do AC
+
+**Acceptance Criteria:**
+- Given o portal do piloto, when as cargas rodam no Docker local, then SIOPS, SIOPE, CNES (conforme Questão 3), ObrasGov, Siconfi (RREO/MSC e RGF) e farmácia carregam sem tabela ou schema novo por município.
+- Given `make elt/farmacia-sus PORTAL=<piloto>`, when o portal não tem provedor, then conclui sem erro de importação.
+- Given um segundo portal com os mesmos códigos internos, when se consulta um, then nada do outro aparece.
+- `make test`, `make check`, `make test/ts` e `pnpm typecheck` passam.
+
+## Implementation Notes
+
+## Spec Change Log
+
+## Review Triage Log
+
+## Design Notes
+
+`epic-28-context.md` é anterior à última edição de `epics.md`; o conteúdo da 28.3 não mudou, então foi usado sem recompilar. A 28.2 deixou a escolha de período para SIOPE/SIOPS (nível decidido pela coleta); com o dado do piloto, registrar aqui se `periodos_candidatos` precisa estender.
+
+## Verification
+
+**Commands:**
+- `make test` e `make check` -- expected: passam
+- `make test/ts` e `pnpm typecheck` -- expected: passam
+- `make elt/farmacia-sus PORTAL=itaperuna-rj` (banco local) -- expected: conclui; coleta `sem_dado` ou com estoque, nunca falha por provedor
