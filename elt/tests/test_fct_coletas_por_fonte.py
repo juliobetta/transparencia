@@ -95,7 +95,10 @@ def test_catalog_description_and_tolerance_are_passed_through(conn, portais):
 
     assert all(descricao for descricao, _ in by_source.values())
     assert by_source["portal_municipal"][1] == 4
-    assert {fonte for fonte, (_, tolerancia) in by_source.items() if tolerancia is None} == {"emendas_estaduais"}
+    assert {fonte for fonte, (_, tolerancia) in by_source.items() if tolerancia is None} == {
+        "emendas_estaduais",
+        "farmacia_sus_uf",
+    }
 
 
 @pytest.mark.usefixtures("coleta")

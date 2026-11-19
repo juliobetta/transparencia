@@ -333,7 +333,10 @@ def _sessao_uf(municipios, estoque_por_ibge6):
         corpo = estoque_por_ibge6[params["codigo_municipio"]]
         if isinstance(corpo, Exception):
             raise corpo
-        return _resposta({"parametros": corpo})
+        # `corpo` é uma lista de registros (página única) ou uma lista de páginas; `offset` é o número da página.
+        paginas = corpo if corpo and isinstance(corpo[0], list) else [corpo]
+        pagina = params["offset"]
+        return _resposta({"parametros": paginas[pagina] if pagina < len(paginas) else []})
 
     sessao = MagicMock()
     sessao.get.side_effect = get
@@ -374,3 +377,19 @@ def test_municipios_por_sistema_falha_de_um_municipio_aborta_a_coleta():
 
     with patch("elt.extract.farmacia_sus.time.sleep"), pytest.raises(requests.ConnectionError):
         extract_municipios_por_sistema(extrator, 1100015, sessao)
+
+
+def test_municipios_por_sistema_pagina_por_completo_e_ve_sistema_fora_da_primeira_pagina():
+    sessao = _sessao_uf(
+        [1100015],
+        {
+            "110001": [
+                [{"sigla_sistema_origem": "HORUS", "id": 1}],
+                [{"sigla_sistema_origem": "SI_BNAFAR", "id": 2}],
+            ]
+        },
+    )
+
+    linhas = extract_municipios_por_sistema(FarmaciaSusExtractor(min_interval_seconds=0), 1100015, sessao)
+
+    assert {linha["sigla_sistema_origem"] for linha in linhas} == {"HORUS", "SI_BNAFAR"}

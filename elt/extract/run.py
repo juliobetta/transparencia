@@ -278,8 +278,11 @@ def main() -> None:
             _write_json(run_dir / "farmacia_sus" / "municipios_por_sistema.json", uf_rows)
             logger.info("Extracted farmacia_sus_uf / %s → %d rows", portal.slug, len(uf_rows))
         except Exception as exc:
-            # Sem arquivo não há carga: o estoque da farmácia do portal não é marcado como falho por esta amostra.
+            # Fonte própria no catálogo: a falha é registrada sem marcar o estoque da farmácia do portal como falho.
             logger.warning("Failed: farmacia_sus_uf / %s: %s", portal.slug, exc)
+            _log_failed(
+                run_dir, "farmacia_sus_uf", portal.slug, years[-1] if years else 0, exc, fonte="farmacia_sus_uf"
+            )
 
     if only & siope_keys:
         from elt.extract.siope import extrair_siope

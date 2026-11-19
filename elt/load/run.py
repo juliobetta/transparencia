@@ -414,6 +414,9 @@ def main() -> None:
                     farmacia_dirs_carregados.add(json_file.parent)
                     count = load_farmacia_sus_dir(engine, json_file.parent, portal.slug)
                     logger.info("Loaded farmacia_sus (%s) → %d rows into raw_farmacia_sus", json_file.parent, count)
+                    uf_file = json_file.parent / "municipios_por_sistema.json"
+                    if uf_file.exists() and "farmacia_sus_uf" not in failures:
+                        rows_loaded["farmacia_sus_uf"] += len(json.loads(uf_file.read_text(encoding="utf-8")))
                     if _farmacia_collection_succeeded(json_file.parent):
                         # Conta só o estoque: a API sem estoque (sem_dado) fica com zero linhas, mesmo com CNES.
                         rows_loaded["farmacia_sus"] += _farmacia_stock_rows(json_file.parent)

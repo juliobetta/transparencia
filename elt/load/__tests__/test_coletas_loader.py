@@ -84,8 +84,10 @@ def test_every_source_recorded_by_load_runner_is_monitored_in_catalog():
     dynamic = {"siope", "siops"}
     recorded = added | dynamic | set(FONTE_DA_TABELA.values()) | {MUNICIPAL_PORTAL_SOURCE}
     assert recorded <= catalog.keys()
-    assert {fonte for fonte in recorded if catalog[fonte]["monitoramento"] != "monitorado"} == set()
-    assert {fonte for fonte, row in catalog.items() if row["monitoramento"] == "monitorado"} == recorded
+    # A coleta estadual da farmácia é registrada, mas sob demanda e fora do alarme de frescor.
+    on_demand = {"farmacia_sus_uf"}
+    assert {fonte for fonte in recorded - on_demand if catalog[fonte]["monitoramento"] != "monitorado"} == set()
+    assert {fonte for fonte, row in catalog.items() if row["monitoramento"] == "monitorado"} == recorded - on_demand
 
 
 def test_farmacia_counts_as_collected_only_when_collection_succeeded(tmp_path):
@@ -274,6 +276,21 @@ def test_main_skips_failed_source_keeps_farmacia_history_records_failure_and_exi
     assert history == [[{"status_coleta": "sucesso"}]]
     assert _outcomes(engine, "portal_a") == [
         ("farmacia_sus", "falha", "fonte_fora_do_ar", None),
+        ("siconfi_rgf", "sucesso", None, "1"),
+    ]
+
+
+@pytest.mark.usefixtures("clean")
+def test_main_uf_failure_is_recorded_without_affecting_portal_farmacia_collection(monkeypatch, engine, tmp_path):
+    run_dir = _write_run(tmp_path, "20261110_083000")
+    _write_failed_requests(run_dir, ("farmacia_sus_uf", "farmacia_sus_uf", "fonte_fora_do_ar"))
+
+    with pytest.raises(SystemExit):
+        _run_main(monkeypatch, engine, run_dir)
+
+    assert _outcomes(engine, "portal_a") == [
+        ("farmacia_sus", "sucesso", None, "1"),
+        ("farmacia_sus_uf", "falha", "fonte_fora_do_ar", None),
         ("siconfi_rgf", "sucesso", None, "1"),
     ]
 

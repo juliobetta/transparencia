@@ -89,3 +89,15 @@ def test_without_only_skips_municipal_and_runs_national_sources(harness):
 
 def test_portal_municipal_key_is_a_noop_without_provider(harness):
     assert harness.run("--only", "portal_municipal") == []
+
+
+def test_uf_collection_failure_is_logged_as_its_own_source(harness, monkeypatch, tmp_path):
+    def fail(extractor, cod_ibge):
+        raise RuntimeError("fora do ar")
+
+    monkeypatch.setattr("elt.extract.farmacia_sus.extract_municipios_por_sistema", fail)
+
+    harness.run("--only", "farmacia_sus_uf")
+
+    registros = [linha.split(",") for linha in next(tmp_path.rglob("failed_requests.csv")).read_text().splitlines()[1:]]
+    assert [(linha[1], linha[-2]) for linha in registros] == [("farmacia_sus_uf", "farmacia_sus_uf")]

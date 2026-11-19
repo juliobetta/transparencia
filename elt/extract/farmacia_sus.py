@@ -32,8 +32,6 @@ TAMANHO_PAGINA = 1000
 MAXIMO_PAGINAS = 100
 CHAVE_REGISTROS_ESTOQUE = "parametros"
 IBGE_MUNICIPIOS_UF_URL = "https://servicodados.ibge.gov.br/api/v1/localidades/estados/{codigo_uf}/municipios"
-# Coleta estadual leve: só a primeira página do estoque de cada município, para saber de que sistema ele vem.
-TAMANHO_AMOSTRA_UF = 200
 SEM_ESTOQUE = "sem_estoque"
 
 CAMPOS_CNES = ("codigo_cnes", "co_cnes", "cnes")
@@ -365,15 +363,10 @@ def extract_municipios_por_sistema(
         raise SourceUnavailableError(f"IBGE não listou municípios para a UF {uf}")
 
     def siglas(municipio: str) -> list[str]:
-        corpo = extractor._request(
-            ENDPOINT_ESTOQUE,
-            {"codigo_municipio": codigo_ibge6(municipio), "limit": TAMANHO_AMOSTRA_UF, "offset": 0},
-            session,
-        )
+        # Página completa: um município com HORUS e SI_BNAFAR não pode aparecer com um só sistema.
+        registros = extractor._extract_paginado(ENDPOINT_ESTOQUE, codigo_ibge6(municipio), session)
         encontradas = {
-            sigla.upper()
-            for registro in _extrair_registros(corpo)
-            if (sigla := _primeiro_valor(registro, CAMPOS_SIGLA_SISTEMA_ORIGEM))
+            sigla.upper() for registro in registros if (sigla := _primeiro_valor(registro, CAMPOS_SIGLA_SISTEMA_ORIGEM))
         }
         return sorted(encontradas) or [SEM_ESTOQUE]
 
