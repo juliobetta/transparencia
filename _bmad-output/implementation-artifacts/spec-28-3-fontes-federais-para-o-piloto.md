@@ -112,6 +112,8 @@ Decisões de implementação:
 
 ## Review Triage Log
 
+Decisões 7 a 12 aplicadas: tabela estadual criada em `ensure_farmacia_sus_tables`; `sem_dado` fora do vazio suspeito (o filtro de `coletas.json` já existia, mas CNES vazio ainda zerava a contagem); cobertura prioriza estoque visível e falha mais recente; alarme com mínimo de 3 municípios e só log; coluna renomeada para `total_municipios_no_sistema`; arquivo estadual em `farmacia_sus_uf/`.
+
 ## Design Notes
 
 `epic-28-context.md` é anterior à última edição de `epics.md`; o conteúdo da 28.3 não mudou, então foi usado sem recompilar. A 28.2 deixou a escolha de período para SIOPE/SIOPS (nível decidido pela coleta); com o dado do piloto, registrar aqui se `periodos_candidatos` precisa estender.
