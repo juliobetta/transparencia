@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: fct_cobertura_secao
-    description: "Nível de cobertura de cada seção do portal por portal, a partir das fontes ligadas em `seed_cobertura_secoes`. Níveis: `completa`, `parcial` (mais de uma fonte e só parte entregou), `defasada`, `sem_dado_na_fonte` (a fonte respondeu sem registros), `sem_envio_base_federal` (só farmácia: município fora da base nacional, distinto do estoque parado), `fonte_indisponivel` (a coleta falhou e nunca teve sucesso) e `fonte_nao_configurada` (a seção não tem fonte avaliável para o município). Fonte sem registro de coleta por desenho (`nao_monitorado`) não entra na conta."
+    description: "Nível de cobertura de cada seção do portal por portal, a partir das fontes ligadas em `seed_cobertura_secoes`. Níveis: `completa`, `parcial` (mais de uma fonte e só parte entregou), `defasada`, `sem_dado_na_fonte` (a fonte respondeu sem registros), `sem_envio_base_federal` (só farmácia: município fora da base nacional, distinto do estoque parado), `fonte_indisponivel` (a coleta falhou e nunca teve sucesso) e `fonte_nao_configurada` (nada da seção pode ser avaliado ou nenhuma fonte avaliada chegou a coletar; ver `motivo_cobertura`). A seção é avaliada só pelas fontes configuradas e monitoradas. Portais sem `cod_ibge` ficam de fora."
     config:
       contract:
         enforced: true
@@ -33,11 +33,16 @@ models:
       - name: fontes
         data_type: text[]
         description: "Códigos das fontes do catálogo ligadas à seção."
+      - name: niveis_fontes
+        data_type: jsonb
+        constraints:
+          - type: not_null
+        description: "Nível de cada fonte da seção, como lista de `{fonte, nivel}`; `nivel` aceita também `nao_monitorada`. Permite à tela explicar \"2 de 3 fontes\"."
       - name: fontes_total
         data_type: integer
         constraints:
           - type: not_null
-        description: "Fontes avaliadas na seção (as não monitoradas ficam de fora)."
+        description: "Fontes avaliadas na seção: cadastradas e monitoradas. As não cadastradas e as não monitoradas ficam de fora."
       - name: fontes_entregues
         data_type: integer
         constraints:
@@ -58,6 +63,23 @@ models:
                   - sem_envio_base_federal
                   - fonte_indisponivel
                   - fonte_nao_configurada
+      - name: fontes_nao_configuradas
+        data_type: text[]
+        constraints:
+          - type: not_null
+        description: "Fontes da seção ainda não cadastradas no portal; ficam fora do nível e a tela deve avisar."
+      - name: fontes_sem_monitoramento
+        data_type: text[]
+        constraints:
+          - type: not_null
+        description: "Fontes da seção sem registro de coleta por desenho; ficam fora da conta do nível, então a tela deve dizer que não são acompanhadas."
+      - name: motivo_cobertura
+        data_type: text
+        description: "Só preenchido quando o nível é `fonte_nao_configurada`: `fonte_ainda_nao_cadastrada` (nenhuma fonte da seção existe ainda no portal), `fonte_sem_monitoramento` (só há fontes sem registro de coleta por desenho) ou `coleta_nunca_registrada` (a fonte já deveria rodar e nunca registrou coleta)."
+        tests:
+          - accepted_values:
+              arguments:
+                values: [fonte_ainda_nao_cadastrada, fonte_sem_monitoramento, coleta_nunca_registrada]
       - name: ultima_coleta_em
         data_type: timestamp with time zone
         description: "Última coleta com sucesso entre as fontes da seção."

@@ -13,6 +13,11 @@ function linha(dados: {
   secao: string;
   nivel: string;
   fontes?: string[];
+  motivo?: string | null;
+  semMonitoramento?: string[];
+  naoConfiguradas?: string[];
+  fontesTotal?: number;
+  fontesEntregues?: number;
   ultimaColetaEm?: string | null;
   periodoFim?: string | null;
   granularidade?: string | null;
@@ -23,8 +28,18 @@ function linha(dados: {
     secao: dados.secao,
     descricao_secao: `descricao ${dados.secao}`,
     fontes: dados.fontes ?? [dados.secao],
-    fontes_total: 1,
-    fontes_entregues: dados.nivel === "completa" ? 1 : 0,
+    motivo_cobertura: dados.motivo ?? null,
+    fontes_nao_configuradas: dados.naoConfiguradas ?? [],
+    fontes_sem_monitoramento: dados.semMonitoramento ?? [],
+    niveis_fontes: JSON.stringify(
+      (dados.fontes ?? [dados.secao]).map((fonte) => ({
+        fonte,
+        nivel: dados.nivel,
+      })),
+    ),
+    fontes_total: dados.fontesTotal ?? 1,
+    fontes_entregues:
+      dados.fontesEntregues ?? (dados.nivel === "completa" ? 1 : 0),
     nivel_cobertura: dados.nivel,
     ultima_coleta_em: dados.ultimaColetaEm ?? null,
     periodo_mais_recente_fim: dados.periodoFim ?? null,
@@ -50,6 +65,10 @@ describe("getCoberturaPorSecao", () => {
           secao: "a_completa",
           nivel: "completa",
           fontes: ["fonte_a", "fonte_b"],
+          semMonitoramento: ["fonte_b"],
+          naoConfiguradas: ["fonte_c"],
+          fontesTotal: 2,
+          fontesEntregues: 2,
           ultimaColetaEm: "2031-06-09T08:00:00+00:00",
           periodoFim: "2031-04-30",
           granularidade: "mes",
@@ -68,6 +87,7 @@ describe("getCoberturaPorSecao", () => {
           portalSlug: PORTAL_TESTE,
           secao: "d_nao_configurada",
           nivel: "fonte_nao_configurada",
+          motivo: "coleta_nunca_registrada",
         }),
         linha({
           portalSlug: OUTRO_PORTAL,
@@ -99,12 +119,33 @@ describe("getCoberturaPorSecao", () => {
       nivel: "completa",
       descricao: "descricao a_completa",
       fontes: ["fonte_a", "fonte_b"],
+      niveisFontes: [
+        { fonte: "fonte_a", nivel: "completa" },
+        { fonte: "fonte_b", nivel: "completa" },
+      ],
+      fontesTotal: 2,
+      fontesEntregues: 2,
+      motivo: null,
+      fontesNaoConfiguradas: ["fonte_c"],
+      fontesSemMonitoramento: ["fonte_b"],
       ultimaColetaEm: "2031-06-09T08:00:00.000Z",
       periodoMaisRecente: "2031-04-30",
       granularidadePeriodo: "mes",
     });
     expect(semEnvio.periodoMaisRecente).toBeNull();
+    expect(semEnvio.fontesSemMonitoramento).toEqual([]);
     expect(semEnvio.ultimaColetaEm).toBeNull();
+  });
+
+  it("expõe o motivo só quando a fonte não está configurada", async () => {
+    const secoes = await getCoberturaPorSecao(PORTAL_TESTE);
+
+    expect(secoes.map((secao) => secao.motivo)).toEqual([
+      null,
+      null,
+      null,
+      "coleta_nunca_registrada",
+    ]);
   });
 
   it("não mistura as seções de um portal com as de outro", async () => {
@@ -128,6 +169,12 @@ describe("montarCoberturaSecoes", () => {
         nivel_cobertura: "completa",
         descricao_secao: "d",
         fontes: [],
+        niveis_fontes: [],
+        fontes_total: 0,
+        fontes_entregues: 0,
+        motivo_cobertura: null,
+        fontes_nao_configuradas: [],
+        fontes_sem_monitoramento: [],
         ultima_coleta_em: null,
         periodo_mais_recente_fim: "",
         granularidade_periodo: null,
