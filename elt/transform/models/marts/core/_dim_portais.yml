@@ -30,6 +30,8 @@ models:
         data_type: text
       - name: brasao_asset
         data_type: text
+      - name: brasao_fonte_url
+        data_type: text
       - name: previdencia_habilitado
         data_type: boolean
       - name: previdencia_sigla

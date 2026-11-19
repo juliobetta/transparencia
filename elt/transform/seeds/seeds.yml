@@ -62,6 +62,7 @@ seeds:
         plano_saude_nome: text
         plano_saude_sigla: text
         plano_saude_cnpj: text
+        brasao_fonte_url: text
 
   - name: seed_elemento_despesa
     description: "Catálogo exaustivo oficial de 99 elementos de despesa (STN/MCASP)"

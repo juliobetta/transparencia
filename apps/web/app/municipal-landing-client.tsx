@@ -195,6 +195,38 @@ function MunicipalLandingContent({ portais }: MunicipalLandingClientProps) {
             return asset.startsWith("/") ? asset : `/${asset}`;
           })();
 
+          const brasaoNode = (() => {
+            if (brasaoSrc) {
+              return (
+                <Image
+                  src={brasaoSrc}
+                  alt={`Brasão oficial de ${cityName}`}
+                  className="h-full w-full object-contain"
+                  width={64}
+                  height={64}
+                />
+              );
+            }
+            if (portal.uf) {
+              return (
+                <span
+                  aria-hidden="true"
+                  data-testid="uf-seal"
+                  className="text-mute text-lg font-semibold"
+                >
+                  {portal.uf}
+                </span>
+              );
+            }
+            return (
+              <Landmark
+                aria-hidden="true"
+                strokeWidth={1.6}
+                className="text-mute h-8 w-8"
+              />
+            );
+          })();
+
           const tags = [
             "Orçamento",
             "Compras",
@@ -214,21 +246,7 @@ function MunicipalLandingContent({ portais }: MunicipalLandingClientProps) {
               <div className="flex flex-1 flex-col p-6 sm:p-7">
                 <div className="flex items-center gap-4">
                   <div className="border-line2 bg-page flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border p-2.5 shadow-2xs">
-                    {brasaoSrc ? (
-                      <Image
-                        src={brasaoSrc}
-                        alt={`Brasão oficial de ${cityName}`}
-                        className="h-full w-full object-contain"
-                        width={64}
-                        height={64}
-                      />
-                    ) : (
-                      <Landmark
-                        aria-hidden="true"
-                        strokeWidth={1.6}
-                        className="text-mute h-8 w-8"
-                      />
-                    )}
+                    {brasaoNode}
                   </div>
                   <div className="min-w-0 flex-1">
                     <h2 className="group-hover:text-brand-text truncate transition-colors">

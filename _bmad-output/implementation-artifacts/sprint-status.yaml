@@ -307,7 +307,7 @@ development_status:
   epic-27-retrospective: optional
 
   epic-28: backlog
-  28-1-identidade-do-municipio-tenant-nome-uf-e-brasao-pelo-wikidata: backlog
+  28-1-identidade-do-municipio-tenant-nome-uf-e-brasao-pelo-wikidata: review
   28-2-nivel-de-cobertura-por-secao-camada-de-dados: backlog
   28-3-fontes-federais-para-o-piloto-siops-siope-cnes-obras-siconfi-e-farmacia: backlog
   28-4-contratos-e-licitacoes-do-tce-rj: backlog

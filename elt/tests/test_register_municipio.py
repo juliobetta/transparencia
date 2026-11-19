@@ -1,0 +1,221 @@
+"""Cadastro de município novo: slug `nome-uf`, brasão pelo Wikidata, seed e yml idempotentes."""
+
+import csv
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+import pytest
+import yaml
+
+from elt.core.config import PortalConfig, resolve_raw_schema
+from elt.scripts import register_municipio as rm
+
+COD_IBGE = 1234567
+PAGINA_COMMONS = "https://commons.wikimedia.org/wiki/File:Brasao_exemplo.svg"
+
+
+def _resp(status: int = 200, json_body=None, content: bytes = b"") -> MagicMock:
+    resp = MagicMock()
+    resp.status_code = status
+    resp.json.return_value = json_body
+    resp.content = content
+    return resp
+
+
+def _ibge(nome: str = "Cidade Exemplo", uf: str = "ZZ") -> MagicMock:
+    return _resp(json_body=[{"id": COD_IBGE, "nome": nome, "microrregiao": {"mesorregiao": {"UF": {"sigla": uf}}}}])
+
+
+def _wikidata(file_name: str | None = "Brasao_exemplo.svg") -> MagicMock:
+    bindings = (
+        [{"image": {"value": f"http://commons.wikimedia.org/wiki/Special:FilePath/{file_name}"}}] if file_name else []
+    )
+    return _resp(json_body={"results": {"bindings": bindings}})
+
+
+@pytest.fixture
+def paths(tmp_path: Path) -> dict:
+    seed = tmp_path / "seed_portais.csv"
+    seed.write_text(
+        ",".join(rm.SEED_COLUMNS)
+        + "\nantigo_prefeitura,Prefeitura Antiga,ZZ,,,ANTIGA,2020,1,brasao-antigo.png,true,,,,[],7654321,false,,,,\n",
+        encoding="utf-8",
+    )
+    return {"seed_path": seed, "portals_dir": tmp_path / "portals", "brasoes_dir": tmp_path / "public" / "brasoes"}
+
+
+def _run(paths: dict, *, ibge=None, wikidata=None, download=b"<svg/>", dry_run=False) -> dict:
+    responses = [ibge or _ibge(), wikidata or _wikidata()]
+    if download is not None:
+        responses.append(_resp(content=download))
+    (paths["portals_dir"]).mkdir(exist_ok=True)
+    with patch.object(rm.requests, "get", side_effect=responses) as get:
+        summary = rm.register(COD_IBGE, dry_run=dry_run, **paths)
+    return {**summary, "calls": get.call_count}
+
+
+def _seed_rows(paths: dict) -> list[dict]:
+    with open(paths["seed_path"], newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+@pytest.mark.parametrize(
+    ("nome", "uf", "esperado"),
+    [
+        ("Santa Bárbara d'Oeste", "SP", "santa-barbara-doeste-sp"),
+        ("São João del-Rei", "MG", "sao-joao-del-rei-mg"),
+        ("Cidade Exemplo", "ZZ", "cidade-exemplo-zz"),
+    ],
+)
+def test_slug_normaliza_acento_espaco_e_apostrofo(nome, uf, esperado):
+    assert rm.build_slug(nome, uf) == esperado
+
+
+def test_homonimos_em_ufs_diferentes_tem_slugs_distintos():
+    assert rm.build_slug("Bom Jesus", "RJ") != rm.build_slug("Bom Jesus", "PI")
+
+
+def test_municipio_novo_com_brasao_grava_seed_yml_e_arquivo(paths):
+    resumo = _run(paths)
+
+    assert resumo["slug"] == "cidade-exemplo-zz"
+    assert resumo["acao"] == "criado"
+    linha = next(r for r in _seed_rows(paths) if r["portal_slug"] == "cidade-exemplo-zz")
+    assert linha["brasao_asset"] == "brasoes/cidade-exemplo-zz.svg"
+    assert linha["brasao_fonte_url"] == PAGINA_COMMONS
+    assert linha["cod_ibge"] == str(COD_IBGE)
+    assert linha["ano_inicial"] == "2020"  # herdado do seed existente, sem ano fixo no código
+    assert (paths["brasoes_dir"] / "cidade-exemplo-zz.svg").read_bytes() == b"<svg/>"
+    yml = yaml.safe_load((paths["portals_dir"] / "cidade-exemplo-zz.yml").read_text(encoding="utf-8"))
+    assert yml["provider"] == ""
+    assert yml["assets"] == {"brasao": "brasoes/cidade-exemplo-zz.svg"}
+    # linha antiga intacta
+    assert (
+        next(r for r in _seed_rows(paths) if r["portal_slug"] == "antigo_prefeitura")["brasao_asset"]
+        == "brasao-antigo.png"
+    )
+
+
+def test_sem_brasao_no_wikidata_cria_cadastro_sem_falhar(paths):
+    resumo = _run(paths, wikidata=_wikidata(None), download=None)
+
+    assert resumo["acao"] == "criado"
+    linha = next(r for r in _seed_rows(paths) if r["portal_slug"] == "cidade-exemplo-zz")
+    assert linha["brasao_asset"] == "" and linha["brasao_fonte_url"] == ""
+    yml = yaml.safe_load((paths["portals_dir"] / "cidade-exemplo-zz.yml").read_text(encoding="utf-8"))
+    assert yml["assets"] == {}
+
+
+def test_repeticao_nao_duplica_nem_baixa_de_novo(paths):
+    _run(paths)
+    antes = paths["seed_path"].read_text(encoding="utf-8")
+
+    resumo = _run(paths, download=None)
+
+    assert resumo["acao"] == "sem_mudanca"
+    assert resumo["calls"] == 2  # só IBGE e Wikidata, nenhum download
+    assert paths["seed_path"].read_text(encoding="utf-8") == antes
+    assert sum(r["portal_slug"] == "cidade-exemplo-zz" for r in _seed_rows(paths)) == 1
+
+
+def test_repeticao_sem_p94_mantem_brasao_guardado(paths):
+    _run(paths)
+
+    resumo = _run(paths, wikidata=_wikidata(None), download=None)
+
+    assert resumo["acao"] == "sem_mudanca"
+    linha = next(r for r in _seed_rows(paths) if r["portal_slug"] == "cidade-exemplo-zz")
+    assert linha["brasao_asset"] == "brasoes/cidade-exemplo-zz.svg"
+    assert (paths["brasoes_dir"] / "cidade-exemplo-zz.svg").exists()
+
+
+def test_repeticao_com_fonte_nova_baixa_e_atualiza(paths):
+    _run(paths)
+
+    resumo = _run(paths, wikidata=_wikidata("Outro_brasao.png"), download=b"png")
+
+    assert resumo["acao"] == "brasao_atualizado"
+    linha = next(r for r in _seed_rows(paths) if r["portal_slug"] == "cidade-exemplo-zz")
+    assert linha["brasao_asset"] == "brasoes/cidade-exemplo-zz.png"
+    assert linha["brasao_fonte_url"].endswith("File:Outro_brasao.png")
+    assert not (paths["brasoes_dir"] / "cidade-exemplo-zz.svg").exists()
+
+
+def test_arquivo_sumido_e_baixado_de_novo(paths):
+    _run(paths)
+    (paths["brasoes_dir"] / "cidade-exemplo-zz.svg").unlink()
+
+    resumo = _run(paths)
+
+    assert resumo["acao"] == "brasao_atualizado"
+    assert (paths["brasoes_dir"] / "cidade-exemplo-zz.svg").exists()
+
+
+def test_dry_run_nao_grava_nada(paths):
+    antes = paths["seed_path"].read_text(encoding="utf-8")
+
+    resumo = _run(paths, dry_run=True, download=None)
+
+    assert resumo["slug"] == "cidade-exemplo-zz"
+    assert paths["seed_path"].read_text(encoding="utf-8") == antes
+    assert not paths["brasoes_dir"].exists()
+    assert not list(paths["portals_dir"].glob("*.yml"))
+
+
+def test_codigo_inexistente_nao_grava_e_falha(paths):
+    antes = paths["seed_path"].read_text(encoding="utf-8")
+    with patch.object(rm.requests, "get", return_value=_resp(json_body=[])):
+        with pytest.raises(rm.RegisterMunicipioError, match="não existe"):
+            rm.register(COD_IBGE, **paths)
+    assert paths["seed_path"].read_text(encoding="utf-8") == antes
+
+
+def test_api_do_ibge_fora_do_ar_falha_sem_gravar(paths):
+    with patch.object(rm.requests, "get", return_value=_resp(status=503)):
+        with pytest.raises(rm.RegisterMunicipioError, match="503"):
+            rm.register(COD_IBGE, **paths)
+
+
+def test_main_devolve_saida_diferente_de_zero_em_erro(capsys):
+    with patch.object(rm, "register", side_effect=rm.RegisterMunicipioError("falhou")):
+        assert rm.main(["--cod-ibge", "1"]) == 1
+    assert "falhou" in capsys.readouterr().err
+
+
+def test_codigo_ja_cadastrado_com_outro_slug_e_recusado(paths):
+    texto = paths["seed_path"].read_text(encoding="utf-8").replace("7654321", str(COD_IBGE))
+    paths["seed_path"].write_text(texto, encoding="utf-8")
+    with patch.object(rm.requests, "get", side_effect=[_ibge(), _wikidata()]):
+        with pytest.raises(rm.RegisterMunicipioError, match="antigo_prefeitura"):
+            rm.register(COD_IBGE, **paths)
+
+
+def test_portal_sem_provider_carrega_e_nao_tem_schema_raw(tmp_path):
+    dados = rm.build_portal_yml(rm.Municipio(COD_IBGE, "Cidade Exemplo", "ZZ"), "2020", "")
+    portais = tmp_path / "portals"
+    portais.mkdir()
+    (portais / "cidade-exemplo-zz.yml").write_text(yaml.safe_dump(dados), encoding="utf-8")
+    config = PortalConfig(**yaml.safe_load((portais / "cidade-exemplo-zz.yml").read_text()))
+
+    assert config.provider == ""
+    with pytest.raises(ValueError, match="não tem provedor"):
+        resolve_raw_schema(config)
+
+
+def test_portal_config_exige_cod_ibge():
+    with pytest.raises(TypeError, match="cod_ibge"):
+        PortalConfig(
+            slug="x", display_name="X", uf="ZZ", portal_url="", base_host="", cidade_clean="X",
+            ano_inicial=2020, empresa_padrao="", assets={},
+        )  # fmt: skip
+
+
+def test_yml_ausente_com_seed_existente_e_recriado(paths):
+    _run(paths)
+    (paths["portals_dir"] / "cidade-exemplo-zz.yml").unlink()
+
+    resumo = _run(paths, download=None)
+
+    assert resumo["acao"] == "yml_recriado"
+    yml = yaml.safe_load((paths["portals_dir"] / "cidade-exemplo-zz.yml").read_text(encoding="utf-8"))
+    assert yml["assets"] == {"brasao": "brasoes/cidade-exemplo-zz.svg"}
