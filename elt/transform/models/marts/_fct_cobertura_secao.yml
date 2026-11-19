@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: fct_cobertura_secao
-    description: "Nível de cobertura de cada seção do portal por portal, a partir das fontes ligadas em `seed_cobertura_secoes`. Níveis: `completa`, `parcial` (mais de uma fonte e só parte entregou), `defasada`, `sem_dado_na_fonte` (a fonte respondeu sem registros), `sem_envio_base_federal` (só farmácia: município fora da base nacional, distinto do estoque parado), `fonte_indisponivel` (a coleta falhou e nunca teve sucesso) e `fonte_nao_configurada` (nada da seção pode ser avaliado ou nenhuma fonte avaliada chegou a coletar; ver `motivo_cobertura`). A seção é avaliada só pelas fontes configuradas e monitoradas. Portais sem `cod_ibge` ficam de fora."
+    description: "Nível de cobertura de cada seção do portal por portal, a partir das fontes ligadas em `seed_cobertura_secoes`. Níveis: `completa`, `parcial` (mais de uma fonte e só parte entregou), `defasada`, `sem_dado_na_fonte` (a fonte respondeu sem registros), `sem_envio_base_federal` (só farmácia: município fora da base nacional, distinto do estoque parado), `fonte_indisponivel` (a fonte não entregou dados da seção: coleta que falhou sem nunca ter dado certo, ou coleta ok sem posição publicada, como na farmácia) e `fonte_nao_configurada` (nada da seção pode ser avaliado ou nenhuma fonte avaliada chegou a coletar; ver `motivo_cobertura`). A seção é avaliada só pelas fontes configuradas e monitoradas. Portais sem `cod_ibge` ficam de fora."
     config:
       contract:
         enforced: true
@@ -12,11 +12,16 @@ models:
             combination_of_columns:
               - portal_slug
               - secao
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "fontes_entregues <= fontes_total"
     columns:
       - name: id_registro
         data_type: text
         constraints:
           - type: not_null
+        tests:
+          - unique
       - name: portal_slug
         data_type: text
         constraints:
@@ -25,6 +30,18 @@ models:
         data_type: text
         constraints:
           - type: not_null
+        tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - saude
+                  - educacao
+                  - farmacia
+                  - obras
+                  - contratos_licitacoes
+                  - emendas
+                  - receitas
+                  - despesas
       - name: descricao_secao
         data_type: text
         constraints:
@@ -88,3 +105,7 @@ models:
         description: "Fim do período mais recente entregue por alguma fonte da seção; nulo quando nenhuma fonte traz período."
       - name: granularidade_periodo
         data_type: text
+        tests:
+          - accepted_values:
+              arguments:
+                values: [dia, mes, quadrimestre, semestre]

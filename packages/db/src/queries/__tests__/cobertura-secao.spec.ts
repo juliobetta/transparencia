@@ -88,6 +88,8 @@ describe("getCoberturaPorSecao", () => {
           secao: "d_nao_configurada",
           nivel: "fonte_nao_configurada",
           motivo: "coleta_nunca_registrada",
+          naoConfiguradas: ["fonte_d"],
+          semMonitoramento: ["fonte_e"],
         }),
         linha({
           portalSlug: OUTRO_PORTAL,
@@ -135,6 +137,16 @@ describe("getCoberturaPorSecao", () => {
     expect(semEnvio.periodoMaisRecente).toBeNull();
     expect(semEnvio.fontesSemMonitoramento).toEqual([]);
     expect(semEnvio.ultimaColetaEm).toBeNull();
+  });
+
+  it("expõe as fontes não configuradas e as sem monitoramento da seção", async () => {
+    const secoes = await getCoberturaPorSecao(PORTAL_TESTE);
+    const naoConfigurada = secoes.find(
+      (secao) => secao.secao === "d_nao_configurada",
+    );
+
+    expect(naoConfigurada?.fontesNaoConfiguradas).toEqual(["fonte_d"]);
+    expect(naoConfigurada?.fontesSemMonitoramento).toEqual(["fonte_e"]);
   });
 
   it("expõe o motivo só quando a fonte não está configurada", async () => {

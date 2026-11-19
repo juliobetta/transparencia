@@ -20,7 +20,7 @@ farmacia_portal as (
         status_conformidade,
         data_posicao_mais_recente
     from {{ ref('fct_farmacia_estoque') }}
-    order by portal_slug, data_posicao_mais_recente desc nulls last
+    order by portal_slug, status_conformidade, data_posicao_mais_recente desc nulls last
 ),
 
 fontes_secao as (

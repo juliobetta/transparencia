@@ -324,6 +324,12 @@ seeds:
       - name: fonte
         tests:
           - not_null
+          - relationships:
+              arguments:
+                to: ref('seed_fontes_coleta')
+                field: fonte
+              config:
+                where: "estado_fonte = 'ativa'"
       - name: descricao_secao
         tests:
           - not_null
