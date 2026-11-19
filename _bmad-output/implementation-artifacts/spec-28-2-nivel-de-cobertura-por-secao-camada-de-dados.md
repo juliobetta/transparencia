@@ -30,7 +30,7 @@ context:
 | Município completo | fontes da seção com coleta em dia e período dentro da defasagem | nível `completa`, fonte, descrição, último período | N/A |
 | Só federal | seção sem fonte cadastrada ou ainda não ligada para o município | `fonte_nao_configurada`, sem derrubar as demais | N/A |
 | Farmácia fora da base nacional | coleta com sucesso e nenhuma posição de estoque | `sem_envio_base_federal`, nunca `apagao` | N/A |
-| Farmácia com estoque parado | posição existe e passou do limite | continua `apagao` (derivado do mart atual) | N/A |
+| Farmácia com estoque parado | posição existe e passou do limite | seção `defasada`; o `status_conformidade` do mart da farmácia continua `apagao` | N/A |
 | Fonte com falha | coleta com falha e sem sucesso anterior | nível de falha da fonte, seção devolvida | consulta isolada, demais seções intactas |
 | Fonte declaratória sem defasagem no seed | SIOPE ou SIOPS com coleta em dia | `completa`, com o período entregue; `defasada` só quando o seed trouxer `defasagem_publicacao_dias` | N/A |
 
@@ -42,6 +42,10 @@ context:
 2. **Critério de `parcial` e `defasada` (opção b):** SIOPE e SIOPS são `completa` enquanto a coleta estiver em dia, mostrando o período entregue; preencher `defasagem_publicacao_dias` no seed fica para quando o John definir o limiar (sem mudar código). `defasada` = `situacaoDado = dado_defasado` do catálogo. `parcial` = seção com mais de uma fonte em que só parte entregou; ano em andamento não conta como `parcial`.
 3. **Seção sem fonte para o município:** sétimo nível `fonte_nao_configurada`, distinto de `sem_dado_na_fonte`; a UI pode juntar os dois num mesmo aviso.
 4. **Mapeamento seção → fontes:** seed `seed_cobertura_secoes` como proposto (saúde: siops, saude_rede, saude_producao; educação: siope, inep_censo; farmácia: farmacia_sus; obras: obrasgov; contratos e licitações: pncp e TCE-RJ; emendas: emendas_estaduais e a federal; receitas e despesas: siconfi_msc, portal_municipal). Linhas de TCE-RJ e emendas federais já entram cadastradas como `fonte_nao_configurada` e as Stories 28.4 e 28.5 só trocam o estado. As descrições do que cada seção cobre passam pelo `editor-cidadao` antes de ir para a tela.
+5. **Revisão, D1:** a seção é avaliada só pelas fontes configuradas (`completa` = tudo que está ligado entregou); recebe `fonte_nao_configurada` só quando nenhuma fonte dela está configurada; mart e DTO expõem `fontes_nao_configuradas`.
+6. **Revisão, D2:** o DTO expõe `fontes_total`, `fontes_entregues` e o nível de cada fonte, para a UI explicar "2 de 3 fontes".
+7. **Revisão, P5:** sem try/catch na query; "falha isolada" vale para a falha de coleta (`fonte_indisponivel`), e o `.catch` do loader isola a falha de consulta.
+8. **Revisão, menores:** excluir do mart portais sem `cod_ibge`; aplicar os patches P1 a P4 e os itens menores do relatório de review.
 
 ## Code Map
 
