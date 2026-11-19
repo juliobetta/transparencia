@@ -2,7 +2,7 @@
 title: 'Nível de cobertura por seção (camada de dados)'
 type: 'feature'
 created: '2026-11-18'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
