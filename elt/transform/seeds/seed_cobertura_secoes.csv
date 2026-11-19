@@ -8,8 +8,8 @@ farmacia,farmacia_sus,os remédios disponíveis na farmácia do SUS do municípi
 obras,obrasgov,as obras do município feitas com dinheiro federal,ativa
 contratos_licitacoes,pncp,"as compras, os contratos e as licitações da Prefeitura",ativa
 contratos_licitacoes,tce_estadual,"as compras, os contratos e as licitações da Prefeitura",nao_configurada
-emendas,emendas_estaduais,o dinheiro enviado ao município por emendas de deputados e senadores,ativa
-emendas,emendas_federais,o dinheiro enviado ao município por emendas de deputados e senadores,nao_configurada
+emendas,emendas_estaduais,o dinheiro enviado ao município por emendas de parlamentares (deputados e senadores),ativa
+emendas,emendas_federais,o dinheiro enviado ao município por emendas de parlamentares (deputados e senadores),nao_configurada
 receitas,siconfi_msc,o dinheiro que entra nos cofres da Prefeitura,ativa
 receitas,portal_municipal,o dinheiro que entra nos cofres da Prefeitura,ativa
 despesas,siconfi_msc,como a Prefeitura gasta o dinheiro público,ativa
