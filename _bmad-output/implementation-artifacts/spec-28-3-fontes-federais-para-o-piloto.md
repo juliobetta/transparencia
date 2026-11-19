@@ -2,7 +2,7 @@
 title: 'Fontes federais para o piloto (SIOPS, SIOPE, CNES, obras, Siconfi e farmácia)'
 type: 'feature'
 created: '2026-11-19'
-status: 'review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
