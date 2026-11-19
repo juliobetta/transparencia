@@ -1380,19 +1380,19 @@ describe("getFarmaciaMunicipiosPorSistema", () => {
     await seedFarmaciaMunicipiosPorSistema({
       codigoUf: CODIGO_UF,
       siglaSistemaOrigem: "horus",
-      totalMunicipiosComEstoque: 40,
+      totalMunicipiosNoSistema: 40,
       totalMunicipiosUf: 92,
     });
     await seedFarmaciaMunicipiosPorSistema({
       codigoUf: CODIGO_UF,
       siglaSistemaOrigem: "si_bnafar",
-      totalMunicipiosComEstoque: 10,
+      totalMunicipiosNoSistema: 10,
       totalMunicipiosUf: 92,
     });
     await seedFarmaciaMunicipiosPorSistema({
       codigoUf: "11",
       siglaSistemaOrigem: "horus",
-      totalMunicipiosComEstoque: 5,
+      totalMunicipiosNoSistema: 5,
       totalMunicipiosUf: 52,
     });
 
@@ -1401,13 +1401,13 @@ describe("getFarmaciaMunicipiosPorSistema", () => {
     expect(sistemas).toEqual([
       {
         siglaSistemaOrigem: "horus",
-        totalMunicipiosComEstoque: 40,
+        totalMunicipiosNoSistema: 40,
         totalMunicipiosUf: 92,
         dataColeta: "2026-11-01",
       },
       {
         siglaSistemaOrigem: "si_bnafar",
-        totalMunicipiosComEstoque: 10,
+        totalMunicipiosNoSistema: 10,
         totalMunicipiosUf: 92,
         dataColeta: "2026-11-01",
       },

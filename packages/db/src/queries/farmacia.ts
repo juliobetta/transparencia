@@ -908,20 +908,22 @@ export async function getFarmaciaEstoqueExportRecords(
 
 export interface FarmaciaMunicipiosPorSistemaDTO {
   siglaSistemaOrigem: string;
-  totalMunicipiosComEstoque: number;
+  totalMunicipiosNoSistema: number;
   totalMunicipiosUf: number;
   dataColeta: string | null;
 }
 
 /**
- * Municípios da UF do portal com estoque na base da farmácia SUS, por sistema
- * de origem (`horus`, `si_bnafar`; `sem_estoque` agrupa os sem registro), na
- * coleta estadual mais recente. A UF vem do código IBGE do portal.
+ * Municípios da UF do portal por sistema de origem do estoque (`horus`,
+ * `si_bnafar`; `sem_estoque` agrupa os sem registro e `sistema_nao_informado`
+ * os com estoque sem sigla), na coleta estadual mais recente. A UF vem do
+ * código IBGE do portal; portal sem esse código devolve lista vazia.
  */
 export async function getFarmaciaMunicipiosPorSistema(
   portalSlug: string,
 ): Promise<FarmaciaMunicipiosPorSistemaDTO[]> {
   if (!isPortalSlugValido(portalSlug)) return [];
+  const slug = portalSlug.trim();
 
   const linhas = await db
     .selectFrom("fct_farmacia_municipios_por_sistema as sistemas")
@@ -934,19 +936,20 @@ export async function getFarmaciaMunicipiosPorSistema(
     )
     .select([
       "sistemas.sigla_sistema_origem",
-      "sistemas.total_municipios_com_estoque",
+      "sistemas.total_municipios_no_sistema",
       "sistemas.total_municipios_uf",
       "sistemas.data_coleta",
     ])
-    .where("portais.portal_slug", "=", portalSlug.trim())
-    .orderBy("sistemas.total_municipios_com_estoque", "desc")
+    .where("portais.portal_slug", "=", slug)
+    .where("portais.cod_ibge", "is not", null)
+    .orderBy("sistemas.total_municipios_no_sistema", "desc")
     .orderBy("sistemas.sigla_sistema_origem")
     .execute();
 
   return linhas.map((l) => ({
     siglaSistemaOrigem: l.sigla_sistema_origem,
-    totalMunicipiosComEstoque:
-      toNumberOrNull(l.total_municipios_com_estoque) ?? 0,
+    totalMunicipiosNoSistema:
+      toNumberOrNull(l.total_municipios_no_sistema) ?? 0,
     totalMunicipiosUf: toNumberOrNull(l.total_municipios_uf) ?? 0,
     dataColeta: toIsoDateString(l.data_coleta),
   }));

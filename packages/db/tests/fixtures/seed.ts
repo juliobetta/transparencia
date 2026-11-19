@@ -1299,7 +1299,7 @@ export async function seedFarmaciaSentinela(
 export interface FarmaciaMunicipiosPorSistemaRow {
   codigoUf: string;
   siglaSistemaOrigem: string;
-  totalMunicipiosComEstoque: number;
+  totalMunicipiosNoSistema: number;
   totalMunicipiosUf: number;
   dataColeta?: string;
 }
@@ -1312,7 +1312,7 @@ export async function seedFarmaciaMunicipiosPorSistema(
     .values({
       codigo_uf: row.codigoUf,
       sigla_sistema_origem: row.siglaSistemaOrigem,
-      total_municipios_com_estoque: row.totalMunicipiosComEstoque,
+      total_municipios_no_sistema: row.totalMunicipiosNoSistema,
       total_municipios_uf: row.totalMunicipiosUf,
       data_coleta: row.dataColeta ?? "2026-11-01",
     })
