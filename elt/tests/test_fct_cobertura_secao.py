@@ -328,3 +328,20 @@ def test_pharmacy_api_without_stock_is_no_data_at_the_source_never_unavailable(c
     conn.commit()
 
     assert _levels(conn, portais[0])["farmacia"] == "sem_dado_na_fonte"
+
+
+def test_pharmacy_stale_stock_prevails_over_an_empty_collection(conn, raw, portais):
+    raw.collection(portais[0], "farmacia_sus", total_rows=0)
+    raw.pharmacy_collection(portais[0])
+    raw.stock(portais[0], 40)
+    conn.commit()
+
+    assert _levels(conn, portais[0])["farmacia"] == "defasada"
+
+
+def test_pharmacy_failure_after_an_empty_collection_is_not_no_data_at_the_source(conn, raw, portais):
+    raw.collection(portais[0], "farmacia_sus", total_rows=0, days_ago=1)
+    raw.collection(portais[0], "farmacia_sus", result="falha", total_rows=None, error_code="fonte_fora_do_ar")
+    conn.commit()
+
+    assert _levels(conn, portais[0])["farmacia"] == "fonte_indisponivel"

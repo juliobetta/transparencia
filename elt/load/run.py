@@ -157,6 +157,16 @@ def _farmacia_collection_succeeded(directory: Path) -> bool:
     return any(row.get("status_coleta") in {"sucesso", "sem_dado"} for row in rows)
 
 
+def _farmacia_sem_dado(files: list[Path]) -> bool:
+    """API da farmácia sem registro de estoque (`sem_dado`): resposta vazia legítima, não apagão."""
+    return any(
+        row.get("status_coleta") == "sem_dado"
+        for coletas_file in {file.parent / _FARMACIA_HISTORY_FILE for file in files}
+        if coletas_file.exists()
+        for row in json.loads(coletas_file.read_text(encoding="utf-8"))
+    )
+
+
 def _farmacia_stock_rows(directory: Path) -> int:
     stock_file = directory / "estoque_medicamentos.json"
     return len(json.loads(stock_file.read_text(encoding="utf-8"))) if stock_file.exists() else 0
@@ -171,6 +181,7 @@ _SOURCE_BY_TABLE = {
     "pncp": "pncp",
     "obrasgov": "obrasgov",
     "farmacia_sus": "farmacia_sus",
+    "farmacia_sus_uf": "farmacia_sus_uf",
 }
 _FARMACIA_HISTORY_FILE = "coletas.json"
 
@@ -213,7 +224,7 @@ def _suspicious_empty_sources(engine, portal_slug: str, files_by_source: dict[st
     candidates = {
         fonte: [file for file in files if not (fonte == "farmacia_sus" and file.name == _FARMACIA_HISTORY_FILE)]
         for fonte, files in files_by_source.items()
-        if empty_response_is_suspicious(fonte)
+        if empty_response_is_suspicious(fonte) and not (fonte == "farmacia_sus" and _farmacia_sem_dado(files))
     }
     return {
         fonte: SUSPICIOUS_EMPTY
@@ -407,6 +418,13 @@ def main() -> None:
                 if is_known_file:
                     rows_loaded["obrasgov"] += count
                 continue
+            if table == "farmacia_sus_uf":
+                from elt.load.farmacia_sus import load_municipios_por_sistema
+
+                count = load_municipios_por_sistema(engine, json.loads(json_file.read_text(encoding="utf-8")))
+                logger.info("Loaded farmacia_sus_uf (%s) → %d rows into raw_farmacia_sus", json_file.name, count)
+                rows_loaded["farmacia_sus_uf"] += count
+                continue
             if table == "farmacia_sus":
                 if json_file.parent not in farmacia_dirs_carregados:
                     from elt.load.farmacia_sus import load_farmacia_sus_dir
@@ -414,9 +432,6 @@ def main() -> None:
                     farmacia_dirs_carregados.add(json_file.parent)
                     count = load_farmacia_sus_dir(engine, json_file.parent, portal.slug)
                     logger.info("Loaded farmacia_sus (%s) → %d rows into raw_farmacia_sus", json_file.parent, count)
-                    uf_file = json_file.parent / "municipios_por_sistema.json"
-                    if uf_file.exists() and "farmacia_sus_uf" not in failures:
-                        rows_loaded["farmacia_sus_uf"] += len(json.loads(uf_file.read_text(encoding="utf-8")))
                     if _farmacia_collection_succeeded(json_file.parent):
                         # Conta só o estoque: a API sem estoque (sem_dado) fica com zero linhas, mesmo com CNES.
                         rows_loaded["farmacia_sus"] += _farmacia_stock_rows(json_file.parent)

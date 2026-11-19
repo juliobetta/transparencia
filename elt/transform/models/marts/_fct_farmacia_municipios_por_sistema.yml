@@ -18,9 +18,16 @@ models:
         data_type: text
         constraints:
           - type: not_null
+        tests:
+          - accepted_values:
+              values: [horus, si_bnafar, sem_estoque, sistema_nao_informado]
+              config:
+                severity: warn
       - name: data_coleta
         data_type: date
-      - name: total_municipios_com_estoque
+        constraints:
+          - type: not_null
+      - name: total_municipios_no_sistema
         data_type: integer
         constraints:
           - type: not_null

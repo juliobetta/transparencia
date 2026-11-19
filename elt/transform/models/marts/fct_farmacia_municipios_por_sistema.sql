@@ -1,6 +1,7 @@
 -- Fato: quantos municípios da UF têm estoque na base da farmácia SUS, por sistema de origem (coleta mais recente da UF).
 -- Dado por código IBGE da UF, sem portal_slug: vem da coleta estadual leve, que não cadastra municípios.
--- `sem_estoque` junta os municípios sem registro na amostra; não significa descumprimento.
+-- `total_municipios_no_sistema` conta os municipios de cada linha, inclusive `sem_estoque` (API sem registro) e
+-- `sistema_nao_informado` (estoque sem sigla); `sem_estoque` nao significa descumprimento.
 {{ config(
     materialized = 'view' if var('test_mode', false) else 'table'
 ) }}
@@ -37,7 +38,7 @@ select
     coleta.codigo_uf,
     coleta.sigla_sistema_origem,
     max(coleta.data_coleta) as data_coleta,
-    count(distinct coleta.codigo_ibge6)::integer as total_municipios_com_estoque,
+    count(distinct coleta.codigo_ibge6)::integer as total_municipios_no_sistema,
     total_uf.total_municipios_uf
 from coleta
 inner join total_uf

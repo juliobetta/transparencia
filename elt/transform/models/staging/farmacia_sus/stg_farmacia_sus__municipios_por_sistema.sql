@@ -9,3 +9,4 @@ select
     nullif(trim(data_coleta), '')::timestamptz as data_hora_coleta,
     left(nullif(trim(data_coleta), ''), 10)::date as data_coleta
 from source
+where nullif(trim(data_coleta), '') is not null

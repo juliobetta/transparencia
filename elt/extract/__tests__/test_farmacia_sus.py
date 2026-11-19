@@ -393,3 +393,31 @@ def test_municipios_por_sistema_pagina_por_completo_e_ve_sistema_fora_da_primeir
     linhas = extract_municipios_por_sistema(FarmaciaSusExtractor(min_interval_seconds=0), 1100015, sessao)
 
     assert {linha["sigla_sistema_origem"] for linha in linhas} == {"HORUS", "SI_BNAFAR"}
+
+
+def test_municipios_por_sistema_estoque_sem_sigla_e_sistema_nao_informado():
+    sessao = _sessao_uf([1100015], {"110001": [{"descricao_produto": "A"}]})
+
+    linhas = extract_municipios_por_sistema(FarmaciaSusExtractor(min_interval_seconds=0), 1100015, sessao)
+
+    assert [linha["sigla_sistema_origem"] for linha in linhas] == ["sistema_nao_informado"]
+
+
+def test_municipios_por_sistema_repete_a_chamada_do_ibge_antes_de_abortar():
+    respostas = [requests.ConnectionError("fora do ar"), _resposta([{"id": 1100015}])]
+
+    def get(url, params=None, **_):
+        if "localidades" in url:
+            resposta = respostas.pop(0)
+            if isinstance(resposta, Exception):
+                raise resposta
+            return resposta
+        return _resposta({"parametros": []})
+
+    sessao = MagicMock()
+    sessao.get.side_effect = get
+
+    with patch("elt.extract.farmacia_sus.time.sleep"):
+        linhas = extract_municipios_por_sistema(FarmaciaSusExtractor(min_interval_seconds=0), 1100015, sessao)
+
+    assert [linha["sigla_sistema_origem"] for linha in linhas] == ["sem_estoque"]

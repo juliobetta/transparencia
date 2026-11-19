@@ -33,6 +33,7 @@ MAXIMO_PAGINAS = 100
 CHAVE_REGISTROS_ESTOQUE = "parametros"
 IBGE_MUNICIPIOS_UF_URL = "https://servicodados.ibge.gov.br/api/v1/localidades/estados/{codigo_uf}/municipios"
 SEM_ESTOQUE = "sem_estoque"
+SISTEMA_NAO_INFORMADO = "sistema_nao_informado"
 
 CAMPOS_CNES = ("codigo_cnes", "co_cnes", "cnes")
 CAMPOS_LOTE = ("numero_lote", "lote")
@@ -196,7 +197,9 @@ class FarmaciaSusExtractor:
             time.sleep(self.min_interval_seconds - elapsed)
 
     def _request(self, endpoint: str, params: dict[str, Any], session: requests.Session) -> Any:
-        url = f"{self.base_url}/{endpoint.lstrip('/')}"
+        return self.fetch_json(f"{self.base_url}/{endpoint.lstrip('/')}", params, session)
+
+    def fetch_json(self, url: str, params: dict[str, Any], session: requests.Session) -> Any:
         headers = {"User-Agent": self.user_agent, "Accept": "application/json"}
         last_err: Exception | None = None
 
@@ -225,6 +228,13 @@ class FarmaciaSusExtractor:
                 time.sleep(2**attempt)
 
         raise last_err or SourceUnavailableError(f"Falha ao consultar {url} após {self.max_retries} tentativas")
+
+    def municipios_da_uf(self, codigo_uf: str, session: requests.Session) -> list[str]:
+        corpo = self.fetch_json(IBGE_MUNICIPIOS_UF_URL.format(codigo_uf=codigo_uf), {}, session)
+        return [str(m["id"]) for m in corpo or []]
+
+    def estoque_do_municipio(self, ibge6: str, session: requests.Session) -> list[dict[str, Any]]:
+        return self._extract_paginado(ENDPOINT_ESTOQUE, ibge6, session)
 
     def _extract_paginado(self, endpoint: str, ibge6: str, session: requests.Session) -> list[dict[str, Any]]:
         acumulado: list[dict[str, Any]] = []
@@ -346,29 +356,25 @@ def extract_municipios_por_sistema(
     """Município da UF -> sistema de origem do estoque (`sem_estoque` quando a API não devolve registros).
 
     Não cadastra portais: a chave é o código IBGE. Qualquer falha aborta a coleta inteira, para que uma
-    resposta parcial nunca pareça queda de sistema.
+    resposta parcial nunca pareça queda de sistema: só resposta vazia vira `sem_estoque`, erro nunca.
     """
     session = session or requests.Session()
     uf = codigo_uf(cod_ibge)
     data_coleta = datetime.now(timezone.utc).isoformat()
-    extractor._wait_rate_limit()
-    resposta = session.get(
-        IBGE_MUNICIPIOS_UF_URL.format(codigo_uf=uf),
-        headers={"User-Agent": extractor.user_agent, "Accept": "application/json"},
-        timeout=extractor.timeout,
-    )
-    resposta.raise_for_status()
-    municipios = [str(m["id"]) for m in resposta.json()]
+    municipios = extractor.municipios_da_uf(uf, session)
     if not municipios:
         raise SourceUnavailableError(f"IBGE não listou municípios para a UF {uf}")
 
     def siglas(municipio: str) -> list[str]:
         # Página completa: um município com HORUS e SI_BNAFAR não pode aparecer com um só sistema.
-        registros = extractor._extract_paginado(ENDPOINT_ESTOQUE, codigo_ibge6(municipio), session)
+        registros = extractor.estoque_do_municipio(codigo_ibge6(municipio), session)
         encontradas = {
             sigla.upper() for registro in registros if (sigla := _primeiro_valor(registro, CAMPOS_SIGLA_SISTEMA_ORIGEM))
         }
-        return sorted(encontradas) or [SEM_ESTOQUE]
+        if not registros:
+            return [SEM_ESTOQUE]
+        # Estoque sem sigla em todos os registros não é ausência de estoque.
+        return sorted(encontradas) or [SISTEMA_NAO_INFORMADO]
 
     return [
         {

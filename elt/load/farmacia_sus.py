@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
@@ -56,6 +57,21 @@ def _migrar_chave_primaria(schema: str, tabela: str, colunas: list[str], limpeza
         END IF;
     END
     $migracao$;"""
+
+
+def _municipios_por_sistema_ddl(schema: str) -> str:
+    # Coleta estadual por código IBGE, sem portal_slug: não pertence a nenhum tenant.
+    return f"""
+    CREATE SCHEMA IF NOT EXISTS "{schema}";
+
+    CREATE TABLE IF NOT EXISTS "{schema}"."municipios_por_sistema" (
+        "codigo_uf" TEXT NOT NULL,
+        "codigo_ibge6" TEXT NOT NULL,
+        "sigla_sistema_origem" TEXT NOT NULL,
+        "data_coleta" TEXT NOT NULL,
+        PRIMARY KEY ("codigo_uf", "codigo_ibge6", "sigla_sistema_origem", "data_coleta")
+    );
+    """
 
 
 def ensure_farmacia_sus_tables(engine: Connectable, schema: str = SCHEMA_PADRAO) -> None:
@@ -112,6 +128,8 @@ def ensure_farmacia_sus_tables(engine: Connectable, schema: str = SCHEMA_PADRAO)
     {_migrar_chave_primaria(schema, "estoque_medicamentos", ["portal_slug", "id_registro", "data_posicao_estoque"], limpeza_estoque_legado)}
 
     {_migrar_chave_primaria(schema, "coletas", ["portal_slug", "data_coleta"])}
+
+    {_municipios_por_sistema_ddl(schema)}
     """
     if isinstance(engine, Engine):
         with engine.begin() as conn:
@@ -122,21 +140,13 @@ def ensure_farmacia_sus_tables(engine: Connectable, schema: str = SCHEMA_PADRAO)
 
 SISTEMA_ORIGEM_HORUS = "HORUS"
 SISTEMA_ORIGEM_BNAFAR = "SI_BNAFAR"
+SISTEMA_ORIGEM_SEM_ESTOQUE = "sem_estoque"
+# Queda menor que isto é oscilação normal da API (resposta vazia pontual), não migração do Hórus.
+MINIMO_QUEDA_HORUS = 3
 
 
 def ensure_municipios_por_sistema_table(engine: Connectable, schema: str = SCHEMA_PADRAO) -> None:
-    # Coleta estadual por código IBGE, sem portal_slug: não pertence a nenhum tenant.
-    ddl = f"""
-    CREATE SCHEMA IF NOT EXISTS "{schema}";
-
-    CREATE TABLE IF NOT EXISTS "{schema}"."municipios_por_sistema" (
-        "codigo_uf" TEXT NOT NULL,
-        "codigo_ibge6" TEXT NOT NULL,
-        "sigla_sistema_origem" TEXT NOT NULL,
-        "data_coleta" TEXT NOT NULL,
-        PRIMARY KEY ("codigo_uf", "codigo_ibge6", "sigla_sistema_origem", "data_coleta")
-    );
-    """
+    ddl = _municipios_por_sistema_ddl(schema)
     if isinstance(engine, Engine):
         with engine.begin() as conn:
             conn.execute(text(ddl))
@@ -145,10 +155,10 @@ def ensure_municipios_por_sistema_table(engine: Connectable, schema: str = SCHEM
 
 
 def horus_dropped_without_bnafar_rise(previous: dict[str, int], current: dict[str, int]) -> bool:
-    """Queda de municípios em HORUS que a subida em SI_BNAFAR não compensa (inclui a queda dos dois)."""
+    """Queda de municípios em HORUS (a partir de MINIMO_QUEDA_HORUS) que a subida em SI_BNAFAR não compensa."""
     horus_drop = previous.get(SISTEMA_ORIGEM_HORUS, 0) - current.get(SISTEMA_ORIGEM_HORUS, 0)
     bnafar_rise = current.get(SISTEMA_ORIGEM_BNAFAR, 0) - previous.get(SISTEMA_ORIGEM_BNAFAR, 0)
-    return horus_drop > 0 and bnafar_rise < horus_drop
+    return horus_drop >= MINIMO_QUEDA_HORUS and bnafar_rise < horus_drop
 
 
 def _municipalities_per_system(engine: Engine, schema: str, codigo_uf: str, data_coleta: str) -> dict[str, int]:
@@ -180,13 +190,22 @@ def load_municipios_por_sistema(engine: Engine, rows: list[dict[str, Any]], sche
     codigo_uf = str(rows[0]["codigo_uf"])
     data_coleta = str(rows[0]["data_coleta"])
     with engine.connect() as conn:
-        previous_date = conn.execute(
-            text(
-                f'SELECT max(data_coleta) FROM "{schema}"."municipios_por_sistema" '
-                "WHERE codigo_uf = :codigo_uf AND data_coleta < :data_coleta"
-            ),
-            {"codigo_uf": codigo_uf, "data_coleta": data_coleta},
-        ).scalar()
+        collected_dates = [
+            row[0]
+            for row in conn.execute(
+                text(
+                    f'SELECT DISTINCT data_coleta FROM "{schema}"."municipios_por_sistema" WHERE codigo_uf = :codigo_uf'
+                ),
+                {"codigo_uf": codigo_uf},
+            )
+        ]
+    # Comparação como data, não como texto: o formato gravado pode variar entre coletas.
+    current_moment = datetime.fromisoformat(data_coleta)
+    previous_date = max(
+        (d for d in collected_dates if datetime.fromisoformat(d) < current_moment),
+        key=datetime.fromisoformat,
+        default=None,
+    )
     with engine.begin() as conn:
         conn.execute(pg_insert(tbl).values(deduped).on_conflict_do_nothing())
     if previous_date:
@@ -194,7 +213,8 @@ def load_municipios_por_sistema(engine: Engine, rows: list[dict[str, Any]], sche
         current = _municipalities_per_system(engine, schema, codigo_uf, data_coleta)
         if horus_dropped_without_bnafar_rise(previous, current):
             logger.warning(
-                "Municipalities with stock in %s fell from %d to %d (UF %s) without a matching rise in %s (%d to %d)",
+                "Municipalities with stock in %s fell from %d to %d (UF %s) without a matching rise in %s (%d to %d); "
+                "municipalities without stock went from %d to %d (empty responses also lower the count)",
                 SISTEMA_ORIGEM_HORUS,
                 previous.get(SISTEMA_ORIGEM_HORUS, 0),
                 current.get(SISTEMA_ORIGEM_HORUS, 0),
@@ -202,6 +222,8 @@ def load_municipios_por_sistema(engine: Engine, rows: list[dict[str, Any]], sche
                 SISTEMA_ORIGEM_BNAFAR,
                 previous.get(SISTEMA_ORIGEM_BNAFAR, 0),
                 current.get(SISTEMA_ORIGEM_BNAFAR, 0),
+                previous.get(SISTEMA_ORIGEM_SEM_ESTOQUE, 0),
+                current.get(SISTEMA_ORIGEM_SEM_ESTOQUE, 0),
             )
     return len(deduped)
 
@@ -296,10 +318,7 @@ def load_farmacia_sus_dir(engine: Connectable, directory: Path, portal_slug: str
         arquivo = directory / nome
         if arquivo.exists():
             total += loader(engine, json.loads(arquivo.read_text(encoding="utf-8")), portal_slug, schema)
-    arquivo_uf = directory / "municipios_por_sistema.json"
-    if arquivo_uf.exists() and isinstance(engine, Engine):
-        total += load_municipios_por_sistema(engine, json.loads(arquivo_uf.read_text(encoding="utf-8")), schema)
     for arquivo in sorted(directory.glob("*.json")):
-        if arquivo.name not in loaders and arquivo != arquivo_uf:
+        if arquivo.name not in loaders:
             logger.warning("Arquivo sem loader ignorado em farmacia_sus: %s", arquivo.name)
     return total

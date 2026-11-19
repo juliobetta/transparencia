@@ -275,7 +275,7 @@ def main() -> None:
         logger.info("Extracting Farmácia SUS source systems for the UF of %s...", portal.slug)
         try:
             uf_rows = extract_municipios_por_sistema(FarmaciaSusExtractor(), portal.cod_ibge)
-            _write_json(run_dir / "farmacia_sus" / "municipios_por_sistema.json", uf_rows)
+            _write_json(run_dir / "farmacia_sus_uf" / "municipios_por_sistema.json", uf_rows)
             logger.info("Extracted farmacia_sus_uf / %s → %d rows", portal.slug, len(uf_rows))
         except Exception as exc:
             # Fonte própria no catálogo: a falha é registrada sem marcar o estoque da farmácia do portal como falho.

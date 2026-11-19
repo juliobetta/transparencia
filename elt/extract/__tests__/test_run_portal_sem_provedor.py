@@ -1,5 +1,6 @@
 """extract/run.py: portal without a municipal provider runs only the national sources."""
 
+import json
 import sys
 from types import SimpleNamespace
 
@@ -101,3 +102,14 @@ def test_uf_collection_failure_is_logged_as_its_own_source(harness, monkeypatch,
 
     registros = [linha.split(",") for linha in next(tmp_path.rglob("failed_requests.csv")).read_text().splitlines()[1:]]
     assert [(linha[1], linha[-2]) for linha in registros] == [("farmacia_sus_uf", "farmacia_sus_uf")]
+
+
+def test_uf_collection_success_writes_its_own_folder_apart_from_the_portal_pharmacy(harness, monkeypatch, tmp_path):
+    uf_rows = [{"codigo_uf": "33", "codigo_ibge6": "330220", "sigla_sistema_origem": "HORUS", "data_coleta": "x"}]
+    monkeypatch.setattr("elt.extract.farmacia_sus.extract_municipios_por_sistema", lambda extractor, cod_ibge: uf_rows)
+
+    harness.run("--only", "farmacia_sus_uf")
+
+    arquivo = next(tmp_path.rglob("municipios_por_sistema.json"))
+    assert arquivo.parent.name == "farmacia_sus_uf"
+    assert json.loads(arquivo.read_text()) == uf_rows
