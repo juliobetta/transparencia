@@ -1,0 +1,16 @@
+secao,fonte,descricao_secao,estado_fonte
+saude,siops,"como a Prefeitura aplica o dinheiro da saúde, a rede de atendimento e os atendimentos do SUS",ativa
+saude,saude_rede,"como a Prefeitura aplica o dinheiro da saúde, a rede de atendimento e os atendimentos do SUS",ativa
+saude,saude_producao,"como a Prefeitura aplica o dinheiro da saúde, a rede de atendimento e os atendimentos do SUS",ativa
+educacao,siope,"como a Prefeitura aplica o dinheiro da educação e como estão as escolas e os alunos da rede municipal",ativa
+educacao,inep_censo,"como a Prefeitura aplica o dinheiro da educação e como estão as escolas e os alunos da rede municipal",ativa
+farmacia,farmacia_sus,os remédios disponíveis na farmácia do SUS do município,ativa
+obras,obrasgov,as obras do município feitas com dinheiro federal,ativa
+contratos_licitacoes,pncp,"as compras, os contratos e as licitações da Prefeitura",ativa
+contratos_licitacoes,tce_estadual,"as compras, os contratos e as licitações da Prefeitura",nao_configurada
+emendas,emendas_estaduais,o dinheiro enviado ao município por emendas de deputados e senadores,ativa
+emendas,emendas_federais,o dinheiro enviado ao município por emendas de deputados e senadores,nao_configurada
+receitas,siconfi_msc,o dinheiro que entra nos cofres da Prefeitura,ativa
+receitas,portal_municipal,o dinheiro que entra nos cofres da Prefeitura,ativa
+despesas,siconfi_msc,como a Prefeitura gasta o dinheiro público,ativa
+despesas,portal_municipal,como a Prefeitura gasta o dinheiro público,ativa

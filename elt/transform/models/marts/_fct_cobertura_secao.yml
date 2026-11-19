@@ -1,0 +1,68 @@
+version: 2
+
+models:
+  - name: fct_cobertura_secao
+    description: "Nível de cobertura de cada seção do portal por portal, a partir das fontes ligadas em `seed_cobertura_secoes`. Níveis: `completa`, `parcial` (mais de uma fonte e só parte entregou), `defasada`, `sem_dado_na_fonte` (a fonte respondeu sem registros), `sem_envio_base_federal` (só farmácia: município fora da base nacional, distinto do estoque parado), `fonte_indisponivel` (a coleta falhou e nunca teve sucesso) e `fonte_nao_configurada` (a seção não tem fonte avaliável para o município). Fonte sem registro de coleta por desenho (`nao_monitorado`) não entra na conta."
+    config:
+      contract:
+        enforced: true
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - portal_slug
+              - secao
+    columns:
+      - name: id_registro
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: portal_slug
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: secao
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: descricao_secao
+        data_type: text
+        constraints:
+          - type: not_null
+        description: "O que a seção cobre, em linguagem cidadã (texto do seed)."
+      - name: fontes
+        data_type: text[]
+        description: "Códigos das fontes do catálogo ligadas à seção."
+      - name: fontes_total
+        data_type: integer
+        constraints:
+          - type: not_null
+        description: "Fontes avaliadas na seção (as não monitoradas ficam de fora)."
+      - name: fontes_entregues
+        data_type: integer
+        constraints:
+          - type: not_null
+        description: "Fontes avaliadas com nível `completa`."
+      - name: nivel_cobertura
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - completa
+                  - parcial
+                  - defasada
+                  - sem_dado_na_fonte
+                  - sem_envio_base_federal
+                  - fonte_indisponivel
+                  - fonte_nao_configurada
+      - name: ultima_coleta_em
+        data_type: timestamp with time zone
+        description: "Última coleta com sucesso entre as fontes da seção."
+      - name: periodo_mais_recente_fim
+        data_type: date
+        description: "Fim do período mais recente entregue por alguma fonte da seção; nulo quando nenhuma fonte traz período."
+      - name: granularidade_periodo
+        data_type: text

@@ -308,3 +308,34 @@ seeds:
         portal_slug: text
         empresa_origem: text
         empresa_id: text
+
+  - name: seed_cobertura_secoes
+    description: "Mapa editável entre cada seção do portal e as fontes do catálogo que a alimentam. `estado_fonte` = `ativa` (a fonte existe em `seed_fontes_coleta`) ou `nao_configurada` (a fonte ainda não tem coleta no portal; a Story que a implementar troca o estado e cadastra a fonte no catálogo). A descrição é a do que a seção cobre, em linguagem cidadã, repetida em cada linha da seção."
+    config:
+      column_types:
+        secao: text
+        fonte: text
+        descricao_secao: text
+        estado_fonte: text
+    columns:
+      - name: secao
+        tests:
+          - not_null
+      - name: fonte
+        tests:
+          - not_null
+      - name: descricao_secao
+        tests:
+          - not_null
+      - name: estado_fonte
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [ativa, nao_configurada]
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - secao
+              - fonte
