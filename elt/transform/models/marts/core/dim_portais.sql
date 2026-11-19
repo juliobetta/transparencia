@@ -19,6 +19,7 @@ select
     p.ano_inicial,
     p.empresa_padrao,
     p.brasao_asset,
+    p.brasao_fonte_url,
     p.previdencia_habilitado,
     p.previdencia_sigla,
     p.previdencia_nome,
