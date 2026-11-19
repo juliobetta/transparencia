@@ -46,6 +46,8 @@ context:
 6. **Revisão, D2:** o DTO expõe `fontes_total`, `fontes_entregues` e o nível de cada fonte, para a UI explicar "2 de 3 fontes".
 7. **Revisão, P5:** sem try/catch na query; "falha isolada" vale para a falha de coleta (`fonte_indisponivel`), e o `.catch` do loader isola a falha de consulta.
 8. **Revisão, menores:** excluir do mart portais sem `cod_ibge`; aplicar os patches P1 a P4 e os itens menores do relatório de review.
+9. **Re-review, S1:** farmácia com coleta ok e sem linha no mart de estoque segue `fonte_indisponivel`; a descrição do nível passa a dizer que a fonte não entregou dados da seção (cobre falha de coleta e ausência de posição), e `motivo_cobertura` separa a causa.
+10. **Re-review, patches:** S2 (desempate determinístico no `distinct on` da farmácia), S4 (testes do yml: `unique` em `id_registro`, `accepted_values` em seção e granularidade, `fontes_entregues <= fontes_total`, relação do seed ativo com `seed_fontes_coleta`, consistência de `descricao_secao`), S6 (asserir `fontesNaoConfiguradas` e `fontesSemMonitoramento` no teste TS), S8 (helpers de teste em inglês) e `metadata.spec.ts` para 3 portais. Fora de escopo: S3 (só registrar), S5 e S7. As descrições do seed passam pelo `editor-cidadao` como passo final.
 
 ## Code Map
 
