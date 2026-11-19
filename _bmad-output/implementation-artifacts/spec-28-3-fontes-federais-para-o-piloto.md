@@ -97,8 +97,8 @@ Cobertura (28.2) do piloto: educação `completa`, obras `completa`, despesas/re
 
 Decisões de implementação:
 - `sem_dado` é um terceiro `status_coleta`; conta como coleta da fonte, com `total_linhas` só do estoque (CNES não conta), e `fct_cobertura_secao` mostra `sem_dado_na_fonte` em vez de `fonte_indisponivel`.
-- Coleta estadual `farmacia_sus_uf` só roda quando nomeada (`make elt/farmacia-sus-uf`), por código IBGE e sem `portal_slug` (não é de nenhum tenant); falha dela só avisa no log.
-- SIOPE/SIOPS do piloto: o 2026 chega só pela consulta, no bimestre 4 (SIOPS) — educação (SIOPE) saiu `completa`; saúde saiu `parcial` e não investiguei se `periodos_candidatos` (28.2) precisa estender para o SIOPS — decisão pendente.
+- Coleta estadual `farmacia_sus_uf` só roda quando nomeada (`make elt/farmacia-sus-uf`), por código IBGE e sem `portal_slug` (não é de nenhum tenant); falha dela é registrada como fonte `farmacia_sus_uf` (catálogo, `sob_demanda`) sem afetar a farmácia do portal, e a coleta pagina por completo.
+- SIOPE/SIOPS do piloto: o 2026 chega só pela consulta, no bimestre 4 (SIOPS) — educação (SIOPE) saiu `completa`; saúde saiu `parcial` por `saude_producao` (última coleta local de 0 linhas), não pelo SIOPS (`completa`); `periodos_candidatos` não precisa estender.
 - A 12ª competência de SIA/SIH ainda não existe nas fontes; a execução de `saude-datasus` foi morta uma vez por memória (137) e refeita mês a mês.
 
 ## Spec Change Log

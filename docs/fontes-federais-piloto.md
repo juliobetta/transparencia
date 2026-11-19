@@ -12,12 +12,17 @@ Portal com `provider: ''` (ex.: `itaperuna-rj`) roda só as fontes nacionais, qu
   `indisponivel`; o estoque anterior permanece no raw). Zero estoque não afirma descumprimento: o município pode
   usar outro sistema.
 - **Hórus**: o sistema deixa de ser usado por volta de 15/12/2026 (substituído pelo e-SUS AF); vigiar a fonte.
-- `make elt/farmacia-sus-uf PORTAL=<slug>`: coleta estadual leve (1 chamada por município da UF, só a primeira
-  página de 200 registros) em `raw_farmacia_sus.municipios_por_sistema`, por código IBGE e sem criar portais.
-  O mart `fct_farmacia_municipios_por_sistema` e `getFarmaciaMunicipiosPorSistema` mostram quantos municípios da
-  UF têm estoque por `sigla_sistema_origem`. A carga registra `WARNING` quando os municípios em `HORUS` caem sem
-  `SI_BNAFAR` subir o mesmo tanto (queda dos dois também dispara). A amostra da primeira página pode não revelar
-  um segundo sistema no mesmo município.
+- `make elt/farmacia-sus-uf PORTAL=<slug>`: coleta estadual (todas as páginas do estoque de cada município da UF)
+  em `raw_farmacia_sus.municipios_por_sistema`, por código IBGE e sem criar portais. Cada município aparece
+  com todos os seus `sigla_sistema_origem`. A fonte `farmacia_sus_uf` está no catálogo (`sob_demanda`, não
+  monitorada); a falha é registrada em `registro_coletas` sem afetar a coleta da farmácia do portal, e o
+  `load` termina com código de saída 1 (como em qualquer fonte com falha). O mart
+  `fct_farmacia_municipios_por_sistema` e `getFarmaciaMunicipiosPorSistema` mostram quantos municípios da UF têm
+  estoque por sistema. A carga registra `WARNING` quando os municípios em `HORUS` caem sem `SI_BNAFAR` subir o
+  mesmo tanto (queda dos dois também dispara).
+- **Notas operacionais (sem ação nesta story):** `make elt/saude-datasus` com 12 competências pode ser morto
+  por memória (código 137) e precisou rodar mês a mês; e a coleta estadual ainda não tem agendamento, só roda
+  quando nomeada.
 
 ## SIOPS (conferência dos 3 indicadores)
 
@@ -25,3 +30,8 @@ Itaperuna, 2021–2025 (bimestre 6): 2.1, 3.1 e 3.2 batem entre TABNET e a consu
 3.1 de 2025 (TABNET 72,38 contra consulta 71,29), indicador que não é o mínimo e só gera aviso. O 3.2
 (mínimo de saúde, EC 29) bate em todos os anos (2025: 32,07%). 2026 vem só pela consulta, no bimestre 4
 (parcial); o TABNET ainda não o publica.
+
+Cobertura de saúde do piloto: o SIOPS sai `completa` (`periodos_candidatos` de `fct_coletas_por_fonte` não precisa
+estender para o SIOPS, que usa só tolerância de coleta). A seção fica `parcial` por `saude_producao`, cuja
+última coleta local foi um mês sem publicação (0 linhas, `sem_dado_na_fonte`); uma carga completa de
+`saude-datasus` reverte isso.
