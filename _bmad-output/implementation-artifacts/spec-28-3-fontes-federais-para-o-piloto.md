@@ -43,6 +43,10 @@ context:
 2. **Limiar da "queda brusca":** queda de `HORUS` sem subida correspondente de `SI_BNAFAR`; a queda simultânea dos dois também dispara.
 3. **Alcance do CNES:** ambos (estabelecimentos que a farmácia já traz e `make elt/saude-datasus` do município), com as competências limitadas aos últimos 12 meses; roda só no Docker local (Regra 15).
 
+4. **Pós-implementação, falha da coleta estadual:** cadastrar a fonte `farmacia_sus_uf` no catálogo (`seed_fontes_coleta`) e registrar a falha em `registro_coletas`, sem afetar a coleta da farmácia do portal.
+5. **Pós-implementação, amostra por município:** a coleta estadual passa a paginar por completo, para um município com `HORUS` e `SI_BNAFAR` não aparecer com um só sistema.
+6. **Pós-implementação, saúde `parcial` no piloto:** investigar se `periodos_candidatos` (28.2) precisa estender para o SIOPS e corrigir se a seção estiver `parcial` indevidamente.
+
 ## Code Map
 
 - `elt/extract/run.py` -- importa `elt.extract.{provider}.{slug}.api_endpoints` e `portal.load_orgaos()` (seed `seed_<slug>_orgaos.csv`, inexistente no piloto); fontes nacionais já chaveiam por `cod_ibge` (siconfi 106-137, obrasgov 168, farmacia 184, siope/siops 224+).
