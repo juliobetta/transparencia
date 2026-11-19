@@ -2,7 +2,7 @@
 title: 'Identidade do município: tenant nome-uf e brasão pelo Wikidata'
 type: 'feature'
 created: '2026-11-18'
-status: 'in-review'
+status: 'done'
 baseline_commit: '47118e38f202eb50f57d1d850a51d8e9799b0293'
 route: 'dispatch'
 review_loop_iteration: 0
