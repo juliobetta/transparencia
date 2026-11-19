@@ -2,8 +2,9 @@
 
 from unittest.mock import MagicMock, patch
 
+import pytest
 import requests
-from elt.extract.farmacia_sus import FarmaciaSusExtractor, codigo_ibge6
+from elt.extract.farmacia_sus import FarmaciaSusExtractor, codigo_ibge6, codigo_uf, extract_municipios_por_sistema
 
 
 def _resposta(corpo, status=200):
@@ -37,6 +38,7 @@ def _sessao(estoque, cnes):
 
 
 def test_codigo_ibge6_remove_digito_verificador():
+    assert codigo_ibge6(3302205) == "330220"
     assert codigo_ibge6(3304102) == "330410"
     assert codigo_ibge6("330410") == "330410"
 
@@ -84,13 +86,31 @@ def test_coleta_com_sucesso_nao_deixa_codigo_de_erro():
     assert extrator.last_error_code is None
 
 
-def test_extract_zero_itens_e_coleta_com_sucesso():
+def test_extract_zero_itens_e_coleta_sem_dado_e_nao_falha():
     extrator = FarmaciaSusExtractor(min_interval_seconds=0)
     with patch("elt.extract.farmacia_sus.requests.Session", return_value=_sessao([], [])):
         resultado = extrator.extract("portal_x", 3304102)
 
-    assert resultado["coletas"][0]["status_coleta"] == "sucesso"
+    assert resultado["coletas"][0]["status_coleta"] == "sem_dado"
     assert resultado["estoque_medicamentos"] == []
+    assert extrator.last_error_code is None
+
+
+def test_codigo_de_7_e_6_digitos_chegam_a_api_como_6_digitos():
+    consultados = []
+
+    def get(url, params=None, **_):
+        consultados.append(params["codigo_municipio"])
+        return _resposta({"parametros": [], "estabelecimentos": []})
+
+    for codigo in (3302205, "330220"):
+        sessao = MagicMock()
+        sessao.get.side_effect = get
+        with patch("elt.extract.farmacia_sus.requests.Session", return_value=sessao):
+            resultado = FarmaciaSusExtractor(min_interval_seconds=0).extract("portal_x", codigo)
+        assert resultado["coletas"][0]["codigo_ibge6"] == "330220"
+
+    assert set(consultados) == {"330220"}
 
 
 def test_extract_falha_registra_coleta_falha_sem_estoque():
@@ -304,3 +324,53 @@ def test_estoque_mapeia_data_validade_do_lote_para_iso():
 
     validade_por_lote = {linha["numero_lote"]: linha["data_validade"] for linha in resultado["estoque_medicamentos"]}
     assert validade_por_lote == {"L1": "2027-12-30", "L2": None}
+
+
+def _sessao_uf(municipios, estoque_por_ibge6):
+    def get(url, params=None, **_):
+        if "localidades" in url:
+            return _resposta([{"id": m} for m in municipios])
+        corpo = estoque_por_ibge6[params["codigo_municipio"]]
+        if isinstance(corpo, Exception):
+            raise corpo
+        return _resposta({"parametros": corpo})
+
+    sessao = MagicMock()
+    sessao.get.side_effect = get
+    return sessao
+
+
+def test_codigo_uf_vem_dos_dois_primeiros_digitos():
+    assert codigo_uf(3302205) == "33"
+    assert codigo_uf("1100015") == "11"
+
+
+def test_municipios_por_sistema_classifica_cada_municipio_e_marca_sem_estoque():
+    sessao = _sessao_uf(
+        [1100015, 1100023, 1100031],
+        {
+            "110001": [{"descricao_produto": "A", "sigla_sistema_origem": "HORUS"}],
+            "110002": [{"sigla_sistema_origem": "si_bnafar"}, {"sigla_sistema_origem": "HORUS"}],
+            "110003": [],
+        },
+    )
+
+    linhas = extract_municipios_por_sistema(FarmaciaSusExtractor(min_interval_seconds=0), 1100015, sessao)
+
+    assert {(linha["codigo_uf"], linha["codigo_ibge6"], linha["sigla_sistema_origem"]) for linha in linhas} == {
+        ("11", "110001", "HORUS"),
+        ("11", "110002", "HORUS"),
+        ("11", "110002", "SI_BNAFAR"),
+        ("11", "110003", "sem_estoque"),
+    }
+
+
+def test_municipios_por_sistema_falha_de_um_municipio_aborta_a_coleta():
+    sessao = _sessao_uf(
+        [1100015, 1100023],
+        {"110001": [], "110002": requests.ConnectionError("fora do ar")},
+    )
+    extrator = FarmaciaSusExtractor(min_interval_seconds=0, max_retries=1)
+
+    with patch("elt.extract.farmacia_sus.time.sleep"), pytest.raises(requests.ConnectionError):
+        extract_municipios_por_sistema(extrator, 1100015, sessao)

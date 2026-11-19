@@ -26,4 +26,14 @@ models:
       - name: status_coleta
         tests:
           - accepted_values:
-              values: [sucesso, falha]
+              values: [sucesso, falha, sem_dado]
+
+  - name: stg_farmacia_sus__municipios_por_sistema
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [codigo_uf, codigo_ibge6, sigla_sistema_origem, data_hora_coleta]
+    columns:
+      - name: codigo_uf
+        tests: [not_null]
+      - name: codigo_ibge6
+        tests: [not_null]

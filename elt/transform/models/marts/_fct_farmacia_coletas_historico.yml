@@ -32,7 +32,7 @@ models:
           - type: not_null
         tests:
           - accepted_values:
-              values: [sucesso, falha]
+              values: [sucesso, falha, sem_dado]
       - name: data_coleta
         data_type: date
       - name: data_hora_coleta

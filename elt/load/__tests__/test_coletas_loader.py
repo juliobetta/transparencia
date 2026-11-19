@@ -116,10 +116,13 @@ def _run_main(monkeypatch, engine, run_dir, *, farmacia_rows=1, siconfi_rgf_rows
     load_run.main()
 
 
-def _write_run(base, name, farmacia_status="sucesso"):
+def _write_run(base, name, farmacia_status="sucesso", farmacia_stock_rows=1):
     run_dir = base / name
     (run_dir / "farmacia_sus").mkdir(parents=True)
     (run_dir / "farmacia_sus" / "coletas.json").write_text(json.dumps([{"status_coleta": farmacia_status}]))
+    (run_dir / "farmacia_sus" / "estoque_medicamentos.json").write_text(
+        json.dumps([{"id_registro": str(i)} for i in range(farmacia_stock_rows)])
+    )
     (run_dir / "siconfi_rgf").mkdir()
     (run_dir / "siconfi_rgf" / "dados.json").write_text("[]")
     return run_dir
@@ -147,8 +150,17 @@ def test_main_does_not_record_failed_farmacia_collection(monkeypatch, engine, tm
 
 
 @pytest.mark.usefixtures("clean")
+def test_main_records_farmacia_sem_dado_with_zero_rows_even_when_cnes_loaded(monkeypatch, engine, tmp_path):
+    run_dir = _write_run(tmp_path, "20261110_083000", farmacia_status="sem_dado", farmacia_stock_rows=0)
+
+    _run_main(monkeypatch, engine, run_dir, farmacia_rows=40)
+
+    assert ("farmacia_sus", "0") in [(fonte, total) for fonte, _, _, total in _rows(engine, "portal_a")]
+
+
+@pytest.mark.usefixtures("clean")
 def test_main_records_source_that_responded_with_zero_rows(monkeypatch, engine, tmp_path):
-    run_dir = _write_run(tmp_path, "20261110_083000")
+    run_dir = _write_run(tmp_path, "20261110_083000", farmacia_stock_rows=0)
 
     _run_main(monkeypatch, engine, run_dir, farmacia_rows=0, siconfi_rgf_rows=0)
 

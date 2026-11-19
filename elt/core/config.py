@@ -59,8 +59,14 @@ class PortalConfig:
         alternativos = (self.entidades_alternativas or {}).get(str(empresa_id), [])
         return [principal, *(n.upper() for n in alternativos if n.upper() != principal)]
 
+    @property
+    def has_municipal_provider(self) -> bool:
+        return bool(self.provider)
+
     def load_orgaos(self) -> dict[str, str]:
-        """Returns {empresa_id: nome} from the seed CSV."""
+        """Returns {empresa_id: nome} from the seed CSV; empty for portals without a municipal provider."""
+        if not self.has_municipal_provider:
+            return {}
         orgaos: dict[str, str] = {}
         with open(self.orgaos_csv_path, newline="", encoding="utf-8") as f:
             for row in csv.DictReader(f):

@@ -119,7 +119,17 @@ elt/farmacia-sus:
 		PYTHONPATH=. uv run --project elt python elt/load/run.py --portal $$portal || exit 1; \
 	done
 	uv run --project elt python elt/scripts/run_dbt.py seed --full-refresh --select seed_farmacia_medicamentos_sentinela
-	uv run --project elt python elt/scripts/run_dbt.py run --select path:models/staging/farmacia_sus fct_farmacia_estoque fct_farmacia_estoque_historico fct_farmacia_coletas_historico fct_farmacia_sentinela_disponibilidade
+	uv run --project elt python elt/scripts/run_dbt.py run --select path:models/staging/farmacia_sus fct_farmacia_estoque fct_farmacia_estoque_historico fct_farmacia_coletas_historico fct_farmacia_sentinela_disponibilidade fct_farmacia_municipios_por_sistema
+
+# Municípios da UF do portal com estoque por sistema de origem (hórus x si_bnafar): 1 chamada por município.
+# Alerta no log da carga quando o HORUS cai sem o SI_BNAFAR subir. Só no banco local (Regra 15).
+elt/farmacia-sus-uf:
+ifndef PORTAL
+	$(error PORTAL is required. Usage: make elt/farmacia-sus-uf PORTAL=itaperuna-rj)
+endif
+	PYTHONPATH=. uv run --project elt python elt/extract/run.py --portal $(PORTAL) --only farmacia_sus_uf
+	PYTHONPATH=. uv run --project elt python elt/load/run.py --portal $(PORTAL)
+	uv run --project elt python elt/scripts/run_dbt.py run --select stg_farmacia_sus__municipios_por_sistema fct_farmacia_municipios_por_sistema
 
 # Rede e produção de saúde (CNES, SIA e SIH) dos arquivos mensais por UF do DATASUS; população pela API.
 # Uso: make elt/saude-datasus [PORTAL=slug] [COMPETENCIAS="202601 202602"] [YEARS="2025"] [DRY_RUN=1]

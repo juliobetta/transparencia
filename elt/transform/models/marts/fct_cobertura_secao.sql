@@ -38,6 +38,7 @@ fontes_secao as (
             when c.situacao_monitoramento = 'nao_monitorado' then 'nao_monitorada'
             when c.ultima_falha_em is not null and c.ultima_coleta_em is null then 'fonte_indisponivel'
             when c.ultima_coleta_em is null then 'fonte_nao_configurada'
+            when s.fonte = 'farmacia_sus' and c.ultima_coleta_total_linhas = 0 then 'sem_dado_na_fonte'
             when s.fonte = 'farmacia_sus' and (f.portal_slug is null or f.status_conformidade = 'indisponivel') then 'fonte_indisponivel'
             when s.fonte = 'farmacia_sus' and f.status_conformidade = 'apagao' and f.data_posicao_mais_recente is null then 'sem_envio_base_federal'
             when s.fonte = 'farmacia_sus' and f.status_conformidade = 'apagao' then 'defasada'

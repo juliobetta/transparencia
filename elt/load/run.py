@@ -149,12 +149,17 @@ def _upsert_raw(engine, schema: str, table: str, rows: list[dict], key_cols: lis
 
 
 def _farmacia_collection_succeeded(directory: Path) -> bool:
-    """Coleta com falha da Farmácia SUS também gera arquivos; só a com sucesso conta como coleta da fonte."""
+    """Coleta com falha da Farmácia SUS também gera arquivos; só sucesso e sem_dado contam como coleta da fonte."""
     coletas_file = directory / "coletas.json"
     if not coletas_file.exists():
         return False
     rows = json.loads(coletas_file.read_text(encoding="utf-8"))
-    return any(row.get("status_coleta") == "sucesso" for row in rows)
+    return any(row.get("status_coleta") in {"sucesso", "sem_dado"} for row in rows)
+
+
+def _farmacia_stock_rows(directory: Path) -> int:
+    stock_file = directory / "estoque_medicamentos.json"
+    return len(json.loads(stock_file.read_text(encoding="utf-8"))) if stock_file.exists() else 0
 
 
 # Pasta de cada fonte fora do portal municipal -> código do catálogo (seed_fontes_coleta).
@@ -227,9 +232,14 @@ def main() -> None:
 
     started_at = time.monotonic()
     portal = PortalConfig.load(args.portal)
-    mod = importlib.import_module(f"elt.extract.{portal.provider}.{portal.slug}.api_endpoints")
-    endpoint_configs = cast(list[EndpointConfig], mod.ENDPOINT_CONFIGS)
-    schema = resolve_raw_schema(portal)
+    if portal.provider:
+        mod = importlib.import_module(f"elt.extract.{portal.provider}.{portal.slug}.api_endpoints")
+        endpoint_configs = cast(list[EndpointConfig], mod.ENDPOINT_CONFIGS)
+        schema = resolve_raw_schema(portal)
+    else:
+        logger.info("Portal %s has no municipal provider; loading national sources only", portal.slug)
+        endpoint_configs = []
+        schema = ""
 
     run_dir_path = args.dir
     if not run_dir_path:
@@ -405,7 +415,8 @@ def main() -> None:
                     count = load_farmacia_sus_dir(engine, json_file.parent, portal.slug)
                     logger.info("Loaded farmacia_sus (%s) → %d rows into raw_farmacia_sus", json_file.parent, count)
                     if _farmacia_collection_succeeded(json_file.parent):
-                        rows_loaded["farmacia_sus"] += count
+                        # Conta só o estoque: a API sem estoque (sem_dado) fica com zero linhas, mesmo com CNES.
+                        rows_loaded["farmacia_sus"] += _farmacia_stock_rows(json_file.parent)
                 continue
             logger.warning("No endpoint config for table: %s", table)
             continue
@@ -433,7 +444,7 @@ def main() -> None:
         )
         rows_loaded[MUNICIPAL_PORTAL_SOURCE] += count
 
-    if extraction_date:
+    if extraction_date and portal.provider:
         _upsert_raw(
             engine,
             resolve_raw_schema(portal),
@@ -452,8 +463,9 @@ def main() -> None:
     else:
         logger.warning("Run directory %s has no timestamp; collections not recorded", run_dir.name)
 
-    log_scale_report(engine, f"raw_{portal.provider}", time.monotonic() - started_at)
-    logger.info("Load complete → schema: %s", schema)
+    if portal.provider:
+        log_scale_report(engine, schema, time.monotonic() - started_at)
+    logger.info("Load complete → schema: %s", schema or "national sources only")
     if failures:
         logger.error("Load finished with failed source(s): %s", sorted(failures))
         sys.exit(1)

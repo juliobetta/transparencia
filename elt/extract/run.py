@@ -53,22 +53,26 @@ def main() -> None:
     args = parser.parse_args()
 
     portal = PortalConfig.load(args.portal)
-    try:
-        mod = importlib.import_module(f"elt.extract.{portal.provider}.{portal.slug}.api_endpoints")
-        endpoints = cast(list[EndpointConfig], mod.ENDPOINT_CONFIGS)
-    except ModuleNotFoundError:
-        logger.info(
-            "Módulo de endpoints específico para %s não encontrado. Usando fallback genérico Fiorilli.",
-            portal.slug,
-        )
-        from elt.extract.fiorilli.api_endpoints import get_endpoint_configs
+    if not portal.provider:
+        logger.info("Portal %s has no municipal provider; running national sources only", portal.slug)
+        endpoints: list[EndpointConfig] = []
+    else:
+        try:
+            mod = importlib.import_module(f"elt.extract.{portal.provider}.{portal.slug}.api_endpoints")
+            endpoints = cast(list[EndpointConfig], mod.ENDPOINT_CONFIGS)
+        except ModuleNotFoundError:
+            logger.info(
+                "Módulo de endpoints específico para %s não encontrado. Usando fallback genérico Fiorilli.",
+                portal.slug,
+            )
+            from elt.extract.fiorilli.api_endpoints import get_endpoint_configs
 
-        endpoints = get_endpoint_configs(
-            base_url=portal.base_host,
-            portal_slug=portal.slug,
-            cod_ibge=portal.cod_ibge,
-            ano_inicial=portal.ano_inicial,
-        )
+            endpoints = get_endpoint_configs(
+                base_url=portal.base_host,
+                portal_slug=portal.slug,
+                cod_ibge=portal.cod_ibge,
+                ano_inicial=portal.ano_inicial,
+            )
 
     years = args.years or list(range(portal.ano_inicial, date.today().year + 1))
 
@@ -77,6 +81,8 @@ def main() -> None:
     pncp_keys = {"pncp", "pncp_compras", "pncp_itens"}
     obrasgov_keys = {"obrasgov"}
     farmacia_sus_keys = {"farmacia_sus"}
+    # Coleta estadual por sistema de origem: só quando nomeada (uma chamada por município da UF).
+    farmacia_sus_uf_keys = {"farmacia_sus_uf"}
     # SIOPE e SIOPS só rodam quando nomeados: sem --only o pipeline diário não os inclui.
     siope_keys = {"siope"}
     siops_keys = {"siops"}
@@ -90,6 +96,7 @@ def main() -> None:
             + list(pncp_keys)
             + list(obrasgov_keys)
             + list(farmacia_sus_keys)
+            + list(farmacia_sus_uf_keys)
             + list(siope_keys)
             + list(siops_keys)
             + [portal_municipal_key]
@@ -261,6 +268,18 @@ def main() -> None:
         except Exception as exc:
             logger.warning("Failed: farmacia_sus / %s: %s", portal.slug, exc)
             _log_failed(run_dir, "farmacia_sus", portal.slug, years[-1] if years else 0, exc, fonte="farmacia_sus")
+
+    if only & farmacia_sus_uf_keys:
+        from elt.extract.farmacia_sus import FarmaciaSusExtractor, extract_municipios_por_sistema
+
+        logger.info("Extracting Farmácia SUS source systems for the UF of %s...", portal.slug)
+        try:
+            uf_rows = extract_municipios_por_sistema(FarmaciaSusExtractor(), portal.cod_ibge)
+            _write_json(run_dir / "farmacia_sus" / "municipios_por_sistema.json", uf_rows)
+            logger.info("Extracted farmacia_sus_uf / %s → %d rows", portal.slug, len(uf_rows))
+        except Exception as exc:
+            # Sem arquivo não há carga: o estoque da farmácia do portal não é marcado como falho por esta amostra.
+            logger.warning("Failed: farmacia_sus_uf / %s: %s", portal.slug, exc)
 
     if only & siope_keys:
         from elt.extract.siope import extrair_siope

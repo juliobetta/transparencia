@@ -12,6 +12,8 @@ from elt.core.db import create_tables, get_engine, set_metadata, upsert
 from elt.extract.base import EndpointConfig
 
 _portal = PortalConfig.load()
+if not _portal.has_municipal_provider:
+    raise SystemExit(f"Portal '{_portal.slug}' has no municipal provider: this pipeline only runs municipal sources")
 _extractor_module = importlib.import_module(f"elt.extract.{_portal.provider}.{_portal.slug}.api_endpoints")
 ENDPOINT_CONFIGS: list[EndpointConfig] = _extractor_module.ENDPOINT_CONFIGS
 START_YEAR = _portal.ano_inicial
