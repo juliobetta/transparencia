@@ -17,6 +17,8 @@ SCALE_DESIGN_NOTE = "docs/raw-por-fonte-escala.md"
 
 def resolve_raw_schema(portal: Any) -> str:
     """Schema raw único da fonte: raw_<provider> (o município vai em portal_slug na chave)."""
+    if not portal.provider:
+        raise ValueError(f"Portal '{portal.slug}' não tem provedor municipal: não há schema raw para ele")
     return f"raw_{portal.provider}"
 
 
@@ -40,9 +42,9 @@ class PortalConfig:
     ano_inicial: int
     empresa_padrao: str
     assets: dict[str, str]
-    cod_ibge: int = 3304102
+    cod_ibge: int
     github_url: str | None = None
-    provider: str = "fiorilli"
+    provider: str = ""
     rpps: dict[str, Any] | None = None
     entidades_alternativas: dict[str, list[str]] | None = None
 
