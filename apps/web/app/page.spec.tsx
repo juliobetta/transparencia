@@ -57,6 +57,7 @@ const mockPortais: PortalConfig[] = [
     anoInicial: 2021,
     empresaPadrao: "7",
     brasaoAsset: "brasao-porciuncula.svg",
+    brasaoFonteUrl: "",
     dataExtracao: "2026-03-01",
     dataExtracaoDate: null,
     previdencia: {
@@ -77,6 +78,7 @@ const mockPortais: PortalConfig[] = [
     anoInicial: 2021,
     empresaPadrao: "6",
     brasaoAsset: "brasao-natividade.svg",
+    brasaoFonteUrl: "",
     dataExtracao: "2026-03-01",
     dataExtracaoDate: null,
     previdencia: {
@@ -161,6 +163,7 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
         anoInicial: 2021,
         empresaPadrao: "1",
         brasaoAsset: "brasao-3.svg",
+        brasaoFonteUrl: "",
         dataExtracao: "2026-03-01",
         dataExtracaoDate: null,
         previdencia: { habilitado: false, sigla: "", nome: "" },
@@ -176,6 +179,7 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
         anoInicial: 2021,
         empresaPadrao: "1",
         brasaoAsset: "brasao-4.svg",
+        brasaoFonteUrl: "",
         dataExtracao: "2026-03-01",
         dataExtracaoDate: null,
         previdencia: { habilitado: false, sigla: "", nome: "" },
@@ -191,6 +195,7 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
         anoInicial: 2021,
         empresaPadrao: "1",
         brasaoAsset: "brasao-5.svg",
+        brasaoFonteUrl: "",
         dataExtracao: "2026-03-01",
         dataExtracaoDate: null,
         previdencia: { habilitado: false, sigla: "", nome: "" },
@@ -274,17 +279,37 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
     expect(mockLocationReplace).not.toHaveBeenCalled();
   });
 
-  it("renderiza icone civico neutro quando o portal nao tem brasao", () => {
+  it("renderiza selo neutro da UF quando o portal nao tem brasao", () => {
     const { container } = render(
       <MunicipalLandingClient
         portais={mockPortais.map((portal) => ({
           ...portal,
           brasaoAsset: "",
+          brasaoFonteUrl: "",
         }))}
       />,
     );
 
     expect(container.querySelector('img[src*="brasao"]')).toBeNull();
+    expect(container.querySelectorAll('[data-testid="uf-seal"]')).toHaveLength(
+      mockPortais.length,
+    );
+    expect(container.querySelector("svg.lucide-landmark")).toBeNull();
+  });
+
+  it("renderiza icone civico neutro quando nao ha brasao nem UF", () => {
+    const { container } = render(
+      <MunicipalLandingClient
+        portais={mockPortais.map((portal) => ({
+          ...portal,
+          uf: "",
+          brasaoAsset: "",
+          brasaoFonteUrl: "",
+        }))}
+      />,
+    );
+
+    expect(container.querySelector('[data-testid="uf-seal"]')).toBeNull();
     expect(container.querySelector("svg.lucide-landmark")).not.toBeNull();
   });
 
@@ -330,6 +355,7 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
         anoInicial: 2021,
         empresaPadrao: "1",
         brasaoAsset: "brasao-bom-jesus.svg",
+        brasaoFonteUrl: "",
         dataExtracao: "2026-03-01",
         dataExtracaoDate: null,
         previdencia: {

@@ -18,6 +18,8 @@ describe("metadata", () => {
       expect(typeof config.uf).toBe("string");
       expect(typeof config.anoInicial).toBe("number");
       expect(typeof config.empresaPadrao).toBe("string");
+      expect(typeof config.brasaoAsset).toBe("string");
+      expect(typeof config.brasaoFonteUrl).toBe("string");
       expect(typeof config.dataExtracao).toBe("string");
       expect(
         config.dataExtracaoDate === null ||

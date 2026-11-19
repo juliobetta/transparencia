@@ -32,6 +32,7 @@ export interface PortalConfig {
   anoInicial: number;
   empresaPadrao: string;
   brasaoAsset: string;
+  brasaoFonteUrl: string;
   dataExtracao: string;
   dataExtracaoDate: Date | null;
   previdencia: PrevidenciaConfig;
@@ -67,6 +68,7 @@ const FALLBACK_PORCIUNCULA: PortalConfig = {
   anoInicial: 2021,
   empresaPadrao: "7",
   brasaoAsset: "brasao-porciuncula.png",
+  brasaoFonteUrl: "",
   dataExtracao: "",
   dataExtracaoDate: null,
   previdencia: {
@@ -192,6 +194,7 @@ function parseRowToPortalConfig(row: Record<string, unknown>): PortalConfig {
     anoInicial: Number(row.ano_inicial) || new Date().getFullYear(),
     empresaPadrao: String(row.empresa_padrao || ""),
     brasaoAsset: String(row.brasao_asset || ""),
+    brasaoFonteUrl: String(row.brasao_fonte_url || ""),
     dataExtracao: dataExtracaoStr,
     dataExtracaoDate,
     previdencia,
