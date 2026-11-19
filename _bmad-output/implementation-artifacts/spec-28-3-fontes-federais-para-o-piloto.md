@@ -2,7 +2,7 @@
 title: 'Fontes federais para o piloto (SIOPS, SIOPE, CNES, obras, Siconfi e farmácia)'
 type: 'feature'
 created: '2026-11-19'
-status: 'ready-for-dev'
+status: 'review'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -75,6 +75,27 @@ context:
 - `make test`, `make check`, `make test/ts` e `pnpm typecheck` passam.
 
 ## Implementation Notes
+
+Cargas locais (Docker 5544, `make db/backup` antes: `docker/backups/raw-20261119-124925.dump`), portal `itaperuna-rj`, sem tabela ou schema novo por município:
+
+| Fonte | Linhas |
+|-------|--------|
+| siconfi_msc | 13.854 (2021–2026) |
+| siconfi_rgf | 2.866 |
+| siope | 36 |
+| siops | 48 (3 indicadores; ver `docs/fontes-federais-piloto.md`) |
+| obrasgov | 450 (65 projetos) |
+| farmacia_sus | estoque 0 (`sem_dado`), CNES 691 estabelecimentos |
+| farmacia_sus_uf (RJ) | 63 municípios em HORUS, 5 em SI_BNAFAR, 26 sem estoque, de 92 |
+| CNES/DATASUS (12 competências, 202511–202610) | leitos 72, profissionais 12; SIA até 202608 e SIH até 202609 (meses seguintes ainda não publicados) |
+
+Cobertura (28.2) do piloto: educação `completa`, obras `completa`, despesas/receitas/saúde `parcial`, farmácia `sem_dado_na_fonte`, contratos e emendas `fonte_nao_configurada`.
+
+Decisões de implementação:
+- `sem_dado` é um terceiro `status_coleta`; conta como coleta da fonte, com `total_linhas` só do estoque (CNES não conta), e `fct_cobertura_secao` mostra `sem_dado_na_fonte` em vez de `fonte_indisponivel`.
+- Coleta estadual `farmacia_sus_uf` só roda quando nomeada (`make elt/farmacia-sus-uf`), por código IBGE e sem `portal_slug` (não é de nenhum tenant); falha dela só avisa no log.
+- SIOPE/SIOPS do piloto: o 2026 chega só pela consulta, no bimestre 4 (SIOPS) — educação (SIOPE) saiu `completa`; saúde saiu `parcial` e não investiguei se `periodos_candidatos` (28.2) precisa estender para o SIOPS — decisão pendente.
+- A 12ª competência de SIA/SIH ainda não existe nas fontes; a execução de `saude-datasus` foi morta uma vez por memória (137) e refeita mês a mês.
 
 ## Spec Change Log
 
