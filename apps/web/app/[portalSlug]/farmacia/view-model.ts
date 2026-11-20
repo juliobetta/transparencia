@@ -654,7 +654,9 @@ export function buildFarmaciaViewModel(raw: FarmaciaRawData) {
     portalSlug,
     portalName,
     status: farmacia.status,
-    foraDaBaseNacional: raw.foraDaBaseNacional,
+    // Só vale quando a página já está sem estoque: com estoque vigente a cobertura não manda.
+    foraDaBaseNacional:
+      raw.foraDaBaseNacional && farmacia.status === "indisponivel",
     dataPosicaoMaisRecente: farmacia.dataPosicaoMaisRecente,
     diasDesdePosicaoMaisRecente: farmacia.diasDesdePosicaoMaisRecente,
     dataAtualizacao,

@@ -1187,27 +1187,44 @@ describe("buildVisaoGeralViewModel - detailShortcuts", () => {
 });
 
 describe("buildVisaoGeralViewModel - perfil da cidade", () => {
-  const perfil = (modo: "completo" | "somente_federal_estadual") => ({
-    modo,
-    secoesDaDobraVazias: [],
-    paginaEsparsa: false,
-    lacunas: [],
-  });
+  const lacunas = [
+    {
+      secao: "receitas",
+      nivel: "parcial",
+      descricao: "o dinheiro que entra",
+      semPortalMunicipal: true,
+    },
+  ];
 
-  it("só federal e estadual: repassa o perfil e tira os atalhos do portal municipal", () => {
+  it("sem provedor municipal: repassa as lacunas e tira os atalhos do portal municipal", () => {
     const vm = buildVisaoGeralViewModel(
-      makeRawVisaoGeral({ perfilCidade: perfil("somente_federal_estadual") }),
+      makeRawVisaoGeral({
+        semProvedorMunicipal: true,
+        perfilCidade: { lacunas },
+      }),
     );
     expect(vm.somenteFederalEstadual).toBe(true);
-    expect(vm.perfilCidade?.modo).toBe("somente_federal_estadual");
+    expect(vm.coverageGaps).toEqual(lacunas);
     expect(vm.detailShortcuts).toEqual([]);
   });
 
-  it("portal municipal entregando ou perfil nulo: atalhos como hoje", () => {
-    for (const perfilCidade of [perfil("completo"), null]) {
-      const vm = buildVisaoGeralViewModel(makeRawVisaoGeral({ perfilCidade }));
-      expect(vm.somenteFederalEstadual).toBe(false);
-      expect(vm.detailShortcuts).toHaveLength(3);
-    }
+  it("sem provedor municipal e perfil nulo: ainda esconde os atalhos, sem lacunas", () => {
+    const vm = buildVisaoGeralViewModel(
+      makeRawVisaoGeral({ semProvedorMunicipal: true, perfilCidade: null }),
+    );
+    expect(vm.somenteFederalEstadual).toBe(true);
+    expect(vm.coverageGaps).toEqual([]);
+    expect(vm.detailShortcuts).toEqual([]);
+  });
+
+  it("portal municipal entregando: atalhos como hoje", () => {
+    const vm = buildVisaoGeralViewModel(
+      makeRawVisaoGeral({
+        semProvedorMunicipal: false,
+        perfilCidade: { lacunas },
+      }),
+    );
+    expect(vm.somenteFederalEstadual).toBe(false);
+    expect(vm.detailShortcuts).toHaveLength(3);
   });
 });

@@ -47,6 +47,15 @@ describe("licitacoes/loader", () => {
   });
 
   describe("loadLicitacoesData / fetchRawLicitacoesData", () => {
+    it("dá 404 quando o portal não tem entidades (sem provedor municipal)", async () => {
+      vi.mocked(dbModule.getEntidades).mockResolvedValue([]);
+
+      await expect(loadLicitacoesData("portal_x", {})).rejects.toMatchObject({
+        digest: expect.stringContaining("404"),
+      });
+      expect(dbModule.getLicitacaoGapsMetrics).not.toHaveBeenCalled();
+    });
+
     it("chama getLicitacaoItensBatch com números de licitação filtrados e anexa itensByLicitacao", async () => {
       vi.mocked(dbModule.getPortalConfig).mockResolvedValue({
         portalSlug: "porciuncula_prefeitura",

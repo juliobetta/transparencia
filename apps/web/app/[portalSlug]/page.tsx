@@ -55,7 +55,9 @@ export default async function VisaoGeralPage({
           periodLabel={viewModel.periodLabel}
         />
 
-        {viewModel.somenteFederalEstadual ? <FaixaCobertura /> : null}
+        {viewModel.somenteFederalEstadual ? (
+          <FaixaCobertura linksToCoverage={viewModel.coverageGaps.length > 0} />
+        ) : null}
 
         <SituacaoCidadeSection
           title={viewModel.situacaoTitle}
@@ -106,8 +108,8 @@ export default async function VisaoGeralPage({
         </>
       )}
 
-      {viewModel.somenteFederalEstadual && viewModel.perfilCidade ? (
-        <BlocoCobertura lacunas={viewModel.perfilCidade.lacunas} />
+      {viewModel.somenteFederalEstadual && viewModel.coverageGaps.length > 0 ? (
+        <BlocoCobertura lacunas={viewModel.coverageGaps} />
       ) : null}
 
       {viewModel.detailShortcuts.length > 0 ? (

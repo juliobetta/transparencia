@@ -1,12 +1,5 @@
-import {
-  type CoberturaSecaoDTO,
-  getCoberturaPorSecao,
-  type NivelCobertura,
-} from "./cobertura-secao";
+import type { CoberturaSecaoDTO, NivelCobertura } from "./cobertura-secao";
 import type { EstadoSituacaoArea, SituacaoHomeDTO } from "./situacao-home";
-
-/** Mais da metade das seções da dobra vazias deixa a página esparsa. */
-export const LIMIAR_PAGINA_ESPARSA = 0.5;
 
 const FONTE_PORTAL_MUNICIPAL = "portal_municipal";
 
@@ -20,25 +13,28 @@ const ESTADOS_SECAO_VAZIA: readonly EstadoSituacaoArea[] = [
   "indisponivel",
 ];
 
-const DESCRICAO_FARMACIA_SEM_ENVIO =
-  "O estoque de medicamentos desta cidade não aparece na base nacional.";
+/** Níveis da farmácia em que a base nacional não traz o estoque da cidade (não é falha passageira). */
+const NIVEIS_FORA_DA_BASE_NACIONAL: readonly NivelCobertura[] = [
+  "sem_envio_base_federal",
+  "sem_dado_na_fonte",
+];
 
-export type ModoCidade = "completo" | "somente_federal_estadual";
+/** Texto único do bloco de cobertura da home e da `/farmacia`. */
+export const TEXTO_FARMACIA_FORA_DA_BASE =
+  "O estoque de medicamentos desta cidade não aparece na base nacional.";
 
 export type SecaoDaDobra = (typeof SECOES_DA_DOBRA)[number];
 
 export interface LacunaCoberturaDTO {
   secao: string;
   nivel: NivelCobertura;
-  /** O que a seção cobre, em linguagem cidadã; a farmácia sem envio traz o texto próprio. */
+  /** O que a seção cobre, em linguagem cidadã; a farmácia fora da base nacional traz o texto próprio. */
   descricao: string;
+  /** O portal da Prefeitura ainda não está incluído nesta seção: o que aparece vem de outras fontes. */
+  semPortalMunicipal: boolean;
 }
 
 export interface PerfilCidadeDTO {
-  modo: ModoCidade;
-  secoesDaDobraVazias: SecaoDaDobra[];
-  /** Mais da metade (`LIMIAR_PAGINA_ESPARSA`) das seções da dobra sem dado. */
-  paginaEsparsa: boolean;
   /** Seções fora do nível `completa` e seções da dobra sem dado, por ordem de nome. */
   lacunas: LacunaCoberturaDTO[];
 }
@@ -48,7 +44,8 @@ export interface MontarPerfilCidadeParams {
   situacaoHome: SituacaoHomeDTO;
 }
 
-const portalMunicipalSemProvedor = (
+/** Todo `portal_municipal` da cobertura está sem cadastro: a cidade só tem dados federais e estaduais. */
+export const portalSemProvedorMunicipal = (
   cobertura: CoberturaSecaoDTO[],
 ): boolean => {
   const niveis = cobertura
@@ -61,25 +58,28 @@ const portalMunicipalSemProvedor = (
   );
 };
 
-const descricaoDaLacuna = (secao: CoberturaSecaoDTO): string =>
-  secao.secao === "farmacia" && secao.nivel === "sem_envio_base_federal"
-    ? DESCRICAO_FARMACIA_SEM_ENVIO
-    : secao.descricao;
+/** Predicado único: a base nacional não traz o estoque da farmácia desta cidade. */
+export const nivelForaDaBaseNacional = (nivel: NivelCobertura): boolean =>
+  NIVEIS_FORA_DA_BASE_NACIONAL.includes(nivel);
 
-/** Níveis da farmácia em que a base nacional não traz o estoque da cidade (não é falha passageira). */
-const NIVEIS_FARMACIA_FORA_DA_BASE: readonly NivelCobertura[] = [
-  "sem_envio_base_federal",
-  "sem_dado_na_fonte",
-];
-
-/** A cidade não aparece na base nacional de estoque de medicamentos. */
 export const farmaciaForaDaBaseNacional = (
   cobertura: CoberturaSecaoDTO[],
 ): boolean =>
   cobertura.some(
     (secao) =>
-      secao.secao === "farmacia" &&
-      NIVEIS_FARMACIA_FORA_DA_BASE.includes(secao.nivel),
+      secao.secao === "farmacia" && nivelForaDaBaseNacional(secao.nivel),
+  );
+
+const descricaoDaLacuna = (secao: CoberturaSecaoDTO): string =>
+  secao.secao === "farmacia" && nivelForaDaBaseNacional(secao.nivel)
+    ? TEXTO_FARMACIA_FORA_DA_BASE
+    : secao.descricao;
+
+const semPortalMunicipal = (secao: CoberturaSecaoDTO): boolean =>
+  secao.niveisFontes.some(
+    (fonte) =>
+      fonte.fonte === FONTE_PORTAL_MUNICIPAL &&
+      fonte.nivel === NIVEL_PORTAL_SEM_PROVEDOR,
   );
 
 /** Perfil da home a partir da cobertura e do resultado de `calcularSituacaoHome`. */
@@ -87,48 +87,41 @@ export function montarPerfilCidade({
   cobertura,
   situacaoHome,
 }: MontarPerfilCidadeParams): PerfilCidadeDTO {
-  const secoesDaDobraVazias = SECOES_DA_DOBRA.filter((area) =>
-    ESTADOS_SECAO_VAZIA.includes(situacaoHome[area].estado),
-  );
-
   const lacunasDaCobertura: LacunaCoberturaDTO[] = cobertura
     .filter((secao) => secao.nivel !== "completa")
     .map((secao) => ({
       secao: secao.secao,
       nivel: secao.nivel,
       descricao: descricaoDaLacuna(secao),
+      semPortalMunicipal: semPortalMunicipal(secao),
     }));
 
-  const lacunasDaDobra: LacunaCoberturaDTO[] = secoesDaDobraVazias
+  const lacunasDaDobra = SECOES_DA_DOBRA.filter((area) =>
+    ESTADOS_SECAO_VAZIA.includes(situacaoHome[area].estado),
+  )
     .filter(
       (area) => !lacunasDaCobertura.some((lacuna) => lacuna.secao === area),
     )
-    .map((area) => ({
-      secao: area,
-      nivel: "sem_dado_na_fonte",
-      descricao:
-        cobertura.find((secao) => secao.secao === area)?.descricao ?? "",
-    }));
+    .flatMap((area): LacunaCoberturaDTO[] => {
+      const secao = cobertura.find((item) => item.secao === area);
+      if (!secao?.descricao) return [];
+      const nivel: NivelCobertura =
+        situacaoHome[area].estado === "indisponivel"
+          ? "fonte_indisponivel"
+          : "sem_dado_na_fonte";
+      return [
+        {
+          secao: area,
+          nivel,
+          descricao: secao.descricao,
+          semPortalMunicipal: false,
+        },
+      ];
+    });
 
   return {
-    modo: portalMunicipalSemProvedor(cobertura)
-      ? "somente_federal_estadual"
-      : "completo",
-    secoesDaDobraVazias,
-    paginaEsparsa:
-      secoesDaDobraVazias.length / SECOES_DA_DOBRA.length >
-      LIMIAR_PAGINA_ESPARSA,
     lacunas: [...lacunasDaCobertura, ...lacunasDaDobra].sort((a, b) =>
       a.secao.localeCompare(b.secao),
     ),
   };
-}
-
-/** Perfil da cidade; cobertura que falha vira `null` e a home segue sem faixa nem bloco. */
-export async function getPerfilCidade(
-  portalSlug: string,
-  situacaoHome: SituacaoHomeDTO,
-): Promise<PerfilCidadeDTO | null> {
-  const cobertura = await getCoberturaPorSecao(portalSlug).catch(() => null);
-  return cobertura ? montarPerfilCidade({ cobertura, situacaoHome }) : null;
 }

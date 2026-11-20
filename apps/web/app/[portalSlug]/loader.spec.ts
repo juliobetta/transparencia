@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
   getEntidadesMock,
@@ -8,7 +8,11 @@ const {
   getResumoEducacaoMock,
   getFarmaciaSentinelasMock,
   getResumoFarmaciaSusMock,
-  getPerfilCidadeMock,
+  getCoberturaPorSecaoMock,
+  getExecucaoAnoAnteriorMock,
+  getPosicaoFiscalDetalhesMetricsMock,
+  montarPerfilCidadeMock,
+  portalSemProvedorMunicipalMock,
   getPortalConfigMock,
   getResumoObrasPorPortalMock,
   getSaudeMinimoConstitucionalMock,
@@ -24,7 +28,11 @@ const {
   getResumoEducacaoMock: vi.fn(),
   getFarmaciaSentinelasMock: vi.fn(),
   getResumoFarmaciaSusMock: vi.fn().mockResolvedValue(null),
-  getPerfilCidadeMock: vi.fn().mockResolvedValue(null),
+  getCoberturaPorSecaoMock: vi.fn(),
+  getExecucaoAnoAnteriorMock: vi.fn(),
+  getPosicaoFiscalDetalhesMetricsMock: vi.fn(),
+  montarPerfilCidadeMock: vi.fn(),
+  portalSemProvedorMunicipalMock: vi.fn(),
   getPortalConfigMock: vi.fn().mockResolvedValue(null),
   getResumoObrasPorPortalMock: vi.fn(),
   getSaudeMinimoConstitucionalMock: vi.fn().mockResolvedValue(null),
@@ -40,22 +48,16 @@ vi.mock("@transparencia/db", () => ({
   getContratosServicosVigentes: vi.fn().mockResolvedValue([]),
   getEntidades: getEntidadesMock,
   getExecucaoOrcamentariaMetrics: vi.fn().mockResolvedValue([]),
-  getExecucaoAnoAnterior: vi.fn().mockResolvedValue({
-    anoAnterior: 2023,
-    percentualPago: null,
-  }),
+  getExecucaoAnoAnterior: getExecucaoAnoAnteriorMock,
   getFolhaVsServicosMetrics: vi.fn().mockResolvedValue([]),
   getFontesReceitaMetrics: vi.fn().mockResolvedValue(null),
   getLicitacaoGapsMetrics: vi.fn().mockResolvedValue([]),
   getPercentualChefiasEfetivasMetrics: vi.fn().mockResolvedValue(null),
-  getPerfilCidade: getPerfilCidadeMock,
+  getCoberturaPorSecao: getCoberturaPorSecaoMock,
+  montarPerfilCidade: montarPerfilCidadeMock,
+  portalSemProvedorMunicipal: portalSemProvedorMunicipalMock,
   getPortalConfig: getPortalConfigMock,
-  getPosicaoFiscalDetalhesMetrics: vi.fn().mockResolvedValue({
-    restosPendentes: [],
-    restosPendentesTotal: 0,
-    restosPendentesAnteriores: 0,
-    totalCredoresAdmAtual: 0,
-  }),
+  getPosicaoFiscalDetalhesMetrics: getPosicaoFiscalDetalhesMetricsMock,
   getPosicaoFiscalMetrics: getPosicaoFiscalMetricsMock,
   getLimiteMaximoLrfPessoal: vi.fn().mockResolvedValue(null),
   getSiconfiPosicaoFinanceira: vi.fn().mockResolvedValue(null),
@@ -86,6 +88,25 @@ vi.mock("next/navigation", () => ({
 const { loadVisaoGeralData } = await import("./loader");
 
 describe("loadVisaoGeralData", () => {
+  beforeEach(() => {
+    notFoundMock.mockClear();
+    getPortalConfigMock.mockResolvedValue(null);
+    getCoberturaPorSecaoMock.mockResolvedValue([]);
+    portalSemProvedorMunicipalMock.mockReturnValue(false);
+    montarPerfilCidadeMock.mockReturnValue({ lacunas: [] });
+    getExecucaoAnoAnteriorMock
+      .mockClear()
+      .mockResolvedValue({ anoAnterior: 2023, percentualPago: null });
+    getPosicaoFiscalDetalhesMetricsMock.mockClear().mockResolvedValue({
+      restosPendentes: [],
+      restosPendentesTotal: 0,
+      restosPendentesAnteriores: 0,
+      totalCredoresAdmAtual: 0,
+    });
+    getPosicaoFiscalMetricsMock.mockClear();
+    getRadarCivicoAlertasMock.mockClear();
+  });
+
   it("returns a 404 for an unknown slug without a metrics lookup", async () => {
     getEntidadesMock.mockResolvedValue([]);
 
@@ -97,25 +118,86 @@ describe("loadVisaoGeralData", () => {
     expect(getPosicaoFiscalMetricsMock).not.toHaveBeenCalled();
   });
 
-  it("portal cadastrado sem entidades segue sem consultar os marts municipais", async () => {
-    getEntidadesMock.mockResolvedValue([]);
-    getPortalConfigMock.mockResolvedValue({
-      displayName: "Cidade sem provedor",
-    });
-    getPerfilCidadeMock.mockResolvedValue({
-      modo: "somente_federal_estadual",
-      lacunas: [],
+  describe("portal sem entidades", () => {
+    const cobertura = [{ secao: "obras" }];
+
+    it("sem provedor municipal segue sem consultar os marts municipais", async () => {
+      getEntidadesMock.mockResolvedValue([]);
+      getPortalConfigMock.mockResolvedValue({
+        displayName: "Cidade sem provedor",
+      });
+      getCoberturaPorSecaoMock.mockResolvedValue(cobertura);
+      portalSemProvedorMunicipalMock.mockReturnValue(true);
+      montarPerfilCidadeMock.mockReturnValue({ lacunas: [] });
+
+      const result = await loadVisaoGeralData("cidade-sem-provedor", {});
+
+      expect(notFoundMock).not.toHaveBeenCalled();
+      expect(getPosicaoFiscalMetricsMock).not.toHaveBeenCalled();
+      expect(getRadarCivicoAlertasMock).not.toHaveBeenCalled();
+      expect(getExecucaoAnoAnteriorMock).not.toHaveBeenCalled();
+      expect(getPosicaoFiscalDetalhesMetricsMock).not.toHaveBeenCalled();
+      expect(result.semProvedorMunicipal).toBe(true);
+      expect(result.posicao.totalArrecadado).toBe(0);
+      expect(result.perfilCidade).toEqual({ lacunas: [] });
+      expect(result.radarAlertas).toEqual([]);
+      expect(result.decimoTerceiro).toBeNull();
     });
 
-    const result = await loadVisaoGeralData("cidade-sem-provedor", {});
+    it("com provedor municipal volta a dar 404", async () => {
+      getEntidadesMock.mockResolvedValue([]);
+      getPortalConfigMock.mockResolvedValue({ displayName: "Cidade" });
+      getCoberturaPorSecaoMock.mockResolvedValue(cobertura);
+      portalSemProvedorMunicipalMock.mockReturnValue(false);
 
-    expect(notFoundMock).not.toHaveBeenCalled();
-    expect(getPosicaoFiscalMetricsMock).not.toHaveBeenCalled();
-    expect(getRadarCivicoAlertasMock).not.toHaveBeenCalled();
-    expect(result.posicao.totalArrecadado).toBe(0);
-    expect(result.perfilCidade?.modo).toBe("somente_federal_estadual");
-    expect(result.radarAlertas).toEqual([]);
-    expect(result.decimoTerceiro).toBeNull();
+      await expect(
+        loadVisaoGeralData("cidade-com-provedor", {}),
+      ).rejects.toThrow("NEXT_NOT_FOUND");
+    });
+
+    it("cobertura que falha não prova a falta de provedor: 404", async () => {
+      getEntidadesMock.mockResolvedValue([]);
+      getPortalConfigMock.mockResolvedValue({ displayName: "Cidade" });
+      getCoberturaPorSecaoMock.mockRejectedValue(new Error("falha"));
+
+      await expect(loadVisaoGeralData("cidade", {})).rejects.toThrow(
+        "NEXT_NOT_FOUND",
+      );
+    });
+  });
+
+  it("repassa o perfil da cidade calculado sobre a situação da home", async () => {
+    getEntidadesMock.mockResolvedValue([{ id: "empresa-1" }]);
+    getPosicaoFiscalMetricsMock.mockResolvedValue(null);
+    getRadarCivicoAlertasMock.mockResolvedValue([]);
+    const cobertura = [{ secao: "obras" }];
+    const perfil = { lacunas: [] };
+    getCoberturaPorSecaoMock.mockResolvedValue(cobertura);
+    portalSemProvedorMunicipalMock.mockReturnValue(false);
+    montarPerfilCidadeMock.mockReturnValue(perfil);
+
+    const result = await loadVisaoGeralData("porciuncula", {});
+
+    expect(getCoberturaPorSecaoMock).toHaveBeenCalledTimes(1);
+    expect(montarPerfilCidadeMock).toHaveBeenCalledWith({
+      cobertura,
+      situacaoHome: result.situacaoHome,
+    });
+    expect(result.perfilCidade).toEqual(perfil);
+    expect(result.semProvedorMunicipal).toBe(false);
+  });
+
+  it("isola a falha da cobertura: sem perfil e sem modo federal, a home segue", async () => {
+    getEntidadesMock.mockResolvedValue([{ id: "empresa-1" }]);
+    getPosicaoFiscalMetricsMock.mockResolvedValue(null);
+    getRadarCivicoAlertasMock.mockResolvedValue([]);
+    getCoberturaPorSecaoMock.mockRejectedValue(new Error("falha"));
+
+    const result = await loadVisaoGeralData("porciuncula", {});
+
+    expect(result.perfilCidade).toBeNull();
+    expect(result.semProvedorMunicipal).toBe(false);
+    expect(montarPerfilCidadeMock).not.toHaveBeenCalled();
   });
 
   it("loads radar civic alerts with year and limit for a valid portal", async () => {
@@ -234,33 +316,6 @@ describe("loadVisaoGeralData", () => {
 
     expect(getResumoFarmaciaSusMock).toHaveBeenCalledWith("porciuncula");
     expect(result.resumoFarmacia).toEqual(resumoFarmacia);
-  });
-
-  it("repassa o perfil da cidade calculado sobre a situação da home", async () => {
-    getEntidadesMock.mockResolvedValue([{ id: "empresa-1" }]);
-    getPosicaoFiscalMetricsMock.mockResolvedValue(null);
-    getRadarCivicoAlertasMock.mockResolvedValue([]);
-    const perfil = { modo: "somente_federal_estadual", lacunas: [] };
-    getPerfilCidadeMock.mockResolvedValue(perfil);
-
-    const result = await loadVisaoGeralData("porciuncula", {});
-
-    expect(getPerfilCidadeMock).toHaveBeenCalledWith(
-      "porciuncula",
-      result.situacaoHome,
-    );
-    expect(result.perfilCidade).toEqual(perfil);
-  });
-
-  it("isola a falha do perfil da cidade como nulo", async () => {
-    getEntidadesMock.mockResolvedValue([{ id: "empresa-1" }]);
-    getPosicaoFiscalMetricsMock.mockResolvedValue(null);
-    getRadarCivicoAlertasMock.mockResolvedValue([]);
-    getPerfilCidadeMock.mockRejectedValue(new Error("falha"));
-
-    const result = await loadVisaoGeralData("porciuncula", {});
-
-    expect(result.perfilCidade).toBeNull();
   });
 
   it("isola a falha de getResumoFarmaciaSus como indisponivel", async () => {

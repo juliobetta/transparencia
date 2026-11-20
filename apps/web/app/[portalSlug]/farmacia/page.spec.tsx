@@ -244,9 +244,13 @@ describe("FarmaciaPage", () => {
     ).toBeNull();
   });
 
-  it("indisponivel por falha: mensagem de instabilidade, sem busca", async () => {
+  it("indisponivel por falha: mensagem de instabilidade, sem busca, com o subtítulo e a seção de direitos", async () => {
     loadFarmaciaDataMock.mockResolvedValue(makeRaw({ status: "indisponivel" }));
     render(await FarmaciaPage(props));
+    expect(screen.getByText(/Consulte em qual unidade/)).toBeInTheDocument();
+    expect(
+      screen.getByText("Quem pode retirar remédio na Farmácia SUS?"),
+    ).toBeInTheDocument();
     expect(screen.getByText(/não estão disponíveis/)).toBeInTheDocument();
     expect(screen.queryByText(/base nacional/)).toBeNull();
     expect(
@@ -265,6 +269,10 @@ describe("FarmaciaPage", () => {
     );
     expect(aviso).toBeInTheDocument();
     expect(screen.queryByText(/não estão disponíveis/)).toBeNull();
+    expect(screen.queryByText(/Consulte em qual unidade/)).toBeNull();
+    expect(
+      screen.queryByText("Quem pode retirar remédio na Farmácia SUS?"),
+    ).toBeNull();
     expect(aviso.parentElement?.textContent).not.toMatch(
       /obrigat|descumpr|lei /i,
     );

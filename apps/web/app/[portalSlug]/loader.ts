@@ -4,6 +4,7 @@ import type {
 } from "@transparencia/db";
 import {
   calcularSituacaoHome,
+  getCoberturaPorSecao,
   getContratosServicosVigentes,
   getDecimoTerceiroHome,
   getDistribucaoModalidadesMetrics,
@@ -19,7 +20,6 @@ import {
   getLimiteMaximoLrfPessoal,
   getObrasPorPortal,
   getPercentualChefiasEfetivasMetrics,
-  getPerfilCidade,
   getPessoalRegimeMetrics,
   getPortalConfig,
   getPosicaoFiscalDetalhesMetrics,
@@ -30,6 +30,8 @@ import {
   getResumoObrasPorPortal,
   getSaudeMinimoConstitucional,
   getSiconfiPosicaoFinanceira,
+  montarPerfilCidade,
+  portalSemProvedorMunicipal,
 } from "@transparencia/db";
 import { notFound } from "next/navigation";
 import { createCachedDataLoader } from "@/lib/cache";
@@ -184,19 +186,24 @@ async function fetchRawVisaoGeralData(
   const context = parsePortalRouteContext(searchParams);
   const { selectedYear, entidadesIds } = context;
 
-  const [empresaIds, portalConfig] = await Promise.all([
+  const [empresaIds, portalConfig, cobertura] = await Promise.all([
     resolveEmpresaIds(tenantSlug, entidadesIds),
     getPortalConfig(tenantSlug),
+    // A cobertura decide o modo da cidade e alimenta o bloco de lacunas; falha dela some com ambos.
+    getCoberturaPorSecao(tenantSlug).catch(() => null),
   ]);
+  const hasNoEntities = empresaIds.length === 0;
+  const semProvedorMunicipal = cobertura
+    ? portalSemProvedorMunicipal(cobertura)
+    : false;
   // Slug desconhecido (por exemplo, um caminho de WordPress vindo de scan automatizado)
-  // não tem entidades nem cadastro: devolve o 404 do framework. Portal cadastrado sem
-  // entidades (sem provedor municipal) segue, sem consultar os marts municipais.
-  const semEntidades = empresaIds.length === 0;
-  if (semEntidades && !portalConfig) {
+  // e portal com provedor municipal mas sem entidades dão 404. Só o portal sem provedor
+  // municipal segue sem entidades, sem consultar os marts municipais.
+  if (hasNoEntities && (!portalConfig || !semProvedorMunicipal)) {
     notFound();
   }
-  const apenasComEntidades = <T>(consulta: () => Promise<T>, vazio: T) =>
-    semEntidades ? Promise.resolve(vazio) : consulta();
+  const onlyWithEntities = <T>(query: () => Promise<T>, emptyValue: T) =>
+    hasNoEntities ? Promise.resolve(emptyValue) : query();
 
   const [
     posicaoMetricas,
@@ -222,27 +229,42 @@ async function fetchRawVisaoGeralData(
     modalidades,
     regimePessoal,
   ] = await Promise.all([
-    apenasComEntidades(
+    onlyWithEntities(
       () => getPosicaoFiscalMetrics(tenantSlug, selectedYear, empresaIds),
       null,
     ),
-    apenasComEntidades(
+    onlyWithEntities(
       () =>
         getExecucaoOrcamentariaMetrics(tenantSlug, selectedYear, empresaIds),
       [],
     ),
     // Mesma régua de /orcamento: percentual pago do ano anterior inteiro.
-    getExecucaoAnoAnterior(tenantSlug, selectedYear, empresaIds),
-    apenasComEntidades(
+    onlyWithEntities(
+      () => getExecucaoAnoAnterior(tenantSlug, selectedYear, empresaIds),
+      { anoAnterior: selectedYear - 1, percentualPago: null },
+    ),
+    onlyWithEntities(
       () => getLicitacaoGapsMetrics(tenantSlug, selectedYear, empresaIds),
       [],
     ),
-    apenasComEntidades(
+    onlyWithEntities(
       () => getFontesReceitaMetrics(tenantSlug, selectedYear, empresaIds),
       null,
     ),
-    getPosicaoFiscalDetalhesMetrics(tenantSlug, selectedYear, empresaIds),
-    apenasComEntidades(
+    onlyWithEntities(
+      () =>
+        getPosicaoFiscalDetalhesMetrics(tenantSlug, selectedYear, empresaIds),
+      {
+        portalSlug: tenantSlug,
+        ano: selectedYear,
+        restosPendentesTotal: 0,
+        restosPendentesAnteriores: 0,
+        restosPendentes: [],
+        topCredoresAdmAtual: [],
+        totalCredoresAdmAtual: 0,
+      },
+    ),
+    onlyWithEntities(
       () =>
         getFolhaVsServicosMetrics({
           years: [selectedYear],
@@ -251,21 +273,21 @@ async function fetchRawVisaoGeralData(
         }),
       [],
     ),
-    apenasComEntidades(
+    onlyWithEntities(
       () => getPercentualChefiasEfetivasMetrics(tenantSlug, selectedYear),
       null,
     ),
-    apenasComEntidades(
+    onlyWithEntities(
       () => getContratosServicosVigentes(tenantSlug, selectedYear, empresaIds),
       [],
     ),
     getLimiteMaximoLrfPessoal(selectedYear),
     getSiconfiPosicaoFinanceira(tenantSlug, selectedYear),
-    apenasComEntidades(
+    onlyWithEntities(
       () => getRadarCivicoAlertas(tenantSlug, { ano: selectedYear, limite: 6 }),
       [],
     ),
-    apenasComEntidades(
+    onlyWithEntities(
       () =>
         getLicitacoesEmAndamentoMetrics(tenantSlug, {
           ano: selectedYear,
@@ -288,12 +310,12 @@ async function fetchRawVisaoGeralData(
     getEducacaoSiope({ portalSlug: tenantSlug, ano: selectedYear }).catch(
       () => null,
     ),
-    apenasComEntidades(
+    onlyWithEntities(
       () => getDecimoTerceiroHome(tenantSlug, selectedYear, { empresaIds }),
       null,
     ),
     // Mesmas queries de /licitacoes e /pessoal: alimentam o resumo dos atalhos.
-    apenasComEntidades(
+    onlyWithEntities(
       () =>
         getDistribucaoModalidadesMetrics(
           tenantSlug,
@@ -302,7 +324,7 @@ async function fetchRawVisaoGeralData(
         ).catch(() => []),
       [],
     ),
-    apenasComEntidades(
+    onlyWithEntities(
       () => getPessoalRegimeMetrics(tenantSlug, selectedYear).catch(() => []),
       [],
     ),
@@ -319,9 +341,9 @@ async function fetchRawVisaoGeralData(
     crescimentoPontosIdeb: resumoEducacao?.crescimentoPontosIdeb,
   });
 
-  const perfilCidade = await getPerfilCidade(tenantSlug, situacaoHome).catch(
-    () => null,
-  );
+  const perfilCidade = cobertura
+    ? montarPerfilCidade({ cobertura, situacaoHome })
+    : null;
 
   const sentinelasFarmacia =
     resumoFarmacia?.status === "conforme"
@@ -387,6 +409,7 @@ async function fetchRawVisaoGeralData(
     minimoEducacao,
     situacaoHome,
     perfilCidade,
+    semProvedorMunicipal,
     decimoTerceiro,
     totalContratacoes: modalidades.reduce(
       (acc, item) => acc + item.quantidade,

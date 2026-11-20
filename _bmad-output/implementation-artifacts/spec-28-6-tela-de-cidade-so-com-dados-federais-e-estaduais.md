@@ -17,7 +17,7 @@ context:
 
 **Problem:** o piloto (`itaperuna-rj`, sem portal municipal) já tem dados das Stories 28.2 a 28.5, mas nada disso chega ao cidadão: `getCoberturaPorSecao`, `getContratosLicitacoesTce` e `getEmendasFederais` não são chamadas por `apps/web`. A home e as seções foram feitas para cidade com portal municipal; sem ele mostrariam cards vazios e deixariam a lacuna parecer escondida pela Prefeitura.
 
-**Approach:** a camada de dados calcula o perfil da cidade (só federal/estadual ou não, seções da dobra vazias, critério "estranho", texto de cada seção); a home mostra uma faixa curta, tira da dobra o que não tem dado, leva a lacuna para um bloco "O que este portal cobre" fora da dobra e ganha as seções de contratos/licitações do TCE-RJ e de emendas federais, com os rótulos e avisos que as Stories 28.4 e 28.5 já entregam prontos. A tela só renderiza.
+**Approach:** a camada de dados calcula o perfil da cidade (só federal/estadual ou não, lacunas por seção, texto de cada seção); a home mostra uma faixa curta, tira da dobra o que não tem dado, leva a lacuna para um bloco "O que este portal cobre" fora da dobra e ganha as seções de contratos/licitações do TCE-RJ e de emendas federais, com os rótulos e avisos que as Stories 28.4 e 28.5 já entregam prontos. A tela só renderiza.
 
 ## Boundaries & Constraints
 
@@ -32,7 +32,7 @@ context:
 | Cidade só federal/estadual | `portal_municipal` sem entrega | faixa no topo; só cards da dobra com dado; bloco "O que este portal cobre" fora da dobra | consulta de cobertura falha: sem faixa nem bloco, home segue (`.catch`) |
 | Card da dobra sem dado | saúde, obras ou educação `indisponivel`/`sem_dado` | card some; vira linha no bloco de cobertura | N/A |
 | Farmácia `sem_envio_base_federal` | coleta ok, sem posição | sai da dobra; linha "O estoque de medicamentos desta cidade não aparece na base nacional" fora da dobra; `/farmacia` explica | nunca "Merece atenção" |
-| Página esparsa | mais da metade das seções da dobra vazias | `paginaEsparsa = true`; tela aplica a regra decidida em D2 | N/A |
+| Página esparsa | mais da metade das seções da dobra vazias | sem campo nem limiar (D-1): a faixa fica e os blocos vazios nunca aparecem; só o bloco de cobertura os lista | N/A |
 | Cidade com portal municipal | `portal_municipal` entregando | sem faixa; home como hoje | N/A |
 | Contratos TCE com selo | 1 contrato marcado (ex.: 93,6 mi de 186,6 mi pagos) | total com e sem os "valor a conferir", selo e nota neutros; completude como estimativa | N/A |
 | Emendas federais | `conferenciaMunicipal = nao_disponivel` | rótulos prontos do DTO; `avisoConferencia`; pago e recebido em blocos separados | N/A |
@@ -61,7 +61,7 @@ Enviadas ao orquestrador em 2026-11-20. A spec não sai de `draft` até serem re
 
 ## Code Map
 
-- `packages/db/src/queries/cobertura-secao.ts` -- `getCoberturaPorSecao` (28.2): nível, `fontesTotal/Entregues`, `niveisFontes`, `motivo`, `descricao`; fonte do perfil e do bloco de cobertura. Não alterar o contrato; criar `perfil-cidade.ts` ao lado com `getPerfilCidade` (modo, `secoesDaDobra`, `paginaEsparsa`, linha de lacuna por seção, texto da farmácia).
+- `packages/db/src/queries/cobertura-secao.ts` -- `getCoberturaPorSecao` (28.2): nível, `fontesTotal/Entregues`, `niveisFontes`, `motivo`, `descricao`; fonte do perfil e do bloco de cobertura. Não alterar o contrato; criar `perfil-cidade.ts` ao lado com `montarPerfilCidade` (linha de lacuna por seção, texto da farmácia) e `portalSemProvedorMunicipal`.
 - `packages/db/src/queries/farmacia.ts` -- `getResumoFarmaciaSus` devolve `indisponivel` sem linha; `sem_envio_base_federal` vem da cobertura, não do enum. Hoje `view-model.tsx:581` usa `?? "indisponivel"`.
 - `packages/db/src/queries/situacao-home.ts` -- `calcularSituacaoHome` e `ESTADOS_SITUACAO_AREA` (`sem_dado`, `indisponivel` já escondem card). Não alterar; o perfil lê o resultado.
 - `apps/web/app/[portalSlug]/loader.ts:244-280` -- padrão `.catch` isolando cada consulta; incluir `getPerfilCidade` com `.catch(() => null)`. `page.tsx` -- compõe `AberturaHome`, `SituacaoCidadeSection`, `DinheiroQueEntraSection`, `DinheiroPublicoSection`, `OrcamentoPagoSection`, `MaisDetalhesSection`.
@@ -74,8 +74,8 @@ Enviadas ao orquestrador em 2026-11-20. A spec não sai de `draft` até serem re
 ## Tasks & Acceptance
 
 **Execution (28.6a):**
-- [ ] `packages/db/src/queries/perfil-cidade.ts`, `index.ts` -- `getPerfilCidade(portalSlug)`: modo, seções da dobra vazias, `paginaEsparsa` (constante nomeada), linhas de lacuna com `descricao` e nível, linha da farmácia -- camada burra
-- [ ] `packages/db/src/queries/__tests__/perfil-cidade.spec.ts` -- cidade só federal, com portal, página esparsa, farmácia sem envio, falha isolada
+- [ ] `packages/db/src/queries/perfil-cidade.ts`, `index.ts` -- `portalSemProvedorMunicipal`, `montarPerfilCidade` (linhas de lacuna com `descricao` e nível, linha da farmácia fora da base nacional) -- camada burra
+- [ ] `packages/db/src/queries/__tests__/perfil-cidade.spec.ts` -- cidade só federal, com portal, farmácia sem envio, falha isolada
 - [ ] `apps/web/app/[portalSlug]/loader.ts`, `view-model.tsx` -- carregar o perfil com `.catch` e repassar -- sem cálculo na tela
 - [ ] `apps/web/components/faixa-cobertura.tsx`, `bloco-cobertura.tsx`, `page.tsx` -- faixa (`AlertBox` info) no topo; bloco "O que este portal cobre" fora da dobra, antes de "Mais detalhes"; atalhos que dependem do portal municipal saem (D4)
 - [ ] `apps/web/app/[portalSlug]/page.spec.tsx`, `view-model.spec.ts` -- faixa, card sumido, farmácia fora da dobra, sem "Merece atenção"

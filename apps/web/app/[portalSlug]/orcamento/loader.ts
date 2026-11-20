@@ -84,10 +84,7 @@ async function resolveEmpresaIds(
   return entidades.map((entidade) => entidade.id).filter(Boolean);
 }
 
-function requireEmpresaIdsForMetrics(
-  _portalSlug: string,
-  empresaIds: string[],
-): string[] {
+function requireEmpresaIdsForMetrics(empresaIds: string[]): string[] {
   // Portal sem entidades não tem provedor municipal: esta página não existe para ele.
   if (empresaIds.length === 0) {
     notFound();
@@ -132,7 +129,6 @@ async function fetchRawOrcamentoData(
   const { selectedYear, entidadesIds } = context;
 
   const empresaIds = requireEmpresaIdsForMetrics(
-    tenantSlug,
     await resolveEmpresaIds(tenantSlug, entidadesIds),
   );
 

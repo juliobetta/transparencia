@@ -113,7 +113,12 @@ async function fetchRawFarmaciaData(
       return null;
     }),
     // Só distingue "fora da base nacional" de falha passageira: falha dela cai no texto de falha.
-    getCoberturaPorSecao(tenantSlug).catch(() => []),
+    getCoberturaPorSecao(tenantSlug).catch((erro: unknown) => {
+      getPostHogServer()?.captureException(erro as Error, undefined, {
+        route: "farmacia:cobertura",
+      });
+      return [];
+    }),
   ]);
 
   // Sentinelas só fazem sentido quando há estoque vigente (estado conforme).

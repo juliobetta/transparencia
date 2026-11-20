@@ -2,7 +2,7 @@ import type { LacunaCoberturaDTO, NivelCobertura } from "@transparencia/db";
 import { Badge } from "@transparencia/ui";
 import { SectionWithHeader } from "./section-with-header";
 
-const ROTULO_SECAO: Record<string, string> = {
+const ROTULO_SECAO = {
   saude: "Saúde",
   educacao: "Educação",
   obras: "Obras",
@@ -11,7 +11,9 @@ const ROTULO_SECAO: Record<string, string> = {
   farmacia: "Farmácia",
   contratos_licitacoes: "Contratos e licitações",
   emendas: "Emendas",
-};
+} as const;
+
+type SecaoConhecida = keyof typeof ROTULO_SECAO;
 
 const ROTULO_NIVEL: Record<NivelCobertura, string> = {
   completa: "Completa",
@@ -23,6 +25,19 @@ const ROTULO_NIVEL: Record<NivelCobertura, string> = {
   fonte_nao_configurada: "Ainda não incluída",
 };
 
+const NOTA_SEM_PORTAL_MUNICIPAL =
+  "O portal da Prefeitura ainda não está incluído neste site.";
+
+const isSecaoConhecida = (secao: string): secao is SecaoConhecida =>
+  secao in ROTULO_SECAO;
+
+/** Seção sem rótulo cadastrado vira o código em palavras, com a inicial maiúscula. */
+const rotuloDaSecao = (secao: string): string => {
+  if (isSecaoConhecida(secao)) return ROTULO_SECAO[secao];
+  const palavras = secao.replaceAll("_", " ");
+  return palavras.charAt(0).toUpperCase() + palavras.slice(1);
+};
+
 export interface BlocoCoberturaProps {
   lacunas: LacunaCoberturaDTO[];
 }
@@ -30,6 +45,9 @@ export interface BlocoCoberturaProps {
 /** Fora da dobra: o que o portal ainda não mostra para esta cidade, uma linha por área. */
 export function BlocoCobertura({ lacunas }: BlocoCoberturaProps) {
   if (lacunas.length === 0) return null;
+  const linhas = lacunas
+    .map((lacuna) => ({ lacuna, rotulo: rotuloDaSecao(lacuna.secao) }))
+    .sort((a, b) => a.rotulo.localeCompare(b.rotulo, "pt-BR"));
   return (
     <SectionWithHeader
       id="cobertura"
@@ -37,16 +55,17 @@ export function BlocoCobertura({ lacunas }: BlocoCoberturaProps) {
       description="O que ainda não aparece para esta cidade, área por área."
     >
       <ul>
-        {lacunas.map((lacuna) => (
+        {linhas.map(({ lacuna, rotulo }) => (
           <li
             key={lacuna.secao}
             className="border-line flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b py-3 first:border-t"
           >
             <span className="flex min-w-0 flex-col">
-              <span className="font-semibold">
-                {ROTULO_SECAO[lacuna.secao] ?? lacuna.secao}
-              </span>
+              <span className="font-semibold">{rotulo}</span>
               <span className="caption">{lacuna.descricao}</span>
+              {lacuna.semPortalMunicipal && (
+                <span className="caption">{NOTA_SEM_PORTAL_MUNICIPAL}</span>
+              )}
             </span>
             <Badge>{ROTULO_NIVEL[lacuna.nivel]}</Badge>
           </li>

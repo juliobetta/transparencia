@@ -4698,7 +4698,7 @@ So that I trust what I see and know what is still missing.
 - **And** cada seção diz **o que cobre** (por exemplo "obras financiadas com recursos federais"), e não só "fonte: governo federal".
 - **And** **cards da dobra sem dado não aparecem** (decisão da Epic 27: cidade sem dado não ganha card vazio); a lacuna aparece como aviso curto **fora da dobra**.
 - **And** a farmácia, quando o estado é `sem_envio_base_federal`, **sai da dobra**: o painel de saúde mostra só o que existe (mínimo constitucional e rede), com uma linha "O estoque de medicamentos desta cidade não aparece na base nacional" fora da dobra, e a página `/farmacia` continua existindo com a explicação do que a base cobre. Esse estado nunca gera "Merece atenção" (mesma regra da Epic 27 para apagão).
-- **And** **critério de "estranho" (do John):** se mais da metade das seções **acima da dobra** estiver vazia, a faixa é revista ou a lacuna é escondida; o limite inicial é "mais da metade" e **precisa de confirmação do Julio** no piloto.
+- **And** **critério de "estranho" (do John), atendido por desenho (decisão D-1 da 28.6a):** a faixa nunca some e os blocos vazios da dobra nunca aparecem (só o bloco "O que este portal cobre" os lista); sem campo nem limiar no código. Se a segunda cidade pedir outra ação, o critério volta.
 - **And** **nenhum texto cita obrigatoriedade, lei ou "descumpre"** sobre a farmácia; todo texto novo passa pelo `editor-cidadao` e pelo `jurista-fiscal`.
 - **And** dado derivado ou parcial diz que é (Regra 27); `llms.txt` e `llms-full.txt` atualizados (Regra 12); testes de página e de view-model; `pnpm test` e `pnpm typecheck` passam.
 

@@ -457,8 +457,7 @@ export function buildVisaoGeralViewModel(raw: VisaoGeralRawData) {
       ? `Dados de ${selectedYear}`
       : `Dados de ${selectedYear}, atualizados em ${dataAtualizacao}`;
   // Sem portal municipal, despesas, licitações e pessoal não têm de onde vir: os atalhos saem.
-  const somenteFederalEstadual =
-    raw.perfilCidade?.modo === "somente_federal_estadual";
+  const somenteFederalEstadual = raw.semProvedorMunicipal;
   const detailShortcuts = (
     somenteFederalEstadual
       ? []
@@ -574,7 +573,7 @@ export function buildVisaoGeralViewModel(raw: VisaoGeralRawData) {
     minimoSaude: raw.minimoSaude,
     minimoEducacao: raw.minimoEducacao,
     situacaoHome: raw.situacaoHome,
-    perfilCidade: raw.perfilCidade,
+    coverageGaps: raw.perfilCidade?.lacunas ?? [],
     somenteFederalEstadual,
     decimoTerceiroHome: raw.decimoTerceiro
       ? {
