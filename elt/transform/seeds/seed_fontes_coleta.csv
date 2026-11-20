@@ -4,6 +4,7 @@ farmacia_sus,diaria,monitorado,os remédios disponíveis na farmácia do SUS,4,B
 farmacia_sus_uf,sob_demanda,nao_monitorado,os sistemas de estoque da farmácia do SUS usados pelos municípios do estado,,BNAFAR/Hórus,https://opendatasus.saude.gov.br/dataset/bnafar-posicao-de-estoque,nacional,false,
 pncp,semanal,monitorado,as compras e contratos publicados no portal nacional de contratações,10,PNCP,https://pncp.gov.br,nacional,false,
 obrasgov,semanal,monitorado,as obras feitas com dinheiro federal,10,ObrasGov.br,https://dd-publico.serpro.gov.br/extensions/painel/ObrasgovbrIntervencao.html,nacional,false,
+tce_estadual,semanal,monitorado,as compras e contratos que a Prefeitura declara ao Tribunal de Contas do Estado,10,TCE-RJ (dados abertos),https://dados.tcerj.tc.br/,estadual,false,
 siconfi_msc,mensal,monitorado,as contas da Prefeitura enviadas todo mês ao Tesouro Nacional,40,Siconfi,https://siconfi.tesouro.gov.br/,nacional,false,60
 siconfi_rgf,mensal,monitorado,"os limites da Lei de Responsabilidade Fiscal, como gasto com pessoal e dívida",40,Siconfi,https://siconfi.tesouro.gov.br/,nacional,false,45
 siope,mensal,monitorado,quanto a Prefeitura aplica em educação,40,SIOPE,https://www.fnde.gov.br/siope/,nacional,true,

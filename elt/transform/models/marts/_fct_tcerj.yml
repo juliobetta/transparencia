@@ -1,0 +1,51 @@
+version: 2
+
+models:
+  - name: fct_tcerj_contratos
+    description: "Contratos que a Prefeitura declara ao TCE-RJ (dado declarado, nunca somado ao PNCP). valor_a_conferir marca sem corrigir o dado."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [portal_slug, ano, id_registro]
+    columns:
+      - name: portal_slug
+        tests: [not_null]
+      - name: ano
+        tests: [not_null]
+      - name: id_registro
+        tests: [not_null]
+      - name: modalidade
+        tests: [not_null]
+      - name: valor_a_conferir
+        tests: [not_null]
+      - name: motivo_valor_a_conferir
+        tests:
+          - accepted_values:
+              values: [valor_contrato_zerado, pago_acima_da_escala]
+
+  - name: fct_tcerj_licitacoes
+    description: "Licitações que a Prefeitura declara ao TCE-RJ (dado declarado, nunca somado ao PNCP)."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [portal_slug, ano, id_registro]
+    columns:
+      - name: portal_slug
+        tests: [not_null]
+      - name: ano
+        tests: [not_null]
+      - name: id_registro
+        tests: [not_null]
+      - name: modalidade
+        tests: [not_null]
+
+  - name: fct_tcerj_completude
+    description: "Estimativa de completude dos contratos do TCE-RJ por ano: unidades gestoras com contratos contra unidades com licitações. Dado derivado."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [portal_slug, ano]
+    columns:
+      - name: portal_slug
+        tests: [not_null]
+      - name: ano
+        tests: [not_null]
+      - name: completude_parcial
+        tests: [not_null]

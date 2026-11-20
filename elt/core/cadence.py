@@ -30,7 +30,11 @@ CADENCE_GROUPS: tuple[CadenceGroup, ...] = (
         workflow_file="ingestion-daily.yml",
     ),
     CadenceGroup(
-        "semanal", "0 23 * * 6", ("pncp", "obrasgov"), max_interval_days=7, workflow_file="ingestion-weekly.yml"
+        "semanal",
+        "0 23 * * 6",
+        ("pncp", "obrasgov", "tce_estadual"),
+        max_interval_days=7,
+        workflow_file="ingestion-weekly.yml",
     ),
     CadenceGroup(
         "mensal",

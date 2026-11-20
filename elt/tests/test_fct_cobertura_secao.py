@@ -164,7 +164,7 @@ def test_reason_tells_apart_never_collected_unmonitored_and_not_yet_registered(c
 
 def test_section_is_judged_only_by_configured_sources_and_lists_the_unconfigured_ones(conn, raw, portais):
     portal_a, portal_b = portais
-    for source in ("siconfi_msc", "portal_municipal", "pncp"):
+    for source in ("siconfi_msc", "portal_municipal", "pncp", "tce_estadual"):
         raw.collection(portal_a, source)
     conn.commit()
 
@@ -177,7 +177,16 @@ def test_section_is_judged_only_by_configured_sources_and_lists_the_unconfigured
     ).one()
 
     assert _levels(conn, portal_a)["receitas"] == "completa"
-    assert row == ("completa", None, 1, 1, ["tce_estadual"])
+    unconfigured_in_emendas = conn.execute(
+        text(
+            "SELECT fontes_nao_configuradas FROM analytics.fct_cobertura_secao "
+            "WHERE portal_slug = :p AND secao = 'emendas'"
+        ),
+        {"p": portal_a},
+    ).scalar_one()
+
+    assert row == ("completa", None, 2, 2, [])
+    assert unconfigured_in_emendas == ["emendas_federais"]
     assert _levels(conn, portal_b)["receitas"] == "fonte_nao_configurada"
 
 
@@ -345,3 +354,104 @@ def test_pharmacy_failure_after_an_empty_collection_is_not_no_data_at_the_source
     conn.commit()
 
     assert _levels(conn, portais[0])["farmacia"] == "fonte_indisponivel"
+
+
+def test_tce_estadual_and_pncp_are_both_active_sources_of_contracts_and_never_summed(conn, raw, portais):
+    raw.collection(portais[0], "pncp")
+    conn.commit()
+
+    row = conn.execute(
+        text(
+            "SELECT nivel_cobertura, fontes_total, fontes_entregues, fontes_nao_configuradas "
+            "FROM analytics.fct_cobertura_secao WHERE portal_slug = :p AND secao = 'contratos_licitacoes'"
+        ),
+        {"p": portais[0]},
+    ).one()
+
+    assert row == ("parcial", 2, 1, [])
+
+
+@pytest.fixture
+def tcerj_completeness(conn):
+    def wipe():
+        conn.execute(text("TRUNCATE raw_tcerj.contratos, raw_tcerj.licitacoes"))
+        conn.commit()
+
+    wipe()
+
+    def insert(portal, contract_units, bid_units):
+        for table, units in (("contratos", contract_units), ("licitacoes", bid_units)):
+            unit_column = "unidade_gestora" if table == "contratos" else "unidade"
+            for position, unit in enumerate(units, start=1):
+                conn.execute(
+                    text(
+                        f"INSERT INTO raw_tcerj.{table} (portal_slug, ano, ordem_linha, {unit_column}, hash_conteudo, carregado_em) "
+                        "VALUES (:p, '2025', :o, :u, :h, '2026-11-19T09:00:00+00:00')"
+                    ),
+                    {"p": portal, "o": str(position), "u": unit, "h": f"{table}-{position}"},
+                )
+        conn.commit()
+
+    yield insert
+    wipe()
+
+
+def _contracts_section(conn, portal):
+    return conn.execute(
+        text(
+            "SELECT nivel_cobertura, fontes_total, fontes_entregues FROM analytics.fct_cobertura_secao "
+            "WHERE portal_slug = :p AND secao = 'contratos_licitacoes'"
+        ),
+        {"p": portal},
+    ).one()
+
+
+def test_contracts_section_is_partial_when_contracts_come_from_fewer_units_than_bids(
+    conn, raw, portais, tcerj_completeness
+):
+    for source in ("pncp", "tce_estadual"):
+        raw.collection(portais[0], source)
+    conn.commit()
+    tcerj_completeness(portais[0], contract_units=["24"], bid_units=["FUNDO A", "FUNDO B"])
+
+    assert _contracts_section(conn, portais[0]) == ("parcial", 2, 2)
+
+
+def test_contracts_section_stays_complete_when_units_match_and_other_portal_is_not_affected(
+    conn, raw, portais, tcerj_completeness
+):
+    for portal in portais:
+        for source in ("pncp", "tce_estadual"):
+            raw.collection(portal, source)
+    conn.commit()
+    tcerj_completeness(portais[0], contract_units=["24"], bid_units=["FUNDO A", "FUNDO B"])
+    tcerj_completeness(portais[1], contract_units=["1", "2"], bid_units=["FUNDO A"])
+
+    assert _contracts_section(conn, portais[0])[0] == "parcial"
+    assert _contracts_section(conn, portais[1])[0] == "completa"
+
+
+def test_partial_completeness_does_not_hide_a_worse_level(conn, raw, portais, tcerj_completeness):
+    raw.collection(portais[0], "pncp", result="falha", total_rows=None, error_code="fonte_fora_do_ar")
+    raw.collection(portais[0], "tce_estadual", result="falha", total_rows=None, error_code="fonte_fora_do_ar")
+    conn.commit()
+    tcerj_completeness(portais[0], contract_units=["24"], bid_units=["FUNDO A", "FUNDO B"])
+
+    assert _contracts_section(conn, portais[0])[0] == "fonte_indisponivel"
+
+
+def test_tce_estadual_does_not_apply_to_a_portal_with_municipal_provider(conn, raw, portais, tcerj_completeness):
+    provider_portal = portais[1]
+    raw.collection(provider_portal, "pncp")
+    conn.commit()
+    tcerj_completeness(provider_portal, contract_units=["24"], bid_units=["FUNDO A", "FUNDO B"])
+
+    row = conn.execute(
+        text(
+            "SELECT nivel_cobertura, fontes_total, fontes_entregues, fontes, fontes_nao_configuradas "
+            "FROM analytics.fct_cobertura_secao WHERE portal_slug = :p AND secao = 'contratos_licitacoes'"
+        ),
+        {"p": provider_portal},
+    ).one()
+
+    assert row == ("completa", 1, 1, ["pncp"], [])

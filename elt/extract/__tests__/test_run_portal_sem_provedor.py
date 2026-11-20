@@ -113,3 +113,65 @@ def test_uf_collection_success_writes_its_own_folder_apart_from_the_portal_pharm
     arquivo = next(tmp_path.rglob("municipios_por_sistema.json"))
     assert arquivo.parent.name == "farmacia_sus_uf"
     assert json.loads(arquivo.read_text()) == uf_rows
+
+
+def test_tcerj_runs_for_portal_without_provider_when_the_uf_is_served(harness, monkeypatch, tmp_path):
+    calls = []
+
+    class FakeTcerj:
+        def extract(self, entity, years):
+            calls.append((entity, years))
+            return {"tcerj_contratos": {2024: [{"Ente": entity}]}, "tcerj_licitacoes": {2024: []}}
+
+    monkeypatch.setattr("elt.extract.tcerj.serves_uf", lambda uf: True)
+    monkeypatch.setattr("elt.extract.tcerj.TcerjExtractor", FakeTcerj)
+
+    harness.run("--only", "tce_estadual")
+
+    assert calls == [("CIDADE", [2024])]
+    assert next(tmp_path.rglob("tcerj_contratos/2024.json")).read_text().count("CIDADE") == 1
+    assert next(tmp_path.rglob("tcerj_licitacoes/2024.json")).read_text() == "[]"
+
+
+def test_tcerj_is_skipped_when_the_uf_is_not_served(harness, monkeypatch, tmp_path):
+    monkeypatch.setattr("elt.extract.tcerj.serves_uf", lambda uf: False)
+
+    harness.run("--only", "tce_estadual")
+
+    assert not list(tmp_path.rglob("tcerj_contratos"))
+
+
+def test_tcerj_failure_is_logged_as_the_tce_estadual_source(harness, monkeypatch, tmp_path):
+    from elt.extract.errors import ENTITY_NOT_MATCHED, SourceEntityError
+
+    class FailingTcerj:
+        def extract(self, entity, years):
+            raise SourceEntityError(ENTITY_NOT_MATCHED, "sem registros")
+
+    monkeypatch.setattr("elt.extract.tcerj.serves_uf", lambda uf: True)
+    monkeypatch.setattr("elt.extract.tcerj.TcerjExtractor", FailingTcerj)
+
+    harness.run("--only", "tce_estadual")
+
+    rows = next(tmp_path.rglob("failed_requests.csv")).read_text().splitlines()[1:]
+    assert [(row.split(",")[-2], row.split(",")[-1]) for row in rows] == [("tce_estadual", ENTITY_NOT_MATCHED)]
+
+
+def test_tcerj_is_skipped_for_a_portal_with_municipal_provider(harness, monkeypatch, tmp_path):
+    calls = []
+    harness.portal.provider = "fiorilli"
+    monkeypatch.setattr(PortalConfig, "load_orgaos", lambda self: {})
+    monkeypatch.setattr(
+        extract_run, "importlib", SimpleNamespace(import_module=lambda name: SimpleNamespace(ENDPOINT_CONFIGS=[]))
+    )
+    monkeypatch.setattr("elt.extract.tcerj.serves_uf", lambda uf: True)
+    monkeypatch.setattr(
+        "elt.extract.tcerj.TcerjExtractor",
+        lambda: SimpleNamespace(extract=lambda entity, years: calls.append(entity) or {}),
+    )
+
+    harness.run("--only", "tce_estadual")
+
+    assert calls == []
+    assert not list(tmp_path.rglob("tcerj_contratos"))
+    assert not list(tmp_path.rglob("failed_requests.csv"))
