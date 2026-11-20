@@ -109,7 +109,10 @@ export default async function VisaoGeralPage({
       )}
 
       {viewModel.somenteFederalEstadual && viewModel.coverageGaps.length > 0 ? (
-        <BlocoCobertura lacunas={viewModel.coverageGaps} />
+        <BlocoCobertura
+          lacunas={viewModel.coverageGaps}
+          hrefContratosLicitacoes={`/${portalSlug}/licitacoes`}
+        />
       ) : null}
 
       {viewModel.detailShortcuts.length > 0 ? (

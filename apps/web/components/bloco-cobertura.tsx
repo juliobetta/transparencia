@@ -1,5 +1,6 @@
 import type { LacunaCoberturaDTO, NivelCobertura } from "@transparencia/db";
 import { Badge } from "@transparencia/ui";
+import Link from "next/link";
 import { SectionWithHeader } from "./section-with-header";
 
 const ROTULO_SECAO = {
@@ -40,10 +41,15 @@ const rotuloDaSecao = (secao: string): string => {
 
 export interface BlocoCoberturaProps {
   lacunas: LacunaCoberturaDTO[];
+  /** Destino do link da linha de contratos e licitações; sem ele a linha não linka. */
+  hrefContratosLicitacoes?: string;
 }
 
 /** Fora da dobra: o que o portal ainda não mostra para esta cidade, uma linha por área. */
-export function BlocoCobertura({ lacunas }: BlocoCoberturaProps) {
+export function BlocoCobertura({
+  lacunas,
+  hrefContratosLicitacoes,
+}: BlocoCoberturaProps) {
   if (lacunas.length === 0) return null;
   const linhas = lacunas
     .map((lacuna) => ({ lacuna, rotulo: rotuloDaSecao(lacuna.secao) }))
@@ -66,6 +72,12 @@ export function BlocoCobertura({ lacunas }: BlocoCoberturaProps) {
               {lacuna.semPortalMunicipal && (
                 <span className="caption">{NOTA_SEM_PORTAL_MUNICIPAL}</span>
               )}
+              {lacuna.secao === "contratos_licitacoes" &&
+                hrefContratosLicitacoes && (
+                  <Link href={hrefContratosLicitacoes}>
+                    Ver os contratos e licitações
+                  </Link>
+                )}
             </span>
             <Badge>{ROTULO_NIVEL[lacuna.nivel]}</Badge>
           </li>

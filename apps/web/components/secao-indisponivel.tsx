@@ -25,6 +25,14 @@ export function SecaoIndisponivel({
   );
 }
 
+/** Cidade cadastrada sem provedor municipal; slug desconhecido não conta (segue para o 404 do loader). */
+export async function cidadeSemProvedorMunicipal(
+  portalSlug: string,
+): Promise<boolean> {
+  const portalConfig = await getPortalConfig(portalSlug.trim());
+  return portalConfig !== null && portalSemProvedorMunicipal(portalConfig);
+}
+
 /**
  * Para as páginas que dependem do portal municipal: devolve a página neutra quando a cidade
  * está cadastrada sem provedor municipal e `null` nos demais casos (slug desconhecido segue
@@ -34,7 +42,6 @@ export async function secaoIndisponivelSemProvedor(
   portalSlug: string,
   titulo: string,
 ) {
-  const portalConfig = await getPortalConfig(portalSlug.trim());
-  if (!portalConfig || !portalSemProvedorMunicipal(portalConfig)) return null;
+  if (!(await cidadeSemProvedorMunicipal(portalSlug))) return null;
   return <SecaoIndisponivel portalSlug={portalSlug} titulo={titulo} />;
 }
