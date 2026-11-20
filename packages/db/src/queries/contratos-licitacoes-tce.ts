@@ -43,7 +43,8 @@ export interface LicitacaoTceDTO {
   objeto: string | null;
   dataPublicacao: string | null;
   dataHomologacao: string | null;
-  valorEstimado: number;
+  /** Nulo quando o orçamento é sigiloso (o valor nem chega à tela) ou quando a fonte traz 0,00 ("sem valor informado"). */
+  valorEstimado: number | null;
   orcamentoSigiloso: boolean;
 }
 
@@ -58,6 +59,9 @@ export interface TotaisContratosTceDTO {
   /** Contratos com o selo "valor a conferir": continuam dentro dos totais acima. */
   quantidadeValorAConferir: number;
   quantidadeLicitacoes: number;
+  /** Licitações com orçamento sigiloso: o valor não é exibido e fica fora de `valorEstimadoLicitacoes`. */
+  quantidadeLicitacoesSigilosas: number;
+  /** Soma dos valores estimados SEM as licitações sigilosas. */
   valorEstimadoLicitacoes: number;
 }
 
@@ -98,12 +102,56 @@ export interface GetContratosLicitacoesTceParams {
 }
 
 const EXPLICACAO_COMPLETUDE =
-  "Estimativa: comparamos, em cada ano, quantos órgãos e fundos da Prefeitura declararam contratos com quantos declararam licitações. " +
+  "Estimativa: comparamos, no ano mostrado, quantos órgãos e fundos da Prefeitura declararam contratos com quantos declararam licitações. " +
   "Quando os contratos vêm de menos órgãos e fundos que as licitações, pode haver contratos que não chegaram a esta lista.";
 
 const DEFAULT_LIMIT = 500;
 
 const TAMANHO_CNPJ = 14;
+
+/** Texto no lugar do objeto quando ele pode identificar uma pessoa. */
+export const TEXTO_OBJETO_NAO_EXIBIDO =
+  "Objeto não exibido por conter dado pessoal";
+
+/**
+ * REGRA PROVISÓRIA (LGPD): o texto livre do `objeto` de contratos e licitações pode citar beneficiário
+ * de programa social ou processo judicial (infante, genitora, representante, aluguel social, CPF).
+ * Casa sem acento e sem diferença de caixa. A regra definitiva depende de parecer jurídico (inclui o
+ * endereço de beneficiário de aluguel social) e não substitui advogado.
+ */
+export const PADRAO_OBJETO_COM_DADO_PESSOAL =
+  /infante|genitor|represent|processo judicial|aluguel social|beneficio eventual|\bcpf\b/;
+
+const semAcentoEmMinusculas = (texto: string): string =>
+  texto
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+
+const objetoCasaPadraoPessoal = (objeto: string | null): boolean =>
+  objeto !== null &&
+  PADRAO_OBJETO_COM_DADO_PESSOAL.test(semAcentoEmMinusculas(objeto));
+
+/** Sigiloso nunca sai do db; 0,00 e ausente são "sem valor informado". */
+const valorEstimadoExibivel = (
+  valor: string | number | null,
+  sigiloso: boolean,
+): number | null => {
+  if (sigiloso) return null;
+  const numero = toNumber(valor);
+  return numero === 0 ? null : numero;
+};
+
+/** Objeto exibível: nulo continua nulo; dado pessoal vira o texto neutro. */
+const objetoExibivel = (
+  objeto: string | null,
+  ocultar: boolean,
+): string | null => {
+  if (objeto === null) return null;
+  return ocultar || objetoCasaPadraoPessoal(objeto)
+    ? TEXTO_OBJETO_NAO_EXIBIDO
+    : objeto;
+};
 
 /** Razão social de empresário individual costuma trazer o CPF no nome: tratada como pessoa física. */
 const PADRAO_CPF_NO_NOME = /\d{3}\.?\d{3}\.?\d{3}-?\d{2}/;
@@ -146,6 +194,7 @@ const emptyTotais: TotaisContratosTceDTO = {
   pagoContratoSemConferir: 0,
   quantidadeValorAConferir: 0,
   quantidadeLicitacoes: 0,
+  quantidadeLicitacoesSigilosas: 0,
   valorEstimadoLicitacoes: 0,
 };
 
@@ -257,7 +306,12 @@ export async function getContratosLicitacoesTce({
       licitacoesBase
         .select([
           sql<string>`count(*)`.as("quantidade"),
-          sql<NumericValue>`coalesce(sum(valor_estimado), 0)`.as("valor"),
+          sql<NumericValue>`coalesce(sum(valor_estimado) filter (where not orcamento_sigiloso), 0)`.as(
+            "valor",
+          ),
+          sql<string>`count(*) filter (where orcamento_sigiloso)`.as(
+            "sigilosas",
+          ),
         ])
         .executeTakeFirst(),
       db
@@ -297,7 +351,11 @@ export async function getContratosLicitacoesTce({
       ...fornecedorDoContrato(linha.contratado, linha.documento_contratado),
       modalidade: linha.modalidade,
       tipoContrato: linha.tipo_contrato,
-      objeto: linha.objeto,
+      objeto: objetoExibivel(
+        linha.objeto,
+        fornecedorDoContrato(linha.contratado, linha.documento_contratado)
+          .tipoFornecedor === "pessoa_fisica",
+      ),
       dataAssinatura: linha.data_assinatura_contrato,
       dataVencimento: linha.data_vencimento_contrato,
       valorContrato: toNumber(linha.valor_contrato),
@@ -315,10 +373,13 @@ export async function getContratosLicitacoesTce({
       tipoLicitacao: linha.tipo_licitacao,
       processoLicitatorio: linha.processo_licitatorio,
       numeroEdital: linha.numero_edital,
-      objeto: linha.objeto,
+      objeto: objetoExibivel(linha.objeto, false),
       dataPublicacao: linha.data_publicacao_oficial,
       dataHomologacao: linha.data_homologacao,
-      valorEstimado: toNumber(linha.valor_estimado),
+      valorEstimado: valorEstimadoExibivel(
+        linha.valor_estimado,
+        Boolean(linha.orcamento_sigiloso),
+      ),
       orcamentoSigiloso: Boolean(linha.orcamento_sigiloso),
     })),
     totais: {
@@ -330,6 +391,7 @@ export async function getContratosLicitacoesTce({
       pagoContratoSemConferir: toNumber(totaisContratos?.pago_sem_conferir),
       quantidadeValorAConferir: Number(totaisContratos?.conferir ?? 0),
       quantidadeLicitacoes,
+      quantidadeLicitacoesSigilosas: Number(totaisLicitacoes?.sigilosas ?? 0),
       valorEstimadoLicitacoes: toNumber(totaisLicitacoes?.valor),
     },
     completude: {
