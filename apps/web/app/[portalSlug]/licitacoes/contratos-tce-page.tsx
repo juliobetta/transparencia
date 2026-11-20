@@ -1,5 +1,6 @@
 import { ContratosTceSection } from "@/components/contratos-tce-section";
 import { LicitacoesPncpSection } from "@/components/licitacoes-pncp-section";
+import { LicitacoesTempoNaPagina } from "@/components/licitacoes-tempo-na-pagina";
 import { PageEyebrow } from "@/components/page-eyebrow";
 import type { ContratosTceViewModel } from "./view-model-tce";
 
@@ -11,6 +12,7 @@ export interface ContratosTcePageProps {
 export function ContratosTcePage({ viewModel }: ContratosTcePageProps) {
   return (
     <div className="space-y-8 pb-10">
+      <LicitacoesTempoNaPagina />
       <div className="space-y-2">
         <PageEyebrow>
           Administrativo · Exercício {viewModel.selectedYear}
@@ -25,6 +27,7 @@ export function ContratosTcePage({ viewModel }: ContratosTcePageProps) {
       <ContratosTceSection viewModel={viewModel} />
       <LicitacoesPncpSection
         pncp={viewModel.pncp}
+        compras={viewModel.comprasPncp}
         semCompras={viewModel.semComprasPncp}
         selectedYear={viewModel.selectedYear}
       />

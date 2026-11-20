@@ -1,16 +1,12 @@
 import {
   AlertBox,
-  Badge,
   fmtCurrency,
-  fmtDate,
   Indicator,
   IndicatorPanel,
 } from "@transparencia/ui";
 import type { ContratosTceViewModel } from "@/app/[portalSlug]/licitacoes/view-model-tce";
-import {
-  rotuloModalidade,
-  rotuloTipoContrato,
-} from "@/lib/rotulos-contratacao";
+import { ContratosTceTable } from "./contratos-tce-table";
+import { LicitacoesTceTable } from "./licitacoes-tce-table";
 import { SectionWithHeader } from "./section-with-header";
 
 export interface ContratosTceSectionProps {
@@ -18,24 +14,6 @@ export interface ContratosTceSectionProps {
 }
 
 const SEM_VALOR = "—";
-
-function Fornecedor({
-  contrato,
-}: {
-  contrato: ContratosTceViewModel["tce"]["contratos"][number];
-}) {
-  if (contrato.tipoFornecedor === "pessoa_fisica") {
-    return <span>Pessoa física</span>;
-  }
-  return (
-    <span className="flex flex-col">
-      <span>{contrato.fornecedorNome}</span>
-      {contrato.fornecedorDocumento && (
-        <span className="caption numeric">{contrato.fornecedorDocumento}</span>
-      )}
-    </span>
-  );
-}
 
 /** Contratos e licitações que a Prefeitura declara ao Tribunal de Contas do Estado, só o que o db entrega. */
 export function ContratosTceSection({ viewModel }: ContratosTceSectionProps) {
@@ -122,55 +100,7 @@ export function ContratosTceSection({ viewModel }: ContratosTceSectionProps) {
         {!semContratos && (
           <div className="space-y-2">
             <h3>Contratos</h3>
-            <div className="overflow-x-auto">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Contrato</th>
-                    <th>Fornecedor</th>
-                    <th>Modalidade</th>
-                    <th>Assinatura</th>
-                    <th className="text-right">Valor do contrato</th>
-                    <th className="text-right">Pago</th>
-                    <th>Situação do valor</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tce.contratos.map((contrato) => (
-                    <tr key={contrato.idRegistro}>
-                      <td>
-                        <span className="flex flex-col">
-                          <span>{contrato.contratoNumero ?? SEM_VALOR}</span>
-                          <span className="caption">
-                            {rotuloTipoContrato(contrato.tipoContrato)}
-                          </span>
-                        </span>
-                      </td>
-                      <td>
-                        <Fornecedor contrato={contrato} />
-                      </td>
-                      <td>{rotuloModalidade(contrato.modalidade)}</td>
-                      <td>
-                        {contrato.dataAssinatura
-                          ? fmtDate(contrato.dataAssinatura)
-                          : SEM_VALOR}
-                      </td>
-                      <td className="numeric text-right">
-                        {fmtCurrency(contrato.valorContrato)}
-                      </td>
-                      <td className="numeric text-right">
-                        {fmtCurrency(contrato.pagoContrato)}
-                      </td>
-                      <td>
-                        {contrato.valorAConferir && (
-                          <Badge>Valor em conferência</Badge>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ContratosTceTable contratos={viewModel.contratos} />
             {tce.contratosTruncados && (
               <p className="caption">
                 Lista parcial: mostramos os primeiros contratos, e os totais
@@ -183,47 +113,7 @@ export function ContratosTceSection({ viewModel }: ContratosTceSectionProps) {
         {!semLicitacoes && (
           <div className="space-y-2">
             <h3>Licitações</h3>
-            <div className="overflow-x-auto">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Processo</th>
-                    <th>Modalidade</th>
-                    <th>Publicação</th>
-                    <th className="text-right">Valor estimado</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tce.licitacoes.map((licitacao) => (
-                    <tr key={licitacao.idRegistro}>
-                      <td>
-                        <span className="flex flex-col">
-                          <span>
-                            {licitacao.processoLicitatorio ??
-                              licitacao.numeroEdital ??
-                              SEM_VALOR}
-                          </span>
-                          {licitacao.objeto && (
-                            <span className="caption">{licitacao.objeto}</span>
-                          )}
-                        </span>
-                      </td>
-                      <td>{rotuloModalidade(licitacao.modalidade)}</td>
-                      <td>
-                        {licitacao.dataPublicacao
-                          ? fmtDate(licitacao.dataPublicacao)
-                          : SEM_VALOR}
-                      </td>
-                      <td className="numeric text-right">
-                        {licitacao.orcamentoSigiloso
-                          ? "Orçamento sigiloso"
-                          : fmtCurrency(licitacao.valorEstimado)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <LicitacoesTceTable licitacoes={viewModel.licitacoes} />
             {tce.licitacoesTruncadas && (
               <p className="caption">
                 Lista parcial: mostramos as primeiras licitações, e o total

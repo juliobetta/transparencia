@@ -15,8 +15,28 @@ import Link from "next/link";
 import type React from "react";
 import { urlLegislacao } from "@/lib/constants/legislacao";
 
+/**
+ * Contrato do portal municipal ou de fonte oficial: os campos de execução (saldo, percentual e
+ * status) só existem no municipal e aparecem como "—" quando ausentes.
+ */
+export type ContratoDetalhesData = Omit<
+  ContratoServicoVigente,
+  "saldoPendente" | "percentualPago" | "statusExecucao"
+> &
+  Partial<
+    Pick<
+      ContratoServicoVigente,
+      "saldoPendente" | "percentualPago" | "statusExecucao"
+    >
+  > & {
+    /** Pago muito acima do valor do contrato: selo "Valor em conferência". */
+    valorEmConferencia?: boolean;
+    /** Pessoa física: nome e documento não são exibidos. */
+    fornecedorOculto?: boolean;
+  };
+
 export interface ContratoDetalhesModalProps {
-  contrato: ContratoServicoVigente | null;
+  contrato: ContratoDetalhesData | null;
   isOpen: boolean;
   onClose: () => void;
   onBack?: () => void;
@@ -91,6 +111,7 @@ export function ContratoDetalhesModal({
 
   const statusBadge = (() => {
     const status = contrato.statusExecucao;
+    if (status === undefined) return null;
     if (status === "concluido") {
       return <Badge variant="success">Concluído</Badge>;
     }
@@ -126,6 +147,7 @@ export function ContratoDetalhesModal({
         <div className="flex flex-wrap items-center gap-1.5">
           {categoriaBadge}
           {statusBadge}
+          {contrato.valorEmConferencia && <Badge>Valor em conferência</Badge>}
         </div>
       }
       maxWidth="4xl"
@@ -171,12 +193,14 @@ export function ContratoDetalhesModal({
             <p className="text-ink mt-0.5 text-sm font-semibold">
               {contrato.fornecedorNome}
             </p>
-            <p className="text-mute2 text-xs">
-              CNPJ/CPF:{" "}
-              <span className="text-ink">
-                {fmtCpfCnpj(contrato.fornecedorCnpj) || "Não informado"}
-              </span>
-            </p>
+            {!contrato.fornecedorOculto && (
+              <p className="text-mute2 text-xs">
+                CNPJ/CPF:{" "}
+                <span className="text-ink">
+                  {fmtCpfCnpj(contrato.fornecedorCnpj) || "Não informado"}
+                </span>
+              </p>
+            )}
             {contrato.orgaoNome && (
               <p className="text-mute2 mt-1 text-xs">
                 Órgão Responsável:{" "}
@@ -358,7 +382,9 @@ export function ContratoDetalhesModal({
                 Saldo Pendente
               </span>
               <p className="numeric text-warn-text mt-1 text-left text-base font-semibold tabular-nums sm:text-lg">
-                {fmtCurrency(contrato.saldoPendente)}
+                {contrato.saldoPendente === undefined
+                  ? "—"
+                  : fmtCurrency(contrato.saldoPendente)}
               </p>
             </div>
           </div>
@@ -370,17 +396,21 @@ export function ContratoDetalhesModal({
                 Percentual Pago da Despesa
               </span>
               <span className="numeric text-ink text-left text-sm font-semibold tabular-nums">
-                {fmtPercent(contrato.percentualPago)}
+                {contrato.percentualPago === undefined
+                  ? "—"
+                  : fmtPercent(contrato.percentualPago)}
               </span>
             </div>
-            <div className="bg-line h-2.5 w-full overflow-hidden rounded-full">
-              <div
-                className="bg-ok-fill h-full rounded-full transition-all duration-300"
-                style={{
-                  width: `${Math.min(100, Math.max(0, contrato.percentualPago || 0))}%`,
-                }}
-              />
-            </div>
+            {contrato.percentualPago !== undefined && (
+              <div className="bg-line h-2.5 w-full overflow-hidden rounded-full">
+                <div
+                  className="bg-ok-fill h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: `${Math.min(100, Math.max(0, contrato.percentualPago || 0))}%`,
+                  }}
+                />
+              </div>
+            )}
             {contrato.valorAditado !== undefined &&
               contrato.valorAditado > 0 && (
                 <p className="text-mute2 mt-2.5 text-xs">

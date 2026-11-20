@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
   contratoPessoaFisicaEmConferencia,
@@ -46,9 +46,11 @@ describe("ContratosTceSection", () => {
         viewModel={buildContratosTceViewModel({ ...base, tce })}
       />,
     );
-    expect(screen.getByText("Fornecedor Exemplo LTDA")).toBeInTheDocument();
-    expect(screen.getByText("12345678000190")).toBeInTheDocument();
-    expect(screen.getByText("Pessoa física")).toBeInTheDocument();
+    expect(
+      screen.getAllByText("Fornecedor Exemplo LTDA").length,
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText("12345678000190").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Pessoa física").length).toBeGreaterThan(0);
   });
 
   it("com contrato marcado: dois totais, selo e aviso sem acusação", () => {
@@ -70,9 +72,9 @@ describe("ContratosTceSection", () => {
     expect(
       screen.getByText("Valor pago, sem os contratos em conferência"),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("Valor em conferência", { selector: "span" }),
-    ).toBeInTheDocument();
+    expect(screen.getAllByText("Valor em conferência").length).toBeGreaterThan(
+      0,
+    );
     expect(screen.getByText(/não indica irregularidade/)).toBeInTheDocument();
     expect(container.textContent).not.toMatch(
       /Merece atenção|suspeit|descumpr|fraude/i,
@@ -134,5 +136,31 @@ describe("ContratosTceSection", () => {
       />,
     );
     expect(screen.getByText(/Lista parcial/)).toBeInTheDocument();
+  });
+
+  it("busca da lista de contratos filtra por fornecedor, sem tocar nas licitações", () => {
+    const tce = makeTce({
+      contratos: [
+        contratoPessoaJuridica,
+        {
+          ...contratoPessoaJuridica,
+          idRegistro: "c7",
+          contratoNumero: "0007/2031",
+          fornecedorNome: "Outra Empresa SA",
+        },
+      ],
+      totais: { ...makeTce().totais, quantidadeContratos: 2 },
+    });
+    render(
+      <ContratosTceSection
+        viewModel={buildContratosTceViewModel({ ...base, tce })}
+      />,
+    );
+    fireEvent.change(
+      screen.getByPlaceholderText(/Buscar por fornecedor, contrato ou objeto/),
+      { target: { value: "Outra Empresa" } },
+    );
+    expect(screen.queryAllByText("Fornecedor Exemplo LTDA")).toHaveLength(0);
+    expect(screen.getAllByText("Outra Empresa SA").length).toBeGreaterThan(0);
   });
 });

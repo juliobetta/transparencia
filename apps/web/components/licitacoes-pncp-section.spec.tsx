@@ -1,7 +1,16 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { makePncp } from "@/app/[portalSlug]/licitacoes/fixtures-tce";
+import { makePncp, makeTce } from "@/app/[portalSlug]/licitacoes/fixtures-tce";
+import { buildContratosTceViewModel } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import { LicitacoesPncpSection } from "./licitacoes-pncp-section";
+
+const comprasDe = (pncp: ReturnType<typeof makePncp> | null) =>
+  buildContratosTceViewModel({
+    portalSlug: "cidade",
+    selectedYear: 2031,
+    tce: makeTce(),
+    pncp,
+  }).comprasPncp;
 
 const compra = {
   numeroControlePncp: "p1",
@@ -28,13 +37,14 @@ describe("LicitacoesPncpSection", () => {
     render(
       <LicitacoesPncpSection
         pncp={pncp}
+        compras={comprasDe(pncp)}
         semCompras={false}
         selectedYear={2031}
       />,
     );
     expect(screen.getByText(/\(PNCP\)/)).toBeInTheDocument();
-    expect(screen.getByText("Pregão eletrônico")).toBeInTheDocument();
-    expect(screen.getByText("Homologada")).toBeInTheDocument();
+    expect(screen.getAllByText("Pregão eletrônico").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Homologada/).length).toBeGreaterThan(0);
     expect(
       screen.getByText(/não são somadas nem comparadas/),
     ).toBeInTheDocument();
@@ -44,6 +54,7 @@ describe("LicitacoesPncpSection", () => {
     render(
       <LicitacoesPncpSection
         pncp={makePncp()}
+        compras={[]}
         semCompras
         selectedYear={2031}
       />,
@@ -55,11 +66,43 @@ describe("LicitacoesPncpSection", () => {
     render(
       <LicitacoesPncpSection
         pncp={null}
+        compras={[]}
         semCompras={false}
         selectedYear={2031}
       />,
     );
     expect(screen.getByText(/Não conseguimos carregar/)).toBeInTheDocument();
     expect(screen.queryByText(/Nenhuma compra publicada/)).toBeNull();
+  });
+
+  it("busca própria da lista do PNCP filtra por objeto", () => {
+    const pncp = makePncp({
+      compras: [
+        compra,
+        {
+          ...compra,
+          numeroControlePncp: "p2",
+          numeroCompra: "11/2031",
+          objeto: "Obra de praça",
+        },
+      ],
+      totais: { quantidadeCompras: 2, valorEstimado: 200, valorHomologado: 0 },
+    });
+    render(
+      <LicitacoesPncpSection
+        pncp={pncp}
+        compras={comprasDe(pncp)}
+        semCompras={false}
+        selectedYear={2031}
+      />,
+    );
+    fireEvent.change(
+      screen.getByPlaceholderText(/Buscar por compra, objeto ou modalidade/),
+      {
+        target: { value: "praça" },
+      },
+    );
+    expect(screen.queryAllByText("Compra de material")).toHaveLength(0);
+    expect(screen.getAllByText("Obra de praça").length).toBeGreaterThan(0);
   });
 });

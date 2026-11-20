@@ -1,13 +1,11 @@
-import { fmtCurrency, fmtDate } from "@transparencia/ui";
+import { fmtCurrency } from "@transparencia/ui";
 import type { ContratosTceViewModel } from "@/app/[portalSlug]/licitacoes/view-model-tce";
-import {
-  rotuloModalidade,
-  rotuloSituacaoCompra,
-} from "@/lib/rotulos-contratacao";
+import { ComprasPncpTable } from "./compras-pncp-table";
 import { SectionWithHeader } from "./section-with-header";
 
 export interface LicitacoesPncpSectionProps {
   pncp: ContratosTceViewModel["pncp"];
+  compras: ContratosTceViewModel["comprasPncp"];
   semCompras: boolean;
   selectedYear: number;
 }
@@ -17,6 +15,7 @@ const SEM_VALOR = "—";
 /** Compras do PNCP: fonte própria, em lista separada do Tribunal de Contas, sem total conjunto. */
 export function LicitacoesPncpSection({
   pncp,
+  compras,
   semCompras,
   selectedYear,
 }: LicitacoesPncpSectionProps) {
@@ -44,63 +43,7 @@ export function LicitacoesPncpSection({
             {pncp.totais.quantidadeCompras} compra(s) · valor estimado{" "}
             {fmtCurrency(pncp.totais.valorEstimado)}
           </p>
-          <div className="overflow-x-auto">
-            <table>
-              <thead>
-                <tr>
-                  <th>Compra</th>
-                  <th>Modalidade</th>
-                  <th>Situação</th>
-                  <th>Publicação</th>
-                  <th className="text-right">Valor estimado</th>
-                  <th className="text-right">Valor homologado</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pncp.compras.map((compra) => (
-                  <tr key={compra.numeroControlePncp}>
-                    <td>
-                      <span className="flex flex-col">
-                        <span>
-                          {compra.linkSistemaOrigem ? (
-                            <a
-                              href={compra.linkSistemaOrigem}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              {compra.numeroCompra ?? compra.numeroControlePncp}
-                            </a>
-                          ) : (
-                            (compra.numeroCompra ?? compra.numeroControlePncp)
-                          )}
-                        </span>
-                        {compra.objeto && (
-                          <span className="caption">{compra.objeto}</span>
-                        )}
-                      </span>
-                    </td>
-                    <td>{rotuloModalidade(compra.modalidade)}</td>
-                    <td>{rotuloSituacaoCompra(compra.situacaoCompra)}</td>
-                    <td>
-                      {compra.dataPublicacao
-                        ? fmtDate(compra.dataPublicacao)
-                        : SEM_VALOR}
-                    </td>
-                    <td className="numeric text-right">
-                      {compra.valorEstimado === null
-                        ? SEM_VALOR
-                        : fmtCurrency(compra.valorEstimado)}
-                    </td>
-                    <td className="numeric text-right">
-                      {compra.valorHomologado === null
-                        ? SEM_VALOR
-                        : fmtCurrency(compra.valorHomologado)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ComprasPncpTable compras={compras} />
           {pncp.comprasTruncadas && (
             <p className="caption">
               Lista parcial: mostramos as primeiras compras, e o total cobre
