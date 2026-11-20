@@ -84,6 +84,14 @@ Recomendações marcadas com (R). Nada é implementado até a resposta. "Dado" d
 
 **Já decidido (spike 25.1a, 2026-11-05), sem pergunta:** cadência semanal (grupo da 23.8); ano pela data do pagamento em `PorFavorecido` (o filtro do principal é o ano da emenda, que não é o ano do pagamento).
 
+## Decisões da revisão (Julio, 2026-11-20)
+
+1. **"Chegou":** `chegouComBaseNoPago` passa a usar só `recebido_favorecido > 0`; o `pagoEmenda` do arquivo principal é exibido como "pago segundo a União". Pago do principal e recebido de `PorFavorecido` nunca são somados.
+2. **Filtro de ano:** o que decide é o ano do pagamento; remover o filtro por ano da emenda no principal e no plano (conferir contra o zip se alguma das 20 emendas de 2017 a 2020 tem localidade no município).
+3. **Empresário individual:** o código do favorecido é CNPJ (conferido no arquivo da CGU); o CPF de pessoa física vem mascarado (`***.999.999-**`) e pessoa física segue fora do raw. Nome e CNPJ do favorecido pessoa jurídica, inclusive empresário individual, podem ser exibidos como a fonte publica (parecer do `jurista-fiscal`: LGPD art. 7º, §3º, LRF art. 48-A, I, LAI art. 8º, §1º, II e III; sem cruzar com outras bases; pendências não verificadas registradas no parecer).
+4. **Correções do review:** incluir `federal` no tipo `esferaFonte` e tratar o ramo de forma explícita; baixar o zip uma vez por execução e filtrar em streaming; `quantidade_planos` sem planos `IMPEDIDO`; alinhar o texto da nota à regra do "chegou"; o mart por favorecido (D4) fica para a 28.6.
+5. **Textos (`editor-cidadao`):** "Pago a empresas e entidades da cidade" no lugar de "aplicado na cidade por outros"; "não informado por município" com a frase "a União não separa quanto cabe a cada cidade"; aviso de conferência sem tom de acusação ("o portal não conseguiu comparar", com data do arquivo e fonte); manter os 5 termos extras do glossário.
+
 ## Code Map
 
 - `elt/extract/pncp.py`, `elt/extract/tcerj.py`, `elt/load/tcerj.py` -- molde mais recente (28.4): classe com retry, `ensure_*_tables` em TEXT, substituição por `portal_slug` em transação; copiar o padrão. Criar `elt/extract/emendas_federais.py` (download do zip em pasta própria, `latin1`, `;`, decimal com vírgula, CRLF) e `elt/load/emendas_federais.py`; ligar em `elt/extract/run.py` e `elt/load/run.py` (`_SOURCE_BY_TABLE`) como a 28.4.
