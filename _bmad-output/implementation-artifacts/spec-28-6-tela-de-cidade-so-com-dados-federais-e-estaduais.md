@@ -103,3 +103,11 @@ Escopo das Partes B e C (a detalhar em specs próprias, D1): **28.6b** seção d
 **Commands:**
 - `make test/ts` e `pnpm typecheck` -- expected: passam
 - `make test` e `make check` -- só se a parte tocar dbt/SQL (28.6c)
+
+## Decisões da revisão da 28.6a (Julio, 2026-11-20)
+
+1. **D-1:** remover `paginaEsparsa` e `LIMIAR_PAGINA_ESPARSA` (código morto): o critério do John fica atendido por desenho, porque a faixa nunca some e os blocos vazios nunca aparecem; ajustar spec e `epics.md`. Se a segunda cidade pedir outra ação, o campo volta.
+2. **D-2:** um predicado único de "fora da base nacional": `sem_envio_base_federal` e `sem_dado_na_fonte` contam como fora da base, com o mesmo texto na `/farmacia` e no bloco da home.
+3. **Modo só federal e estadual:** só quando o portal não tem provedor municipal; portal com provedor e sem entidades volta a dar 404.
+4. **Patches P-1 a P-7 e miudezas:** `indisponivel` não vira "a fonte não traz dados" (vira `fonte_indisponivel`) e não se emite lacuna sem descrição; faixa só linka `#cobertura` quando o bloco existe; testes de `notFound()` com lista vazia em despesas, receitas, orçamento, licitações e pessoal e com a cobertura real do piloto; perfil nulo em portal sem provedor esconde os blocos municipais; `getExecucaoAnoAnterior` e `getPosicaoFiscalDetalhesMetrics` só com entidades; rótulos tipados com fallback legível e ordenação pelo rótulo exibido; texto do bloco para receitas e despesas "só parte dos dados" diz que o portal da Prefeitura ainda não está incluído; helpers de infraestrutura em inglês (Regra 26); remover `_portalSlug` não usado; registrar erro no `.catch` do loader da farmácia. `CHANGELOG.md` fica para o fechamento da epic.
+5. **Farmácia:** quando a cidade está fora da base nacional, a `/farmacia` esconde a seção "Quem pode retirar remédio na Farmácia SUS?" e o subtítulo de consulta, e mostra só o aviso (texto passa pelo `editor-cidadao`).
