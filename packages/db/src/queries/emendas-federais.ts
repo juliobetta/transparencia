@@ -24,13 +24,13 @@ export interface EmendaFederalDTO {
   pagoEmenda: number | null;
   /** Recebido pela Prefeitura e pelos fundos e entes municipais (mês do pagamento ao favorecido). */
   recebidoFavorecido: number | null;
-  /** Aplicado na cidade por outros favorecidos (empresas e entidades), não pela Prefeitura. */
+  /** Pago a empresas e entidades da cidade, não à Prefeitura nem aos fundos. */
   recebidoOutrosFavorecidos: number | null;
   /**
    * Só o recebido por um ente municipal, com data de pagamento, diz que chegou. O pago do arquivo principal é do
    * exercício (inclui restos a pagar, sem data) e o empenhado e o liquidado são reservas: nenhum dos três prova isso.
    */
-  chegouComBaseNoPago: boolean;
+  chegouComBaseNoRecebido: boolean;
   ultimoMesRecebimento: string | null;
   quantidadePlanos: number;
   objetoPlano: string | null;
@@ -175,7 +175,7 @@ export async function getEmendasFederais({
       recebidoOutrosFavorecidos: toNumberOrNull(
         linha.recebido_outros_favorecidos,
       ),
-      chegouComBaseNoPago: (recebidoFavorecido ?? 0) > 0,
+      chegouComBaseNoRecebido: (recebidoFavorecido ?? 0) > 0,
       ultimoMesRecebimento: linha.ultimo_mes_recebimento,
       quantidadePlanos: toNumber(linha.quantidade_planos),
       objetoPlano: linha.objeto_plano,
@@ -221,8 +221,9 @@ export async function getEmendasFederais({
     emendas,
     totais: {
       quantidadeEmendas: emendas.length,
-      quantidadeChegou: emendas.filter((emenda) => emenda.chegouComBaseNoPago)
-        .length,
+      quantidadeChegou: emendas.filter(
+        (emenda) => emenda.chegouComBaseNoRecebido,
+      ).length,
       pagoEmenda: sumValues(emendas.map((emenda) => emenda.pagoEmenda)),
       recebidoFavorecido: sumValues(
         emendas.map((emenda) => emenda.recebidoFavorecido),

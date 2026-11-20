@@ -84,7 +84,7 @@ describe("getEmendasFederais", () => {
   it("só o recebido por ente municipal diz que chegou: pago do principal, empenhado e liquidado sozinhos não contam", async () => {
     const { emendas } = await getEmendasFederais({ portalSlug: PORTAL_TESTE });
     const porCodigo = Object.fromEntries(
-      emendas.map((e) => [e.codigoEmenda, e.chegouComBaseNoPago]),
+      emendas.map((e) => [e.codigoEmenda, e.chegouComBaseNoRecebido]),
     );
 
     expect(porCodigo).toEqual({

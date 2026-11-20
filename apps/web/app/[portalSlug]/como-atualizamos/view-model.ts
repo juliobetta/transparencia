@@ -26,11 +26,6 @@ function resolveOfficialSource(
   if (fonte.esferaFonte === "estadual") {
     return raw.fonteEmendasEstaduais ?? null;
   }
-  if (fonte.esferaFonte === "federal") {
-    return fonte.nomeFonte
-      ? { nome: fonte.nomeFonte, url: fonte.urlFonte }
-      : null;
-  }
   // nacional e federal: o catálogo traz nome e página únicos da fonte.
   return fonte.nomeFonte
     ? { nome: fonte.nomeFonte, url: fonte.urlFonte }
