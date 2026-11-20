@@ -19,8 +19,18 @@ with principal as (
         sum(liquidado_emenda) as liquidado_emenda,
         sum(pago_emenda) as pago_emenda,
         max(data_arquivo) as data_arquivo
-    from {{ ref('stg_emendas_federais__principal') }}
+    from {{ ref('stg_emendas_federais__principal') }} as principal_linha
     where codigo_emenda_identificado
+        -- O ano do pagamento decide: emenda antiga so entra se foi paga no periodo (existe em PorFavorecido).
+        and (
+            coalesce(ano_emenda, case when codigo_emenda_identificado then left(codigo_emenda, 4)::integer end) >= {{ var('ano_inicial_historico') }}
+            or exists (
+                select 1
+                from {{ ref('stg_emendas_federais__por_favorecido') }} as pagamento
+                where pagamento.portal_slug = principal_linha.portal_slug
+                    and pagamento.codigo_emenda = principal_linha.codigo_emenda
+            )
+        )
     group by portal_slug, codigo_emenda
 ),
 
@@ -43,7 +53,7 @@ plano as (
     select
         portal_slug,
         codigo_emenda,
-        count(distinct plano_acao) as quantidade_planos,
+        count(distinct plano_acao) filter (where situacao_plano_acao <> 'impedido') as quantidade_planos,
         min(objeto_plano) filter (where situacao_plano_acao <> 'impedido') as objeto_plano,
         max(data_arquivo) as data_arquivo
     from {{ ref('stg_emendas_federais__plano_transferencia_especial') }}

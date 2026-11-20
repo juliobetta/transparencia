@@ -10,11 +10,11 @@ from __future__ import annotations
 import csv
 import io
 import logging
-import tempfile
 import time
 import unicodedata
 import zipfile
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -39,6 +39,7 @@ ENCODING = "latin1"
 DELIMITER = ";"
 CHUNK_SIZE = 1024 * 1024
 EMENDA_CODE_LENGTH = 12
+CACHE_DIR = Path("data/cache/emendas_federais")
 
 
 def load_config() -> dict[str, Any]:
@@ -85,8 +86,13 @@ def download_zip(
     raise SourceUnavailableError(f"zip de emendas sem resposta após {max_retries} tentativas") from last_error
 
 
-def _read_rows(archive: zipfile.ZipFile, dataset: str) -> tuple[list[dict[str, str]], str]:
-    """Linhas do CSV como dicionário pelo cabeçalho e a data do arquivo (ISO). Coluna ausente é formato_mudou."""
+def _filtered_rows(
+    archive: zipfile.ZipFile, dataset: str, keep: Callable[[dict[str, str]], bool]
+) -> tuple[list[dict[str, str]], str]:
+    """Linhas do CSV que passam em `keep`, lidas em streaming (o arquivo nacional não cabe em lista), e a data do arquivo.
+
+    Coluna ou arquivo ausente é formato_mudou.
+    """
     spec = load_config()["arquivos"][dataset]
     try:
         info = archive.getinfo(spec["nome"])
@@ -97,7 +103,7 @@ def _read_rows(archive: zipfile.ZipFile, dataset: str) -> tuple[list[dict[str, s
         missing = [column for column in spec["colunas"] if column not in (reader.fieldnames or [])]
         if missing:
             raise SourceFormatError(f"{spec['nome']} sem as colunas {missing}")
-        rows = list(reader)
+        rows = [row for row in reader if keep(row)]
     year, month, day = info.date_time[:3]
     return rows, f"{year:04d}-{month:02d}-{day:02d}"
 
@@ -117,6 +123,8 @@ def extract(
 ) -> dict[str, Any]:
     """Linhas do município por conjunto, mais `data_arquivo` e a contagem de favorecidos fora do raw.
 
+    O ano do pagamento (`Ano/Mês` em PorFavorecido) decide o recorte; o principal vem por código IBGE e os planos por
+    UF e nome, sem filtro de ano da emenda (o mart descarta emenda antiga sem pagamento no período).
     Sem nenhuma linha do município nos dois conjuntos principais, o nome do cadastro não casa com a fonte.
     """
     config = load_config()
@@ -125,30 +133,30 @@ def extract(
     expected_name = normalize_name(city)
     expected_state = state.upper()
     with zipfile.ZipFile(zip_path) as archive:
-        principal_all, file_date = _read_rows(archive, "principal")
-        favorecido_all, _ = _read_rows(archive, "por_favorecido")
-        plan_all, _ = _read_rows(archive, "plano_transferencia_especial")
+        principal_rows, file_date = _filtered_rows(
+            archive, "principal", lambda row: row["Código Município IBGE"].strip() == str(ibge_code)
+        )
+        in_city, _ = _filtered_rows(
+            archive,
+            "por_favorecido",
+            lambda row: (
+                row["UF Favorecido"].strip().upper() == expected_state
+                and normalize_name(row["Município Favorecido"]) == expected_name
+                and _leading_year(row["Ano/Mês"]) >= first_year
+            ),
+        )
+        plan_rows, _ = _filtered_rows(
+            archive,
+            "plano_transferencia_especial",
+            lambda row: (
+                row["UF do Beneficiário"].strip().upper() == expected_state
+                and normalize_name(row["Beneficiário"]) == expected_name
+            ),
+        )
 
-    principal = [
-        {**row, "data_arquivo": file_date}
-        for row in principal_all
-        if row["Código Município IBGE"].strip() == str(ibge_code) and _leading_year(row["Ano da Emenda"]) >= first_year
-    ]
-    in_city = [
-        row
-        for row in favorecido_all
-        if row["UF Favorecido"].strip().upper() == expected_state
-        and normalize_name(row["Município Favorecido"]) == expected_name
-        and _leading_year(row["Ano/Mês"]) >= first_year
-    ]
+    principal = [{**row, "data_arquivo": file_date} for row in principal_rows]
     favorecido = [{**row, "data_arquivo": file_date} for row in in_city if row["Tipo Favorecido"] in accepted_types]
-    plans = [
-        {**row, "data_arquivo": file_date}
-        for row in plan_all
-        if row["UF do Beneficiário"].strip().upper() == expected_state
-        and normalize_name(row["Beneficiário"]) == expected_name
-        and _leading_year(row["Emenda Parlamentar"]) >= first_year
-    ]
+    plans = [{**row, "data_arquivo": file_date} for row in plan_rows]
     if not principal and not in_city:
         raise SourceEntityError(
             ENTITY_NOT_MATCHED, f"nenhuma emenda para {city!r}/{expected_state} (IBGE {ibge_code}) desde {first_year}"
@@ -165,6 +173,22 @@ def extract(
     }
 
 
+def fetch_zip(cache_dir: Path = CACHE_DIR, today: date | None = None, **download_options: Any) -> Path:
+    """Zip do dia em disco: a primeira execução baixa e as seguintes (outros portais) reaproveitam.
+
+    A fonte é semanal, então um arquivo por dia basta; os de dias anteriores são apagados.
+    """
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    target = cache_dir / f"emendas_{(today or date.today()).isoformat()}.zip"
+    if not (target.exists() and target.stat().st_size > 0):
+        partial = target.with_suffix(".part")
+        download_zip(partial, **download_options)
+        partial.replace(target)
+    for old in cache_dir.glob("emendas_*.zip"):
+        if old != target:
+            old.unlink()
+    return target
+
+
 def extract_to_directory(state: str, city: str, ibge_code: int | str) -> dict[str, Any]:
-    with tempfile.TemporaryDirectory(prefix="emendas_federais_") as folder:
-        return extract(download_zip(Path(folder) / "emendas.zip"), state, city, ibge_code)
+    return extract(fetch_zip(), state, city, ibge_code)

@@ -1,10 +1,11 @@
 import io
 import zipfile
+from datetime import date
 
 import pytest
 import requests
 import yaml
-from elt.extract.emendas_federais import CONFIG_PATH, download_zip, extract
+from elt.extract.emendas_federais import CONFIG_PATH, download_zip, extract, fetch_zip
 from elt.extract.errors import (
     ENTITY_NOT_MATCHED,
     FORMAT_CHANGED,
@@ -66,7 +67,7 @@ def build_zip(tmp_path, principal=(), beneficiaries=(), plans=(), drop=None):
     return path
 
 
-def test_keeps_only_the_municipality_rows_from_2021_on(tmp_path):
+def test_keeps_the_municipality_rows_and_filters_payments_by_payment_year(tmp_path):
     path = build_zip(
         tmp_path,
         principal=[
@@ -85,7 +86,8 @@ def test_keeps_only_the_municipality_rows_from_2021_on(tmp_path):
 
     result = extract(path, "RJ", "Cidade", IBGE)
 
-    assert [row["Código da Emenda"] for row in result["principal"]] == ["202511110001"]
+    # O principal não é filtrado pelo ano da emenda: emenda antiga paga no período precisa chegar ao mart.
+    assert [row["Código da Emenda"] for row in result["principal"]] == ["202511110001", "201911110003"]
     assert len(result["por_favorecido"]) == 1
     assert len(result["plano_transferencia_especial"]) == 1
     assert result["data_arquivo"] == "2026-11-19"
@@ -211,6 +213,26 @@ def test_free_text_codes_and_years_do_not_break_the_filter_and_are_counted(tmp_p
 
     result = extract(path, "RJ", "Cidade", IBGE)
 
-    assert [row["Código da Emenda"] for row in result["principal"]] == ["202511110001"]
+    assert [row["Código da Emenda"] for row in result["principal"]] == ["Sem informação", "202511110001"]
     assert [row["Código da Emenda"] for row in result["por_favorecido"]] == ["Sem informação"]
-    assert result["linhas_sem_codigo_de_emenda"] == 1
+    assert result["linhas_sem_codigo_de_emenda"] == 2
+
+
+def test_zip_is_downloaded_once_per_day_and_reused_by_the_next_portal(tmp_path):
+    session = FakeSession([FakeResponse(200, b"zip"), FakeResponse(200, b"zip-novo")])
+    cache = tmp_path / "cache"
+    first = fetch_zip(cache, today=date(2026, 11, 20), url="https://x.test/z", session=session)
+    second = fetch_zip(cache, today=date(2026, 11, 20), url="https://x.test/z", session=session)
+
+    assert first == second
+    assert len(session.calls) == 1
+
+
+def test_zip_from_a_previous_day_is_replaced(tmp_path):
+    session = FakeSession([FakeResponse(200, b"antigo"), FakeResponse(200, b"novo")])
+    cache = tmp_path / "cache"
+    fetch_zip(cache, today=date(2026, 11, 19), url="https://x.test/z", session=session)
+    current = fetch_zip(cache, today=date(2026, 11, 20), url="https://x.test/z", session=session)
+
+    assert [path.name for path in cache.iterdir()] == [current.name]
+    assert current.read_bytes() == b"novo"

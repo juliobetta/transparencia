@@ -158,7 +158,7 @@ def test_impeded_plan_is_not_counted_as_money_and_its_objective_is_not_used(conn
     row = _mart(conn, PORTAL_A)["202511110001"]
 
     assert row.recebido_favorecido == 396000
-    assert (row.quantidade_planos, row.objeto_plano) == (2, "OBJETO VALIDO")
+    assert (row.quantidade_planos, row.objeto_plano) == (1, "OBJETO VALIDO")
 
 
 def test_federal_emenda_type_codes_are_snake_case(conn, raw):
@@ -205,3 +205,13 @@ def test_free_text_year_in_the_main_file_does_not_break_the_model(conn, raw):
     raw("principal", PORTAL_A, [{**_principal("202511110001"), "ano_emenda": "S/I"}])
 
     assert _mart(conn, PORTAL_A)["202511110001"].ano_emenda == 2025
+
+
+def test_old_emenda_enters_only_when_it_was_paid_in_the_period(conn, raw):
+    raw("principal", PORTAL_A, [_principal("201711110001"), _principal("201811110002")])
+    raw("por_favorecido", PORTAL_A, [_payment("201711110001", "30,00")])
+
+    rows = _mart(conn, PORTAL_A)
+
+    assert list(rows) == ["201711110001"]
+    assert (rows["201711110001"].ano_emenda, rows["201711110001"].valor_informado_por_municipio) == (2017, True)
