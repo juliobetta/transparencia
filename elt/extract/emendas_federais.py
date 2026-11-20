@@ -10,6 +10,7 @@ from __future__ import annotations
 import csv
 import io
 import logging
+import os
 import time
 import unicodedata
 import zipfile
@@ -39,7 +40,7 @@ ENCODING = "latin1"
 DELIMITER = ";"
 CHUNK_SIZE = 1024 * 1024
 EMENDA_CODE_LENGTH = 12
-CACHE_DIR = Path("data/cache/emendas_federais")
+CACHE_DIR = Path(__file__).resolve().parents[2] / "data" / "cache" / "emendas_federais"
 
 
 def load_config() -> dict[str, Any]:
@@ -132,7 +133,11 @@ def extract(
     accepted_types = set(config["tipos_favorecido_aceitos"])
     expected_name = normalize_name(city)
     expected_state = state.upper()
-    with zipfile.ZipFile(zip_path) as archive:
+    try:
+        archive_context = zipfile.ZipFile(zip_path)
+    except zipfile.BadZipFile as exc:
+        raise SourceFormatError(f"o zip de emendas não abre: {exc}") from exc
+    with archive_context as archive:
         principal_rows, file_date = _filtered_rows(
             archive, "principal", lambda row: row["Código Município IBGE"].strip() == str(ibge_code)
         )
@@ -173,22 +178,47 @@ def extract(
     }
 
 
+def _is_valid_zip(path: Path) -> bool:
+    return path.exists() and path.stat().st_size > 0 and zipfile.is_zipfile(path)
+
+
 def fetch_zip(cache_dir: Path = CACHE_DIR, today: date | None = None, **download_options: Any) -> Path:
     """Zip do dia em disco: a primeira execução baixa e as seguintes (outros portais) reaproveitam.
 
-    A fonte é semanal, então um arquivo por dia basta; os de dias anteriores são apagados.
+    A fonte é semanal, então um arquivo por dia basta; os de dias anteriores (e `.part` órfão) são apagados. O
+    download vai para um `.part` com nome único do processo e só vira o zip do dia depois de validado, então um corpo
+    truncado nunca fica no cache. Cache do dia inválido é descartado e baixado de novo; zip baixado inválido é
+    formato_mudou. Para forçar novo download no mesmo dia, apague o arquivo do dia.
     """
     cache_dir.mkdir(parents=True, exist_ok=True)
     target = cache_dir / f"emendas_{(today or date.today()).isoformat()}.zip"
-    if not (target.exists() and target.stat().st_size > 0):
-        partial = target.with_suffix(".part")
-        download_zip(partial, **download_options)
-        partial.replace(target)
-    for old in cache_dir.glob("emendas_*.zip"):
-        if old != target:
-            old.unlink()
+    if target.exists() and not _is_valid_zip(target):
+        logger.warning("Cached zip %s is not a valid zip; downloading again", target.name)
+        target.unlink()
+    if not target.exists():
+        partial = cache_dir / f"{target.name}.{os.getpid()}.part"
+        try:
+            download_zip(partial, **download_options)
+            if not _is_valid_zip(partial):
+                raise SourceFormatError(
+                    "o zip de emendas baixado não é um zip válido (corpo truncado ou outro formato)"
+                )
+            os.replace(partial, target)
+        finally:
+            partial.unlink(missing_ok=True)
+    for old in [*cache_dir.glob("emendas_*.zip"), *cache_dir.glob("emendas_*.zip.*.part")]:
+        if not old.name.startswith(target.name):
+            old.unlink(missing_ok=True)
     return target
 
 
 def extract_to_directory(state: str, city: str, ibge_code: int | str) -> dict[str, Any]:
-    return extract(fetch_zip(), state, city, ibge_code)
+    """Extrai do zip do dia; se o zip em cache não abrir, descarta e baixa de novo uma única vez."""
+    path = fetch_zip()
+    try:
+        return extract(path, state, city, ibge_code)
+    except SourceFormatError as exc:
+        if not isinstance(exc.__cause__, zipfile.BadZipFile):
+            raise
+        path.unlink(missing_ok=True)
+        return extract(fetch_zip(), state, city, ibge_code)

@@ -38,3 +38,11 @@ Cobertura de saúde do piloto: o SIOPS sai `completa` (`periodos_candidatos` de 
 estender para o SIOPS, que usa só tolerância de coleta). A seção fica `parcial` por `saude_producao`, cuja
 última coleta local foi um mês sem publicação (0 linhas, `sem_dado_na_fonte`); uma carga completa de
 `saude-datasus` reverte isso.
+
+## Emendas federais (zip da CGU)
+
+- **Fonte:** zip aberto de emendas parlamentares do Portal da Transparência (CGU), um único arquivo nacional de cerca de 50 MB, coletado semanalmente (`emendas_federais`, grupo semanal).
+- **Cache do zip:** o extrator guarda o zip do dia em `data/cache/emendas_federais/emendas_AAAA-MM-DD.zip` (na raiz do repositório). Reexecutar no mesmo dia, ou extrair outro portal, reaproveita esse arquivo em vez de baixar de novo.
+- **Forçar novo download no mesmo dia:** apague o arquivo do dia (`rm data/cache/emendas_federais/emendas_*.zip`) e rode a extração de novo. Zip em cache que não abre é descartado e baixado outra vez, uma única vez; se o zip baixado também for inválido, a falha é `formato_mudou` e nada é carregado.
+- **Limpeza:** zips de dias anteriores e arquivos `.part` órfãos são apagados a cada execução.
+- **Favorecido:** nome e CNPJ de favorecido pessoa jurídica (inclusive empresário individual) podem ser exibidos como a fonte pública os publica; pessoa física fica fora do raw.

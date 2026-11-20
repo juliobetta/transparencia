@@ -23,7 +23,7 @@ with principal as (
     where codigo_emenda_identificado
         -- O ano do pagamento decide: emenda antiga so entra se foi paga no periodo (existe em PorFavorecido).
         and (
-            coalesce(ano_emenda, case when codigo_emenda_identificado then left(codigo_emenda, 4)::integer end) >= {{ var('ano_inicial_historico') }}
+            coalesce(ano_emenda, substring(codigo_emenda from '^[0-9]{4}')::integer) >= {{ var('ano_inicial_historico') }}
             or exists (
                 select 1
                 from {{ ref('stg_emendas_federais__por_favorecido') }} as pagamento

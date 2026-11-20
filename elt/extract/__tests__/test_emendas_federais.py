@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 import requests
 import yaml
-from elt.extract.emendas_federais import CONFIG_PATH, download_zip, extract, fetch_zip
+from elt.extract.emendas_federais import CACHE_DIR, CONFIG_PATH, download_zip, extract, extract_to_directory, fetch_zip
 from elt.extract.errors import (
     ENTITY_NOT_MATCHED,
     FORMAT_CHANGED,
@@ -218,8 +218,15 @@ def test_free_text_codes_and_years_do_not_break_the_filter_and_are_counted(tmp_p
     assert result["linhas_sem_codigo_de_emenda"] == 2
 
 
+def _valid_zip_bytes(content=b"x"):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("a.csv", content)
+    return buffer.getvalue()
+
+
 def test_zip_is_downloaded_once_per_day_and_reused_by_the_next_portal(tmp_path):
-    session = FakeSession([FakeResponse(200, b"zip"), FakeResponse(200, b"zip-novo")])
+    session = FakeSession([FakeResponse(200, _valid_zip_bytes()), FakeResponse(200, _valid_zip_bytes(b"novo"))])
     cache = tmp_path / "cache"
     first = fetch_zip(cache, today=date(2026, 11, 20), url="https://x.test/z", session=session)
     second = fetch_zip(cache, today=date(2026, 11, 20), url="https://x.test/z", session=session)
@@ -228,11 +235,68 @@ def test_zip_is_downloaded_once_per_day_and_reused_by_the_next_portal(tmp_path):
     assert len(session.calls) == 1
 
 
-def test_zip_from_a_previous_day_is_replaced(tmp_path):
-    session = FakeSession([FakeResponse(200, b"antigo"), FakeResponse(200, b"novo")])
+def test_zip_from_a_previous_day_and_orphan_partials_are_removed(tmp_path):
     cache = tmp_path / "cache"
+    cache.mkdir()
+    (cache / "emendas_2026-11-18.zip.123.part").write_bytes(b"resto")
+    session = FakeSession(
+        [FakeResponse(200, _valid_zip_bytes(b"antigo")), FakeResponse(200, _valid_zip_bytes(b"novo"))]
+    )
     fetch_zip(cache, today=date(2026, 11, 19), url="https://x.test/z", session=session)
     current = fetch_zip(cache, today=date(2026, 11, 20), url="https://x.test/z", session=session)
 
     assert [path.name for path in cache.iterdir()] == [current.name]
-    assert current.read_bytes() == b"novo"
+
+
+def test_truncated_download_is_a_format_change_and_leaves_nothing_in_the_cache(tmp_path):
+    cache = tmp_path / "cache"
+    truncated = _valid_zip_bytes()[:-10]
+    session = FakeSession([FakeResponse(200, truncated)])
+
+    with pytest.raises(Exception) as caught:
+        fetch_zip(cache, today=date(2026, 11, 20), url="https://x.test/z", session=session)
+
+    assert classify_error(caught.value) == FORMAT_CHANGED
+    assert list(cache.iterdir()) == []
+
+
+def test_invalid_cached_zip_is_discarded_and_downloaded_again(tmp_path):
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    (cache / "emendas_2026-11-20.zip").write_bytes(b"truncado")
+    session = FakeSession([FakeResponse(200, _valid_zip_bytes(b"novo"))])
+
+    path = fetch_zip(cache, today=date(2026, 11, 20), url="https://x.test/z", session=session)
+
+    assert zipfile.is_zipfile(path)
+    assert len(session.calls) == 1
+
+
+def test_cache_dir_is_anchored_at_the_repository_root():
+    assert CACHE_DIR.is_absolute()
+    assert CACHE_DIR.parts[-3:] == ("data", "cache", "emendas_federais")
+    assert (CACHE_DIR.parents[2] / "elt").is_dir()
+
+
+def test_cached_zip_that_fails_to_open_is_downloaded_once_more(tmp_path, monkeypatch):
+    broken = tmp_path / "quebrado.zip"
+    broken.write_bytes(b"nao e um zip")
+    good = build_zip(tmp_path, beneficiaries=[_beneficiary("202511110001")])
+    paths = iter([broken, good])
+    monkeypatch.setattr("elt.extract.emendas_federais.fetch_zip", lambda: next(paths))
+
+    result = extract_to_directory("RJ", "Cidade", IBGE)
+
+    assert len(result["por_favorecido"]) == 1
+    assert not broken.exists()
+
+
+def test_zip_that_never_opens_is_a_format_change(tmp_path, monkeypatch):
+    broken = tmp_path / "quebrado.zip"
+    broken.write_bytes(b"nao e um zip")
+    monkeypatch.setattr("elt.extract.emendas_federais.fetch_zip", lambda: broken)
+
+    with pytest.raises(Exception) as caught:
+        extract_to_directory("RJ", "Cidade", IBGE)
+
+    assert classify_error(caught.value) == FORMAT_CHANGED
