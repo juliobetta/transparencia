@@ -16,3 +16,4 @@ inep_ideb,anual,nao_monitorado,a nota de qualidade do ensino em cada município 
 inep_ideb_estados,anual,nao_monitorado,a nota de qualidade do ensino em cada estado (Ideb),400,INEP,https://www.gov.br/inep/pt-br/areas-de-atuacao/pesquisas-estatisticas-e-indicadores/ideb/resultados,nacional,false,
 inep_ideb_brasil,anual,nao_monitorado,a nota de qualidade do ensino no Brasil (Ideb),400,INEP (divulgado pelo IBGE),https://www.ibge.gov.br/,nacional,false,
 emendas_estaduais,sob_demanda,nao_monitorado,o dinheiro enviado ao município por emendas de deputados estaduais,,,,estadual,false,
+emendas_federais,semanal,monitorado,o dinheiro enviado ao município por emendas de deputados e senadores federais,10,Portal da Transparência (CGU),https://portaldatransparencia.gov.br/emendas,federal,false,

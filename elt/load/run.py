@@ -182,6 +182,9 @@ _SOURCE_BY_TABLE = {
     "obrasgov": "obrasgov",
     "tcerj_contratos": "tce_estadual",
     "tcerj_licitacoes": "tce_estadual",
+    "emendas_federais_principal": "emendas_federais",
+    "emendas_federais_por_favorecido": "emendas_federais",
+    "emendas_federais_plano_transferencia_especial": "emendas_federais",
     "farmacia_sus": "farmacia_sus",
     "farmacia_sus_uf": "farmacia_sus_uf",
 }
@@ -386,6 +389,18 @@ def main() -> None:
                     extraction_dt.astimezone() if extraction_dt else datetime.now().astimezone(),
                 )
                 rows_loaded["tce_estadual"] += count
+                continue
+            if table.startswith("emendas_federais_"):
+                from elt.load.emendas_federais import load_emendas_federais
+
+                count = load_emendas_federais(
+                    engine,
+                    table.removeprefix("emendas_federais_"),
+                    portal.slug,
+                    json.loads(json_file.read_text(encoding="utf-8")),
+                    extraction_dt.astimezone() if extraction_dt else datetime.now().astimezone(),
+                )
+                rows_loaded["emendas_federais"] += count
                 continue
             if table == "obrasgov":
                 from elt.load.obrasgov import (

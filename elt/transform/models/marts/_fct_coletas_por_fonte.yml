@@ -48,7 +48,7 @@ models:
         data_type: text
         constraints:
           - type: not_null
-        description: "`nacional`, `estadual` ou `municipal`: define de onde a tela tira o link."
+        description: "`nacional`, `federal`, `estadual` ou `municipal`: define de onde a tela tira o link."
       - name: tolerancia_dias
         data_type: integer
         description: "Dias sem coleta aceitos antes de a coleta ser considerada atrasada. Nulo em fontes sob demanda."

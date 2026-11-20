@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: fct_emendas_federais
+    description: "Emendas parlamentares federais do município (origem federal), uma linha por emenda. Dado derivado do zip da CGU; empenhado e liquidado nulos em emenda Múltipla; nunca somar estágios nem com emenda estadual."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [portal_slug, codigo_emenda]
+    columns:
+      - name: portal_slug
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_portais')
+                field: portal_slug
+      - name: codigo_emenda
+        tests: [not_null]
+      - name: origem
+        tests:
+          - not_null
+          - accepted_values:
+              values: [federal]
+      - name: tipo_emenda
+        tests:
+          - not_null
+          - accepted_values:
+              values: [individual_finalidade_definida, transferencia_especial, comissao, relator, bancada, nao_informado]
+      - name: valor_informado_por_municipio
+        tests: [not_null]

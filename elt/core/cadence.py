@@ -32,7 +32,7 @@ CADENCE_GROUPS: tuple[CadenceGroup, ...] = (
     CadenceGroup(
         "semanal",
         "0 23 * * 6",
-        ("pncp", "obrasgov", "tce_estadual"),
+        ("pncp", "obrasgov", "tce_estadual", "emendas_federais"),
         max_interval_days=7,
         workflow_file="ingestion-weekly.yml",
     ),

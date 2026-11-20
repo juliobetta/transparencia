@@ -21,8 +21,8 @@ export interface FrescorFonteDTO {
   nomeFonte: string | null;
   /** Página pública da fonte; nula quando não há página única. */
   urlFonte: string | null;
-  /** Quem resolve o link na tela: nacional usa `urlFonte`; estadual e municipal usam os dados do próprio portal. */
-  esferaFonte: "nacional" | "estadual" | "municipal";
+  /** Quem resolve o link na tela: nacional e federal usam `urlFonte`; estadual e municipal usam os dados do próprio portal. */
+  esferaFonte: "nacional" | "federal" | "estadual" | "municipal";
   frequenciaEsperada: string;
   /** Timestamp ISO da última coleta; nulo quando a fonte não é monitorada. */
   ultimaColetaEm: string | null;

@@ -154,12 +154,12 @@ def test_every_section_is_listed_per_portal_with_a_cod_ibge_and_nothing_is_presu
 
 
 @pytest.mark.usefixtures("raw")
-def test_reason_tells_apart_never_collected_unmonitored_and_not_yet_registered(conn, portais):
+def test_reason_tells_apart_never_collected_and_not_yet_registered(conn, portais):
     reasons = _reasons(conn, portais[0])
 
     assert reasons["receitas"] == "coleta_nunca_registrada"
     assert reasons["contratos_licitacoes"] == "coleta_nunca_registrada"
-    assert reasons["emendas"] == "fonte_sem_monitoramento"
+    assert reasons["emendas"] == "coleta_nunca_registrada"
 
 
 def test_section_is_judged_only_by_configured_sources_and_lists_the_unconfigured_ones(conn, raw, portais):
@@ -186,7 +186,7 @@ def test_section_is_judged_only_by_configured_sources_and_lists_the_unconfigured
     ).scalar_one()
 
     assert row == ("completa", None, 2, 2, [])
-    assert unconfigured_in_emendas == ["emendas_federais"]
+    assert unconfigured_in_emendas == []
     assert _levels(conn, portal_b)["receitas"] == "fonte_nao_configurada"
 
 

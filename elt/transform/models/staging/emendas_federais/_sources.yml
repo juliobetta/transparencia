@@ -1,0 +1,67 @@
+version: 2
+
+sources:
+  - name: raw_emendas_federais
+    schema: raw_emendas_federais
+    description: "Emendas parlamentares federais do zip aberto da CGU, só do município de cada portal do cadastro; uma carga substitui tudo de portal_slug"
+    tables:
+      - name: principal
+        description: "Arquivo principal de emendas, só linhas cuja localidade de aplicação é o município (nunca o total de emenda Múltiplo)"
+        meta:
+          primary_key: [portal_slug, ordem_linha]
+        columns:
+          - name: portal_slug
+          - name: ordem_linha
+          - name: codigo_emenda
+          - name: ano_emenda
+          - name: tipo_emenda
+          - name: localidade_aplicacao
+          - name: codigo_municipio_ibge
+          - name: municipio
+          - name: uf
+          - name: valor_empenhado
+          - name: valor_liquidado
+          - name: valor_pago
+          - name: data_arquivo
+          - name: hash_conteudo
+          - name: carregado_em
+
+      - name: por_favorecido
+        description: "Pagamentos por favorecido pessoa jurídica no município, por mês de pagamento"
+        meta:
+          primary_key: [portal_slug, ordem_linha]
+        columns:
+          - name: portal_slug
+          - name: ordem_linha
+          - name: codigo_emenda
+          - name: tipo_emenda
+          - name: ano_mes
+          - name: codigo_favorecido
+          - name: favorecido
+          - name: natureza_juridica
+          - name: tipo_favorecido
+          - name: uf_favorecido
+          - name: municipio_favorecido
+          - name: valor_recebido
+          - name: data_arquivo
+          - name: hash_conteudo
+          - name: carregado_em
+
+      - name: plano_transferencia_especial
+        description: "Planos de trabalho das transferências especiais do município (objeto e situação do plano)"
+        meta:
+          primary_key: [portal_slug, ordem_linha]
+        columns:
+          - name: portal_slug
+          - name: ordem_linha
+          - name: codigo_emenda
+          - name: situacao_plano_acao
+          - name: plano_acao
+          - name: detalhamento_objeto
+          - name: cnpj_beneficiario
+          - name: beneficiario
+          - name: uf_beneficiario
+          - name: valor_plano
+          - name: data_arquivo
+          - name: hash_conteudo
+          - name: carregado_em

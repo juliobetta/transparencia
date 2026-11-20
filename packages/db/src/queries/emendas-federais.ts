@@ -1,0 +1,237 @@
+import { sql } from "kysely";
+import { db } from "../client";
+
+/** Sem portal municipal não há como conferir o que a União informa com o que a Prefeitura publica. */
+export type ConferenciaMunicipal = "disponivel" | "nao_disponivel";
+
+export type TipoEmendaFederal =
+  | "individual_finalidade_definida"
+  | "transferencia_especial"
+  | "comissao"
+  | "relator"
+  | "bancada"
+  | "nao_informado";
+
+export interface EmendaFederalDTO {
+  codigoEmenda: string;
+  ano: number;
+  origem: "federal";
+  tipoEmenda: TipoEmendaFederal;
+  /** Falso em emenda de vários municípios: o arquivo da União traz o total, então empenhado e liquidado ficam nulos. */
+  valorInformadoPorMunicipio: boolean;
+  empenhadoEmenda: number | null;
+  liquidadoEmenda: number | null;
+  pagoEmenda: number | null;
+  /** Recebido pela Prefeitura e pelos fundos e entes municipais (mês do pagamento ao favorecido). */
+  recebidoFavorecido: number | null;
+  /** Pago a empresas e entidades da cidade, não à Prefeitura nem aos fundos. */
+  recebidoOutrosFavorecidos: number | null;
+  /**
+   * Só o recebido por um ente municipal, com data de pagamento, diz que chegou. O pago do arquivo principal é do
+   * exercício (inclui restos a pagar, sem data) e o empenhado e o liquidado são reservas: nenhum dos três prova isso.
+   */
+  chegouComBaseNoRecebido: boolean;
+  ultimoMesRecebimento: string | null;
+  quantidadePlanos: number;
+  objetoPlano: string | null;
+}
+
+export interface TotaisEmendasFederaisDTO {
+  quantidadeEmendas: number;
+  quantidadeChegou: number;
+  /** Cada total soma um só estágio e uma só régua; nunca se somam entre si. */
+  pagoEmenda: number;
+  recebidoFavorecido: number;
+  recebidoOutrosFavorecidos: number;
+}
+
+export interface EmendasFederaisDTO {
+  fonte: "emendas_federais";
+  origem: "federal";
+  conferenciaMunicipal: ConferenciaMunicipal;
+  /** Data do arquivo da União de onde vêm os valores; nulo sem nenhuma emenda. */
+  dataArquivo: string | null;
+  /** Intervalo calculado dos anos dos pagamentos (ano da emenda quando não há pagamento); nulo sem emenda. */
+  periodo: { anoMin: number; anoMax: number } | null;
+  /** Aviso de que o portal não conseguiu comparar com a Prefeitura, com fonte e data; nulo quando há conferência. */
+  avisoConferencia: string | null;
+  rotulos: RotulosEmendasFederaisDTO;
+  emendas: EmendaFederalDTO[];
+  totais: TotaisEmendasFederaisDTO;
+  notaConciliacao: string;
+}
+
+/** Textos ao cidadão de cada valor; a tela só os exibe. */
+export interface RotulosEmendasFederaisDTO {
+  pagoEmenda: string;
+  recebidoFavorecido: string;
+  recebidoOutrosFavorecidos: string;
+  naoInformadoPorMunicipio: string;
+}
+
+export interface GetEmendasFederaisParams {
+  portalSlug: string;
+}
+
+const NOTA_CONCILIACAO =
+  "Os valores vêm do arquivo de emendas da União (Portal da Transparência, CGU). Receber o dinheiro não é o mesmo que " +
+  "gastá-lo: mostramos o que entrou, não como foi aplicado. Quando a emenda atende vários municípios, o total dela " +
+  "não é do município: o que chegou aqui é o que aparece como recebido por cada favorecido da cidade, no mês do pagamento.";
+
+const ROTULOS: RotulosEmendasFederaisDTO = {
+  pagoEmenda: "Pago segundo a União",
+  recebidoFavorecido: "Recebido pela Prefeitura e pelos fundos municipais",
+  recebidoOutrosFavorecidos: "Pago a empresas e entidades da cidade",
+  naoInformadoPorMunicipio:
+    "Não informado por município: a União não separa quanto cabe a cada cidade",
+};
+
+const avisoConferencia = (dataArquivo: string | null): string =>
+  `O portal não conseguiu comparar estes valores com os da Prefeitura. Fonte: Portal da Transparência (CGU), arquivo de ${dataArquivo ?? "data não informada"}.`;
+
+type NumericValue = string | number | null;
+
+const toNumberOrNull = (value: NumericValue | undefined): number | null =>
+  value === null || value === undefined ? null : Number(value);
+
+const toNumber = (value: NumericValue | undefined): number =>
+  toNumberOrNull(value) ?? 0;
+
+const emptyResult: EmendasFederaisDTO = {
+  fonte: "emendas_federais",
+  origem: "federal",
+  conferenciaMunicipal: "nao_disponivel",
+  dataArquivo: null,
+  periodo: null,
+  avisoConferencia: avisoConferencia(null),
+  rotulos: ROTULOS,
+  emendas: [],
+  totais: {
+    quantidadeEmendas: 0,
+    quantidadeChegou: 0,
+    pagoEmenda: 0,
+    recebidoFavorecido: 0,
+    recebidoOutrosFavorecidos: 0,
+  },
+  notaConciliacao: NOTA_CONCILIACAO,
+};
+
+/** Emendas parlamentares federais do município, com a regra de que só o valor pago diz que o dinheiro chegou. */
+export async function getEmendasFederais({
+  portalSlug,
+}: GetEmendasFederaisParams): Promise<EmendasFederaisDTO> {
+  if (typeof portalSlug !== "string" || portalSlug.trim() === "") {
+    return emptyResult;
+  }
+
+  const [linhas, portal] = await Promise.all([
+    db
+      .selectFrom("fct_emendas_federais")
+      .select([
+        "codigo_emenda",
+        "ano_emenda",
+        "origem",
+        "tipo_emenda",
+        "valor_informado_por_municipio",
+        "empenhado_emenda",
+        "liquidado_emenda",
+        "pago_emenda",
+        "recebido_favorecido",
+        "recebido_outros_favorecidos",
+        sql<string | null>`primeiro_mes_recebimento::text`.as(
+          "primeiro_mes_recebimento",
+        ),
+        sql<string | null>`ultimo_mes_recebimento::text`.as(
+          "ultimo_mes_recebimento",
+        ),
+        "quantidade_planos",
+        "objeto_plano",
+        sql<string | null>`data_arquivo::text`.as("data_arquivo"),
+      ])
+      .where("portal_slug", "=", portalSlug)
+      .orderBy("ano_emenda", "desc")
+      .orderBy("codigo_emenda")
+      .execute(),
+    db
+      .selectFrom("dim_portais")
+      .select("base_host")
+      .where("portal_slug", "=", portalSlug)
+      .executeTakeFirst(),
+  ]);
+
+  const emendas: EmendaFederalDTO[] = linhas.map((linha) => {
+    const pagoEmenda = toNumberOrNull(linha.pago_emenda);
+    const recebidoFavorecido = toNumberOrNull(linha.recebido_favorecido);
+    return {
+      codigoEmenda: linha.codigo_emenda,
+      ano: Number(linha.ano_emenda),
+      origem: "federal",
+      tipoEmenda: linha.tipo_emenda as TipoEmendaFederal,
+      valorInformadoPorMunicipio: Boolean(linha.valor_informado_por_municipio),
+      empenhadoEmenda: toNumberOrNull(linha.empenhado_emenda),
+      liquidadoEmenda: toNumberOrNull(linha.liquidado_emenda),
+      pagoEmenda,
+      recebidoFavorecido,
+      recebidoOutrosFavorecidos: toNumberOrNull(
+        linha.recebido_outros_favorecidos,
+      ),
+      chegouComBaseNoRecebido: (recebidoFavorecido ?? 0) > 0,
+      ultimoMesRecebimento: linha.ultimo_mes_recebimento,
+      quantidadePlanos: toNumber(linha.quantidade_planos),
+      objetoPlano: linha.objeto_plano,
+    };
+  });
+
+  const yearOf = (data: string | null): number | null =>
+    data === null ? null : Number(data.slice(0, 4));
+  const anos = linhas.flatMap((linha) => {
+    const paymentYears = [
+      yearOf(linha.primeiro_mes_recebimento),
+      yearOf(linha.ultimo_mes_recebimento),
+    ].filter((ano): ano is number => ano !== null);
+    return paymentYears.length > 0 ? paymentYears : [Number(linha.ano_emenda)];
+  });
+  const sumValues = (valores: (number | null)[]): number =>
+    valores.reduce<number>((total, valor) => total + (valor ?? 0), 0);
+
+  const conferenciaMunicipal: ConferenciaMunicipal = portal?.base_host
+    ? "disponivel"
+    : "nao_disponivel";
+  const dataArquivo =
+    linhas
+      .map((linha) => linha.data_arquivo)
+      .filter((data): data is string => data !== null)
+      .sort()
+      .at(-1) ?? null;
+
+  return {
+    fonte: "emendas_federais",
+    origem: "federal",
+    conferenciaMunicipal,
+    dataArquivo,
+    avisoConferencia:
+      conferenciaMunicipal === "nao_disponivel"
+        ? avisoConferencia(dataArquivo)
+        : null,
+    rotulos: ROTULOS,
+    periodo:
+      anos.length > 0
+        ? { anoMin: Math.min(...anos), anoMax: Math.max(...anos) }
+        : null,
+    emendas,
+    totais: {
+      quantidadeEmendas: emendas.length,
+      quantidadeChegou: emendas.filter(
+        (emenda) => emenda.chegouComBaseNoRecebido,
+      ).length,
+      pagoEmenda: sumValues(emendas.map((emenda) => emenda.pagoEmenda)),
+      recebidoFavorecido: sumValues(
+        emendas.map((emenda) => emenda.recebidoFavorecido),
+      ),
+      recebidoOutrosFavorecidos: sumValues(
+        emendas.map((emenda) => emenda.recebidoOutrosFavorecidos),
+      ),
+    },
+    notaConciliacao: NOTA_CONCILIACAO,
+  };
+}
