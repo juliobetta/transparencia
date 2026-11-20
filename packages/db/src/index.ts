@@ -4,6 +4,7 @@ export * from "./migrator";
 export * from "./queries/analise-despesas-metrics";
 export * from "./queries/city-interest";
 export * from "./queries/cobertura-secao";
+export * from "./queries/contratos-licitacoes-tce";
 export * from "./queries/contratos-recursos";
 export * from "./queries/contratos-servicos-vigentes";
 export * from "./queries/despesas-metrics";

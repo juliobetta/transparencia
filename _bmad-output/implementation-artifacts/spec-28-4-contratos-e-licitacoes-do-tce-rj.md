@@ -45,6 +45,10 @@ context:
 4. **Obras paralisadas:** opção (a). Só registrar no mapa de endpoints, sem carregar.
 5. **Onde o texto aparece:** opção (a). A story entrega o DTO com `fonte`, `declarado_pelo_municipio` e a explicação de completude; a Story 28.6 renderiza.
 
+6. **Pós-implementação, completude no nível da seção:** `fct_cobertura_secao` passa a marcar `contratos_licitacoes` como `parcial` quando as unidades gestoras dos contratos forem menos que as das licitações no mesmo ano (alinhado à decisão 2), além do DTO.
+7. **Pós-implementação, escopo da coleta:** restringir `tce_estadual` a portais sem provedor municipal (o piloto), sem tocar `porciuncula_prefeitura` e `natividade_prefeitura`; manter a fonte no agendamento semanal (`ingestion-weekly.yml` e `cadence.py`) com esse escopo.
+8. **Pós-implementação, selo:** fator `tcerj_fator_valor_a_conferir` = 10x, provisório; calibrar com os dados reais depois da carga. A explicação da completude e o código `valor_a_conferir` passam pelo `editor-cidadao`.
+
 ## Code Map
 
 - `elt/extract/pncp.py`, `elt/load/pncp.py` -- molde: classe de extração com retry, `ensure_*_tables` em TEXT, upsert; copiar o padrão, não o conteúdo; PNCP chaveia por CNPJ, o TCE-RJ por nome do ente.
