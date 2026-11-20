@@ -35,6 +35,7 @@ export * from "./queries/newsletter";
 export * from "./queries/obras";
 export * from "./queries/opacidade-contabil-metrics";
 export * from "./queries/orcamento-funcional-metrics";
+export * from "./queries/perfil-cidade";
 export * from "./queries/pessoal-metrics";
 export * from "./queries/pessoal-regime-metrics";
 export * from "./queries/posicao-fiscal-detalhes-metrics";
