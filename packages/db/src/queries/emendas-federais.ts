@@ -26,7 +26,10 @@ export interface EmendaFederalDTO {
   recebidoFavorecido: number | null;
   /** Aplicado na cidade por outros favorecidos (empresas e entidades), não pela Prefeitura. */
   recebidoOutrosFavorecidos: number | null;
-  /** Só pagamento diz que chegou: empenhado e liquidado sozinhos nunca contam. */
+  /**
+   * Só o recebido por um ente municipal, com data de pagamento, diz que chegou. O pago do arquivo principal é do
+   * exercício (inclui restos a pagar, sem data) e o empenhado e o liquidado são reservas: nenhum dos três prova isso.
+   */
   chegouComBaseNoPago: boolean;
   ultimoMesRecebimento: string | null;
   quantidadePlanos: number;
@@ -48,11 +51,22 @@ export interface EmendasFederaisDTO {
   conferenciaMunicipal: ConferenciaMunicipal;
   /** Data do arquivo da União de onde vêm os valores; nulo sem nenhuma emenda. */
   dataArquivo: string | null;
-  /** Intervalo calculado dos anos das emendas; nulo sem nenhuma emenda. */
+  /** Intervalo calculado dos anos dos pagamentos (ano da emenda quando não há pagamento); nulo sem emenda. */
   periodo: { anoMin: number; anoMax: number } | null;
+  /** Aviso de que o portal não conseguiu comparar com a Prefeitura, com fonte e data; nulo quando há conferência. */
+  avisoConferencia: string | null;
+  rotulos: RotulosEmendasFederaisDTO;
   emendas: EmendaFederalDTO[];
   totais: TotaisEmendasFederaisDTO;
   notaConciliacao: string;
+}
+
+/** Textos ao cidadão de cada valor; a tela só os exibe. */
+export interface RotulosEmendasFederaisDTO {
+  pagoEmenda: string;
+  recebidoFavorecido: string;
+  recebidoOutrosFavorecidos: string;
+  naoInformadoPorMunicipio: string;
 }
 
 export interface GetEmendasFederaisParams {
@@ -60,8 +74,20 @@ export interface GetEmendasFederaisParams {
 }
 
 const NOTA_CONCILIACAO =
-  "Os valores vêm do arquivo de emendas da União. Quando a emenda atende vários municípios, o total dela não é " +
-  "do município: o que chegou aqui é o que aparece como pago a cada favorecido da cidade, no mês do pagamento.";
+  "Os valores vêm do arquivo de emendas da União (Portal da Transparência, CGU). Receber o dinheiro não é o mesmo que " +
+  "gastá-lo: mostramos o que entrou, não como foi aplicado. Quando a emenda atende vários municípios, o total dela " +
+  "não é do município: o que chegou aqui é o que aparece como recebido por cada favorecido da cidade, no mês do pagamento.";
+
+const ROTULOS: RotulosEmendasFederaisDTO = {
+  pagoEmenda: "Pago segundo a União",
+  recebidoFavorecido: "Recebido pela Prefeitura e pelos fundos municipais",
+  recebidoOutrosFavorecidos: "Pago a empresas e entidades da cidade",
+  naoInformadoPorMunicipio:
+    "Não informado por município: a União não separa quanto cabe a cada cidade",
+};
+
+const avisoConferencia = (dataArquivo: string | null): string =>
+  `O portal não conseguiu comparar estes valores com os da Prefeitura. Fonte: Portal da Transparência (CGU), arquivo de ${dataArquivo ?? "data não informada"}.`;
 
 type NumericValue = string | number | null;
 
@@ -77,6 +103,8 @@ const emptyResult: EmendasFederaisDTO = {
   conferenciaMunicipal: "nao_disponivel",
   dataArquivo: null,
   periodo: null,
+  avisoConferencia: avisoConferencia(null),
+  rotulos: ROTULOS,
   emendas: [],
   totais: {
     quantidadeEmendas: 0,
@@ -110,6 +138,9 @@ export async function getEmendasFederais({
         "pago_emenda",
         "recebido_favorecido",
         "recebido_outros_favorecidos",
+        sql<string | null>`primeiro_mes_recebimento::text`.as(
+          "primeiro_mes_recebimento",
+        ),
         sql<string | null>`ultimo_mes_recebimento::text`.as(
           "ultimo_mes_recebimento",
         ),
@@ -144,28 +175,45 @@ export async function getEmendasFederais({
       recebidoOutrosFavorecidos: toNumberOrNull(
         linha.recebido_outros_favorecidos,
       ),
-      chegouComBaseNoPago:
-        (pagoEmenda ?? 0) > 0 || (recebidoFavorecido ?? 0) > 0,
+      chegouComBaseNoPago: (recebidoFavorecido ?? 0) > 0,
       ultimoMesRecebimento: linha.ultimo_mes_recebimento,
       quantidadePlanos: toNumber(linha.quantidade_planos),
       objetoPlano: linha.objeto_plano,
     };
   });
 
-  const anos = emendas.map((emenda) => emenda.ano);
-  const somar = (valores: (number | null)[]): number =>
+  const yearOf = (data: string | null): number | null =>
+    data === null ? null : Number(data.slice(0, 4));
+  const anos = linhas.flatMap((linha) => {
+    const paymentYears = [
+      yearOf(linha.primeiro_mes_recebimento),
+      yearOf(linha.ultimo_mes_recebimento),
+    ].filter((ano): ano is number => ano !== null);
+    return paymentYears.length > 0 ? paymentYears : [Number(linha.ano_emenda)];
+  });
+  const sumValues = (valores: (number | null)[]): number =>
     valores.reduce<number>((total, valor) => total + (valor ?? 0), 0);
+
+  const conferenciaMunicipal: ConferenciaMunicipal = portal?.base_host
+    ? "disponivel"
+    : "nao_disponivel";
+  const dataArquivo =
+    linhas
+      .map((linha) => linha.data_arquivo)
+      .filter((data): data is string => data !== null)
+      .sort()
+      .at(-1) ?? null;
 
   return {
     fonte: "emendas_federais",
     origem: "federal",
-    conferenciaMunicipal: portal?.base_host ? "disponivel" : "nao_disponivel",
-    dataArquivo:
-      linhas
-        .map((linha) => linha.data_arquivo)
-        .filter((data): data is string => data !== null)
-        .sort()
-        .at(-1) ?? null,
+    conferenciaMunicipal,
+    dataArquivo,
+    avisoConferencia:
+      conferenciaMunicipal === "nao_disponivel"
+        ? avisoConferencia(dataArquivo)
+        : null,
+    rotulos: ROTULOS,
     periodo:
       anos.length > 0
         ? { anoMin: Math.min(...anos), anoMax: Math.max(...anos) }
@@ -175,11 +223,11 @@ export async function getEmendasFederais({
       quantidadeEmendas: emendas.length,
       quantidadeChegou: emendas.filter((emenda) => emenda.chegouComBaseNoPago)
         .length,
-      pagoEmenda: somar(emendas.map((emenda) => emenda.pagoEmenda)),
-      recebidoFavorecido: somar(
+      pagoEmenda: sumValues(emendas.map((emenda) => emenda.pagoEmenda)),
+      recebidoFavorecido: sumValues(
         emendas.map((emenda) => emenda.recebidoFavorecido),
       ),
-      recebidoOutrosFavorecidos: somar(
+      recebidoOutrosFavorecidos: sumValues(
         emendas.map((emenda) => emenda.recebidoOutrosFavorecidos),
       ),
     },

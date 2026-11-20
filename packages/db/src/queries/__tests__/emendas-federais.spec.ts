@@ -26,7 +26,8 @@ function emenda(dados: {
     pago_emenda: dados.pago ?? null,
     recebido_favorecido: dados.recebido ?? null,
     recebido_outros_favorecidos: dados.outros ?? null,
-    ultimo_mes_recebimento: "2031-03-01",
+    primeiro_mes_recebimento: dados.recebido ? "2031-03-01" : null,
+    ultimo_mes_recebimento: dados.recebido ? "2031-03-01" : null,
     quantidade_planos: 0,
     objeto_plano: null,
     data_arquivo: "2031-04-01",
@@ -80,7 +81,7 @@ describe("getEmendasFederais", () => {
     expect(resultado.periodo).toBeNull();
   });
 
-  it("só o pago diz que chegou: empenhado e liquidado sozinhos não contam", async () => {
+  it("só o recebido por ente municipal diz que chegou: pago do principal, empenhado e liquidado sozinhos não contam", async () => {
     const { emendas } = await getEmendasFederais({ portalSlug: PORTAL_TESTE });
     const porCodigo = Object.fromEntries(
       emendas.map((e) => [e.codigoEmenda, e.chegouComBaseNoPago]),
@@ -115,7 +116,7 @@ describe("getEmendasFederais", () => {
     expect(totais).toMatchObject({
       quantidadeEmendas: 4,
       quantidadeChegou: 2,
-      pagoEmenda: 300,
+      pagoEmenda: 1000,
       recebidoFavorecido: 396200,
       recebidoOutrosFavorecidos: 100,
     });
@@ -142,5 +143,24 @@ describe("getEmendasFederais", () => {
     ]);
     expect(sem.conferenciaMunicipal).toBe("nao_disponivel");
     expect(com.conferenciaMunicipal).toBe("disponivel");
+  });
+});
+
+describe("getEmendasFederais: textos e período", () => {
+  it("o aviso de conferência traz a fonte e a data do arquivo, sem tom de acusação", async () => {
+    await db
+      .insertInto("fct_emendas_federais")
+      .values(emenda({ codigo: "203100000009", empenhado: 1 }))
+      .execute();
+    try {
+      const resultado = await getEmendasFederais({ portalSlug: PORTAL_TESTE });
+      expect(resultado.avisoConferencia).toBe(
+        "O portal não conseguiu comparar estes valores com os da Prefeitura. Fonte: Portal da Transparência (CGU), arquivo de 2031-04-01.",
+      );
+      expect(resultado.rotulos.pagoEmenda).toBe("Pago segundo a União");
+      expect(resultado.rotulos.recebidoFavorecido).not.toMatch(/gast/i);
+    } finally {
+      await limpar();
+    }
   });
 });

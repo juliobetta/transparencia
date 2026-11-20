@@ -15,7 +15,7 @@ export interface FonteComoAtualizamosLinha
   etiqueta: { variante: "success" | "accent" | "default"; texto: string };
 }
 
-/** Nacional usa o link do catálogo; municipal e estadual usam o órgão do portal. */
+/** Nacional e federal usam o link do catálogo; municipal e estadual usam o órgão do portal. */
 function resolveOfficialSource(
   fonte: FonteComoAtualizamosViewModel,
   raw: ComoAtualizamosRawData,
@@ -26,6 +26,12 @@ function resolveOfficialSource(
   if (fonte.esferaFonte === "estadual") {
     return raw.fonteEmendasEstaduais ?? null;
   }
+  if (fonte.esferaFonte === "federal") {
+    return fonte.nomeFonte
+      ? { nome: fonte.nomeFonte, url: fonte.urlFonte }
+      : null;
+  }
+  // nacional e federal: o catálogo traz nome e página únicos da fonte.
   return fonte.nomeFonte
     ? { nome: fonte.nomeFonte, url: fonte.urlFonte }
     : null;

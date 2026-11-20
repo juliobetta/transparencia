@@ -87,8 +87,8 @@ Tradução de termos da administração pública para o texto exibido no portal.
 | Plano de trabalho | Documento em que a Prefeitura diz como e quando vai usar o dinheiro da emenda | "Cronograma físico-financeiro" |
 | Fundo Municipal de Saúde / de Assistência Social | Caixa específico da área, que recebe os repasses federais e estaduais | "Fundo" sem a área |
 | Posição em [data] | Situação do dado na data da consulta | "Atualizado" sem data |
-| Aplicado na cidade por outros | Dinheiro da emenda federal pago a empresas e entidades da cidade, não à Prefeitura nem aos fundos | "Desviado", "terceirizado" |
-| Não informado por município | A emenda atende vários municípios e a União não separa quanto é reservado para cada um; só o pagamento aparece por município | "Zero", "sem valor" |
+| Pago a empresas e entidades da cidade | Dinheiro da emenda federal pago a empresas, associações e outras entidades da cidade, não à Prefeitura nem aos fundos | "Desviado", "terceirizado", "aplicado por outros" |
+| Não informado por município | A emenda atende vários municípios e a União não separa quanto cabe a cada cidade; só o pagamento aparece por município | "Zero", "sem valor" |
 
 ## Como acrescentar um termo
 1. Definir o texto ao cidadão em até uma frase, sem sigla não explicada.
