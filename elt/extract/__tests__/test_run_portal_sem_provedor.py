@@ -155,3 +155,23 @@ def test_tcerj_failure_is_logged_as_the_tce_estadual_source(harness, monkeypatch
 
     rows = next(tmp_path.rglob("failed_requests.csv")).read_text().splitlines()[1:]
     assert [(row.split(",")[-2], row.split(",")[-1]) for row in rows] == [("tce_estadual", ENTITY_NOT_MATCHED)]
+
+
+def test_tcerj_is_skipped_for_a_portal_with_municipal_provider(harness, monkeypatch, tmp_path):
+    calls = []
+    harness.portal.provider = "fiorilli"
+    monkeypatch.setattr(PortalConfig, "load_orgaos", lambda self: {})
+    monkeypatch.setattr(
+        extract_run, "importlib", SimpleNamespace(import_module=lambda name: SimpleNamespace(ENDPOINT_CONFIGS=[]))
+    )
+    monkeypatch.setattr("elt.extract.tcerj.serves_uf", lambda uf: True)
+    monkeypatch.setattr(
+        "elt.extract.tcerj.TcerjExtractor",
+        lambda: SimpleNamespace(extract=lambda entity, years: calls.append(entity) or {}),
+    )
+
+    harness.run("--only", "tce_estadual")
+
+    assert calls == []
+    assert not list(tmp_path.rglob("tcerj_contratos"))
+    assert not list(tmp_path.rglob("failed_requests.csv"))

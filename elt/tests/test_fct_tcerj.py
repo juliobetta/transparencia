@@ -17,6 +17,8 @@ def _contract(
     year="2025",
     contractor=None,
     union_funds=None,
+    committed=None,
+    settled=None,
 ):
     return {
         "contratado": contractor,
@@ -27,6 +29,8 @@ def _contract(
         "modalidade": modality,
         "valor_contrato": value,
         "valor_pago": paid,
+        "valor_empenhado": committed,
+        "valor_liquidado": settled,
         "hash_conteudo": hash_,
     }
 
@@ -218,3 +222,23 @@ def test_value_to_check_flag_follows_the_collapsed_contract(conn, raw):
         {"p": PORTAL_A},
     ).fetchall()
     assert rows == [(True, "pago_acima_da_escala")]
+
+
+def test_committed_and_settled_stay_out_of_the_contract_grain_and_the_lowest_row_wins(conn, raw):
+    raw(
+        "contratos",
+        PORTAL_A,
+        [
+            _contract(contractor="ACF", committed="80", settled="60", hash_="g1"),
+            _contract(contractor="ACF", committed="90", settled="70", hash_="g2"),
+        ],
+    )
+
+    rows = conn.execute(
+        text(
+            "SELECT empenhado_contrato, liquidado_contrato, quantidade_linhas_repetidas "
+            "FROM analytics.fct_tcerj_contratos WHERE portal_slug = :p"
+        ),
+        {"p": PORTAL_A},
+    ).fetchall()
+    assert rows == [(80, 60, 2)]
