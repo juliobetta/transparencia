@@ -333,23 +333,40 @@ describe("getContratosLicitacoesTce", () => {
       );
     });
 
+    const semAcento = (texto: string) =>
+      texto
+        .normalize("NFD")
+        .replace(/\p{Diacritic}/gu, "")
+        .toLowerCase();
+
     it.each([
       "genitora do infante",
       "Processo Judicial nº 1",
       "ALUGUEL SOCIAL",
+      "beneficiário de ALUGUE SOCIAL",
       "Benefício Eventual",
-      "beneficio eventual",
       "representante legal",
       "CPF 123",
+      "home care aos pacientes Fulano de Tal Souza e Beltrano Lima, em atendimento aos mandados judiciais dos processos 0001",
+      "serviço de HOME CARE pacientes E.G.LE e S.M.A",
+      "pacientes X.Y.Z",
+      "atender mandado judicial",
     ])("casa o padrão: %s", (texto) => {
-      expect(
-        PADRAO_OBJETO_COM_DADO_PESSOAL.test(
-          texto
-            .normalize("NFD")
-            .replace(/\p{Diacritic}/gu, "")
-            .toLowerCase(),
-        ),
-      ).toBe(true);
+      expect(PADRAO_OBJETO_COM_DADO_PESSOAL.test(semAcento(texto))).toBe(true);
+    });
+
+    it.each([
+      "Aquisição de medicamentos para a farmácia judicial",
+      "refeições destinadas a pacientes internados",
+      "medicamentos para os pacientes do CAPS",
+      "fornecimento de gases medicinais para pacientes atendidos",
+      "pacientes atendidos pela UPA",
+      "leitos para atendimento dos pacientes portadores de doença",
+      "transporte de pacientes para tratamento",
+      "posto de urgência (PU) e centro de dados (P.U)",
+      "serviço de limpeza urbana",
+    ])("não casa (segue visível): %s", (texto) => {
+      expect(PADRAO_OBJETO_COM_DADO_PESSOAL.test(semAcento(texto))).toBe(false);
     });
   });
 

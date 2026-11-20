@@ -86,6 +86,9 @@ context:
 
 ## Implementation Notes
 
+- **Regra provisória de dado pessoal no `objeto` (LGPD).** `PADRAO_OBJETO_COM_DADO_PESSOAL` em `packages/db/src/queries/contratos-licitacoes-tce.ts` troca o objeto de contratos (também quando o fornecedor é pessoa física) e de licitações por "Objeto não exibido por conter dado pessoal". Casa, sem acento e sem caixa: infante, genitor, represent, processo judicial, mandado, home care, aluguel social (inclui "alugue social"), benefício eventual, CPF, "paciente(s)" seguido de nome ou inicial (lista de palavras comuns que ficam visíveis) e sequência de três ou mais iniciais. Não entram "judicial" nem "paciente" soltos (farmácia judicial, pacientes internados, CAPS, gases medicinais seguem visíveis). Medição no banco local do piloto: 35 de 718 contratos e 1 de 343 licitações casam; o único falso positivo grosseiro é a sigla "C.P.D." (centro de processamento de dados) numa licitação.
+- **Provisória.** A regra definitiva fica para a revisão antes da 28.7: tratamento na origem (mart dbt, fonte única), amostragem periódica, parecer de advogado (inclui endereço de beneficiário de aluguel social) e a decisão sobre mostrar ou não o objeto em saúde e assistência social.
+
 ## Spec Change Log
 
 ## Review Triage Log
