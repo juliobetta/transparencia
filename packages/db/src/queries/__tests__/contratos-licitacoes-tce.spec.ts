@@ -14,6 +14,8 @@ function contrato(dados: {
   pago?: number;
   conferir?: string | null;
   assinatura?: string | null;
+  documento?: string | null;
+  contratado?: string;
 }) {
   return {
     portal_slug: dados.portalSlug,
@@ -21,7 +23,9 @@ function contrato(dados: {
     id_registro: dados.id,
     unidade_gestora: dados.unidade ?? "24",
     numero_contrato: dados.id,
-    contratado: "Fornecedor Teste LTDA",
+    contratado: dados.contratado ?? "Fornecedor Teste LTDA",
+    documento_contratado:
+      dados.documento === undefined ? "12.345.678/0001-90" : dados.documento,
     modalidade: "pregao_eletronico",
     tipo_contrato: "servicos",
     valor_contrato: dados.valor ?? 100,
@@ -77,6 +81,14 @@ describe("getContratosLicitacoesTce", () => {
           pago: 5000,
           conferir: "pago_acima_da_escala",
           assinatura: "2031-05-01",
+          documento: null,
+        }),
+        contrato({
+          portalSlug: OUTRO_PORTAL,
+          id: "c3",
+          contratado: "JOAO DA SILVA 123.456.789-01",
+          documento: "12345678000190",
+          assinatura: "2031-01-01",
         }),
         contrato({ portalSlug: OUTRO_PORTAL, id: "c9", valor: 999999 }),
       ])
@@ -130,6 +142,7 @@ describe("getContratosLicitacoesTce", () => {
       quantidadeContratos: 2,
       valorContrato: 200,
       pagoContrato: 5050,
+      pagoContratoSemConferir: 50,
       quantidadeValorAConferir: 1,
       quantidadeLicitacoes: 2,
       valorEstimadoLicitacoes: 2000,
@@ -139,6 +152,57 @@ describe("getContratosLicitacoesTce", () => {
       contratoNumero: "c2",
       pagoContrato: 5000,
       motivoValorAConferir: "pago_acima_da_escala",
+    });
+  });
+
+  it("sem contrato marcado, o pago sem conferir é igual ao pago", async () => {
+    const resultado = await getContratosLicitacoesTce({
+      portalSlug: PORTAL_TESTE,
+      ano: 2031,
+    });
+    const semMarcados = resultado.contratos.filter(
+      (item) => !item.valorAConferir,
+    );
+    expect(semMarcados).toHaveLength(1);
+    const outro = await getContratosLicitacoesTce({
+      portalSlug: OUTRO_PORTAL,
+    });
+    expect(outro.totais.quantidadeValorAConferir).toBe(0);
+    expect(outro.totais.pagoContratoSemConferir).toBe(
+      outro.totais.pagoContrato,
+    );
+  });
+
+  it("fornecedor: só CNPJ traz nome e documento (só dígitos); sem CNPJ é pessoa física sem nome nem documento", async () => {
+    const { contratos } = await getContratosLicitacoesTce({
+      portalSlug: PORTAL_TESTE,
+    });
+    expect(
+      contratos.find((item) => item.contratoNumero === "c1"),
+    ).toMatchObject({
+      tipoFornecedor: "pessoa_juridica",
+      fornecedorNome: "Fornecedor Teste LTDA",
+      fornecedorDocumento: "12345678000190",
+    });
+    expect(
+      contratos.find((item) => item.contratoNumero === "c2"),
+    ).toMatchObject({
+      tipoFornecedor: "pessoa_fisica",
+      fornecedorNome: null,
+      fornecedorDocumento: null,
+    });
+  });
+
+  it("CNPJ com CPF no nome (empresário individual) vira pessoa física, sem nome nem documento", async () => {
+    const { contratos } = await getContratosLicitacoesTce({
+      portalSlug: OUTRO_PORTAL,
+    });
+    expect(
+      contratos.find((item) => item.contratoNumero === "c3"),
+    ).toMatchObject({
+      tipoFornecedor: "pessoa_fisica",
+      fornecedorNome: null,
+      fornecedorDocumento: null,
     });
   });
 

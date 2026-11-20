@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: fct_pncp_compras
+    description: "Compras que a Prefeitura publica no PNCP (dado declarado, nunca somado ao TCE-RJ). Grão: portal_slug e numero_controle_pncp."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [portal_slug, numero_controle_pncp]
+    columns:
+      - name: portal_slug
+        tests: [not_null]
+      - name: numero_controle_pncp
+        tests: [not_null]
+      - name: ano
+        tests: [not_null]
+      - name: modalidade
+        tests: [not_null]
+      - name: situacao_compra
+        tests: [not_null]
+      - name: registro_de_precos
+        tests: [not_null]

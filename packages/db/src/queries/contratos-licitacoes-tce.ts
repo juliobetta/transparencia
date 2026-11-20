@@ -5,12 +5,18 @@ export type MotivoValorAConferir =
   | "valor_contrato_zerado"
   | "pago_acima_da_escala";
 
+/** Só pessoa jurídica (CNPJ, sem CPF no nome) traz nome e documento; o restante é pessoa física e não expõe nenhum dos dois. */
+export type TipoFornecedorTce = "pessoa_juridica" | "pessoa_fisica";
+
 export interface ContratoTceDTO {
   idRegistro: string;
   ano: number;
   unidadeGestora: string | null;
   contratoNumero: string | null;
+  tipoFornecedor: TipoFornecedorTce;
+  /** Nulo para pessoa física. */
   fornecedorNome: string | null;
+  /** CNPJ só com dígitos; nulo para pessoa física. */
   fornecedorDocumento: string | null;
   modalidade: string;
   tipoContrato: string;
@@ -47,6 +53,8 @@ export interface TotaisContratosTceDTO {
   empenhadoContrato: number;
   liquidadoContrato: number;
   pagoContrato: number;
+  /** Pago dos contratos sem o selo "valor a conferir"; igual a `pagoContrato` quando nenhum é marcado. */
+  pagoContratoSemConferir: number;
   /** Contratos com o selo "valor a conferir": continuam dentro dos totais acima. */
   quantidadeValorAConferir: number;
   quantidadeLicitacoes: number;
@@ -90,10 +98,41 @@ export interface GetContratosLicitacoesTceParams {
 }
 
 const EXPLICACAO_COMPLETUDE =
-  "Estimativa: comparamos, em cada ano, quantas unidades da Prefeitura declararam contratos com quantas declararam licitações. " +
-  "Quando os contratos vêm de menos unidades que as licitações, pode haver contratos que não chegaram a esta lista.";
+  "Estimativa: comparamos, em cada ano, quantos órgãos e fundos da Prefeitura declararam contratos com quantos declararam licitações. " +
+  "Quando os contratos vêm de menos órgãos e fundos que as licitações, pode haver contratos que não chegaram a esta lista.";
 
 const DEFAULT_LIMIT = 500;
+
+const TAMANHO_CNPJ = 14;
+
+/** Razão social de empresário individual costuma trazer o CPF no nome: tratada como pessoa física. */
+const PADRAO_CPF_NO_NOME = /\d{3}\.?\d{3}\.?\d{3}-?\d{2}/;
+
+const apenasDigitos = (valor: string | null): string =>
+  (valor ?? "").replace(/\D/g, "");
+
+const fornecedorDoContrato = (
+  nome: string | null,
+  documento: string | null,
+): Pick<
+  ContratoTceDTO,
+  "tipoFornecedor" | "fornecedorNome" | "fornecedorDocumento"
+> => {
+  const digitos = apenasDigitos(documento);
+  const cnpjSemCpfNoNome =
+    digitos.length === TAMANHO_CNPJ && !PADRAO_CPF_NO_NOME.test(nome ?? "");
+  return cnpjSemCpfNoNome
+    ? {
+        tipoFornecedor: "pessoa_juridica",
+        fornecedorNome: nome,
+        fornecedorDocumento: digitos,
+      }
+    : {
+        tipoFornecedor: "pessoa_fisica",
+        fornecedorNome: null,
+        fornecedorDocumento: null,
+      };
+};
 
 const toNumber = (value: string | number | null | undefined): number =>
   value === null || value === undefined ? 0 : Number(value);
@@ -104,6 +143,7 @@ const emptyTotais: TotaisContratosTceDTO = {
   empenhadoContrato: 0,
   liquidadoContrato: 0,
   pagoContrato: 0,
+  pagoContratoSemConferir: 0,
   quantidadeValorAConferir: 0,
   quantidadeLicitacoes: 0,
   valorEstimadoLicitacoes: 0,
@@ -208,6 +248,9 @@ export async function getContratosLicitacoesTce({
             "liquidado",
           ),
           sql<NumericValue>`coalesce(sum(pago_contrato), 0)`.as("pago"),
+          sql<NumericValue>`coalesce(sum(pago_contrato) filter (where not valor_a_conferir), 0)`.as(
+            "pago_sem_conferir",
+          ),
           sql<string>`count(*) filter (where valor_a_conferir)`.as("conferir"),
         ])
         .executeTakeFirst(),
@@ -251,8 +294,7 @@ export async function getContratosLicitacoesTce({
       ano: Number(linha.ano),
       unidadeGestora: linha.unidade_gestora,
       contratoNumero: linha.numero_contrato,
-      fornecedorNome: linha.contratado,
-      fornecedorDocumento: linha.documento_contratado,
+      ...fornecedorDoContrato(linha.contratado, linha.documento_contratado),
       modalidade: linha.modalidade,
       tipoContrato: linha.tipo_contrato,
       objeto: linha.objeto,
@@ -285,6 +327,7 @@ export async function getContratosLicitacoesTce({
       empenhadoContrato: toNumber(totaisContratos?.empenhado),
       liquidadoContrato: toNumber(totaisContratos?.liquidado),
       pagoContrato: toNumber(totaisContratos?.pago),
+      pagoContratoSemConferir: toNumber(totaisContratos?.pago_sem_conferir),
       quantidadeValorAConferir: Number(totaisContratos?.conferir ?? 0),
       quantidadeLicitacoes,
       valorEstimadoLicitacoes: toNumber(totaisLicitacoes?.valor),

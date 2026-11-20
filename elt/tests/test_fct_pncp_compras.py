@@ -1,0 +1,85 @@
+"""Integration tests for the PNCP purchases mart (one row per control number, which the raw table keeps unique)."""
+
+import pytest
+from sqlalchemy import text
+
+NATIVIDADE_CNPJ = "28920304000196"
+OTHER_CNPJ = "11111111000111"
+
+
+def _purchase(
+    control="c-1",
+    cnpj=NATIVIDADE_CNPJ,
+    year="2025",
+    modality="Pregão - Eletrônico",
+    sequential="1",
+    published="2025-03-10",
+    srp="false",
+):
+    return {
+        "numero_controle_pncp": control,
+        "cnpj_orgao": cnpj,
+        "ano_compra": year,
+        "sequencial_compra": sequential,
+        "modalidade_nome": modality,
+        "situacao_compra_nome": "Divulgada no PNCP",
+        "data_publicacao_pncp": published,
+        "valor_total_estimado": "1000.50",
+        "srp": srp,
+    }
+
+
+@pytest.fixture
+def raw(conn):
+    def wipe():
+        conn.execute(text("TRUNCATE raw_pncp.compras"))
+        conn.commit()
+
+    wipe()
+
+    def insert(rows):
+        for row in rows:
+            columns = {"data_extracao": "2026-11-19", **row}
+            conn.execute(
+                text(
+                    f"INSERT INTO raw_pncp.compras ({', '.join(columns)}) VALUES ({', '.join(':' + c for c in columns)})"
+                ),
+                columns,
+            )
+        conn.commit()
+
+    yield insert
+    wipe()
+
+
+def _rows(conn, where="true"):
+    return conn.execute(
+        text(
+            "SELECT portal_slug, numero_controle_pncp, ano, modalidade, situacao_compra, registro_de_precos "
+            f"FROM analytics.fct_pncp_compras WHERE {where} ORDER BY portal_slug, numero_controle_pncp"
+        )
+    ).fetchall()
+
+
+def test_one_row_per_control_number(conn, raw):
+    raw([_purchase(), _purchase(control="c-2")])
+    assert [row.numero_controle_pncp for row in _rows(conn)] == ["c-1", "c-2"]
+
+
+def test_purchases_of_two_organs_keep_their_own_portal(conn, raw):
+    raw([_purchase(control="c-1", cnpj=NATIVIDADE_CNPJ), _purchase(control="c-2", cnpj=OTHER_CNPJ)])
+    assert len({row.portal_slug for row in _rows(conn)}) == 2
+
+
+def test_modality_and_status_are_lowercase_snake_case_codes(conn, raw):
+    raw([_purchase()])
+    row = _rows(conn)[0]
+    assert row.modalidade == "pregao_eletronico"
+    assert row.situacao_compra == "divulgada_no_pncp"
+
+
+def test_years_before_2021_stay_out_and_srp_becomes_boolean(conn, raw):
+    raw([_purchase(control="velha", year="2019"), _purchase(control="nova", srp="true")])
+    rows = _rows(conn)
+    assert [row.numero_controle_pncp for row in rows] == ["nova"]
+    assert rows[0].registro_de_precos is True
