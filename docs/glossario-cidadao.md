@@ -89,6 +89,9 @@ Tradução de termos da administração pública para o texto exibido no portal.
 | Posição em [data] | Situação do dado na data da consulta | "Atualizado" sem data |
 | Pago a empresas e entidades da cidade | Dinheiro da emenda federal pago a empresas, associações e outras entidades da cidade, não à Prefeitura nem aos fundos | "Desviado", "terceirizado", "aplicado por outros" |
 | Não informado por município | A emenda atende vários municípios e a União não separa quanto cabe a cada cidade; só o pagamento aparece por município | "Zero", "sem valor" |
+| Pago segundo a União | Valor que o arquivo de emendas da União registra como pago em cada emenda; não é somado ao que chegou à cidade | "Gasto", "total da emenda" |
+| Empresário individual | Empresa de uma só pessoa; aparece pelo rótulo quando o nome pareceria o de uma pessoa | Nome ou CPF da pessoa |
+| Favorecido sem nome divulgado | Entidade cujo nome o portal não exibe por conter dado pessoal; o CNPJ continua visível | "Oculto", "suspeito" |
 
 ## Como acrescentar um termo
 1. Definir o texto ao cidadão em até uma frase, sem sigla não explicada.

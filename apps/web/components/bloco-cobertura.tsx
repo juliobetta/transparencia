@@ -43,12 +43,15 @@ export interface BlocoCoberturaProps {
   lacunas: LacunaCoberturaDTO[];
   /** Destino do link da linha de contratos e licitações; sem ele a linha não linka. */
   hrefContratosLicitacoes?: string;
+  /** Destino do link da linha de emendas; sem ele a linha não linka. */
+  hrefEmendas?: string;
 }
 
 /** Fora da dobra: o que o portal ainda não mostra para esta cidade, uma linha por área. */
 export function BlocoCobertura({
   lacunas,
   hrefContratosLicitacoes,
+  hrefEmendas,
 }: BlocoCoberturaProps) {
   if (lacunas.length === 0) return null;
   const linhas = lacunas
@@ -78,6 +81,9 @@ export function BlocoCobertura({
                     Ver os contratos e licitações
                   </Link>
                 )}
+              {lacuna.secao === "emendas" && hrefEmendas && (
+                <Link href={hrefEmendas}>Ver as emendas federais</Link>
+              )}
             </span>
             <Badge>{ROTULO_NIVEL[lacuna.nivel]}</Badge>
           </li>

@@ -112,6 +112,7 @@ export default async function VisaoGeralPage({
         <BlocoCobertura
           lacunas={viewModel.coverageGaps}
           hrefContratosLicitacoes={`/${portalSlug}/licitacoes`}
+          hrefEmendas={`/${portalSlug}/emendas`}
         />
       ) : null}
 

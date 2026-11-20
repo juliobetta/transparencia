@@ -101,6 +101,7 @@ export function SidebarWrapper({
   const activePortal = portais?.find((p) => p.portalSlug === activePortalSlug);
   const effectivePortalName = activePortal?.displayName || portalName;
   const effectiveAnoInicial = activePortal?.anoInicial ?? anoInicial;
+  const semProvedorMunicipal = activePortal?.semProvedorMunicipal ?? false;
   const effectivePrevidencia = activePortal?.previdencia ?? previdencia;
   const effectivePortalTitle = effectivePortalName
     ? `Contas da ${effectivePortalName}`
@@ -252,6 +253,7 @@ export function SidebarWrapper({
       onMobileOpenChange={setIsMenuOpen}
       radarAlertCount={activeRadarAlertCount}
       previdencia={effectivePrevidencia}
+      semProvedorMunicipal={semProvedorMunicipal}
       onShare={handleShare}
     />
   );
