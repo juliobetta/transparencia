@@ -35,6 +35,7 @@ import {
 } from "@transparencia/db";
 import { notFound } from "next/navigation";
 import { createCachedDataLoader } from "@/lib/cache";
+import { getPostHogServer } from "@/posthog-server";
 
 const RESUMO_FARMACIA_INDISPONIVEL: ResumoFarmaciaSusDTO = {
   status: "indisponivel",
@@ -186,15 +187,14 @@ async function fetchRawVisaoGeralData(
   const context = parsePortalRouteContext(searchParams);
   const { selectedYear, entidadesIds } = context;
 
-  const [empresaIds, portalConfig, cobertura] = await Promise.all([
+  const [empresaIds, portalConfig] = await Promise.all([
     resolveEmpresaIds(tenantSlug, entidadesIds),
     getPortalConfig(tenantSlug),
-    // A cobertura decide o modo da cidade e alimenta o bloco de lacunas; falha dela some com ambos.
-    getCoberturaPorSecao(tenantSlug).catch(() => null),
   ]);
   const hasNoEntities = empresaIds.length === 0;
-  const semProvedorMunicipal = cobertura
-    ? portalSemProvedorMunicipal(cobertura)
+  // O modo vem do cadastro do portal, não da cobertura: falha passageira da cobertura não muda o modo.
+  const semProvedorMunicipal = portalConfig
+    ? portalSemProvedorMunicipal(portalConfig)
     : false;
   // Slug desconhecido (por exemplo, um caminho de WordPress vindo de scan automatizado)
   // e portal com provedor municipal mas sem entidades dão 404. Só o portal sem provedor
@@ -341,10 +341,6 @@ async function fetchRawVisaoGeralData(
     crescimentoPontosIdeb: resumoEducacao?.crescimentoPontosIdeb,
   });
 
-  const perfilCidade = cobertura
-    ? montarPerfilCidade({ cobertura, situacaoHome })
-    : null;
-
   const sentinelasFarmacia =
     resumoFarmacia?.status === "conforme"
       ? await getFarmaciaSentinelas(tenantSlug).catch(
@@ -408,7 +404,6 @@ async function fetchRawVisaoGeralData(
     minimoSaude,
     minimoEducacao,
     situacaoHome,
-    perfilCidade,
     semProvedorMunicipal,
     decimoTerceiro,
     totalContratacoes: modalidades.reduce(
@@ -426,7 +421,35 @@ async function fetchRawVisaoGeralData(
   };
 }
 
-export const loadVisaoGeralData = createCachedDataLoader(
+const loadVisaoGeralDataCached = createCachedDataLoader(
   fetchRawVisaoGeralData,
   "visao-geral",
 );
+
+// Cache próprio: a falha da cobertura é lançada (não é cacheada) e tratada fora do cache da home.
+const loadCoberturaPorSecaoCached = createCachedDataLoader(
+  getCoberturaPorSecao,
+  "cobertura-secao",
+);
+
+export async function loadVisaoGeralData(
+  portalSlug: string,
+  searchParams: PortalRouteSearchParams,
+) {
+  const [dados, cobertura] = await Promise.all([
+    loadVisaoGeralDataCached(portalSlug, searchParams),
+    // Sem cobertura a home segue sem o bloco de lacunas; o erro vai ao PostHog.
+    loadCoberturaPorSecaoCached(requirePortalSlug(portalSlug)).catch(
+      (erro: unknown) => {
+        getPostHogServer()?.captureException(erro as Error, undefined, {
+          route: "visao-geral:cobertura",
+        });
+        return null;
+      },
+    ),
+  ]);
+  const perfilCidade = cobertura
+    ? montarPerfilCidade({ cobertura, situacaoHome: dados.situacaoHome })
+    : null;
+  return { ...dados, perfilCidade };
+}

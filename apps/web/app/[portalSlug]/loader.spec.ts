@@ -20,6 +20,7 @@ const {
   getDecimoTerceiroHomeMock,
   calcularSituacaoHomeMock,
   notFoundMock,
+  captureExceptionMock,
 } = vi.hoisted(() => ({
   getEntidadesMock: vi.fn(),
   getObrasPorPortalMock: vi.fn(),
@@ -42,6 +43,11 @@ const {
   notFoundMock: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
+  captureExceptionMock: vi.fn(),
+}));
+
+vi.mock("@/posthog-server", () => ({
+  getPostHogServer: () => ({ captureException: captureExceptionMock }),
 }));
 
 vi.mock("@transparencia/db", () => ({
@@ -121,10 +127,11 @@ describe("loadVisaoGeralData", () => {
   describe("portal sem entidades", () => {
     const cobertura = [{ secao: "obras" }];
 
-    it("sem provedor municipal segue sem consultar os marts municipais", async () => {
+    it("cadastro sem provedor municipal segue sem consultar os marts municipais", async () => {
       getEntidadesMock.mockResolvedValue([]);
       getPortalConfigMock.mockResolvedValue({
         displayName: "Cidade sem provedor",
+        baseHost: "",
       });
       getCoberturaPorSecaoMock.mockResolvedValue(cobertura);
       portalSemProvedorMunicipalMock.mockReturnValue(true);
@@ -146,7 +153,10 @@ describe("loadVisaoGeralData", () => {
 
     it("com provedor municipal volta a dar 404", async () => {
       getEntidadesMock.mockResolvedValue([]);
-      getPortalConfigMock.mockResolvedValue({ displayName: "Cidade" });
+      getPortalConfigMock.mockResolvedValue({
+        displayName: "Cidade",
+        baseHost: "portal.exemplo.gov.br",
+      });
       getCoberturaPorSecaoMock.mockResolvedValue(cobertura);
       portalSemProvedorMunicipalMock.mockReturnValue(false);
 
@@ -155,12 +165,33 @@ describe("loadVisaoGeralData", () => {
       ).rejects.toThrow("NEXT_NOT_FOUND");
     });
 
-    it("cobertura que falha não prova a falta de provedor: 404", async () => {
+    it("cobertura que falha em cadastro sem provedor: segue sem o bloco e registra o erro", async () => {
+      const erro = new Error("falha");
       getEntidadesMock.mockResolvedValue([]);
-      getPortalConfigMock.mockResolvedValue({ displayName: "Cidade" });
+      getPortalConfigMock.mockResolvedValue({
+        displayName: "Cidade sem provedor",
+        baseHost: "",
+      });
+      portalSemProvedorMunicipalMock.mockReturnValue(true);
+      getCoberturaPorSecaoMock.mockRejectedValue(erro);
+      captureExceptionMock.mockClear();
+
+      const result = await loadVisaoGeralData("cidade-sem-provedor", {});
+
+      expect(notFoundMock).not.toHaveBeenCalled();
+      expect(result.semProvedorMunicipal).toBe(true);
+      expect(result.perfilCidade).toBeNull();
+      expect(captureExceptionMock).toHaveBeenCalledWith(erro, undefined, {
+        route: "visao-geral:cobertura",
+      });
+    });
+
+    it("slug inexistente (sem cadastro) dá 404 mesmo com cobertura que falha", async () => {
+      getEntidadesMock.mockResolvedValue([]);
+      getPortalConfigMock.mockResolvedValue(null);
       getCoberturaPorSecaoMock.mockRejectedValue(new Error("falha"));
 
-      await expect(loadVisaoGeralData("cidade", {})).rejects.toThrow(
+      await expect(loadVisaoGeralData("inexistente", {})).rejects.toThrow(
         "NEXT_NOT_FOUND",
       );
     });

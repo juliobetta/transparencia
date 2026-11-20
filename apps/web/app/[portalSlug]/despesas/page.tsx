@@ -13,6 +13,7 @@ import { PageEyebrow } from "@/components/page-eyebrow";
 import { RadarGastosSensiveis } from "@/components/radar-gastos-sensiveis";
 import { RestosAPagarVendorsChart } from "@/components/restos-a-pagar-vendors-chart";
 import { RestosHistoricoLista } from "@/components/restos-historico-lista";
+import { secaoIndisponivelSemProvedor } from "@/components/secao-indisponivel";
 import { SeloFonte } from "@/components/selo-fonte";
 import { ShowYourWorkButton } from "@/components/show-your-work-button";
 import { TermometroOpacidadeFiscal } from "@/components/termometro-opacidade-fiscal";
@@ -53,6 +54,11 @@ export default async function DespesasPage({
 }: DespesasPageProps) {
   const { portalSlug } = await params;
   const resolvedSearchParams = await searchParams;
+  const secaoIndisponivel = await secaoIndisponivelSemProvedor(
+    portalSlug,
+    "Despesas",
+  );
+  if (secaoIndisponivel) return secaoIndisponivel;
   const rawData = await loadDespesasData(portalSlug, resolvedSearchParams);
   const viewModel = buildDespesasViewModel(rawData);
 

@@ -12,6 +12,7 @@ import { DecimoTerceiroCard } from "@/components/decimo-terceiro-card";
 import { PageEyebrow } from "@/components/page-eyebrow";
 import { PessoalRegimeSection } from "@/components/pessoal-regime-section";
 import { ProventosDistributionChart } from "@/components/proventos-distribution-chart";
+import { secaoIndisponivelSemProvedor } from "@/components/secao-indisponivel";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
 import { createPortalMetadata } from "@/lib/metadata";
@@ -49,6 +50,11 @@ export default async function PessoalPage({
 }: PessoalPageProps) {
   const { portalSlug } = await params;
   const resolvedSearchParams = await searchParams;
+  const secaoIndisponivel = await secaoIndisponivelSemProvedor(
+    portalSlug,
+    "Pessoal",
+  );
+  if (secaoIndisponivel) return secaoIndisponivel;
   const rawData = await loadPessoalData(portalSlug, resolvedSearchParams);
   const viewModel = buildPessoalViewModel(rawData);
   const {

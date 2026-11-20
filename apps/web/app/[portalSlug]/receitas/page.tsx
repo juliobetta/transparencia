@@ -11,6 +11,7 @@ import { EmendasCard } from "@/components/emendas-card";
 import { PageEyebrow } from "@/components/page-eyebrow";
 import { PrevistoVsArrecadadoOrigem } from "@/components/previsto-vs-arrecadado";
 import { RadarAnomaliaCard } from "@/components/radar-anomalia-card";
+import { secaoIndisponivelSemProvedor } from "@/components/secao-indisponivel";
 import { SeloFonte } from "@/components/selo-fonte";
 import { createPortalMetadata } from "@/lib/metadata";
 import { loadReceitasData } from "./loader";
@@ -48,6 +49,11 @@ export default async function ReceitasPage({
 }: ReceitasPageProps) {
   const { portalSlug } = await params;
   const resolvedSearchParams = await searchParams;
+  const secaoIndisponivel = await secaoIndisponivelSemProvedor(
+    portalSlug,
+    "Receitas",
+  );
+  if (secaoIndisponivel) return secaoIndisponivel;
   const rawData = await loadReceitasData(portalSlug, resolvedSearchParams);
   const viewModel = buildReceitasViewModel(rawData);
 

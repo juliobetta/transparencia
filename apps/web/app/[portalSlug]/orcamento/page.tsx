@@ -5,6 +5,7 @@ import { FunnelExecucaoHorizontal } from "@/components/funil-execucao-horizontal
 import { GastoPorFuncaoBars } from "@/components/gasto-por-funcao-bars";
 import { PageEyebrow } from "@/components/page-eyebrow";
 import { SaldoCaixaEntidadesSection } from "@/components/saldo-caixa-entidades-section";
+import { secaoIndisponivelSemProvedor } from "@/components/secao-indisponivel";
 import { createPortalMetadata } from "@/lib/metadata";
 import { loadOrcamentoData } from "./loader";
 import { buildOrcamentoViewModel } from "./view-model";
@@ -40,6 +41,11 @@ export default async function OrcamentoPage({
 }: OrcamentoPageProps) {
   const { portalSlug } = await params;
   const resolvedSearchParams = await searchParams;
+  const secaoIndisponivel = await secaoIndisponivelSemProvedor(
+    portalSlug,
+    "Orçamento",
+  );
+  if (secaoIndisponivel) return secaoIndisponivel;
   const rawData = await loadOrcamentoData(portalSlug, resolvedSearchParams);
   const viewModel = buildOrcamentoViewModel(rawData);
 

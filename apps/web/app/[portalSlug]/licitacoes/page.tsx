@@ -15,6 +15,7 @@ import { LicitacoesSearchBar } from "@/components/licitacoes-search-bar";
 import { LicitacoesTable } from "@/components/licitacoes-table";
 import { LicitacoesTempoNaPagina } from "@/components/licitacoes-tempo-na-pagina";
 import { PageEyebrow } from "@/components/page-eyebrow";
+import { secaoIndisponivelSemProvedor } from "@/components/secao-indisponivel";
 import { urlLegislacao } from "@/lib/constants/legislacao";
 import { createPortalMetadata } from "@/lib/metadata";
 import { loadLicitacoesData } from "./loader";
@@ -57,6 +58,11 @@ export default async function LicitacoesPage({
 }: LicitacoesPageProps) {
   const { portalSlug } = await params;
   const resolvedSearchParams = await searchParams;
+  const secaoIndisponivel = await secaoIndisponivelSemProvedor(
+    portalSlug,
+    "Licitações e contratos",
+  );
+  if (secaoIndisponivel) return secaoIndisponivel;
   const rawData = await loadLicitacoesData(portalSlug, resolvedSearchParams);
   const termoBruto = Array.isArray(resolvedSearchParams.q)
     ? resolvedSearchParams.q[0]
