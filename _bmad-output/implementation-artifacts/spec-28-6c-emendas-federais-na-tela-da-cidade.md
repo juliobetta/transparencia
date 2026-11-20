@@ -2,7 +2,7 @@
 title: 'Emendas federais na tela da cidade e mart por favorecido'
 type: 'feature'
 created: '2026-11-20'
-status: 'draft'
+status: 'ready-for-dev'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -43,7 +43,11 @@ context:
 
 </frozen-after-approval>
 
-## Open Questions (decisões para Mary e Julio; recomendação marcada com R)
+## Decisões aprovadas (Julio, 2026-11-20, seguindo a Mary)
+
+D1 a D6: todas as recomendações (R) do planning aprovadas: D1 rota nova `/emendas` com link no bloco de cobertura (`hrefEmendas`); D2 grão com `mes_pagamento`; D3 manter o critério de ente municipal com teste dbt `accepted_values`; D4 nome e CNPJ do empresário individual como a fonte publica, com salvaguarda no mart (nome com CPF ou aparência de pessoa natural vira "Empresário individual" sem nome) e `jurista-fiscal` reconfirma o texto final, incluindo checagem do nome de entidades privadas quanto a texto livre com dado pessoal; D5 totais lado a lado, lista de emendas em `DenseTable` com busca e fornecedores no modal padrão; D6 exibir pelo ano do pagamento, sem corte pelo ano da emenda.
+
+## Open Questions (histórico; recomendação marcada com R)
 
 **D1. Onde a seção mora.** Não há rota de emendas no app; `/receitas` é municipal.
 - (a) (R) Rota nova `/emendas`, com link na linha "emendas" do bloco "O que este portal cobre" (`hrefEmendas`, como o `hrefContratosLicitacoes` da 28.6b). Implica entrada no menu só no modo sem provedor.
