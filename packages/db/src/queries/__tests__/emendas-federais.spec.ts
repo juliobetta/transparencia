@@ -67,7 +67,7 @@ describe("getEmendasFederais", () => {
           ano: 2030,
           empenhado: 10,
           liquidado: 10,
-          pago: 0,
+          pago: 700,
         }),
       ])
       .execute();
