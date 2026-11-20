@@ -91,6 +91,7 @@ Recomendações marcadas com (R). Nada é implementado até a resposta. "Dado" d
 3. **Empresário individual:** o código do favorecido é CNPJ (conferido no arquivo da CGU); o CPF de pessoa física vem mascarado (`***.999.999-**`) e pessoa física segue fora do raw. Nome e CNPJ do favorecido pessoa jurídica, inclusive empresário individual, podem ser exibidos como a fonte publica (parecer do `jurista-fiscal`: LGPD art. 7º, §3º, LRF art. 48-A, I, LAI art. 8º, §1º, II e III; sem cruzar com outras bases; pendências não verificadas registradas no parecer).
 4. **Correções do review:** incluir `federal` no tipo `esferaFonte` e tratar o ramo de forma explícita; baixar o zip uma vez por execução e filtrar em streaming; `quantidade_planos` sem planos `IMPEDIDO`; alinhar o texto da nota à regra do "chegou"; o mart por favorecido (D4) fica para a 28.6.
 5. **Textos (`editor-cidadao`):** "Pago a empresas e entidades da cidade" no lugar de "aplicado na cidade por outros"; "não informado por município" com a frase "a União não separa quanto cabe a cada cidade"; aviso de conferência sem tom de acusação ("o portal não conseguiu comparar", com data do arquivo e fonte); manter os 5 termos extras do glossário.
+6. **Re-review:** a regra "raw só de 2021 em diante" vale só para o `PorFavorecido` (ano do pagamento); o principal e o plano entram sem corte de ano e o mart mantém emenda antiga apenas com pagamento em `PorFavorecido`. O campo `chegouComBaseNoPago` foi renomeado para `chegouComBaseNoRecebido`, e o zip da CGU é validado antes de entrar no cache diário.
 
 ## Code Map
 
