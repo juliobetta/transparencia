@@ -290,16 +290,16 @@ seeds:
         tests:
           - not_null:
               config:
-                where: "esfera_fonte = 'nacional'"
+                where: "esfera_fonte in ('nacional', 'federal')"
       - name: url_fonte
         description: "Página pública da fonte. Só nas fontes nacionais; vazio quando a fonte não tem página única."
       - name: esfera_fonte
-        description: "Quem resolve o link na tela: `nacional` usa `url_fonte`; `municipal` usa o nome e o portal da Prefeitura de cada portal; `estadual` usa o órgão e a página oficial do Estado do portal."
+        description: "Quem resolve o link na tela: `nacional` e `federal` usam `url_fonte`; `municipal` usa o nome e o portal da Prefeitura de cada portal; `estadual` usa o órgão e a página oficial do Estado do portal."
         tests:
           - not_null
           - accepted_values:
               arguments:
-                values: [nacional, estadual, municipal]
+                values: [nacional, federal, estadual, municipal]
 
   - name: seed_fiorilli_pessoal_empresa
     description: "Remapeamento por portal do código de entidade da folha (pessoal) do Fiorilli; sem linha, vale o código do portal sem zeros à esquerda"

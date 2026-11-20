@@ -1,0 +1,160 @@
+"""Extrator das emendas parlamentares federais: zip aberto da CGU com vários CSV (latin1, `;`, decimal com vírgula).
+
+A parcela do município vem de `PorFavorecido` (só tem UF e nome do município, sem código IBGE); o arquivo principal
+só entra quando a localidade da emenda é o município pelo código IBGE do cadastro. O filtro roda na leitura: o raw
+nunca guarda o arquivo nacional nem favorecido pessoa física.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import logging
+import tempfile
+import time
+import unicodedata
+import zipfile
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import requests
+import yaml
+
+from elt.extract.errors import (
+    ENTITY_NOT_MATCHED,
+    SourceEntityError,
+    SourceFormatError,
+    SourceUnavailableError,
+)
+
+logger = logging.getLogger(__name__)
+
+CONFIG_PATH = Path(__file__).resolve().parents[1] / "fontes" / "emendas_federais.yml"
+BROWSER_USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/124.0.0.0 Safari/537.36"
+)
+ENCODING = "latin1"
+DELIMITER = ";"
+CHUNK_SIZE = 1024 * 1024
+
+
+def load_config() -> dict[str, Any]:
+    return yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
+
+
+def normalize_name(name: str) -> str:
+    decomposed = unicodedata.normalize("NFKD", name)
+    return " ".join("".join(char for char in decomposed if not unicodedata.combining(char)).upper().split())
+
+
+def download_zip(
+    destination: Path,
+    url: str | None = None,
+    max_retries: int = 4,
+    timeout: int = 300,
+    sleep: Callable[[float], None] = time.sleep,
+    session: requests.Session | None = None,
+) -> Path:
+    """Baixa o zip em disco (cerca de 50 MB). 4xx falha direto; 429, 5xx e rede têm nova tentativa com espera."""
+    target_url = url or load_config()["url_zip"]
+    http = session or requests
+    last_error: Exception | None = None
+    for attempt in range(1, max_retries + 1):
+        try:
+            response = http.get(target_url, headers={"User-Agent": BROWSER_USER_AGENT}, timeout=timeout, stream=True)
+            if response.status_code == 200:
+                with destination.open("wb") as handle:
+                    for chunk in response.iter_content(CHUNK_SIZE):
+                        handle.write(chunk)
+                return destination
+            if response.status_code == 429 or response.status_code >= 500:
+                last_error = SourceUnavailableError(f"HTTP {response.status_code} no zip de emendas")
+            else:
+                response.raise_for_status()
+                raise SourceUnavailableError(f"HTTP {response.status_code} inesperado no zip de emendas")
+        except (requests.ConnectionError, requests.Timeout) as exc:
+            last_error = exc
+        wait = 2**attempt
+        logger.warning(
+            "Attempt %d/%d failed for %s (%s); waiting %ds", attempt, max_retries, target_url, last_error, wait
+        )
+        sleep(wait)
+    raise SourceUnavailableError(f"zip de emendas sem resposta após {max_retries} tentativas") from last_error
+
+
+def _read_rows(archive: zipfile.ZipFile, dataset: str) -> tuple[list[dict[str, str]], str]:
+    """Linhas do CSV como dicionário pelo cabeçalho e a data do arquivo (ISO). Coluna ausente é formato_mudou."""
+    spec = load_config()["arquivos"][dataset]
+    try:
+        info = archive.getinfo(spec["nome"])
+    except KeyError as exc:
+        raise SourceFormatError(f"arquivo {spec['nome']!r} ausente do zip de emendas") from exc
+    with archive.open(info) as raw:
+        reader = csv.DictReader(io.TextIOWrapper(raw, encoding=ENCODING, newline=""), delimiter=DELIMITER)
+        missing = [column for column in spec["colunas"] if column not in (reader.fieldnames or [])]
+        if missing:
+            raise SourceFormatError(f"{spec['nome']} sem as colunas {missing}")
+        rows = list(reader)
+    year, month, day = info.date_time[:3]
+    return rows, f"{year:04d}-{month:02d}-{day:02d}"
+
+
+def _year_of_period(period: str) -> int:
+    return int(period[:4]) if period[:4].isdigit() else 0
+
+
+def extract(
+    zip_path: Path, state: str, city: str, ibge_code: int | str, minimum_year: int | None = None
+) -> dict[str, Any]:
+    """Linhas do município por conjunto, mais `data_arquivo` e a contagem de favorecidos fora do raw.
+
+    Sem nenhuma linha do município nos dois conjuntos principais, o nome do cadastro não casa com a fonte.
+    """
+    config = load_config()
+    first_year = int(minimum_year if minimum_year is not None else config["ano_minimo"])
+    accepted_types = set(config["tipos_favorecido_aceitos"])
+    expected_name = normalize_name(city)
+    expected_state = state.upper()
+    with zipfile.ZipFile(zip_path) as archive:
+        principal_all, file_date = _read_rows(archive, "principal")
+        favorecido_all, _ = _read_rows(archive, "por_favorecido")
+        plan_all, _ = _read_rows(archive, "plano_transferencia_especial")
+
+    principal = [
+        {**row, "data_arquivo": file_date}
+        for row in principal_all
+        if row["Código Município IBGE"].strip() == str(ibge_code) and int(row["Ano da Emenda"] or 0) >= first_year
+    ]
+    in_city = [
+        row
+        for row in favorecido_all
+        if row["UF Favorecido"].strip().upper() == expected_state
+        and normalize_name(row["Município Favorecido"]) == expected_name
+        and _year_of_period(row["Ano/Mês"]) >= first_year
+    ]
+    favorecido = [{**row, "data_arquivo": file_date} for row in in_city if row["Tipo Favorecido"] in accepted_types]
+    plans = [
+        {**row, "data_arquivo": file_date}
+        for row in plan_all
+        if row["UF do Beneficiário"].strip().upper() == expected_state
+        and normalize_name(row["Beneficiário"]) == expected_name
+        and int(row["Emenda Parlamentar"][:4] or 0) >= first_year
+    ]
+    if not principal and not in_city:
+        raise SourceEntityError(
+            ENTITY_NOT_MATCHED, f"nenhuma emenda para {city!r}/{expected_state} (IBGE {ibge_code}) desde {first_year}"
+        )
+    return {
+        "principal": principal,
+        "por_favorecido": favorecido,
+        "plano_transferencia_especial": plans,
+        "data_arquivo": file_date,
+        "favorecidos_fora_do_raw": len(in_city) - len(favorecido),
+    }
+
+
+def extract_to_directory(state: str, city: str, ibge_code: int | str) -> dict[str, Any]:
+    with tempfile.TemporaryDirectory(prefix="emendas_federais_") as folder:
+        return extract(download_zip(Path(folder) / "emendas.zip"), state, city, ibge_code)

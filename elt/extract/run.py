@@ -81,6 +81,7 @@ def main() -> None:
     pncp_keys = {"pncp", "pncp_compras", "pncp_itens"}
     obrasgov_keys = {"obrasgov"}
     tcerj_keys = {"tce_estadual", "tcerj_contratos", "tcerj_licitacoes"}
+    emendas_federais_keys = {"emendas_federais"}
     farmacia_sus_keys = {"farmacia_sus"}
     # Coleta estadual por sistema de origem: só quando nomeada (uma chamada por município da UF).
     farmacia_sus_uf_keys = {"farmacia_sus_uf"}
@@ -97,6 +98,7 @@ def main() -> None:
             + list(pncp_keys)
             + list(obrasgov_keys)
             + list(tcerj_keys)
+            + list(emendas_federais_keys)
             + list(farmacia_sus_keys)
             + list(farmacia_sus_uf_keys)
             + list(siope_keys)
@@ -264,6 +266,30 @@ def main() -> None:
                 portal.provider,
                 portal.uf,
             )
+
+    if not only or only & emendas_federais_keys:
+        from elt.extract.emendas_federais import extract_to_directory
+
+        logger.info("Extracting federal amendments for %s (cod_ibge: %s)...", portal.slug, portal.cod_ibge)
+        try:
+            federal_data = extract_to_directory(portal.uf, portal.cidade_clean, portal.cod_ibge)
+            for dataset in ("principal", "por_favorecido", "plano_transferencia_especial"):
+                _write_json(run_dir / f"emendas_federais_{dataset}" / "rows.json", federal_data[dataset])
+                logger.info(
+                    "Extracted emendas_federais_%s / %s → %d rows (file date %s)",
+                    dataset,
+                    portal.slug,
+                    len(federal_data[dataset]),
+                    federal_data["data_arquivo"],
+                )
+            logger.info(
+                "emendas_federais / %s: %d beneficiary rows left out (not a legal entity)",
+                portal.slug,
+                federal_data["favorecidos_fora_do_raw"],
+            )
+        except Exception as exc:
+            logger.warning("Failed: emendas_federais / %s: %s", portal.slug, exc)
+            _log_failed(run_dir, "emendas_federais", portal.slug, 0, exc, fonte="emendas_federais")
 
     if not only or only & farmacia_sus_keys:
         from elt.extract.farmacia_sus import FarmaciaSusExtractor

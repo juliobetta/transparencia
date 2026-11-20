@@ -1,0 +1,46 @@
+# Zip aberto de emendas parlamentares da CGU (Portal da Transparência). A URL não tem contrato de estabilidade:
+# se o cabeçalho de algum CSV mudar, a fonte falha com formato_mudou e nada é carregado.
+url_zip: https://portaldatransparencia.gov.br/download-de-dados/emendas-parlamentares/UNICO
+# Anos anteriores não são carregados (o portal não confere séries antigas).
+ano_minimo: 2021
+# Tipos de favorecido que entram (pessoa física fica fora do raw: decisão 3 da 28.5).
+tipos_favorecido_aceitos:
+  - Pessoa Jurídica
+arquivos:
+  principal:
+    nome: EmendasParlamentares.csv
+    colunas:
+      - Código da Emenda
+      - Ano da Emenda
+      - Tipo de Emenda
+      - Localidade de aplicação do recurso
+      - Código Município IBGE
+      - Município
+      - UF
+      - Valor Empenhado
+      - Valor Liquidado
+      - Valor Pago
+  por_favorecido:
+    nome: EmendasParlamentares_PorFavorecido.csv
+    colunas:
+      - Código da Emenda
+      - Tipo de Emenda
+      - Ano/Mês
+      - Código do Favorecido
+      - Favorecido
+      - Natureza Jurídica
+      - Tipo Favorecido
+      - UF Favorecido
+      - Município Favorecido
+      - Valor Recebido
+  plano_transferencia_especial:
+    nome: EmendasParlamentares_PlanodeTrabalhoTransferenciasEspeciais.csv
+    colunas:
+      - Emenda Parlamentar
+      - Situação do Plano de Ação
+      - Plano de Ação
+      - Detalhamento do Objeto
+      - CNPJ do Beneficiário
+      - Beneficiário
+      - UF do Beneficiário
+      - Valor
