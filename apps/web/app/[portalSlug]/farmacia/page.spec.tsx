@@ -244,14 +244,30 @@ describe("FarmaciaPage", () => {
     ).toBeNull();
   });
 
-  it("indisponivel: mensagem neutra", async () => {
+  it("indisponivel por falha: mensagem de instabilidade, sem busca", async () => {
     loadFarmaciaDataMock.mockResolvedValue(makeRaw({ status: "indisponivel" }));
     render(await FarmaciaPage(props));
     expect(screen.getByText(/não estão disponíveis/)).toBeInTheDocument();
-    expect(screen.getByText(/base nacional de estoque/)).toBeInTheDocument();
+    expect(screen.queryByText(/base nacional/)).toBeNull();
     expect(
       screen.queryByRole("form", { name: "Busca de remédios" }),
     ).toBeNull();
+  });
+
+  it("indisponivel fora da base nacional: diz isso, sem instabilidade, obrigação ou acusação", async () => {
+    loadFarmaciaDataMock.mockResolvedValue({
+      ...makeRaw({ status: "indisponivel" }),
+      foraDaBaseNacional: true,
+    });
+    render(await FarmaciaPage(props));
+    const aviso = screen.getByText(
+      "O estoque de medicamentos desta cidade não aparece na base nacional.",
+    );
+    expect(aviso).toBeInTheDocument();
+    expect(screen.queryByText(/não estão disponíveis/)).toBeNull();
+    expect(aviso.parentElement?.textContent).not.toMatch(
+      /obrigat|descumpr|lei /i,
+    );
   });
 
   it("dica de 2 letras so aparece em conforme com busca curta", async () => {

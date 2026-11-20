@@ -1,4 +1,6 @@
 import {
+  farmaciaForaDaBaseNacional,
+  getCoberturaPorSecao,
   getFarmaciaIndiceAlfabetico,
   getFarmaciaLotesAVencer,
   getFarmaciaSentinelas,
@@ -89,7 +91,7 @@ async function fetchRawFarmaciaData(
 
   // Com busca por texto o índice só serve de navegação: não carrega listas.
   const buscaAtiva = context.busca.length >= FARMACIA_BUSCA_MINIMO_CARACTERES;
-  const [farmacia, portalConfig, indice] = await Promise.all([
+  const [farmacia, portalConfig, indice, cobertura] = await Promise.all([
     getFarmaciaSus(tenantSlug, {
       busca: context.busca,
       limiteUnidades: FARMACIA_LIMITE_UNIDADES_BUSCA,
@@ -110,6 +112,8 @@ async function fetchRawFarmaciaData(
       });
       return null;
     }),
+    // Só distingue "fora da base nacional" de falha passageira: falha dela cai no texto de falha.
+    getCoberturaPorSecao(tenantSlug).catch(() => []),
   ]);
 
   // Sentinelas só fazem sentido quando há estoque vigente (estado conforme).
@@ -142,6 +146,7 @@ async function fetchRawFarmaciaData(
     portalUf: portalConfig?.uf ?? "",
     context,
     farmacia,
+    foraDaBaseNacional: farmaciaForaDaBaseNacional(cobertura),
     indice,
     sentinelas,
     lotesAVencer,

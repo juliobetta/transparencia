@@ -5,6 +5,7 @@ import {
   getRadarCivicoAlertas,
   getReceitaExtraOrcamentariaOrigem,
 } from "@transparencia/db";
+import { notFound } from "next/navigation";
 import { createCachedDataLoader } from "@/lib/cache";
 import { loadSourceFreshnessOrEmpty } from "@/lib/frescor-fontes";
 
@@ -58,13 +59,12 @@ async function resolveEmpresaIds(
 }
 
 function requireEmpresaIdsForMetrics(
-  portalSlug: string,
+  _portalSlug: string,
   empresaIds: string[],
 ): string[] {
+  // Portal sem entidades não tem provedor municipal: esta página não existe para ele.
   if (empresaIds.length === 0) {
-    throw new Error(
-      `Nenhuma entidade encontrada para o portal ${portalSlug}; chamada de métricas abortada.`,
-    );
+    notFound();
   }
   return empresaIds;
 }

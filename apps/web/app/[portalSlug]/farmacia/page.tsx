@@ -74,14 +74,24 @@ export default async function FarmaciaPage({
       {viewModel.status === "indisponivel" && (
         <div className="border-line flex flex-col items-center border-y px-4 py-8 text-center">
           <AlertCircle className="text-mute3 mb-2 h-6 w-6" aria-hidden="true" />
-          <p className="text-ink text-sm font-medium">
-            As informações sobre o estoque de medicamentos não estão disponíveis
-            no momento.
-          </p>
-          <p className="caption mt-1">
-            Esta página usa a base nacional de estoque do Ministério da Saúde,
-            que mostra só o que a cidade envia a ela.
-          </p>
+          {viewModel.foraDaBaseNacional ? (
+            <>
+              <p className="text-ink text-sm font-medium">
+                O estoque de medicamentos desta cidade não aparece na base
+                nacional.
+              </p>
+              <p className="caption mt-1">
+                Esta página usa a base nacional de estoque do Ministério da
+                Saúde, que mostra só o que a cidade envia a ela. Isso não diz se
+                há ou não remédio nas unidades de saúde.
+              </p>
+            </>
+          ) : (
+            <p className="text-ink text-sm font-medium">
+              As informações sobre o estoque de medicamentos não estão
+              disponíveis no momento.
+            </p>
+          )}
         </div>
       )}
 

@@ -184,16 +184,21 @@ async function fetchRawVisaoGeralData(
   const context = parsePortalRouteContext(searchParams);
   const { selectedYear, entidadesIds } = context;
 
-  const empresaIds = await resolveEmpresaIds(tenantSlug, entidadesIds);
-  // An unknown slug (for example, a WordPress path from an automated scan)
-  // resolves to no entities. Return the framework 404 instead of aborting the
-  // metrics lookup with a handled exception.
-  if (empresaIds.length === 0) {
+  const [empresaIds, portalConfig] = await Promise.all([
+    resolveEmpresaIds(tenantSlug, entidadesIds),
+    getPortalConfig(tenantSlug),
+  ]);
+  // Slug desconhecido (por exemplo, um caminho de WordPress vindo de scan automatizado)
+  // não tem entidades nem cadastro: devolve o 404 do framework. Portal cadastrado sem
+  // entidades (sem provedor municipal) segue, sem consultar os marts municipais.
+  const semEntidades = empresaIds.length === 0;
+  if (semEntidades && !portalConfig) {
     notFound();
   }
+  const apenasComEntidades = <T>(consulta: () => Promise<T>, vazio: T) =>
+    semEntidades ? Promise.resolve(vazio) : consulta();
 
   const [
-    portalConfig,
     posicaoMetricas,
     execMetricas,
     execucaoAnoAnterior,
@@ -217,28 +222,57 @@ async function fetchRawVisaoGeralData(
     modalidades,
     regimePessoal,
   ] = await Promise.all([
-    getPortalConfig(tenantSlug),
-    getPosicaoFiscalMetrics(tenantSlug, selectedYear, empresaIds),
-    getExecucaoOrcamentariaMetrics(tenantSlug, selectedYear, empresaIds),
+    apenasComEntidades(
+      () => getPosicaoFiscalMetrics(tenantSlug, selectedYear, empresaIds),
+      null,
+    ),
+    apenasComEntidades(
+      () =>
+        getExecucaoOrcamentariaMetrics(tenantSlug, selectedYear, empresaIds),
+      [],
+    ),
     // Mesma régua de /orcamento: percentual pago do ano anterior inteiro.
     getExecucaoAnoAnterior(tenantSlug, selectedYear, empresaIds),
-    getLicitacaoGapsMetrics(tenantSlug, selectedYear, empresaIds),
-    getFontesReceitaMetrics(tenantSlug, selectedYear, empresaIds),
+    apenasComEntidades(
+      () => getLicitacaoGapsMetrics(tenantSlug, selectedYear, empresaIds),
+      [],
+    ),
+    apenasComEntidades(
+      () => getFontesReceitaMetrics(tenantSlug, selectedYear, empresaIds),
+      null,
+    ),
     getPosicaoFiscalDetalhesMetrics(tenantSlug, selectedYear, empresaIds),
-    getFolhaVsServicosMetrics({
-      years: [selectedYear],
-      empresaIds,
-      portalSlug: tenantSlug,
-    }),
-    getPercentualChefiasEfetivasMetrics(tenantSlug, selectedYear),
-    getContratosServicosVigentes(tenantSlug, selectedYear, empresaIds),
+    apenasComEntidades(
+      () =>
+        getFolhaVsServicosMetrics({
+          years: [selectedYear],
+          empresaIds,
+          portalSlug: tenantSlug,
+        }),
+      [],
+    ),
+    apenasComEntidades(
+      () => getPercentualChefiasEfetivasMetrics(tenantSlug, selectedYear),
+      null,
+    ),
+    apenasComEntidades(
+      () => getContratosServicosVigentes(tenantSlug, selectedYear, empresaIds),
+      [],
+    ),
     getLimiteMaximoLrfPessoal(selectedYear),
     getSiconfiPosicaoFinanceira(tenantSlug, selectedYear),
-    getRadarCivicoAlertas(tenantSlug, { ano: selectedYear, limite: 6 }),
-    getLicitacoesEmAndamentoMetrics(tenantSlug, {
-      ano: selectedYear,
-      empresaIds,
-    }),
+    apenasComEntidades(
+      () => getRadarCivicoAlertas(tenantSlug, { ano: selectedYear, limite: 6 }),
+      [],
+    ),
+    apenasComEntidades(
+      () =>
+        getLicitacoesEmAndamentoMetrics(tenantSlug, {
+          ano: selectedYear,
+          empresaIds,
+        }),
+      [],
+    ),
     getResumoObrasPorPortal(tenantSlug, { ano: selectedYear }),
     getObrasPorPortal(tenantSlug, { ano: selectedYear, limite: 25 }),
     getResumoEducacao(tenantSlug, selectedYear),
@@ -254,14 +288,24 @@ async function fetchRawVisaoGeralData(
     getEducacaoSiope({ portalSlug: tenantSlug, ano: selectedYear }).catch(
       () => null,
     ),
-    getDecimoTerceiroHome(tenantSlug, selectedYear, { empresaIds }),
+    apenasComEntidades(
+      () => getDecimoTerceiroHome(tenantSlug, selectedYear, { empresaIds }),
+      null,
+    ),
     // Mesmas queries de /licitacoes e /pessoal: alimentam o resumo dos atalhos.
-    getDistribucaoModalidadesMetrics(
-      tenantSlug,
-      selectedYear,
-      empresaIds,
-    ).catch(() => []),
-    getPessoalRegimeMetrics(tenantSlug, selectedYear).catch(() => []),
+    apenasComEntidades(
+      () =>
+        getDistribucaoModalidadesMetrics(
+          tenantSlug,
+          selectedYear,
+          empresaIds,
+        ).catch(() => []),
+      [],
+    ),
+    apenasComEntidades(
+      () => getPessoalRegimeMetrics(tenantSlug, selectedYear).catch(() => []),
+      [],
+    ),
   ]);
 
   const minimoSaude = minimoSaudeDto?.minimo ?? null;

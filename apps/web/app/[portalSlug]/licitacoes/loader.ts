@@ -12,6 +12,7 @@ import {
   getPortalConfig,
   getRadarCivicoAlertas,
 } from "@transparencia/db";
+import { notFound } from "next/navigation";
 import { createCachedDataLoader } from "@/lib/cache";
 
 export interface LicitacoesSearchParams {
@@ -74,6 +75,10 @@ export async function fetchRawLicitacoesData(
   const context = parseLicitacoesContext(searchParams);
   const { selectedYear, entidadesIds } = context;
   const empresaIds = await resolveEmpresaIds(tenantSlug, entidadesIds);
+  // Portal sem entidades não tem provedor municipal: esta página não existe para ele.
+  if (empresaIds.length === 0) {
+    notFound();
+  }
 
   const [
     gaps,

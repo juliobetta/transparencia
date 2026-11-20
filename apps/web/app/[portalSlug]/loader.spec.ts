@@ -9,6 +9,7 @@ const {
   getFarmaciaSentinelasMock,
   getResumoFarmaciaSusMock,
   getPerfilCidadeMock,
+  getPortalConfigMock,
   getResumoObrasPorPortalMock,
   getSaudeMinimoConstitucionalMock,
   getEducacaoSiopeMock,
@@ -24,6 +25,7 @@ const {
   getFarmaciaSentinelasMock: vi.fn(),
   getResumoFarmaciaSusMock: vi.fn().mockResolvedValue(null),
   getPerfilCidadeMock: vi.fn().mockResolvedValue(null),
+  getPortalConfigMock: vi.fn().mockResolvedValue(null),
   getResumoObrasPorPortalMock: vi.fn(),
   getSaudeMinimoConstitucionalMock: vi.fn().mockResolvedValue(null),
   getEducacaoSiopeMock: vi.fn().mockResolvedValue(null),
@@ -47,7 +49,7 @@ vi.mock("@transparencia/db", () => ({
   getLicitacaoGapsMetrics: vi.fn().mockResolvedValue([]),
   getPercentualChefiasEfetivasMetrics: vi.fn().mockResolvedValue(null),
   getPerfilCidade: getPerfilCidadeMock,
-  getPortalConfig: vi.fn().mockResolvedValue(null),
+  getPortalConfig: getPortalConfigMock,
   getPosicaoFiscalDetalhesMetrics: vi.fn().mockResolvedValue({
     restosPendentes: [],
     restosPendentesTotal: 0,
@@ -93,6 +95,27 @@ describe("loadVisaoGeralData", () => {
 
     expect(notFoundMock).toHaveBeenCalledOnce();
     expect(getPosicaoFiscalMetricsMock).not.toHaveBeenCalled();
+  });
+
+  it("portal cadastrado sem entidades segue sem consultar os marts municipais", async () => {
+    getEntidadesMock.mockResolvedValue([]);
+    getPortalConfigMock.mockResolvedValue({
+      displayName: "Cidade sem provedor",
+    });
+    getPerfilCidadeMock.mockResolvedValue({
+      modo: "somente_federal_estadual",
+      lacunas: [],
+    });
+
+    const result = await loadVisaoGeralData("cidade-sem-provedor", {});
+
+    expect(notFoundMock).not.toHaveBeenCalled();
+    expect(getPosicaoFiscalMetricsMock).not.toHaveBeenCalled();
+    expect(getRadarCivicoAlertasMock).not.toHaveBeenCalled();
+    expect(result.posicao.totalArrecadado).toBe(0);
+    expect(result.perfilCidade?.modo).toBe("somente_federal_estadual");
+    expect(result.radarAlertas).toEqual([]);
+    expect(result.decimoTerceiro).toBeNull();
   });
 
   it("loads radar civic alerts with year and limit for a valid portal", async () => {

@@ -654,6 +654,7 @@ export function buildFarmaciaViewModel(raw: FarmaciaRawData) {
     portalSlug,
     portalName,
     status: farmacia.status,
+    foraDaBaseNacional: raw.foraDaBaseNacional,
     dataPosicaoMaisRecente: farmacia.dataPosicaoMaisRecente,
     diasDesdePosicaoMaisRecente: farmacia.diasDesdePosicaoMaisRecente,
     dataAtualizacao,
