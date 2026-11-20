@@ -75,6 +75,10 @@ export interface ContratosLicitacoesTceDTO {
   declaradoPeloMunicipio: true;
   contratos: ContratoTceDTO[];
   licitacoes: LicitacaoTceDTO[];
+  /** A lista de contratos foi cortada em `limit` itens; os totais cobrem todos os contratos. */
+  contratosTruncados: boolean;
+  /** A lista de licitações foi cortada em `limit` itens; os totais cobrem todas as licitações. */
+  licitacoesTruncadas: boolean;
   totais: TotaisContratosTceDTO;
   completude: CompletudeTceDTO;
 }
@@ -110,6 +114,8 @@ const emptyResult: ContratosLicitacoesTceDTO = {
   declaradoPeloMunicipio: true,
   contratos: [],
   licitacoes: [],
+  contratosTruncados: false,
+  licitacoesTruncadas: false,
   totais: emptyTotais,
   completude: {
     estimativa: true,
@@ -166,7 +172,7 @@ export async function getContratosLicitacoesTce({
           "valor_a_conferir",
           "motivo_valor_a_conferir",
         ])
-        .orderBy("data_assinatura_contrato", "desc")
+        .orderBy("data_assinatura_contrato", (ob) => ob.desc().nullsLast())
         .orderBy("id_registro")
         .limit(limit)
         .execute(),
@@ -187,7 +193,7 @@ export async function getContratosLicitacoesTce({
           "valor_estimado",
           "orcamento_sigiloso",
         ])
-        .orderBy("data_publicacao_oficial", "desc")
+        .orderBy("data_publicacao_oficial", (ob) => ob.desc().nullsLast())
         .orderBy("id_registro")
         .limit(limit)
         .execute(),
@@ -232,9 +238,14 @@ export async function getContratosLicitacoesTce({
     parcial: Boolean(linha.completude_parcial),
   }));
 
+  const quantidadeContratos = Number(totaisContratos?.quantidade ?? 0);
+  const quantidadeLicitacoes = Number(totaisLicitacoes?.quantidade ?? 0);
+
   return {
     fonte: "tce_estadual",
     declaradoPeloMunicipio: true,
+    contratosTruncados: quantidadeContratos > contratos.length,
+    licitacoesTruncadas: quantidadeLicitacoes > licitacoes.length,
     contratos: contratos.map((linha) => ({
       idRegistro: linha.id_registro,
       ano: Number(linha.ano),
@@ -269,13 +280,13 @@ export async function getContratosLicitacoesTce({
       orcamentoSigiloso: Boolean(linha.orcamento_sigiloso),
     })),
     totais: {
-      quantidadeContratos: Number(totaisContratos?.quantidade ?? 0),
+      quantidadeContratos,
       valorContrato: toNumber(totaisContratos?.valor),
       empenhadoContrato: toNumber(totaisContratos?.empenhado),
       liquidadoContrato: toNumber(totaisContratos?.liquidado),
       pagoContrato: toNumber(totaisContratos?.pago),
       quantidadeValorAConferir: Number(totaisContratos?.conferir ?? 0),
-      quantidadeLicitacoes: Number(totaisLicitacoes?.quantidade ?? 0),
+      quantidadeLicitacoes,
       valorEstimadoLicitacoes: toNumber(totaisLicitacoes?.valor),
     },
     completude: {

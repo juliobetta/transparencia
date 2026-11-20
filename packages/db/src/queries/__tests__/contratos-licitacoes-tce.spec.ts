@@ -13,6 +13,7 @@ function contrato(dados: {
   valor?: number;
   pago?: number;
   conferir?: string | null;
+  assinatura?: string | null;
 }) {
   return {
     portal_slug: dados.portalSlug,
@@ -29,6 +30,7 @@ function contrato(dados: {
     pago_contrato: dados.pago ?? 50,
     valor_a_conferir: dados.conferir !== undefined && dados.conferir !== null,
     motivo_valor_a_conferir: dados.conferir ?? null,
+    data_assinatura_contrato: dados.assinatura ?? null,
     quantidade_linhas_repetidas: 1,
   };
 }
@@ -74,6 +76,7 @@ describe("getContratosLicitacoesTce", () => {
           valor: 100,
           pago: 5000,
           conferir: "pago_acima_da_escala",
+          assinatura: "2031-05-01",
         }),
         contrato({ portalSlug: OUTRO_PORTAL, id: "c9", valor: 999999 }),
       ])
@@ -149,6 +152,36 @@ describe("getContratosLicitacoesTce", () => {
       { ano: 2031, unidadesContratos: 1, unidadesLicitacoes: 2, parcial: true },
     ]);
     expect(completude.explicacao).toMatch(/^Estimativa:/);
+  });
+
+  it("sinaliza o corte da lista e mantém os totais completos", async () => {
+    const resultado = await getContratosLicitacoesTce({
+      portalSlug: PORTAL_TESTE,
+      limit: 1,
+    });
+    expect(resultado.contratos).toHaveLength(1);
+    expect(resultado.contratosTruncados).toBe(true);
+    expect(resultado.licitacoesTruncadas).toBe(true);
+    expect(resultado.totais.quantidadeContratos).toBe(2);
+    expect(resultado.totais.pagoContrato).toBe(5050);
+  });
+
+  it("não sinaliza corte quando a lista cabe no limite", async () => {
+    const resultado = await getContratosLicitacoesTce({
+      portalSlug: PORTAL_TESTE,
+    });
+    expect(resultado.contratosTruncados).toBe(false);
+    expect(resultado.licitacoesTruncadas).toBe(false);
+  });
+
+  it("põe contrato sem data de assinatura depois dos datados", async () => {
+    const resultado = await getContratosLicitacoesTce({
+      portalSlug: PORTAL_TESTE,
+    });
+    expect(resultado.contratos.map((item) => item.contratoNumero)).toEqual([
+      "c2",
+      "c1",
+    ]);
   });
 
   it("filtra por ano", async () => {
