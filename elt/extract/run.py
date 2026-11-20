@@ -80,6 +80,7 @@ def main() -> None:
     siconfi_rgf_keys = {"siconfi", "siconfi_rgf"}
     pncp_keys = {"pncp", "pncp_compras", "pncp_itens"}
     obrasgov_keys = {"obrasgov"}
+    tcerj_keys = {"tce_estadual", "tcerj_contratos", "tcerj_licitacoes"}
     farmacia_sus_keys = {"farmacia_sus"}
     # Coleta estadual por sistema de origem: só quando nomeada (uma chamada por município da UF).
     farmacia_sus_uf_keys = {"farmacia_sus_uf"}
@@ -95,6 +96,7 @@ def main() -> None:
             + list(siconfi_keys | siconfi_rgf_keys)
             + list(pncp_keys)
             + list(obrasgov_keys)
+            + list(tcerj_keys)
             + list(farmacia_sus_keys)
             + list(farmacia_sus_uf_keys)
             + list(siope_keys)
@@ -239,6 +241,23 @@ def main() -> None:
         except Exception as exc:
             logger.warning("Failed: obrasgov / %s: %s", portal.slug, exc)
             _log_failed(run_dir, "obrasgov", portal.slug, years[-1] if years else 0, exc, fonte="obrasgov")
+
+    if not only or only & tcerj_keys:
+        from elt.extract.tcerj import TcerjExtractor, serves_uf
+
+        if serves_uf(portal.uf):
+            logger.info("Extracting TCE-RJ contracts and bids for %s (entity: %s)...", portal.slug, portal.cidade_clean)
+            try:
+                tcerj_data = TcerjExtractor().extract(portal.cidade_clean, years)
+                for dataset, rows_by_year in tcerj_data.items():
+                    for year, rows in rows_by_year.items():
+                        _write_json(run_dir / dataset / f"{year}.json", rows)
+                        logger.info("Extracted %s / %s / %d → %d rows", dataset, portal.slug, year, len(rows))
+            except Exception as exc:
+                logger.warning("Failed: tcerj / %s: %s", portal.slug, exc)
+                _log_failed(run_dir, "tcerj", portal.slug, years[-1] if years else 0, exc, fonte="tce_estadual")
+        else:
+            logger.info("TCE-RJ source does not serve UF %s; skipping %s", portal.uf, portal.slug)
 
     if not only or only & farmacia_sus_keys:
         from elt.extract.farmacia_sus import FarmaciaSusExtractor

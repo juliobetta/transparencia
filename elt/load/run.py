@@ -180,6 +180,8 @@ _SOURCE_BY_TABLE = {
     "siops_indicadores": "siops",
     "pncp": "pncp",
     "obrasgov": "obrasgov",
+    "tcerj_contratos": "tce_estadual",
+    "tcerj_licitacoes": "tce_estadual",
     "farmacia_sus": "farmacia_sus",
     "farmacia_sus_uf": "farmacia_sus_uf",
 }
@@ -371,6 +373,19 @@ def main() -> None:
                     logger.info("Loaded pncp/itens_resultados.json → %d rows into raw_pncp.itens_resultados", count)
                 if is_known_file:
                     rows_loaded["pncp"] += count
+                continue
+            if table in ("tcerj_contratos", "tcerj_licitacoes"):
+                from elt.load.tcerj import load_tcerj_year
+
+                count = load_tcerj_year(
+                    engine,
+                    table.removeprefix("tcerj_"),
+                    portal.slug,
+                    int(json_file.stem),
+                    json.loads(json_file.read_text(encoding="utf-8")),
+                    extraction_dt.astimezone() if extraction_dt else datetime.now().astimezone(),
+                )
+                rows_loaded["tce_estadual"] += count
                 continue
             if table == "obrasgov":
                 from elt.load.obrasgov import (

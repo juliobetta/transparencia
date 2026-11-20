@@ -164,7 +164,7 @@ def test_reason_tells_apart_never_collected_unmonitored_and_not_yet_registered(c
 
 def test_section_is_judged_only_by_configured_sources_and_lists_the_unconfigured_ones(conn, raw, portais):
     portal_a, portal_b = portais
-    for source in ("siconfi_msc", "portal_municipal", "pncp"):
+    for source in ("siconfi_msc", "portal_municipal", "pncp", "tce_estadual"):
         raw.collection(portal_a, source)
     conn.commit()
 
@@ -177,7 +177,16 @@ def test_section_is_judged_only_by_configured_sources_and_lists_the_unconfigured
     ).one()
 
     assert _levels(conn, portal_a)["receitas"] == "completa"
-    assert row == ("completa", None, 1, 1, ["tce_estadual"])
+    unconfigured_in_emendas = conn.execute(
+        text(
+            "SELECT fontes_nao_configuradas FROM analytics.fct_cobertura_secao "
+            "WHERE portal_slug = :p AND secao = 'emendas'"
+        ),
+        {"p": portal_a},
+    ).scalar_one()
+
+    assert row == ("completa", None, 2, 2, [])
+    assert unconfigured_in_emendas == ["emendas_federais"]
     assert _levels(conn, portal_b)["receitas"] == "fonte_nao_configurada"
 
 
@@ -345,3 +354,18 @@ def test_pharmacy_failure_after_an_empty_collection_is_not_no_data_at_the_source
     conn.commit()
 
     assert _levels(conn, portais[0])["farmacia"] == "fonte_indisponivel"
+
+
+def test_tce_estadual_and_pncp_are_both_active_sources_of_contracts_and_never_summed(conn, raw, portais):
+    raw.collection(portais[0], "pncp")
+    conn.commit()
+
+    row = conn.execute(
+        text(
+            "SELECT nivel_cobertura, fontes_total, fontes_entregues, fontes_nao_configuradas "
+            "FROM analytics.fct_cobertura_secao WHERE portal_slug = :p AND secao = 'contratos_licitacoes'"
+        ),
+        {"p": portais[0]},
+    ).one()
+
+    assert row == ("parcial", 2, 1, [])

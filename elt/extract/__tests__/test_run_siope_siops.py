@@ -15,6 +15,8 @@ def harness(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     portal = SimpleNamespace(
         slug="portal_a",
+        uf="UF",
+        cidade_clean="CIDADE",
         provider="fiorilli",
         cod_ibge=3300000,
         ano_inicial=2024,
@@ -76,6 +78,7 @@ def test_without_only_neither_source_runs(harness, monkeypatch):
     ):
         monkeypatch.setattr(target, empty_extractor)
     monkeypatch.setattr("elt.extract.pncp.extract_and_load_pncp", lambda **kwargs: None)
+    monkeypatch.setattr("elt.extract.tcerj.TcerjExtractor", empty_extractor)
 
     run_dir = harness.run()
 
