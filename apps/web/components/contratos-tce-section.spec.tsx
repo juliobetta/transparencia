@@ -163,4 +163,64 @@ describe("ContratosTceSection", () => {
     expect(screen.queryAllByText("Fornecedor Exemplo LTDA")).toHaveLength(0);
     expect(screen.getAllByText("Outra Empresa SA").length).toBeGreaterThan(0);
   });
+
+  it("conferência: o detalhe mostra valor do contrato e pago de cada contrato marcado", () => {
+    const tce = makeTce({
+      contratos: [contratoPessoaFisicaEmConferencia],
+      totais: {
+        ...makeTce().totais,
+        quantidadeValorAConferir: 1,
+        pagoContrato: 5000,
+        pagoContratoSemConferir: 0,
+      },
+    });
+    render(
+      <ContratosTceSection
+        viewModel={buildContratosTceViewModel({ ...base, tce })}
+      />,
+    );
+    expect(
+      screen.getByText(
+        /Contrato 0002\/2031: valor do contrato .*100,00, pago .*5\.000,00/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("orçamento sigiloso: aviso com a contagem, valor fora do total e link oficial da lei", () => {
+    const tce = makeTce({
+      totais: {
+        ...makeTce().totais,
+        quantidadeLicitacoes: 3,
+        quantidadeLicitacoesSigilosas: 2,
+        valorEstimadoLicitacoes: 1000,
+      },
+    });
+    render(
+      <ContratosTceSection
+        viewModel={buildContratosTceViewModel({ ...base, tce })}
+      />,
+    );
+    expect(
+      screen.getByText(
+        /2 licitações com orçamento sigiloso\s*, valor não exibido/,
+      ),
+    ).toBeInTheDocument();
+    const link = screen.getByRole("link", {
+      name: /Lei 14.133\/2021, art. 24/,
+    });
+    expect(link).toHaveAttribute(
+      "href",
+      expect.stringContaining("planalto.gov.br"),
+    );
+    expect(link.getAttribute("href")).toMatch(/#art24$/);
+  });
+
+  it("sem licitação sigilosa: sem o aviso", () => {
+    render(
+      <ContratosTceSection
+        viewModel={buildContratosTceViewModel({ ...base, tce: makeTce() })}
+      />,
+    );
+    expect(screen.queryByText("Orçamento sigiloso")).toBeNull();
+  });
 });

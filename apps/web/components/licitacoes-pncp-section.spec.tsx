@@ -59,7 +59,9 @@ describe("LicitacoesPncpSection", () => {
         selectedYear={2031}
       />,
     );
-    expect(screen.getByText(/Nenhuma compra publicada/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Não encontramos compras desta cidade/),
+    ).toBeInTheDocument();
   });
 
   it("consulta que falhou: mensagem de falha, sem fingir lista vazia", () => {
@@ -72,7 +74,9 @@ describe("LicitacoesPncpSection", () => {
       />,
     );
     expect(screen.getByText(/Não conseguimos carregar/)).toBeInTheDocument();
-    expect(screen.queryByText(/Nenhuma compra publicada/)).toBeNull();
+    expect(
+      screen.queryByText(/Não encontramos compras desta cidade/),
+    ).toBeNull();
   });
 
   it("busca própria da lista do PNCP filtra por objeto", () => {

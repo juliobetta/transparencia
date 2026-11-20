@@ -4,7 +4,9 @@ import {
   Indicator,
   IndicatorPanel,
 } from "@transparencia/ui";
+import { ExternalLink } from "lucide-react";
 import type { ContratosTceViewModel } from "@/app/[portalSlug]/licitacoes/view-model-tce";
+import { urlLegislacao } from "@/lib/constants/legislacao";
 import { ContratosTceTable } from "./contratos-tce-table";
 import { LicitacoesTceTable } from "./licitacoes-tce-table";
 import { SectionWithHeader } from "./section-with-header";
@@ -55,7 +57,11 @@ export function ContratosTceSection({ viewModel }: ContratosTceSectionProps) {
             <Indicator
               label="Valor pago, sem os contratos em conferência"
               value={fmtCurrency(totais.pagoContratoSemConferir)}
-              note={`Deixa de fora ${totais.quantidadeValorAConferir} contrato(s) com valor em conferência.`}
+              note={
+                totais.quantidadeValorAConferir === 1
+                  ? "Deixa de fora 1 contrato com valor em conferência."
+                  : `Deixa de fora ${totais.quantidadeValorAConferir} contratos com valor em conferência.`
+              }
             />
           )}
           <Indicator
@@ -64,7 +70,7 @@ export function ContratosTceSection({ viewModel }: ContratosTceSectionProps) {
             note={
               semLicitacoes
                 ? "Nenhuma licitação declarada neste ano."
-                : `Valor estimado antes das licitações: ${fmtCurrency(totais.valorEstimadoLicitacoes)}.`
+                : `Valor estimado antes das licitações: ${fmtCurrency(totais.valorEstimadoLicitacoes)}, sem as de orçamento sigiloso.`
             }
           />
         </IndicatorPanel>
@@ -74,6 +80,37 @@ export function ContratosTceSection({ viewModel }: ContratosTceSectionProps) {
             Alguns valores pagos estão muito acima do valor do contrato. Isso
             não indica irregularidade: é um sinal para conferir o registro.
             Mostramos o total com e sem eles para você comparar.
+            <details>
+              <summary>Ver detalhes</summary>
+              <ul>
+                {viewModel.contratosEmConferencia.map((contrato) => (
+                  <li key={contrato.idRegistro}>
+                    Contrato {contrato.numeroExibicao}: valor do contrato{" "}
+                    {fmtCurrency(contrato.valorContrato)}, pago{" "}
+                    {fmtCurrency(contrato.pagoContrato)}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </AlertBox>
+        )}
+
+        {totais.quantidadeLicitacoesSigilosas > 0 && (
+          <AlertBox type="info" title="Orçamento sigiloso">
+            {totais.quantidadeLicitacoesSigilosas === 1
+              ? "1 licitação com orçamento sigiloso"
+              : `${totais.quantidadeLicitacoesSigilosas} licitações com orçamento sigiloso`}
+            , valor não exibido. A lei permite, desde que justificado, que o
+            valor estimado fique em sigilo (
+            <a
+              href={urlLegislacao("lei14133", "art24")}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Lei 14.133/2021, art. 24
+              <ExternalLink aria-hidden="true" />
+            </a>
+            ).
           </AlertBox>
         )}
 
@@ -82,10 +119,10 @@ export function ContratosTceSection({ viewModel }: ContratosTceSectionProps) {
             Neste ano, menos órgãos e fundos da Prefeitura enviaram contratos do
             que licitações, então pode faltar contrato nesta lista. Isto é uma
             estimativa.
-            <details className="mt-2">
+            <details>
               <summary>Ver detalhes</summary>
-              <p className="caption">{completude.explicacao}</p>
-              <ul className="caption">
+              <p>{completude.explicacao}</p>
+              <ul>
                 {completude.anos.map((item) => (
                   <li key={item.ano}>
                     {item.ano}: {item.unidadesContratos} órgão(s) ou fundo(s)

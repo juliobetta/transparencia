@@ -18,7 +18,7 @@ export function ContratosTcePage({ viewModel }: ContratosTcePageProps) {
           Administrativo · Exercício {viewModel.selectedYear}
         </PageEyebrow>
         <h1>Licitações e Contratos</h1>
-        <p className="text-mute2 text-sm leading-relaxed">
+        <p>
           Esta cidade ainda não tem o portal da Prefeitura neste site. Os dados
           abaixo vêm do Tribunal de Contas do Estado e do portal nacional de
           compras públicas, em listas separadas.

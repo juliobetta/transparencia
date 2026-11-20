@@ -9,6 +9,7 @@ import {
 } from "@transparencia/ui";
 import { useState } from "react";
 import type { ContratoTceLinha } from "@/app/[portalSlug]/licitacoes/view-model-tce";
+import { AcaoVerDetalhes } from "./acao-ver-detalhes";
 import { ContratoDetalhesModal } from "./contrato-detalhes-modal";
 
 export interface ContratosTceTableProps {
@@ -22,12 +23,14 @@ const colunas: Column<ContratoTceLinha>[] = [
     header: "Fornecedor",
     accessorKey: "fornecedorExibicao",
     sortable: true,
-    className: "min-w-[180px] max-w-[240px] font-semibold text-ink",
+    className: "min-w-[180px] max-w-[240px]",
     renderCell: (row) => (
-      <span className="flex flex-col">
-        <span>{row.fornecedorExibicao}</span>
+      <span>
+        {row.fornecedorExibicao}
         {row.fornecedorDocumento && (
-          <span className="caption numeric">{row.fornecedorDocumento}</span>
+          <span className="caption numeric block">
+            {row.fornecedorDocumento}
+          </span>
         )}
       </span>
     ),
@@ -36,19 +39,14 @@ const colunas: Column<ContratoTceLinha>[] = [
     header: "Contrato",
     accessorKey: "numeroExibicao",
     sortable: true,
-    className: "numeric text-left text-mute2",
+    className: "numeric",
   },
-  {
-    header: "Modalidade",
-    accessorKey: "modalidadeRotulo",
-    sortable: true,
-    className: "text-ink",
-  },
+  { header: "Modalidade", accessorKey: "modalidadeRotulo", sortable: true },
   {
     header: "Assinatura",
     accessorKey: "dataAssinatura",
     sortable: true,
-    className: "numeric text-left text-mute2 whitespace-nowrap",
+    className: "numeric whitespace-nowrap",
     renderCell: (row) =>
       row.dataAssinatura ? fmtDate(row.dataAssinatura) : SEM_VALOR,
   },
@@ -94,36 +92,20 @@ export function ContratosTceTable({ contratos }: ContratosTceTableProps) {
         ]}
         renderMobileRow={(row) => ({
           resumo: (
-            <div className="space-y-1">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="text-ink text-sm font-bold">
-                  {row.fornecedorExibicao}
-                </span>
-                <span className="numeric text-ink shrink-0 text-sm font-bold">
-                  {fmtCurrency(row.pagoContrato)}
-                </span>
-              </div>
-              <p className="text-ink line-clamp-2 text-xs leading-snug">
-                {row.objeto ?? SEM_VALOR}
-              </p>
-              <div className="text-mute2 flex items-center justify-between gap-3 text-[11px]">
-                <span>{row.modalidadeRotulo}</span>
-                {row.valorAConferir && <Badge>{row.situacaoValorRotulo}</Badge>}
-              </div>
+            <div>
+              <strong>{row.fornecedorExibicao}</strong>
+              <span className="numeric"> {fmtCurrency(row.pagoContrato)}</span>
+              <p className="line-clamp-2">{row.objeto ?? SEM_VALOR}</p>
+              <span className="caption">{row.modalidadeRotulo}</span>
+              {row.valorAConferir && <Badge>{row.situacaoValorRotulo}</Badge>}
             </div>
           ),
           detalhes: null,
         })}
         renderExpandedRow={(row) => (
-          <div className="space-y-2">
-            <p className="text-ink text-sm">{row.objeto ?? SEM_VALOR}</p>
-            <button
-              type="button"
-              onClick={() => setSelecionado(row)}
-              className="text-brand-text inline-flex min-h-11 cursor-pointer items-center underline underline-offset-2"
-            >
-              Ver detalhes
-            </button>
+          <div>
+            <p>{row.objeto ?? SEM_VALOR}</p>
+            <AcaoVerDetalhes onClick={() => setSelecionado(row)} />
           </div>
         )}
         pageSize={10}

@@ -33,8 +33,8 @@ export function LicitacoesPncpSection({
       )}
       {semCompras && (
         <p className="caption">
-          {SEM_VALOR} Nenhuma compra publicada no portal nacional para esta
-          cidade neste ano.
+          {SEM_VALOR} Não encontramos compras desta cidade no portal nacional
+          neste ano.
         </p>
       )}
       {pncp && !semCompras && (

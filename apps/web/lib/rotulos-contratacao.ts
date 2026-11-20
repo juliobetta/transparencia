@@ -1,4 +1,4 @@
-/** Códigos snake_case das fontes de contratos e compras traduzidos para o cidadão (Regra 10). */
+/** Rótulos sem número de lei (um número na tela exigiria link oficial, Regra 20). Códigos snake_case das fontes de contratos e compras traduzidos para o cidadão (Regra 10). */
 const ROTULO_MODALIDADE: Record<string, string> = {
   nao_informada: "Não informada",
   pregao_presencial: "Pregão presencial",
@@ -6,9 +6,9 @@ const ROTULO_MODALIDADE: Record<string, string> = {
   chamamento_publico: "Chamamento público",
   tomada_de_precos: "Tomada de preços",
   convite: "Convite",
-  concorrencia_lei_8666_93: "Concorrência (Lei 8.666)",
-  concorrencia_eletronica_lei_14133: "Concorrência eletrônica (Lei 14.133)",
-  concorrencia_presencial_lei_14133: "Concorrência presencial (Lei 14.133)",
+  concorrencia_lei_8666_93: "Concorrência",
+  concorrencia_eletronica_lei_14133: "Concorrência eletrônica",
+  concorrencia_presencial_lei_14133: "Concorrência presencial",
   menor_preco: "Menor preço",
   nao_se_aplica: "Não se aplica",
 };

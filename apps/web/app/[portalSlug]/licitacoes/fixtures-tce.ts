@@ -57,6 +57,7 @@ export function makeTce(
       pagoContratoSemConferir: 500,
       quantidadeValorAConferir: 0,
       quantidadeLicitacoes: 0,
+      quantidadeLicitacoesSigilosas: 0,
       valorEstimadoLicitacoes: 0,
     },
     completude: {

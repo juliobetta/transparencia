@@ -47,6 +47,8 @@ export interface ContratosTceViewModel {
   tce: ContratosLicitacoesTceDTO;
   contratos: ContratoTceLinha[];
   licitacoes: LicitacaoTceLinha[];
+  /** Contratos com selo, com valor do contrato e pago lado a lado (só os da lista mostrada). */
+  contratosEmConferencia: ContratoTceLinha[];
   /** Sem contratos no ano: a tela mostra "—" com a causa, nunca "R$ 0". */
   semContratos: boolean;
   semLicitacoes: boolean;
@@ -128,6 +130,9 @@ export function buildContratosTceViewModel({
     tce,
     contratos: tce.contratos.map(linhaContrato(portalSlug)),
     licitacoes: tce.licitacoes.map(linhaLicitacao),
+    contratosEmConferencia: tce.contratos
+      .filter((contrato) => contrato.valorAConferir)
+      .map(linhaContrato(portalSlug)),
     semContratos: tce.totais.quantidadeContratos === 0,
     semLicitacoes: tce.totais.quantidadeLicitacoes === 0,
     completudeParcial: tce.completude.parcial,

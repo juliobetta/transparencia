@@ -5,10 +5,13 @@ import {
   DenseTable,
   fmtCurrency,
   fmtDate,
+  Indicator,
+  IndicatorPanel,
   ModalDialog,
 } from "@transparencia/ui";
 import { useState } from "react";
 import type { CompraPncpLinha } from "@/app/[portalSlug]/licitacoes/view-model-tce";
+import { AcaoVerDetalhes } from "./acao-ver-detalhes";
 
 export interface ComprasPncpTableProps {
   compras: CompraPncpLinha[];
@@ -24,39 +27,24 @@ const colunas: Column<CompraPncpLinha>[] = [
     header: "Compra",
     accessorKey: "numeroExibicao",
     sortable: true,
-    className: "min-w-[120px] font-semibold text-ink",
+    className: "min-w-[120px]",
   },
   {
     header: "Objeto",
     accessorKey: "objeto",
     sortable: true,
-    className: "min-w-[220px] max-w-[360px] text-ink",
+    className: "min-w-[220px] max-w-[360px]",
     renderCell: (row) => (
-      <p
-        className="text-ink line-clamp-2 text-xs leading-relaxed"
-        title={row.objeto ?? ""}
-      >
-        {row.objeto ?? SEM_VALOR}
-      </p>
+      <p className="line-clamp-2">{row.objeto ?? SEM_VALOR}</p>
     ),
   },
-  {
-    header: "Modalidade",
-    accessorKey: "modalidadeRotulo",
-    sortable: true,
-    className: "text-ink",
-  },
-  {
-    header: "Situação",
-    accessorKey: "situacaoRotulo",
-    sortable: true,
-    className: "text-ink",
-  },
+  { header: "Modalidade", accessorKey: "modalidadeRotulo", sortable: true },
+  { header: "Situação", accessorKey: "situacaoRotulo", sortable: true },
   {
     header: "Publicação",
     accessorKey: "dataPublicacao",
     sortable: true,
-    className: "numeric text-left text-mute2 whitespace-nowrap",
+    className: "numeric whitespace-nowrap",
     renderCell: (row) =>
       row.dataPublicacao ? fmtDate(row.dataPublicacao) : SEM_VALOR,
   },
@@ -97,19 +85,11 @@ export function ComprasPncpTable({ compras }: ComprasPncpTableProps) {
         ]}
         renderMobileRow={(row) => ({
           resumo: (
-            <div className="space-y-1">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="text-ink text-sm font-bold">
-                  {row.numeroExibicao}
-                </span>
-                <span className="numeric text-ink shrink-0 text-sm font-bold">
-                  {moeda(row.valorEstimado)}
-                </span>
-              </div>
-              <p className="text-ink line-clamp-2 text-xs leading-snug">
-                {row.objeto ?? SEM_VALOR}
-              </p>
-              <span className="text-mute2 text-[11px]">
+            <div>
+              <strong>{row.numeroExibicao}</strong>
+              <span className="numeric"> {moeda(row.valorEstimado)}</span>
+              <p className="line-clamp-2">{row.objeto ?? SEM_VALOR}</p>
+              <span className="caption">
                 {row.modalidadeRotulo} · {row.situacaoRotulo}
               </span>
             </div>
@@ -117,15 +97,9 @@ export function ComprasPncpTable({ compras }: ComprasPncpTableProps) {
           detalhes: null,
         })}
         renderExpandedRow={(row) => (
-          <div className="space-y-2">
-            <p className="text-ink text-sm">{row.objeto ?? SEM_VALOR}</p>
-            <button
-              type="button"
-              onClick={() => setSelecionada(row)}
-              className="text-brand-text inline-flex min-h-11 cursor-pointer items-center underline underline-offset-2"
-            >
-              Ver detalhes
-            </button>
+          <div>
+            <p>{row.objeto ?? SEM_VALOR}</p>
+            <AcaoVerDetalhes onClick={() => setSelecionada(row)} />
           </div>
         )}
         pageSize={10}
@@ -144,67 +118,41 @@ export function ComprasPncpTable({ compras }: ComprasPncpTableProps) {
         maxWidth="2xl"
       >
         {selecionada && (
-          <dl className="border-line bg-line2 grid grid-cols-1 gap-4 rounded-md border p-4 sm:grid-cols-2 sm:gap-6">
-            <div>
-              <dt className="text-mute2 text-xs font-semibold tracking-wider uppercase">
-                Modalidade
-              </dt>
-              <dd className="text-ink mt-0.5 text-sm font-medium">
-                {selecionada.modalidadeRotulo}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-mute2 text-xs font-semibold tracking-wider uppercase">
-                Processo
-              </dt>
-              <dd className="text-ink mt-0.5 text-sm font-medium">
-                {selecionada.processo ?? SEM_VALOR}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-mute2 text-xs font-semibold tracking-wider uppercase">
-                Valor estimado
-              </dt>
-              <dd className="numeric text-ink mt-0.5 text-sm font-medium">
-                {moeda(selecionada.valorEstimado)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-mute2 text-xs font-semibold tracking-wider uppercase">
-                Valor homologado
-              </dt>
-              <dd className="numeric text-ink mt-0.5 text-sm font-medium">
-                {moeda(selecionada.valorHomologado)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-mute2 text-xs font-semibold tracking-wider uppercase">
-                Publicação
-              </dt>
-              <dd className="numeric text-ink mt-0.5 text-sm font-medium">
-                {selecionada.dataPublicacao
-                  ? fmtDate(selecionada.dataPublicacao)
-                  : SEM_VALOR}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-mute2 text-xs font-semibold tracking-wider uppercase">
-                Registro de preços
-              </dt>
-              <dd className="text-ink mt-0.5 text-sm font-medium">
-                {selecionada.registroDePrecos ? "Sim" : "Não"}
-              </dd>
-            </div>
-            <div className="sm:col-span-2">
-              <dt className="text-mute2 text-xs font-semibold tracking-wider uppercase">
-                Objeto
-              </dt>
-              <dd className="text-ink mt-0.5 text-sm font-medium">
-                {selecionada.objeto ?? SEM_VALOR}
-              </dd>
-            </div>
+          <div>
+            <IndicatorPanel>
+              <Indicator
+                label="Modalidade"
+                value={selecionada.modalidadeRotulo}
+              />
+              <Indicator
+                label="Processo"
+                value={selecionada.processo ?? SEM_VALOR}
+              />
+              <Indicator
+                label="Valor estimado"
+                value={moeda(selecionada.valorEstimado)}
+              />
+              <Indicator
+                label="Valor homologado"
+                value={moeda(selecionada.valorHomologado)}
+              />
+              <Indicator
+                label="Publicação"
+                value={
+                  selecionada.dataPublicacao
+                    ? fmtDate(selecionada.dataPublicacao)
+                    : SEM_VALOR
+                }
+              />
+              <Indicator
+                label="Registro de preços"
+                value={selecionada.registroDePrecos ? "Sim" : "Não"}
+              />
+            </IndicatorPanel>
+            <h3>Objeto</h3>
+            <p>{selecionada.objeto ?? SEM_VALOR}</p>
             {selecionada.linkSistemaOrigem && (
-              <div className="sm:col-span-2">
+              <p>
                 <a
                   href={selecionada.linkSistemaOrigem}
                   target="_blank"
@@ -212,13 +160,13 @@ export function ComprasPncpTable({ compras }: ComprasPncpTableProps) {
                 >
                   Ver no sistema de origem
                 </a>
-              </div>
+              </p>
             )}
-            <p className="caption sm:col-span-2">
+            <p className="caption">
               Dado declarado pela Prefeitura no Portal Nacional de Contratações
               Públicas; este site não o conferiu.
             </p>
-          </dl>
+          </div>
         )}
       </ModalDialog>
     </>
