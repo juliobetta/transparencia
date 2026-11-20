@@ -82,6 +82,13 @@ Tradução de termos da administração pública para o texto exibido no portal.
 | Lacuna conhecida | Limite que o portal já sabe que tem, dito de forma simples (por exemplo: "dados anteriores a um ano não foram importados"). Vem do catálogo de lacunas, não é escrita na tela | "Falha", "erro do portal" |
 | Ainda sem acompanhamento | O portal ainda não registra o dia em que busca esta fonte. Não quer dizer que a fonte esteja atrasada | "Atrasada", "desatualizada" |
 | Verificado em | Dia em que o portal foi buscar o dado na fonte. Não diz quando a fonte o publicou nem se ele é recente | "Atualizado em" |
+| Depositou no fundo | O Governo Federal passou o dinheiro para a conta do fundo municipal | "Repasse efetivado" |
+| Gasto identificado como desta emenda | Despesa cuja descrição cita a emenda | "Vinculada" |
+| Plano de trabalho | Documento em que a Prefeitura diz como e quando vai usar o dinheiro da emenda | "Cronograma físico-financeiro" |
+| Fundo Municipal de Saúde / de Assistência Social | Caixa específico da área, que recebe os repasses federais e estaduais | "Fundo" sem a área |
+| Posição em [data] | Situação do dado na data da consulta | "Atualizado" sem data |
+| Aplicado na cidade por outros | Dinheiro da emenda federal pago a empresas e entidades da cidade, não à Prefeitura nem aos fundos | "Desviado", "terceirizado" |
+| Não informado por município | A emenda atende vários municípios e a União não separa quanto é reservado para cada um; só o pagamento aparece por município | "Zero", "sem valor" |
 
 ## Como acrescentar um termo
 1. Definir o texto ao cidadão em até uma frase, sem sigla não explicada.
