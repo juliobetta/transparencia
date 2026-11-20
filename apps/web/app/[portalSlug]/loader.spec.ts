@@ -8,6 +8,7 @@ const {
   getResumoEducacaoMock,
   getFarmaciaSentinelasMock,
   getResumoFarmaciaSusMock,
+  getPerfilCidadeMock,
   getResumoObrasPorPortalMock,
   getSaudeMinimoConstitucionalMock,
   getEducacaoSiopeMock,
@@ -22,6 +23,7 @@ const {
   getResumoEducacaoMock: vi.fn(),
   getFarmaciaSentinelasMock: vi.fn(),
   getResumoFarmaciaSusMock: vi.fn().mockResolvedValue(null),
+  getPerfilCidadeMock: vi.fn().mockResolvedValue(null),
   getResumoObrasPorPortalMock: vi.fn(),
   getSaudeMinimoConstitucionalMock: vi.fn().mockResolvedValue(null),
   getEducacaoSiopeMock: vi.fn().mockResolvedValue(null),
@@ -44,6 +46,7 @@ vi.mock("@transparencia/db", () => ({
   getFontesReceitaMetrics: vi.fn().mockResolvedValue(null),
   getLicitacaoGapsMetrics: vi.fn().mockResolvedValue([]),
   getPercentualChefiasEfetivasMetrics: vi.fn().mockResolvedValue(null),
+  getPerfilCidade: getPerfilCidadeMock,
   getPortalConfig: vi.fn().mockResolvedValue(null),
   getPosicaoFiscalDetalhesMetrics: vi.fn().mockResolvedValue({
     restosPendentes: [],
@@ -208,6 +211,33 @@ describe("loadVisaoGeralData", () => {
 
     expect(getResumoFarmaciaSusMock).toHaveBeenCalledWith("porciuncula");
     expect(result.resumoFarmacia).toEqual(resumoFarmacia);
+  });
+
+  it("repassa o perfil da cidade calculado sobre a situação da home", async () => {
+    getEntidadesMock.mockResolvedValue([{ id: "empresa-1" }]);
+    getPosicaoFiscalMetricsMock.mockResolvedValue(null);
+    getRadarCivicoAlertasMock.mockResolvedValue([]);
+    const perfil = { modo: "somente_federal_estadual", lacunas: [] };
+    getPerfilCidadeMock.mockResolvedValue(perfil);
+
+    const result = await loadVisaoGeralData("porciuncula", {});
+
+    expect(getPerfilCidadeMock).toHaveBeenCalledWith(
+      "porciuncula",
+      result.situacaoHome,
+    );
+    expect(result.perfilCidade).toEqual(perfil);
+  });
+
+  it("isola a falha do perfil da cidade como nulo", async () => {
+    getEntidadesMock.mockResolvedValue([{ id: "empresa-1" }]);
+    getPosicaoFiscalMetricsMock.mockResolvedValue(null);
+    getRadarCivicoAlertasMock.mockResolvedValue([]);
+    getPerfilCidadeMock.mockRejectedValue(new Error("falha"));
+
+    const result = await loadVisaoGeralData("porciuncula", {});
+
+    expect(result.perfilCidade).toBeNull();
   });
 
   it("isola a falha de getResumoFarmaciaSus como indisponivel", async () => {

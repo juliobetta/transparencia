@@ -1185,3 +1185,29 @@ describe("buildVisaoGeralViewModel - detailShortcuts", () => {
     expect(vm.detailShortcuts.map((atalho) => atalho.title)).toEqual(generico);
   });
 });
+
+describe("buildVisaoGeralViewModel - perfil da cidade", () => {
+  const perfil = (modo: "completo" | "somente_federal_estadual") => ({
+    modo,
+    secoesDaDobraVazias: [],
+    paginaEsparsa: false,
+    lacunas: [],
+  });
+
+  it("só federal e estadual: repassa o perfil e tira os atalhos do portal municipal", () => {
+    const vm = buildVisaoGeralViewModel(
+      makeRawVisaoGeral({ perfilCidade: perfil("somente_federal_estadual") }),
+    );
+    expect(vm.somenteFederalEstadual).toBe(true);
+    expect(vm.perfilCidade?.modo).toBe("somente_federal_estadual");
+    expect(vm.detailShortcuts).toEqual([]);
+  });
+
+  it("portal municipal entregando ou perfil nulo: atalhos como hoje", () => {
+    for (const perfilCidade of [perfil("completo"), null]) {
+      const vm = buildVisaoGeralViewModel(makeRawVisaoGeral({ perfilCidade }));
+      expect(vm.somenteFederalEstadual).toBe(false);
+      expect(vm.detailShortcuts).toHaveLength(3);
+    }
+  });
+});

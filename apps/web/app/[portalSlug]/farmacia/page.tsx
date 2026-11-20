@@ -78,6 +78,10 @@ export default async function FarmaciaPage({
             As informações sobre o estoque de medicamentos não estão disponíveis
             no momento.
           </p>
+          <p className="caption mt-1">
+            Esta página usa a base nacional de estoque do Ministério da Saúde,
+            que mostra só o que a cidade envia a ela.
+          </p>
         </div>
       )}
 

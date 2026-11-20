@@ -606,4 +606,94 @@ describe("VisaoGeralPage", () => {
     expect(screen.getByText(/Dados de 2027/)).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/Porci[uú]ncula|Natividade/);
   });
+  describe("cidade só com dados federais e estaduais", () => {
+    const perfilSoFederalEstadual = {
+      modo: "somente_federal_estadual",
+      secoesDaDobraVazias: [],
+      paginaEsparsa: false,
+      lacunas: [
+        {
+          secao: "farmacia",
+          nivel: "sem_envio_base_federal",
+          descricao:
+            "O estoque de medicamentos desta cidade não aparece na base nacional.",
+        },
+        {
+          secao: "receitas",
+          nivel: "parcial",
+          descricao: "o dinheiro que entra nos cofres da Prefeitura",
+        },
+      ],
+    };
+
+    const renderSoFederalEstadual = async (overrides = {}) => {
+      loadVisaoGeralDataMock.mockResolvedValue(
+        makeRaw({
+          perfilCidade: perfilSoFederalEstadual,
+          resumoFarmacia: { status: "indisponivel" },
+          ...overrides,
+        }),
+      );
+      return render(
+        await VisaoGeralPage({
+          params: Promise.resolve({ portalSlug: "outra_cidade_prefeitura" }),
+          searchParams: Promise.resolve({}),
+        }),
+      );
+    };
+
+    it("mostra a faixa, o bloco de cobertura e a linha da farmácia, sem Merece atenção", async () => {
+      const { container } = await renderSoFederalEstadual();
+      expect(
+        screen.getByText(/Os dados vêm de órgãos federais e estaduais/),
+      ).toBeInTheDocument();
+      const bloco = container.querySelector("#cobertura") as HTMLElement;
+      expect(
+        within(bloco).getByRole("heading", { name: "O que este portal cobre" }),
+      ).toBeInTheDocument();
+      expect(
+        within(bloco).getByText(
+          "O estoque de medicamentos desta cidade não aparece na base nacional.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("Merece atenção")).not.toBeInTheDocument();
+      expect(container.textContent).not.toMatch(/obrigat|descumpr/i);
+    });
+
+    it("tira receitas, despesas e atalhos que dependem do portal municipal", async () => {
+      const { container } = await renderSoFederalEstadual();
+      expect(container.querySelector("#mais-detalhes")).toBeNull();
+      expect(screen.queryByText("Quanto dinheiro entrou")).toBeNull();
+      expect(screen.queryByText("Para onde vai o dinheiro público")).toBeNull();
+    });
+
+    it("o bloco de cobertura vem antes do fim da página e depois da dobra", async () => {
+      const { container } = await renderSoFederalEstadual();
+      const situacao = container.querySelector("#situacao-cidade");
+      const bloco = container.querySelector("#cobertura");
+      expect(situacao && bloco).toBeTruthy();
+      expect(
+        (situacao as Node).compareDocumentPosition(bloco as Node) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it("perfil nulo (consulta falhou): sem faixa nem bloco e a home segue", async () => {
+      const { container } = await renderSoFederalEstadual({
+        perfilCidade: null,
+      });
+      expect(container.querySelector("#cobertura")).toBeNull();
+      expect(screen.queryByText(/órgãos federais e estaduais/)).toBeNull();
+      expect(container.querySelector("#mais-detalhes")).not.toBeNull();
+    });
+
+    it("portal com portal municipal: home como hoje, sem faixa nem bloco", async () => {
+      const { container } = await renderSoFederalEstadual({
+        perfilCidade: { ...perfilSoFederalEstadual, modo: "completo" },
+      });
+      expect(container.querySelector("#cobertura")).toBeNull();
+      expect(screen.queryByText(/órgãos federais e estaduais/)).toBeNull();
+      expect(container.querySelector("#mais-detalhes")).not.toBeNull();
+    });
+  });
 });

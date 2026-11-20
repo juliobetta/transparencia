@@ -19,6 +19,7 @@ import {
   getLimiteMaximoLrfPessoal,
   getObrasPorPortal,
   getPercentualChefiasEfetivasMetrics,
+  getPerfilCidade,
   getPessoalRegimeMetrics,
   getPortalConfig,
   getPosicaoFiscalDetalhesMetrics,
@@ -274,6 +275,10 @@ async function fetchRawVisaoGeralData(
     crescimentoPontosIdeb: resumoEducacao?.crescimentoPontosIdeb,
   });
 
+  const perfilCidade = await getPerfilCidade(tenantSlug, situacaoHome).catch(
+    () => null,
+  );
+
   const sentinelasFarmacia =
     resumoFarmacia?.status === "conforme"
       ? await getFarmaciaSentinelas(tenantSlug).catch(
@@ -337,6 +342,7 @@ async function fetchRawVisaoGeralData(
     minimoSaude,
     minimoEducacao,
     situacaoHome,
+    perfilCidade,
     decimoTerceiro,
     totalContratacoes: modalidades.reduce(
       (acc, item) => acc + item.quantidade,

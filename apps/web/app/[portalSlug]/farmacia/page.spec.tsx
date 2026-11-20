@@ -248,6 +248,7 @@ describe("FarmaciaPage", () => {
     loadFarmaciaDataMock.mockResolvedValue(makeRaw({ status: "indisponivel" }));
     render(await FarmaciaPage(props));
     expect(screen.getByText(/não estão disponíveis/)).toBeInTheDocument();
+    expect(screen.getByText(/base nacional de estoque/)).toBeInTheDocument();
     expect(
       screen.queryByRole("form", { name: "Busca de remédios" }),
     ).toBeNull();
