@@ -49,6 +49,11 @@ context:
 7. **Pós-implementação, escopo da coleta:** restringir `tce_estadual` a portais sem provedor municipal (o piloto), sem tocar `porciuncula_prefeitura` e `natividade_prefeitura`; manter a fonte no agendamento semanal (`ingestion-weekly.yml` e `cadence.py`) com esse escopo.
 8. **Pós-implementação, selo:** fator `tcerj_fator_valor_a_conferir` = 10x, provisório; calibrar com os dados reais depois da carga. A explicação da completude e o código `valor_a_conferir` passam pelo `editor-cidadao`.
 
+9. **Review, A1:** o grão do contrato ignora campos de rótulo (ano, número, unidade, contratado e valores), com teste de variantes; o total só é exibido com esse grão.
+10. **Review, A2:** a fonte `tce_estadual` é "não aplicável" a portal com provedor municipal, lido de dados do portal (sem literal de tenant); a cobertura de `natividade_prefeitura` e `porciuncula_prefeitura` volta a depender só do PNCP; ajustar modelo, seed e o teste que fixava `parcial`.
+11. **Review, M1:** o Julio roda a extração e a carga do PNCP de Itaperuna e refaz o dbt depois dos ajustes, para a cobertura refletir só a completude.
+12. **Review, patches:** M3 (JSON sem a chave esperada vira `formato_mudou`), B1 (4xx falha direto, sem retry), B2 (sinalizar truncamento do DTO), B3 (datas nulas por último) e as lacunas de teste do relatório; o fator 10x só é calibrado depois do A1.
+
 ## Code Map
 
 - `elt/extract/pncp.py`, `elt/load/pncp.py` -- molde: classe de extração com retry, `ensure_*_tables` em TEXT, upsert; copiar o padrão, não o conteúdo; PNCP chaveia por CNPJ, o TCE-RJ por nome do ente.
