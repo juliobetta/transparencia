@@ -7,8 +7,20 @@ PORTAL_A = "cidade-a"
 PORTAL_B = "cidade-b"
 
 
-def _contract(unit="24", number="1", value="100", paid="50", modality=None, hash_="h1", year="2025"):
+def _contract(
+    unit="24",
+    number="1",
+    value="100",
+    paid="50",
+    modality=None,
+    hash_="h1",
+    year="2025",
+    contractor=None,
+    union_funds=None,
+):
     return {
+        "contratado": contractor,
+        "possui_recurso_da_uniao": union_funds,
         "ano": year,
         "unidade_gestora": unit,
         "numero_contrato": number,
@@ -147,3 +159,62 @@ def test_bids_keep_modality_code_and_flags(conn, raw):
     ).one()
 
     assert row == ("pregao_eletronico", True, False)
+
+
+def _totals(conn, portal):
+    return conn.execute(
+        text(
+            "SELECT count(*), sum(valor_contrato), max(quantidade_linhas_repetidas) "
+            "FROM analytics.fct_tcerj_contratos WHERE portal_slug = :p"
+        ),
+        {"p": portal},
+    ).one()
+
+
+def test_near_identical_variants_collapse_into_one_contract_and_count_once(conn, raw):
+    raw(
+        "contratos",
+        PORTAL_A,
+        [
+            _contract(number="0032/2021", contractor="ACF", union_funds="S", hash_="v1"),
+            _contract(number="0032/2021", contractor="ACF", union_funds="N", modality="PREGÃO", hash_="v2"),
+            _contract(number="0033/2021", contractor="ACF", hash_="v3"),
+        ],
+    )
+
+    assert _totals(conn, PORTAL_A) == (2, 200, 2)
+
+
+def test_contracts_with_different_contractor_value_or_paid_are_not_collapsed(conn, raw):
+    raw(
+        "contratos",
+        PORTAL_A,
+        [
+            _contract(contractor="ACF", hash_="d1"),
+            _contract(contractor="OUTRA", hash_="d2"),
+            _contract(contractor="ACF", value="101", hash_="d3"),
+            _contract(contractor="ACF", paid="51", hash_="d4"),
+            _contract(unit="25", contractor="ACF", hash_="d5"),
+        ],
+    )
+
+    assert _totals(conn, PORTAL_A)[0] == 5
+
+
+def test_value_to_check_flag_follows_the_collapsed_contract(conn, raw):
+    raw(
+        "contratos",
+        PORTAL_A,
+        [
+            _contract(contractor="ACF", value="100", paid="5000", union_funds="S", hash_="f1"),
+            _contract(contractor="ACF", value="100", paid="5000", union_funds="N", hash_="f2"),
+        ],
+    )
+
+    rows = conn.execute(
+        text(
+            "SELECT valor_a_conferir, motivo_valor_a_conferir FROM analytics.fct_tcerj_contratos WHERE portal_slug = :p"
+        ),
+        {"p": PORTAL_A},
+    ).fetchall()
+    assert rows == [(True, "pago_acima_da_escala")]

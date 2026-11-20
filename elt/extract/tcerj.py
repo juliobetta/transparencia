@@ -16,7 +16,13 @@ from typing import Any
 import requests
 import yaml
 
-from elt.extract.errors import ENTITY_AMBIGUOUS, ENTITY_NOT_MATCHED, SourceEntityError, SourceUnavailableError
+from elt.extract.errors import (
+    ENTITY_AMBIGUOUS,
+    ENTITY_NOT_MATCHED,
+    SourceEntityError,
+    SourceFormatError,
+    SourceUnavailableError,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -74,9 +80,10 @@ class TcerjExtractor:
                 if response.status_code == 429 or response.status_code >= 500:
                     last_error = SourceUnavailableError(f"HTTP {response.status_code} em {endpoint}")
                 else:
+                    # 4xx (exceto 429) não melhora com nova tentativa.
                     response.raise_for_status()
                     raise SourceUnavailableError(f"HTTP {response.status_code} inesperado em {endpoint}")
-            except requests.RequestException as exc:
+            except (requests.ConnectionError, requests.Timeout) as exc:
                 last_error = exc
             wait = 2**attempt
             logger.warning(
@@ -93,7 +100,9 @@ class TcerjExtractor:
             payload = self._get_page(
                 endpoint, {"municipio": entity, "ano": year, "inicio": offset, "limite": self.page_size}
             )
-            page = payload.get(list_key) or []
+            if not isinstance(payload, dict) or not isinstance(payload.get(list_key), list):
+                raise SourceFormatError(f"resposta de {endpoint} sem a lista {list_key!r}")
+            page = payload[list_key]
             rows.extend(page)
             if len(page) < self.page_size:
                 return rows

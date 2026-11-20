@@ -4,6 +4,7 @@
 -- A secao e avaliada so pelas fontes configuradas e monitoradas: completa = tudo que esta ligado entregou, parcial = so parte.
 -- Fonte nao cadastrada (fontes_nao_configuradas) e fonte sem registro de coleta por desenho (fontes_sem_monitoramento)
 -- ficam fora da conta, nunca presumidas entregues nem ausentes; a tela as lista a parte.
+-- Fonte com aplica_a = portal_sem_provedor_municipal nao entra na secao de portal com provedor municipal (base_host preenchido).
 -- Em contratos_licitacoes a secao tambem fica parcial quando os contratos do TCE vem de menos unidades gestoras que as
 -- licitacoes em algum ano (fct_tcerj_completude): estimativa derivada, nao medida.
 -- fonte_nao_configurada so aparece quando nada da secao pode ser avaliado ou nenhuma fonte avaliada chegou a coletar;
@@ -65,6 +66,8 @@ fontes_secao as (
         on f.portal_slug = p.portal_slug
         and s.fonte = 'farmacia_sus'
     where p.cod_ibge is not null
+        -- Fonte nao aplicavel (portal com provedor municipal tem portal proprio) fica fora da secao, nao conta como ausente.
+        and (s.aplica_a = 'todos' or nullif(trim(p.base_host), '') is null)
 ),
 
 ultimo_periodo as (
@@ -113,7 +116,7 @@ secao_classificada as (
         case
             when r.fontes_total = 0 then 'fonte_nao_configurada'
             -- Contratos declarados por menos unidades gestoras que as licitacoes: estimativa, nao medida (fct_tcerj_completude).
-            when r.fontes_entregues = r.fontes_total and r.secao = 'contratos_licitacoes'
+            when r.fontes_entregues = r.fontes_total and r.secao = 'contratos_licitacoes' and 'tce_estadual' = any(r.fontes)
                 and coalesce(cc.contratos_possivelmente_incompletos, false) then 'parcial'
             when r.fontes_entregues = r.fontes_total then 'completa'
             when r.fontes_entregues > 0 then 'parcial'

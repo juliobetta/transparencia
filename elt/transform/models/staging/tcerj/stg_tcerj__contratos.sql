@@ -18,6 +18,7 @@ renamed as (
         portal_slug,
         ano::integer as ano,
         hash_conteudo as id_registro,
+        ordem_linha::integer as ordem_linha,
         quantidade_linhas_repetidas,
         nullif(trim(unidade_gestora), '') as unidade_gestora,
         nullif(trim(numero_contrato), '') as numero_contrato,

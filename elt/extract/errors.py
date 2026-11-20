@@ -25,6 +25,10 @@ class SourceUnavailableError(RuntimeError):
     """A fonte respondeu com status de indisponibilidade (404, 429, 5xx) ou não respondeu."""
 
 
+class SourceFormatError(RuntimeError):
+    """A fonte respondeu 200, mas sem a estrutura esperada (ex.: a chave da lista sumiu): não é ano sem dados."""
+
+
 class SourceEntityError(RuntimeError):
     """O nome do ente do cadastro não identifica o município na fonte: nada pode ser carregado nem cruzado."""
 
@@ -51,6 +55,8 @@ def classify_error(exc: BaseException) -> str:
     entity_error = next((link for link in chain if isinstance(link, SourceEntityError)), None)
     if entity_error is not None:
         return entity_error.code
+    if any(isinstance(link, SourceFormatError) for link in chain):
+        return FORMAT_CHANGED
     if any(isinstance(link, SourceUnavailableError) for link in chain):
         return SOURCE_DOWN
     if any(

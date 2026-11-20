@@ -1,6 +1,13 @@
 import pytest
 import requests
-from elt.extract.errors import ENTITY_AMBIGUOUS, ENTITY_NOT_MATCHED, SOURCE_DOWN, SourceEntityError, classify_error
+from elt.extract.errors import (
+    ENTITY_AMBIGUOUS,
+    ENTITY_NOT_MATCHED,
+    FORMAT_CHANGED,
+    SOURCE_DOWN,
+    SourceEntityError,
+    classify_error,
+)
 from elt.extract.tcerj import TcerjExtractor, serves_uf
 
 
@@ -115,3 +122,24 @@ def test_entity_comparison_ignores_case_and_accents():
 def test_serves_only_configured_ufs():
     assert serves_uf("rj")
     assert not serves_uf("MG")
+
+
+def test_client_error_fails_at_once_without_retry():
+    session = FakeSession({}, failures=[FakeResponse(404), FakeResponse(404)])
+    with pytest.raises(requests.HTTPError):
+        make_extractor(session).fetch_year("tcerj_contratos", "ITAPERUNA", 2024)
+    assert len(session.calls) == 1
+
+
+def test_missing_list_key_is_a_format_change_not_an_empty_year():
+    session = FakeSession({}, failures=[FakeResponse(200, {"Count": 0})])
+    with pytest.raises(Exception) as caught:
+        make_extractor(session).fetch_year("tcerj_contratos", "ITAPERUNA", 2024)
+    assert classify_error(caught.value) == FORMAT_CHANGED
+
+
+def test_non_object_payload_is_a_format_change():
+    session = FakeSession({}, failures=[FakeResponse(200, ["inesperado"])])
+    with pytest.raises(Exception) as caught:
+        make_extractor(session).fetch_year("tcerj_licitacoes", "ITAPERUNA", 2024)
+    assert classify_error(caught.value) == FORMAT_CHANGED

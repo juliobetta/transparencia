@@ -438,3 +438,20 @@ def test_partial_completeness_does_not_hide_a_worse_level(conn, raw, portais, tc
     tcerj_completeness(portais[0], contract_units=["24"], bid_units=["FUNDO A", "FUNDO B"])
 
     assert _contracts_section(conn, portais[0])[0] == "fonte_indisponivel"
+
+
+def test_tce_estadual_does_not_apply_to_a_portal_with_municipal_provider(conn, raw, portais, tcerj_completeness):
+    provider_portal = portais[1]
+    raw.collection(provider_portal, "pncp")
+    conn.commit()
+    tcerj_completeness(provider_portal, contract_units=["24"], bid_units=["FUNDO A", "FUNDO B"])
+
+    row = conn.execute(
+        text(
+            "SELECT nivel_cobertura, fontes_total, fontes_entregues, fontes, fontes_nao_configuradas "
+            "FROM analytics.fct_cobertura_secao WHERE portal_slug = :p AND secao = 'contratos_licitacoes'"
+        ),
+        {"p": provider_portal},
+    ).one()
+
+    assert row == ("completa", 1, 1, ["pncp"], [])
