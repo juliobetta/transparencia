@@ -199,3 +199,18 @@ def test_client_error_fails_at_once_without_retry(tmp_path):
         download_zip(tmp_path / "z.zip", url="https://x.test/z", sleep=lambda _: None, session=session)
 
     assert len(session.calls) == 1
+
+
+def test_free_text_codes_and_years_do_not_break_the_filter_and_are_counted(tmp_path):
+    path = build_zip(
+        tmp_path,
+        principal=[{**_principal("Sem informação", IBGE), "Ano da Emenda": "S/I"}, _principal("202511110001", IBGE)],
+        beneficiaries=[_beneficiary("Sem informação"), _beneficiary("202511110001", month="S/I")],
+        plans=[_plan("Sem informação")],
+    )
+
+    result = extract(path, "RJ", "Cidade", IBGE)
+
+    assert [row["Código da Emenda"] for row in result["principal"]] == ["202511110001"]
+    assert [row["Código da Emenda"] for row in result["por_favorecido"]] == ["Sem informação"]
+    assert result["linhas_sem_codigo_de_emenda"] == 1

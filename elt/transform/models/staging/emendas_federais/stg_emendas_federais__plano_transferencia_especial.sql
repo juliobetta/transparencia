@@ -8,6 +8,7 @@ select
     portal_slug,
     ordem_linha::integer as ordem_linha,
     nullif(trim(codigo_emenda), '') as codigo_emenda,
+    trim(codigo_emenda) ~ '^[0-9]{12}$' as codigo_emenda_identificado,
     nullif(trim(plano_acao), '') as plano_acao,
     coalesce({{ codigo_snake_case('situacao_plano_acao') }}, 'nao_informada') as situacao_plano_acao,
     nullif(trim(detalhamento_objeto), '') as objeto_plano,

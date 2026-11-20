@@ -187,3 +187,21 @@ def test_same_code_in_two_portals_is_not_mixed(conn, raw):
 
     assert _mart(conn, PORTAL_A)["202511110001"].recebido_favorecido is None
     assert _mart(conn, PORTAL_B)["202511110001"].pago_emenda == 900
+
+
+def test_rows_without_an_amendment_code_stay_out_and_never_enter_another_sum(conn, raw):
+    raw("principal", PORTAL_A, [_principal("202511110001"), _principal("Sem informação")])
+    raw("por_favorecido", PORTAL_A, [_payment("202511110001", "30,00"), _payment("Sem informação", "999,00")])
+    raw("plano_transferencia_especial", PORTAL_A, [_plan("Sem informação", "ciente", "OBJETO SEM CODIGO")])
+
+    rows = _mart(conn, PORTAL_A)
+
+    assert list(rows) == ["202511110001"]
+    assert rows["202511110001"].recebido_favorecido == 30
+    assert rows["202511110001"].quantidade_planos is None
+
+
+def test_free_text_year_in_the_main_file_does_not_break_the_model(conn, raw):
+    raw("principal", PORTAL_A, [{**_principal("202511110001"), "ano_emenda": "S/I"}])
+
+    assert _mart(conn, PORTAL_A)["202511110001"].ano_emenda == 2025

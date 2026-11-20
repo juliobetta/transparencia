@@ -8,6 +8,7 @@
     materialized = 'view' if var('test_mode', false) else 'table'
 ) }}
 
+-- Linha sem codigo de emenda de 12 digitos (ex.: "Sem informação") fica fora: nao da para dizer de qual emenda e, e nunca entra na soma de outra.
 with principal as (
     select
         portal_slug,
@@ -19,6 +20,7 @@ with principal as (
         sum(pago_emenda) as pago_emenda,
         max(data_arquivo) as data_arquivo
     from {{ ref('stg_emendas_federais__principal') }}
+    where codigo_emenda_identificado
     group by portal_slug, codigo_emenda
 ),
 
@@ -33,6 +35,7 @@ favorecido as (
         max(mes_pagamento) as ultimo_mes_recebimento,
         max(data_arquivo) as data_arquivo
     from {{ ref('stg_emendas_federais__por_favorecido') }}
+    where codigo_emenda_identificado
     group by portal_slug, codigo_emenda
 ),
 
@@ -44,6 +47,7 @@ plano as (
         min(objeto_plano) filter (where situacao_plano_acao <> 'impedido') as objeto_plano,
         max(data_arquivo) as data_arquivo
     from {{ ref('stg_emendas_federais__plano_transferencia_especial') }}
+    where codigo_emenda_identificado
     group by portal_slug, codigo_emenda
 )
 

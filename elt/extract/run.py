@@ -287,6 +287,11 @@ def main() -> None:
                 portal.slug,
                 federal_data["favorecidos_fora_do_raw"],
             )
+            logger.info(
+                "emendas_federais / %s: %d rows without an amendment code (kept in raw, left out of the mart)",
+                portal.slug,
+                federal_data["linhas_sem_codigo_de_emenda"],
+            )
         except Exception as exc:
             logger.warning("Failed: emendas_federais / %s: %s", portal.slug, exc)
             _log_failed(run_dir, "emendas_federais", portal.slug, 0, exc, fonte="emendas_federais")

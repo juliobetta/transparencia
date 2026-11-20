@@ -38,6 +38,7 @@ BROWSER_USER_AGENT = (
 ENCODING = "latin1"
 DELIMITER = ";"
 CHUNK_SIZE = 1024 * 1024
+EMENDA_CODE_LENGTH = 12
 
 
 def load_config() -> dict[str, Any]:
@@ -101,8 +102,14 @@ def _read_rows(archive: zipfile.ZipFile, dataset: str) -> tuple[list[dict[str, s
     return rows, f"{year:04d}-{month:02d}-{day:02d}"
 
 
-def _year_of_period(period: str) -> int:
-    return int(period[:4]) if period[:4].isdigit() else 0
+def _leading_year(text: str) -> int:
+    """Ano nos 4 primeiros dígitos ("202503", "202511110001"); texto livre como "Sem informação" vira 0."""
+    head = text.strip()[:4]
+    return int(head) if head.isdigit() and len(head) == 4 else 0
+
+
+def _has_emenda_code(code: str) -> bool:
+    return len(code.strip()) == EMENDA_CODE_LENGTH and code.strip().isdigit()
 
 
 def extract(
@@ -125,14 +132,14 @@ def extract(
     principal = [
         {**row, "data_arquivo": file_date}
         for row in principal_all
-        if row["Código Município IBGE"].strip() == str(ibge_code) and int(row["Ano da Emenda"] or 0) >= first_year
+        if row["Código Município IBGE"].strip() == str(ibge_code) and _leading_year(row["Ano da Emenda"]) >= first_year
     ]
     in_city = [
         row
         for row in favorecido_all
         if row["UF Favorecido"].strip().upper() == expected_state
         and normalize_name(row["Município Favorecido"]) == expected_name
-        and _year_of_period(row["Ano/Mês"]) >= first_year
+        and _leading_year(row["Ano/Mês"]) >= first_year
     ]
     favorecido = [{**row, "data_arquivo": file_date} for row in in_city if row["Tipo Favorecido"] in accepted_types]
     plans = [
@@ -140,7 +147,7 @@ def extract(
         for row in plan_all
         if row["UF do Beneficiário"].strip().upper() == expected_state
         and normalize_name(row["Beneficiário"]) == expected_name
-        and int(row["Emenda Parlamentar"][:4] or 0) >= first_year
+        and _leading_year(row["Emenda Parlamentar"]) >= first_year
     ]
     if not principal and not in_city:
         raise SourceEntityError(
@@ -152,6 +159,9 @@ def extract(
         "plano_transferencia_especial": plans,
         "data_arquivo": file_date,
         "favorecidos_fora_do_raw": len(in_city) - len(favorecido),
+        "linhas_sem_codigo_de_emenda": sum(
+            not _has_emenda_code(row["Código da Emenda"]) for row in [*principal, *favorecido]
+        ),
     }
 
 

@@ -8,6 +8,7 @@ select
     portal_slug,
     ordem_linha::integer as ordem_linha,
     nullif(trim(codigo_emenda), '') as codigo_emenda,
+    trim(codigo_emenda) ~ '^[0-9]{12}$' as codigo_emenda_identificado,
     case
         when {{ target.schema }}.unaccent(lower(tipo_emenda)) like '%finalidade definida%' then 'individual_finalidade_definida'
         when {{ target.schema }}.unaccent(lower(tipo_emenda)) like '%transferencias especiais%' then 'transferencia_especial'
