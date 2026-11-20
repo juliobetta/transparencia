@@ -1,4 +1,4 @@
-# API aberta do TCE-RJ (dados.tcerj.tc.br). A fonte só atende municípios das UFs listadas; o extrator ignora as demais.
+# API aberta do TCE-RJ (dados.tcerj.tc.br). A fonte só atende municípios das UFs listadas e só roda para portal sem provedor municipal; o extrator ignora os demais.
 base_url: https://dados.tcerj.tc.br/api/v1
 ufs:
   - RJ

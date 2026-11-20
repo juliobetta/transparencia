@@ -245,7 +245,8 @@ def main() -> None:
     if not only or only & tcerj_keys:
         from elt.extract.tcerj import TcerjExtractor, serves_uf
 
-        if serves_uf(portal.uf):
+        # Só portais sem provedor municipal: os demais já têm portal próprio e ficam fora desta fonte.
+        if not portal.provider and serves_uf(portal.uf):
             logger.info("Extracting TCE-RJ contracts and bids for %s (entity: %s)...", portal.slug, portal.cidade_clean)
             try:
                 tcerj_data = TcerjExtractor().extract(portal.cidade_clean, years)
@@ -257,7 +258,12 @@ def main() -> None:
                 logger.warning("Failed: tcerj / %s: %s", portal.slug, exc)
                 _log_failed(run_dir, "tcerj", portal.slug, years[-1] if years else 0, exc, fonte="tce_estadual")
         else:
-            logger.info("TCE-RJ source does not serve UF %s; skipping %s", portal.uf, portal.slug)
+            logger.info(
+                "TCE-RJ source not applicable to %s (provider %r, UF %s); skipping",
+                portal.slug,
+                portal.provider,
+                portal.uf,
+            )
 
     if not only or only & farmacia_sus_keys:
         from elt.extract.farmacia_sus import FarmaciaSusExtractor

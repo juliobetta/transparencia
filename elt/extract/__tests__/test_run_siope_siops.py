@@ -106,3 +106,17 @@ def test_extractor_error_leaves_no_json_and_is_logged_as_failed_request(harness,
 def test_unknown_only_key_raises_value_error_listing_valid_keys(harness):
     with pytest.raises(ValueError, match="siope.*siops|siops.*siope"):
         harness.run("siope", "nao_existe")
+
+
+def test_tcerj_never_runs_for_a_portal_with_municipal_provider(harness, monkeypatch):
+    calls = []
+    monkeypatch.setattr("elt.extract.tcerj.serves_uf", lambda uf: True)
+    monkeypatch.setattr(
+        "elt.extract.tcerj.TcerjExtractor",
+        lambda: SimpleNamespace(extract=lambda entity, years: calls.append(entity) or {}),
+    )
+
+    run_dir = harness.run("tce_estadual")
+
+    assert calls == []
+    assert not (run_dir / "tcerj_contratos").exists()
