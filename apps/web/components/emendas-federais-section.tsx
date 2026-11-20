@@ -5,6 +5,7 @@ import {
   IndicatorPanel,
 } from "@transparencia/ui";
 import type { EmendasFederaisViewModel } from "@/app/[portalSlug]/emendas/view-model";
+import { DetalhesRecolhiveis } from "./detalhes-recolhiveis";
 import { EmendasFederaisTable } from "./emendas-federais-table";
 import { SectionWithHeader } from "./section-with-header";
 
@@ -68,6 +69,12 @@ export function EmendasFederaisSection({
           />
         </IndicatorPanel>
 
+        <p className="caption">
+          O valor recebido vem da lista de quem recebeu o dinheiro; o valor pago
+          vem do registro da emenda. São recortes diferentes da mesma fonte, por
+          isso os números não batem e não devem ser somados.
+        </p>
+
         {emendas.avisoConferencia && (
           <AlertBox type="info" title="Valores não conferidos com a Prefeitura">
             {emendas.avisoConferencia}
@@ -103,16 +110,15 @@ export function EmendasFederaisSection({
           />
         </div>
 
-        <details>
-          <summary>Ver detalhes</summary>
+        <DetalhesRecolhiveis>
           <p>
             {rotulos.recebidoOutrosFavorecidos}:{" "}
             {fmtCurrency(totais.recebidoOutrosFavorecidos)}
             {favorecidos
-              ? ` em ${favorecidos.totais.quantidadeFornecedores} pagamento(s) a empresas e entidades. Veja cada um em "Ver detalhes" da emenda.`
+              ? ` em ${favorecidos.totais.quantidadeFornecedores} pagamento(s) a empresas e entidades. Abra a emenda na lista para ver cada um.`
               : ". A lista de empresas e entidades não pôde ser carregada agora."}
           </p>
-        </details>
+        </DetalhesRecolhiveis>
       </div>
     </SectionWithHeader>
   );

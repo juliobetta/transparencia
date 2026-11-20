@@ -1,5 +1,9 @@
 import { sql } from "kysely";
 import { db } from "../client";
+import {
+  objetoCasaPadraoPessoal,
+  TEXTO_OBJETO_NAO_EXIBIDO,
+} from "./objeto-dado-pessoal";
 
 /** Sem portal municipal não há como conferir o que a União informa com o que a Prefeitura publica. */
 export type ConferenciaMunicipal = "disponivel" | "nao_disponivel";
@@ -178,7 +182,11 @@ export async function getEmendasFederais({
       chegouComBaseNoRecebido: (recebidoFavorecido ?? 0) > 0,
       ultimoMesRecebimento: linha.ultimo_mes_recebimento,
       quantidadePlanos: toNumber(linha.quantidade_planos),
-      objetoPlano: linha.objeto_plano,
+      objetoPlano:
+        linha.objeto_plano !== null &&
+        objetoCasaPadraoPessoal(linha.objeto_plano)
+          ? TEXTO_OBJETO_NAO_EXIBIDO
+          : linha.objeto_plano,
     };
   });
 

@@ -4,10 +4,11 @@ import {
   Indicator,
   IndicatorPanel,
 } from "@transparencia/ui";
-import { ExternalLink } from "lucide-react";
 import type { ContratosTceViewModel } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import { urlLegislacao } from "@/lib/constants/legislacao";
 import { ContratosTceTable } from "./contratos-tce-table";
+import { DetalhesRecolhiveis } from "./detalhes-recolhiveis";
+import { LeiLink } from "./lei-e-fonte";
 import { LicitacoesTceTable } from "./licitacoes-tce-table";
 import { SectionWithHeader } from "./section-with-header";
 
@@ -80,8 +81,7 @@ export function ContratosTceSection({ viewModel }: ContratosTceSectionProps) {
             Alguns valores pagos estão muito acima do valor do contrato. Isso
             não indica irregularidade: é um sinal para conferir o registro.
             Mostramos o total com e sem eles para você comparar.
-            <details>
-              <summary>Ver detalhes</summary>
+            <DetalhesRecolhiveis>
               <ul>
                 {viewModel.contratosEmConferencia.map((contrato) => (
                   <li key={contrato.idRegistro}>
@@ -91,7 +91,7 @@ export function ContratosTceSection({ viewModel }: ContratosTceSectionProps) {
                   </li>
                 ))}
               </ul>
-            </details>
+            </DetalhesRecolhiveis>
           </AlertBox>
         )}
 
@@ -101,16 +101,15 @@ export function ContratosTceSection({ viewModel }: ContratosTceSectionProps) {
               ? "1 licitação com orçamento sigiloso"
               : `${totais.quantidadeLicitacoesSigilosas} licitações com orçamento sigiloso`}
             , valor não exibido. A lei permite, desde que justificado, que o
-            valor estimado fique em sigilo (
-            <a
-              href={urlLegislacao("lei14133", "art24")}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Lei 14.133/2021, art. 24
-              <ExternalLink aria-hidden="true" />
-            </a>
-            ).
+            valor estimado fique em sigilo{" "}
+            <span className="whitespace-nowrap">
+              (
+              <LeiLink
+                label="Lei 14.133/2021, art. 24"
+                url={urlLegislacao("lei14133", "art24")}
+              />
+              ).
+            </span>
           </AlertBox>
         )}
 
@@ -119,8 +118,7 @@ export function ContratosTceSection({ viewModel }: ContratosTceSectionProps) {
             Neste ano, menos órgãos e fundos da Prefeitura enviaram contratos do
             que licitações, então pode faltar contrato nesta lista. Isto é uma
             estimativa.
-            <details>
-              <summary>Ver detalhes</summary>
+            <DetalhesRecolhiveis>
               <p>{completude.explicacao}</p>
               <ul>
                 {completude.anos.map((item) => (
@@ -130,7 +128,7 @@ export function ContratosTceSection({ viewModel }: ContratosTceSectionProps) {
                   </li>
                 ))}
               </ul>
-            </details>
+            </DetalhesRecolhiveis>
           </AlertBox>
         )}
 

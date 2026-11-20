@@ -1,7 +1,7 @@
 -- Fato: o que cada favorecido pessoa jurídica recebeu de emenda parlamentar federal, por (portal_slug, codigo_emenda,
 -- documento_favorecido, mes_pagamento). Pessoa física (CPF mascarado, sem 14 dígitos) fica fora do grão.
--- Nome de empresário individual com CPF ou sem marca de empresa, e nome com CPF em texto livre, saem como nulo:
--- a tela mostra "Empresário individual" ou "Favorecido sem nome divulgado" e o CNPJ, nunca o nome de uma pessoa.
+-- O nome só sai para natureza jurídica conhecida de pessoa jurídica (lista abaixo) e sem CPF no texto; empresário
+-- individual e natureza nova ficam com nome nulo e a tela mostra só o rótulo e o CNPJ (LGPD: o nome pode ser de uma pessoa).
 {{ config(
     materialized = 'view' if var('test_mode', false) else 'table'
 ) }}
@@ -28,9 +28,9 @@ with pagamento as (
 classificado as (
     select
         *,
-        {{ target.schema }}.unaccent(lower(coalesce(natureza_juridica, ''))) like '%empresario%' as empresario_individual,
-        coalesce(favorecido ~ '[0-9]{3}\.?[0-9]{3}\.?[0-9]{3}-?[0-9]{2}', false) as nome_com_cpf,
-        coalesce(favorecido ~* '(^|[^a-z])(ltda|me|epp|eireli|mei|s/?a)([^a-z]|$)', false) as nome_com_marca_de_empresa
+        natureza_juridica_codigo = 'empresario_individual' as empresario_individual,
+        natureza_juridica_codigo in ('municipio', 'fundo_publico_da_administracao_direta_municipal', 'sociedade_empresaria_limitada', 'associacao_privada', 'entidade_sindical')
+            and not coalesce(favorecido ~ '[0-9]{3}\.?[0-9]{3}\.?[0-9]{3}-?[0-9]{2}', false) as nome_exibivel
     from pagamento
 )
 
@@ -40,10 +40,7 @@ select
     documento_favorecido,
     mes_pagamento,
     min(ano_pagamento) as ano_pagamento,
-    case
-        when bool_or(nome_com_cpf) or (bool_or(empresario_individual) and not bool_and(nome_com_marca_de_empresa)) then null
-        else min(favorecido)
-    end as nome_favorecido,
+    case when bool_and(nome_exibivel) then min(favorecido) end as nome_favorecido,
     case
         when bool_or(favorecido_ente_municipal) then 'ente_municipal'
         when bool_or(empresario_individual) then 'empresario_individual'

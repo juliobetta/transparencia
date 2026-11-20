@@ -110,3 +110,11 @@ D1 a D6: todas as recomendações (R) do planning aprovadas: D1 rota nova `/emen
 
 **Manual checks:**
 - Abrir `/itaperuna-rj/emendas` na porta 3001: destaque dos entes, "Ver detalhes" com fornecedores, aviso de conferência, fallback com a consulta forçada a falhar.
+
+## Implementation Notes
+
+- **Ano ainda não filtra (M1):** `/emendas` mostra o período inteiro (anoMin–anoMax), como `getEmendasFederais`, que não tem corte por ano. O grão do mart com `mes_pagamento` permanece, pronto para o filtro. Fica para a revisão antes da 28.7.
+- **V4 (deep link por query param e `onBack` nos modais):** não feito; entra na story de acabamento depois da revisão antes da 28.7.
+- **Nome do favorecido (A3, LGPD):** o mart só entrega o nome para natureza conhecida de pessoa jurídica (município, fundo público da administração direta municipal, sociedade empresária limitada, associação privada, entidade sindical) e sem CPF no texto. Empresário individual e natureza nova saem sem nome (a tela mostra "Empresário individual" ou "Favorecido (nome não exibido)" e o CNPJ). `accepted_values` de `natureza_juridica_codigo` em `error`: natureza nova quebra o teste e força a decisão. Lista final das naturezas pendente do parecer humano.
+- **`objeto_plano` (dado pessoal):** a regra provisória do commit 22cfb98f foi movida para `packages/db/src/queries/objeto-dado-pessoal.ts` e é aplicada em `getEmendasFederais`, ponto único no db. Continua provisória, sujeita a parecer jurídico.
+- **Régua (A1):** frase visível abaixo dos dois totais explicando que recebido (detalhamento por favorecido) e pago (cadastro da emenda) são recortes diferentes da mesma fonte e não se somam.

@@ -5,11 +5,11 @@ import {
   DenseTable,
   fmtCpfCnpj,
   fmtCurrency,
-  fmtDate,
   ModalDialog,
 } from "@transparencia/ui";
 import { useState } from "react";
 import type { EmendaFederalLinha } from "@/app/[portalSlug]/emendas/view-model";
+import { mesEAno } from "@/lib/rotulos-emendas-federais";
 import { AcaoVerDetalhes } from "./acao-ver-detalhes";
 
 export interface EmendasFederaisTableProps {
@@ -38,6 +38,16 @@ export function EmendasFederaisTable({
       accessorKey: "codigoEmenda",
       sortable: true,
       className: "numeric",
+      renderCell: (row) => (
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setSelecionada(row)}
+          className="text-brand-text cursor-pointer underline underline-offset-2"
+        >
+          {row.codigoEmenda}
+        </button>
+      ),
     },
     { header: "Ano", accessorKey: "ano", sortable: true, className: "numeric" },
     { header: "Tipo", accessorKey: "tipoRotulo", sortable: true },
@@ -76,10 +86,17 @@ export function EmendasFederaisTable({
               <span className="caption block">
                 {row.tipoRotulo} · {row.ano}
               </span>
-              <span className="numeric">
+              <span className="numeric block">
+                {rotuloRecebido}:{" "}
                 {row.recebidoFavorecido === null
                   ? SEM_VALOR
                   : fmtCurrency(row.recebidoFavorecido)}
+              </span>
+              <span className="numeric block">
+                {rotuloPago}:{" "}
+                {row.pagoEmenda === null
+                  ? SEM_VALOR
+                  : fmtCurrency(row.pagoEmenda)}
               </span>
             </div>
           ),
@@ -93,6 +110,8 @@ export function EmendasFederaisTable({
             <AcaoVerDetalhes onClick={() => setSelecionada(row)} />
           </div>
         )}
+        defaultSortKey="recebidoFavorecido"
+        defaultSortDir="desc"
         pageSize={10}
         sortable
         enableExportCsv
@@ -135,8 +154,10 @@ export function EmendasFederaisTable({
                       {fmtCurrency(fornecedor.recebidoFavorecido)}
                     </span>
                     <span className="caption block">
-                      Pago entre {fmtDate(fornecedor.primeiroMesPagamento)} e{" "}
-                      {fmtDate(fornecedor.ultimoMesPagamento)}
+                      {fornecedor.primeiroMesPagamento ===
+                      fornecedor.ultimoMesPagamento
+                        ? `Pago em ${mesEAno(fornecedor.primeiroMesPagamento)}`
+                        : `Pago entre ${mesEAno(fornecedor.primeiroMesPagamento)} e ${mesEAno(fornecedor.ultimoMesPagamento)}`}
                     </span>
                   </li>
                 ))}

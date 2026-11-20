@@ -95,7 +95,7 @@ def test_natural_person_with_masked_cpf_stays_out(conn, raw):
     assert _mart(conn, PORTAL_A) == []
 
 
-def test_individual_entrepreneur_name_is_kept_only_when_it_looks_like_a_company(conn, raw):
+def test_individual_entrepreneur_name_is_never_shown(conn, raw):
     nature = "Empresário (Individual)"
     raw(
         "por_favorecido",
@@ -103,16 +103,19 @@ def test_individual_entrepreneur_name_is_kept_only_when_it_looks_like_a_company(
         [
             _payment("202511110001", "33.333.333/0001-33", "JR INOX LTDA", nature),
             _payment("202511110002", "44.444.444/0001-44", "JOAO DA SILVA", nature),
-            _payment("202511110003", "55.555.555/0001-55", "JOSE SOUZA 12345678901", nature),
         ],
     )
 
-    rows = {r.codigo_emenda: r for r in _mart(conn, PORTAL_A)}
+    rows = _mart(conn, PORTAL_A)
 
-    assert rows["202511110001"].nome_favorecido == "JR INOX LTDA"
-    assert rows["202511110002"].nome_favorecido is None
-    assert rows["202511110003"].nome_favorecido is None
-    assert {r.categoria_favorecido for r in rows.values()} == {"empresario_individual"}
+    assert [r.nome_favorecido for r in rows] == [None, None]
+    assert {r.categoria_favorecido for r in rows} == {"empresario_individual"}
+
+
+def test_unknown_legal_nature_keeps_the_name_hidden(conn, raw):
+    raw("por_favorecido", PORTAL_A, [_payment("202511110001", "77.777.777/0001-77", "FULANO DE TAL", "Natureza Nova")])
+
+    assert _mart(conn, PORTAL_A)[0].nome_favorecido is None
 
 
 def test_private_entity_name_with_a_cpf_is_hidden(conn, raw):

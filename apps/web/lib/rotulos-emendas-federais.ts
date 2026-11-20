@@ -18,7 +18,7 @@ const CATEGORIA_FAVORECIDO: Record<CategoriaFavorecidoEmenda, string> = {
   fornecedor: "Empresa ou entidade",
 };
 
-export const ROTULO_FAVORECIDO_SEM_NOME = "Favorecido sem nome divulgado";
+export const ROTULO_FAVORECIDO_SEM_NOME = "Favorecido (nome não exibido)";
 
 export const rotuloTipoEmendaFederal = (tipo: TipoEmendaFederal): string =>
   TIPO_EMENDA[tipo] ?? TIPO_EMENDA.nao_informado;
@@ -37,3 +37,7 @@ export const nomeExibicaoFavorecido = (
     ? CATEGORIA_FAVORECIDO.empresario_individual
     : ROTULO_FAVORECIDO_SEM_NOME;
 };
+
+/** Mês e ano (mm/aaaa) de uma data ISO; o arquivo da União traz só o mês, então nunca se inventa o dia. */
+export const mesEAno = (dataIso: string): string =>
+  `${dataIso.slice(5, 7)}/${dataIso.slice(0, 4)}`;

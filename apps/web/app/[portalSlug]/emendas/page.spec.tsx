@@ -46,6 +46,9 @@ describe("EmendasPage", () => {
       screen.getByText(/não conseguiu comparar estes valores/),
     ).toBeInTheDocument();
     expect(screen.queryByText(/gasto com emendas/i)).toBeNull();
+    expect(
+      screen.getByText(/os números não batem e não devem ser somados/),
+    ).toBeVisible();
   });
 
   it("cidade com provedor: página neutra, sem carregar dados", async () => {
