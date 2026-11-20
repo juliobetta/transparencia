@@ -89,57 +89,20 @@ const COBERTURA_PILOTO: CoberturaSecaoDTO[] = [
 ];
 
 describe("portalSemProvedorMunicipal", () => {
-  it("piloto com os níveis reais: todo portal_municipal sem cadastro", () => {
-    expect(portalSemProvedorMunicipal(COBERTURA_PILOTO)).toBe(true);
+  it("cadastro sem base_host: sem provedor municipal", () => {
+    expect(portalSemProvedorMunicipal({ baseHost: "" })).toBe(true);
+    expect(portalSemProvedorMunicipal({ baseHost: "  " })).toBe(true);
   });
 
-  it("portal municipal entregando: falso", () => {
+  it("cadastro com base_host: tem provedor municipal", () => {
     expect(
-      portalSemProvedorMunicipal([
-        secao("receitas", "completa", comPortalMunicipal("completa")),
-        secao("despesas", "completa", comPortalMunicipal("completa")),
-      ]),
+      portalSemProvedorMunicipal({ baseHost: "portal.exemplo.gov.br" }),
     ).toBe(false);
-  });
-
-  it("portal municipal cadastrado mas parcial, defasado ou fora do ar: falso", () => {
-    for (const nivel of [
-      "defasada",
-      "fonte_indisponivel",
-      "parcial",
-      "sem_dado_na_fonte",
-    ] as const) {
-      expect(
-        portalSemProvedorMunicipal([
-          secao("receitas", "parcial", comPortalMunicipal(nivel)),
-        ]),
-      ).toBe(false);
-    }
-  });
-
-  it("um portal_municipal sem cadastro e outro entregando: falso", () => {
-    expect(
-      portalSemProvedorMunicipal([
-        secao(
-          "receitas",
-          "parcial",
-          comPortalMunicipal("fonte_nao_configurada"),
-        ),
-        secao("despesas", "completa", comPortalMunicipal("completa")),
-      ]),
-    ).toBe(false);
-  });
-
-  it("sem cobertura ou sem fonte portal_municipal: falso", () => {
-    expect(portalSemProvedorMunicipal([])).toBe(false);
-    expect(portalSemProvedorMunicipal([secao("obras", "completa")])).toBe(
-      false,
-    );
   });
 });
 
 describe("montarPerfilCidade", () => {
-  it("piloto: lacunas em ordem de nome, com o texto da farmácia fora da base", () => {
+  it("piloto: lacunas na ordem da cobertura, com o texto da farmácia fora da base", () => {
     const { lacunas } = montarPerfilCidade({
       cobertura: COBERTURA_PILOTO,
       situacaoHome: SITUACAO_COMPLETA,
@@ -153,7 +116,7 @@ describe("montarPerfilCidade", () => {
     ]);
     expect(lacunas.find((l) => l.secao === "farmacia")).toEqual({
       secao: "farmacia",
-      nivel: "sem_dado_na_fonte",
+      nivel: "sem_envio_base_federal",
       descricao: TEXTO_FARMACIA_FORA_DA_BASE,
       semPortalMunicipal: false,
     });
@@ -229,6 +192,7 @@ describe("montarPerfilCidade", () => {
         situacaoHome: SITUACAO_COMPLETA,
       });
       expect(lacunas[0]?.descricao).toBe(TEXTO_FARMACIA_FORA_DA_BASE);
+      expect(lacunas[0]?.nivel).toBe("sem_envio_base_federal");
     }
     expect(TEXTO_FARMACIA_FORA_DA_BASE).not.toMatch(
       /obrig|lei|descumpr|atenção|Prefeitura/i,
@@ -241,6 +205,7 @@ describe("montarPerfilCidade", () => {
       situacaoHome: SITUACAO_COMPLETA,
     });
     expect(lacunas[0]?.descricao).toBe("descricao farmacia");
+    expect(lacunas[0]?.nivel).toBe("fonte_indisponivel");
   });
 
   it("não inventa literal de ano nas lacunas", () => {

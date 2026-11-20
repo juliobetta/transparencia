@@ -1,9 +1,10 @@
 import type { CoberturaSecaoDTO, NivelCobertura } from "./cobertura-secao";
+import type { PortalConfig } from "./metadata";
 import type { EstadoSituacaoArea, SituacaoHomeDTO } from "./situacao-home";
 
 const FONTE_PORTAL_MUNICIPAL = "portal_municipal";
 
-/** Portal sem provedor municipal: a fonte nem foi cadastrada (portal fora do ar não entra). */
+/** Portal municipal da seção sem cadastro (portal fora do ar não entra). */
 const NIVEL_PORTAL_SEM_PROVEDOR: NivelCobertura = "fonte_nao_configurada";
 
 const SECOES_DA_DOBRA = ["saude", "obras", "educacao"] as const;
@@ -35,7 +36,7 @@ export interface LacunaCoberturaDTO {
 }
 
 export interface PerfilCidadeDTO {
-  /** Seções fora do nível `completa` e seções da dobra sem dado, por ordem de nome. */
+  /** Seções fora do nível `completa` e seções da dobra sem dado; o bloco da home reordena pelo rótulo. */
   lacunas: LacunaCoberturaDTO[];
 }
 
@@ -44,19 +45,10 @@ export interface MontarPerfilCidadeParams {
   situacaoHome: SituacaoHomeDTO;
 }
 
-/** Todo `portal_municipal` da cobertura está sem cadastro: a cidade só tem dados federais e estaduais. */
+/** Cadastro sem provedor municipal: mesmo critério de `dim_portais` (`base_host` vazio). */
 export const portalSemProvedorMunicipal = (
-  cobertura: CoberturaSecaoDTO[],
-): boolean => {
-  const niveis = cobertura
-    .flatMap((secao) => secao.niveisFontes)
-    .filter((fonte) => fonte.fonte === FONTE_PORTAL_MUNICIPAL)
-    .map((fonte) => fonte.nivel);
-  return (
-    niveis.length > 0 &&
-    niveis.every((nivel) => nivel === NIVEL_PORTAL_SEM_PROVEDOR)
-  );
-};
+  portalConfig: Pick<PortalConfig, "baseHost">,
+): boolean => portalConfig.baseHost.trim() === "";
 
 /** Predicado único: a base nacional não traz o estoque da farmácia desta cidade. */
 export const nivelForaDaBaseNacional = (nivel: NivelCobertura): boolean =>
@@ -70,10 +62,17 @@ export const farmaciaForaDaBaseNacional = (
       secao.secao === "farmacia" && nivelForaDaBaseNacional(secao.nivel),
   );
 
+const secaoFarmaciaForaDaBase = (secao: CoberturaSecaoDTO): boolean =>
+  secao.secao === "farmacia" && nivelForaDaBaseNacional(secao.nivel);
+
 const descricaoDaLacuna = (secao: CoberturaSecaoDTO): string =>
-  secao.secao === "farmacia" && nivelForaDaBaseNacional(secao.nivel)
+  secaoFarmaciaForaDaBase(secao)
     ? TEXTO_FARMACIA_FORA_DA_BASE
     : secao.descricao;
+
+/** Farmácia fora da base nacional tem selo próprio; a legenda traz o texto. */
+const nivelDaLacuna = (secao: CoberturaSecaoDTO): NivelCobertura =>
+  secaoFarmaciaForaDaBase(secao) ? "sem_envio_base_federal" : secao.nivel;
 
 const semPortalMunicipal = (secao: CoberturaSecaoDTO): boolean =>
   secao.niveisFontes.some(
@@ -91,7 +90,7 @@ export function montarPerfilCidade({
     .filter((secao) => secao.nivel !== "completa")
     .map((secao) => ({
       secao: secao.secao,
-      nivel: secao.nivel,
+      nivel: nivelDaLacuna(secao),
       descricao: descricaoDaLacuna(secao),
       semPortalMunicipal: semPortalMunicipal(secao),
     }));
@@ -119,9 +118,5 @@ export function montarPerfilCidade({
       ];
     });
 
-  return {
-    lacunas: [...lacunasDaCobertura, ...lacunasDaDobra].sort((a, b) =>
-      a.secao.localeCompare(b.secao),
-    ),
-  };
+  return { lacunas: [...lacunasDaCobertura, ...lacunasDaDobra] };
 }
