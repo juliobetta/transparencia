@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { CoberturaSecaoDTO, NivelCobertura } from "../cobertura-secao";
-import { LIMIAR_PAGINA_ESPARSA, montarPerfilCidade } from "../perfil-cidade";
+import {
+  farmaciaForaDaBaseNacional,
+  LIMIAR_PAGINA_ESPARSA,
+  montarPerfilCidade,
+} from "../perfil-cidade";
 import type { SituacaoHomeDTO } from "../situacao-home";
 
 function secao(
@@ -186,5 +190,26 @@ describe("montarPerfilCidade", () => {
       situacaoHome: SITUACAO_COMPLETA,
     });
     expect(JSON.stringify(perfil)).not.toMatch(/\b(19|20)\d{2}\b/);
+  });
+});
+
+describe("farmaciaForaDaBaseNacional", () => {
+  it("verdadeiro quando a base nacional não traz o estoque da cidade", () => {
+    for (const nivel of [
+      "sem_envio_base_federal",
+      "sem_dado_na_fonte",
+    ] as const) {
+      expect(farmaciaForaDaBaseNacional([secao("farmacia", nivel)])).toBe(true);
+    }
+  });
+
+  it("falso com estoque, fonte fora do ar ou sem a seção", () => {
+    expect(farmaciaForaDaBaseNacional([secao("farmacia", "completa")])).toBe(
+      false,
+    );
+    expect(
+      farmaciaForaDaBaseNacional([secao("farmacia", "fonte_indisponivel")]),
+    ).toBe(false);
+    expect(farmaciaForaDaBaseNacional([])).toBe(false);
   });
 });

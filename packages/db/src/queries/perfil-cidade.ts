@@ -66,6 +66,22 @@ const descricaoDaLacuna = (secao: CoberturaSecaoDTO): string =>
     ? DESCRICAO_FARMACIA_SEM_ENVIO
     : secao.descricao;
 
+/** Níveis da farmácia em que a base nacional não traz o estoque da cidade (não é falha passageira). */
+const NIVEIS_FARMACIA_FORA_DA_BASE: readonly NivelCobertura[] = [
+  "sem_envio_base_federal",
+  "sem_dado_na_fonte",
+];
+
+/** A cidade não aparece na base nacional de estoque de medicamentos. */
+export const farmaciaForaDaBaseNacional = (
+  cobertura: CoberturaSecaoDTO[],
+): boolean =>
+  cobertura.some(
+    (secao) =>
+      secao.secao === "farmacia" &&
+      NIVEIS_FARMACIA_FORA_DA_BASE.includes(secao.nivel),
+  );
+
 /** Perfil da home a partir da cobertura e do resultado de `calcularSituacaoHome`. */
 export function montarPerfilCidade({
   cobertura,
