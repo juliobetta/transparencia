@@ -168,16 +168,17 @@ function buildEssenciais(
 }
 
 function buildCategoriasEssenciais(essenciais: FarmaciaEssencialItem[]) {
-  return essenciais.reduce<{ codigo: string; rotulo: string }[]>(
-    (acc, item) =>
-      acc.some((c) => c.codigo === item.codigoCategoria)
-        ? acc
-        : [
-            ...acc,
-            { codigo: item.codigoCategoria, rotulo: item.rotuloCategoria },
-          ],
-    [],
-  );
+  return essenciais
+    .filter(
+      (item, indice) =>
+        essenciais.findIndex(
+          (outro) => outro.codigoCategoria === item.codigoCategoria,
+        ) === indice,
+    )
+    .map((item) => ({
+      codigo: item.codigoCategoria,
+      rotulo: item.rotuloCategoria,
+    }));
 }
 
 export interface FarmaciaIndicador {
