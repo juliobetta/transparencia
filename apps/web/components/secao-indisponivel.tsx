@@ -19,7 +19,7 @@ export function SecaoIndisponivel({
       <p>Esta seção ainda não está disponível para esta cidade.</p>
       <p>O portal da Prefeitura ainda não está incluído neste site.</p>
       <p>
-        <Link href={`/${portalSlug}#cobertura`}>O que este portal cobre</Link>
+        <Link href={`/${portalSlug}`}>Voltar à página da cidade</Link>
       </p>
     </div>
   );

@@ -6,7 +6,7 @@ import { GastoPorFuncaoBars } from "@/components/gasto-por-funcao-bars";
 import { PageEyebrow } from "@/components/page-eyebrow";
 import { SaldoCaixaEntidadesSection } from "@/components/saldo-caixa-entidades-section";
 import { secaoIndisponivelSemProvedor } from "@/components/secao-indisponivel";
-import { createPortalMetadata } from "@/lib/metadata";
+import { createSecaoMunicipalMetadata } from "@/lib/metadata";
 import { loadOrcamentoData } from "./loader";
 import { buildOrcamentoViewModel } from "./view-model";
 
@@ -21,7 +21,7 @@ export async function generateMetadata({
   params,
 }: OrcamentoPageProps): Promise<Metadata> {
   const { portalSlug } = await params;
-  return createPortalMetadata("Orçamento", portalSlug, {
+  return createSecaoMunicipalMetadata("Orçamento", portalSlug, {
     description:
       "Acompanhamento da execução orçamentária municipal, dotação atualizada, empenho, liquidação e pagamento.",
     path: "/orcamento",

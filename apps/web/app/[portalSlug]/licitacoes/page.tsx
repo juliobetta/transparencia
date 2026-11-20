@@ -17,7 +17,7 @@ import { LicitacoesTempoNaPagina } from "@/components/licitacoes-tempo-na-pagina
 import { PageEyebrow } from "@/components/page-eyebrow";
 import { secaoIndisponivelSemProvedor } from "@/components/secao-indisponivel";
 import { urlLegislacao } from "@/lib/constants/legislacao";
-import { createPortalMetadata } from "@/lib/metadata";
+import { createSecaoMunicipalMetadata } from "@/lib/metadata";
 import { loadLicitacoesData } from "./loader";
 import { buildLicitacoesViewModel } from "./view-model";
 
@@ -36,7 +36,7 @@ export async function generateMetadata({
   params,
 }: LicitacoesPageProps): Promise<Metadata> {
   const { portalSlug } = await params;
-  return createPortalMetadata("Licitações", portalSlug, {
+  return createSecaoMunicipalMetadata("Licitações", portalSlug, {
     description:
       "Consulta e transparência dos processos licitatórios, contratos públicos e modalidades de contratação municipal.",
     path: "/licitacoes",

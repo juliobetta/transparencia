@@ -13,7 +13,7 @@ import { PrevistoVsArrecadadoOrigem } from "@/components/previsto-vs-arrecadado"
 import { RadarAnomaliaCard } from "@/components/radar-anomalia-card";
 import { secaoIndisponivelSemProvedor } from "@/components/secao-indisponivel";
 import { SeloFonte } from "@/components/selo-fonte";
-import { createPortalMetadata } from "@/lib/metadata";
+import { createSecaoMunicipalMetadata } from "@/lib/metadata";
 import { loadReceitasData } from "./loader";
 import { buildReceitasViewModel } from "./view-model";
 
@@ -28,7 +28,7 @@ export async function generateMetadata({
   params,
 }: ReceitasPageProps): Promise<Metadata> {
   const { portalSlug } = await params;
-  return createPortalMetadata("Receitas", portalSlug, {
+  return createSecaoMunicipalMetadata("Receitas", portalSlug, {
     description:
       "Consulta detalhada das fontes de receita municipal, arrecadação prevista vs. realizada, receitas extra-orçamentárias e repasses de emendas.",
     path: "/receitas",

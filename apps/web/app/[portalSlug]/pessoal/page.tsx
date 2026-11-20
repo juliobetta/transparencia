@@ -15,7 +15,7 @@ import { ProventosDistributionChart } from "@/components/proventos-distribution-
 import { secaoIndisponivelSemProvedor } from "@/components/secao-indisponivel";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
-import { createPortalMetadata } from "@/lib/metadata";
+import { createSecaoMunicipalMetadata } from "@/lib/metadata";
 import { loadPessoalData } from "./loader";
 import { buildPessoalViewModel } from "./view-model";
 
@@ -30,7 +30,7 @@ export async function generateMetadata({
   params,
 }: PessoalPageProps): Promise<Metadata> {
   const { portalSlug } = await params;
-  return createPortalMetadata("Pessoal", portalSlug, {
+  return createSecaoMunicipalMetadata("Pessoal", portalSlug, {
     description:
       "Informações sobre folha de pagamento municipal, despesas com pessoal, remunerações e distribuição por órgãos.",
     path: "/pessoal",

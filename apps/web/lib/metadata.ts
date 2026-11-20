@@ -1,4 +1,4 @@
-import { getPortalConfig } from "@transparencia/db";
+import { getPortalConfig, portalSemProvedorMunicipal } from "@transparencia/db";
 import type { Metadata } from "next";
 import { cache } from "react";
 import { env } from "@/env";
@@ -87,4 +87,23 @@ export async function createPortalMetadata(
       images: [ogImageUrl],
     },
   };
+}
+
+/**
+ * Metadados das seções que dependem do portal municipal: cidade cadastrada sem provedor mostra
+ * a página "indisponível" e fica fora dos buscadores (`noindex`); os demais casos não mudam.
+ */
+export async function createSecaoMunicipalMetadata(
+  pageTitle: string,
+  portalSlug: string,
+  options?: CreateMetadataOptions,
+): Promise<Metadata> {
+  const [metadata, portalConfig] = await Promise.all([
+    createPortalMetadata(pageTitle, portalSlug, options),
+    getCachedPortalConfig(portalSlug),
+  ]);
+  if (!portalConfig || !portalSemProvedorMunicipal(portalConfig)) {
+    return metadata;
+  }
+  return { ...metadata, robots: { index: false, follow: true } };
 }

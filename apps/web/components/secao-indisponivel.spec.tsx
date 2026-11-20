@@ -18,7 +18,7 @@ const { SecaoIndisponivel, secaoIndisponivelSemProvedor } = await import(
 );
 
 describe("SecaoIndisponivel", () => {
-  it("mostra o título, o texto neutro e o link para o bloco de cobertura da home", () => {
+  it("mostra o título, o texto neutro e o link para a home da cidade", () => {
     render(<SecaoIndisponivel portalSlug="cidade-rj" titulo="Receitas" />);
 
     expect(
@@ -36,9 +36,9 @@ describe("SecaoIndisponivel", () => {
     ).toBeTruthy();
     expect(
       screen
-        .getByRole("link", { name: "O que este portal cobre" })
+        .getByRole("link", { name: "Voltar à página da cidade" })
         .getAttribute("href"),
-    ).toBe("/cidade-rj#cobertura");
+    ).toBe("/cidade-rj");
   });
 });
 
