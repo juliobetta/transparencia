@@ -2,7 +2,7 @@
 title: 'Contratos e licitações do TCE-RJ na tela da cidade'
 type: 'feature'
 created: '2026-11-20'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
