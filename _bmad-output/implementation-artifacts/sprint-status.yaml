@@ -313,7 +313,7 @@ development_status:
   28-4-contratos-e-licitacoes-do-tce-rj: done
   28-5-emendas-federais-para-o-piloto: done
   28-6a-tela-de-cidade-so-com-dados-federais-e-estaduais-perfil-faixa-e-cobertura: done
-  28-6b-tela-de-cidade-so-com-dados-federais-e-estaduais-contratos-e-licitacoes: backlog
+  28-6b-tela-de-cidade-so-com-dados-federais-e-estaduais-contratos-e-licitacoes: ready-for-dev
   28-6c-tela-de-cidade-so-com-dados-federais-e-estaduais-emendas-federais: backlog
   28-7-opcional-carga-dos-dados-do-portal-cidade360-de-itaperuna: backlog
   epic-28-retrospective: optional
