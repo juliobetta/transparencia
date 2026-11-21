@@ -69,7 +69,7 @@ describe("FiscalizacaoFederalArea", () => {
         emendas={emendas}
       />,
     );
-    expect(screen.getByText("Para fiscalizar")).toBeInTheDocument();
+    expect(screen.getAllByText("Para fiscalizar").length).toBeGreaterThan(0);
     expect(
       screen.getByText(
         /Que emendas federais da educação chegaram à cidade em 2031/,

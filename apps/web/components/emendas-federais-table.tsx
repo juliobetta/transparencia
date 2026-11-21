@@ -33,12 +33,18 @@ export function EmendasFederaisTable({
     null,
   );
 
+  // O total soma todas as emendas do ano exibido (a tabela pagina); recebido nulo conta como 0 e o pago não entra.
+  const totalRecebido = emendas.reduce(
+    (total, emenda) => total + (emenda.recebidoFavorecido ?? 0),
+    0,
+  );
   const colunas: Column<EmendaFederalLinha>[] = [
     {
       header: "Emenda",
       accessorKey: "codigoEmenda",
       sortable: true,
       className: "whitespace-nowrap",
+      footer: `Total de ${emendas.length} ${emendas.length === 1 ? "emenda" : "emendas"}`,
       renderCell: (row) => (
         <CelulaAbreDetalhes onClick={() => setSelecionada(row)}>
           <span className="numeric">{row.codigoEmenda}</span>
@@ -51,6 +57,7 @@ export function EmendasFederaisTable({
       accessorKey: "recebidoFavorecido",
       align: "right",
       sortable: true,
+      footer: fmtCurrency(totalRecebido),
       renderCell: (row) =>
         row.recebidoFavorecido === null
           ? SEM_VALOR

@@ -61,98 +61,91 @@ export function FiscalizacaoFederalArea({
     emendasDaArea?.linhas.flatMap((linha) => linha.fornecedores) ?? [];
 
   return (
-    <div id="para-fiscalizar" className="scroll-mt-20 space-y-2">
-      <SectionWithHeader
-        title="Para fiscalizar"
-        description={`O que a ${area} declarou ao Tribunal de Contas do Estado e as emendas federais que chegaram à cidade para a ${area}.`}
-      >
-        <div className="space-y-2">
-          {quantidadeLicitacoes > 0 && (
-            <SectionWithHeader
-              id="licitacoes-area"
-              title={`Quais licitações da ${area} a Prefeitura declarou ao Tribunal de Contas do Estado em ${selectedYear}?`}
-              summary={`${pluralizar(quantidadeLicitacoes, "licitação", "licitações")} · declaradas pela Prefeitura, sem conferência deste site`}
-            >
-              <LicitacoesTceTable licitacoes={licitacoes} />
-              <p className="caption">
-                A área é identificada pelo nome do órgão que declarou (por
-                exemplo, o fundo de {area}); licitações de outros órgãos podem
-                não aparecer aqui.
-              </p>
-              {quantidadeLicitacoes > licitacoes.length && (
-                <p className="caption">
-                  Lista parcial: mostramos as primeiras licitações.
-                </p>
-              )}
-            </SectionWithHeader>
+    <div id="para-fiscalizar" className="scroll-mt-20 space-y-4">
+      {quantidadeLicitacoes > 0 && (
+        <SectionWithHeader
+          id="licitacoes-area"
+          eyebrow="Para fiscalizar"
+          title={`Quais licitações da ${area} a Prefeitura declarou ao Tribunal de Contas do Estado em ${selectedYear}?`}
+          summary={`${pluralizar(quantidadeLicitacoes, "licitação", "licitações")} · declaradas pela Prefeitura, sem conferência deste site`}
+        >
+          <LicitacoesTceTable licitacoes={licitacoes} />
+          <p className="caption">
+            A área é identificada pelo nome do órgão que declarou (por exemplo,
+            o fundo de {area}); licitações de outros órgãos podem não aparecer
+            aqui.
+          </p>
+          {quantidadeLicitacoes > licitacoes.length && (
+            <p className="caption">
+              Lista parcial: mostramos as primeiras licitações.
+            </p>
           )}
+        </SectionWithHeader>
+      )}
 
-          {emendasDaArea && (
-            <SectionWithHeader
-              id="emendas-federais-area"
-              title={`Que emendas federais da ${area} chegaram à cidade em ${selectedYear}?`}
-              summary={`${pluralizar(emendasDaArea.emendas.totais.quantidadeEmendas, "emenda", "emendas")} · ${fmtCompact(emendasDaArea.emendas.totais.recebidoFavorecido)} recebidos pela Prefeitura e pelos fundos`}
-            >
-              <EmendasFederaisTable
-                emendas={emendasDaArea.linhas}
-                rotuloRecebido={
-                  emendasDaArea.emendas.rotulos.recebidoFavorecido
-                }
-                rotuloPago={emendasDaArea.emendas.rotulos.pagoEmenda}
-                rotuloNaoInformado={
-                  emendasDaArea.emendas.rotulos.naoInformadoPorMunicipio
-                }
-              />
-              <p className="caption">
-                Emendas que atendem vários municípios não entram aqui: a União
-                não informa a área de cada cidade.
-              </p>
-            </SectionWithHeader>
-          )}
+      {emendasDaArea && (
+        <SectionWithHeader
+          id="emendas-federais-area"
+          eyebrow="Para fiscalizar"
+          title={`Que emendas federais da ${area} chegaram à cidade em ${selectedYear}?`}
+          summary={`${pluralizar(emendasDaArea.emendas.totais.quantidadeEmendas, "emenda", "emendas")} · ${fmtCompact(emendasDaArea.emendas.totais.recebidoFavorecido)} recebidos pela Prefeitura e pelos fundos`}
+        >
+          <EmendasFederaisTable
+            emendas={emendasDaArea.linhas}
+            rotuloRecebido={emendasDaArea.emendas.rotulos.recebidoFavorecido}
+            rotuloPago={emendasDaArea.emendas.rotulos.pagoEmenda}
+            rotuloNaoInformado={
+              emendasDaArea.emendas.rotulos.naoInformadoPorMunicipio
+            }
+          />
+          <p className="caption">
+            Emendas que atendem vários municípios não entram aqui: a União não
+            informa a área de cada cidade.
+          </p>
+        </SectionWithHeader>
+      )}
 
-          {mostrarQuemRecebeu && emendasDaArea && quemRecebeu.length > 0 && (
-            <SectionWithHeader
-              id="quem-recebeu-emendas-area"
-              title={`Quem recebeu das emendas federais da ${area} em ${selectedYear}?`}
-              summary={`${pluralizar(quemRecebeu.length, "pagamento", "pagamentos")} a empresas e entidades`}
-            >
-              <DenseTable
-                data={quemRecebeu}
-                rowKey="documentoFavorecido"
-                enableExportCsv={false}
-                columns={[
-                  {
-                    header: "Empresa ou entidade",
-                    accessorKey: "nomeExibicao",
-                    renderCell: (linha) => (
-                      <span>
-                        {linha.nomeExibicao}
-                        <span className="caption numeric block">
-                          {linha.categoriaRotulo} ·{" "}
-                          {fmtCpfCnpj(linha.documentoFavorecido)}
-                        </span>
-                      </span>
-                    ),
-                  },
-                  { header: "Emenda", accessorKey: "codigoEmenda" },
-                  {
-                    header: "Recebido",
-                    accessorKey: "recebidoFavorecido",
-                    align: "right",
-                    renderCell: (linha) =>
-                      fmtCurrency(linha.recebidoFavorecido),
-                  },
-                ]}
-              />
-              <p className="caption">
-                Segundo o Portal da Transparência da União. Só empresas e
-                entidades (pessoa jurídica). Não é o total que a {area} pagou:
-                mostra apenas o que veio das emendas federais da área.
-              </p>
-            </SectionWithHeader>
-          )}
-        </div>
-      </SectionWithHeader>
+      {mostrarQuemRecebeu && emendasDaArea && quemRecebeu.length > 0 && (
+        <SectionWithHeader
+          id="quem-recebeu-emendas-area"
+          eyebrow="Para fiscalizar"
+          title={`Quem recebeu das emendas federais da ${area} em ${selectedYear}?`}
+          summary={`${pluralizar(quemRecebeu.length, "pagamento", "pagamentos")} a empresas e entidades`}
+        >
+          <DenseTable
+            data={quemRecebeu}
+            rowKey="documentoFavorecido"
+            enableExportCsv={false}
+            columns={[
+              {
+                header: "Empresa ou entidade",
+                accessorKey: "nomeExibicao",
+                renderCell: (linha) => (
+                  <span>
+                    {linha.nomeExibicao}
+                    <span className="caption numeric block">
+                      {linha.categoriaRotulo} ·{" "}
+                      {fmtCpfCnpj(linha.documentoFavorecido)}
+                    </span>
+                  </span>
+                ),
+              },
+              { header: "Emenda", accessorKey: "codigoEmenda" },
+              {
+                header: "Recebido",
+                accessorKey: "recebidoFavorecido",
+                align: "right",
+                renderCell: (linha) => fmtCurrency(linha.recebidoFavorecido),
+              },
+            ]}
+          />
+          <p className="caption">
+            Segundo o Portal da Transparência da União. Só empresas e entidades
+            (pessoa jurídica). Não é o total que a {area} pagou: mostra apenas o
+            que veio das emendas federais da área.
+          </p>
+        </SectionWithHeader>
+      )}
     </div>
   );
 }
