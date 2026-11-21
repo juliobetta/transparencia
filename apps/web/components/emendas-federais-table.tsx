@@ -38,16 +38,16 @@ export function EmendasFederaisTable({
       header: "Emenda",
       accessorKey: "codigoEmenda",
       sortable: true,
-      className: "numeric",
+      className: "whitespace-nowrap",
       renderCell: (row) => (
         <CelulaAbreDetalhes onClick={() => setSelecionada(row)}>
-          {row.codigoEmenda}
+          <span className="numeric">{row.codigoEmenda}</span>
         </CelulaAbreDetalhes>
       ),
     },
     { header: "Tipo", accessorKey: "tipoRotulo", sortable: true },
     {
-      header: rotuloRecebido,
+      header: "Recebido",
       accessorKey: "recebidoFavorecido",
       align: "right",
       sortable: true,

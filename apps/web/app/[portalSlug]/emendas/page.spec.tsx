@@ -43,7 +43,7 @@ describe("EmendasPage", () => {
       screen.getByRole("heading", { name: "Emendas federais" }),
     ).toBeInTheDocument();
     expect(
-      screen.getAllByText("Recebido pela Prefeitura e pelos fundos municipais")
+      screen.getAllByText(/Recebido pela Prefeitura e pelos fundos municipais/)
         .length,
     ).toBeGreaterThan(0);
     expect(

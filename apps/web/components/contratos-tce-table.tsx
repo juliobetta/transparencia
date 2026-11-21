@@ -64,7 +64,7 @@ const criarColunas = (
     header: "Vigência",
     accessorKey: "dataAssinatura",
     sortable: true,
-    className: "numeric",
+    className: "whitespace-nowrap",
     renderCell: vigencia,
     exportValue: vigencia,
   },

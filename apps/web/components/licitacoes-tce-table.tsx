@@ -67,7 +67,7 @@ const criarColunas = (
     header: "Publicação",
     accessorKey: "dataPublicacao",
     sortable: true,
-    className: "numeric whitespace-nowrap",
+    className: "whitespace-nowrap",
     renderCell: (row) =>
       row.dataPublicacao ? fmtDate(row.dataPublicacao) : SEM_VALOR,
   },
