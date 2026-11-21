@@ -1,4 +1,9 @@
-import { AlertBox, fmtCompact, fmtCurrency } from "@transparencia/ui";
+import {
+  AlertBox,
+  DenseTable,
+  fmtCompact,
+  fmtCurrency,
+} from "@transparencia/ui";
 import type { EmendasFederaisViewModel } from "@/app/[portalSlug]/emendas/view-model";
 import { DetalhesRecolhiveis } from "./detalhes-recolhiveis";
 import { EmendasFederaisTable } from "./emendas-federais-table";
@@ -98,37 +103,30 @@ export function EmendasFederaisSection({
         {entesMunicipais.length > 0 && (
           <div className="space-y-2">
             <h3>Quem recebeu na Prefeitura</h3>
-            <table>
-              <thead>
-                <tr>
-                  <th className="eyebrow text-left">Prefeitura ou fundo</th>
-                  <th className="eyebrow text-right">Recebido</th>
-                </tr>
-              </thead>
-              <tbody>
-                {entesMunicipais.map((ente) => (
-                  <tr key={ente.documentoFavorecido}>
-                    <td>{ente.nomeExibicao}</td>
-                    <td className="numeric">
-                      {fmtCurrency(ente.recebidoFavorecido)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <th className="text-left">Total</th>
-                  <td className="numeric">
-                    {fmtCurrency(
-                      entesMunicipais.reduce(
-                        (total, ente) => total + ente.recebidoFavorecido,
-                        0,
-                      ),
-                    )}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
+            <DenseTable
+              data={entesMunicipais}
+              rowKey="documentoFavorecido"
+              enableExportCsv={false}
+              columns={[
+                {
+                  header: "Prefeitura ou fundo",
+                  accessorKey: "nomeExibicao",
+                  footer: "Total",
+                },
+                {
+                  header: "Recebido",
+                  accessorKey: "recebidoFavorecido",
+                  align: "right",
+                  format: "currency",
+                  footer: fmtCurrency(
+                    entesMunicipais.reduce(
+                      (total, ente) => total + ente.recebidoFavorecido,
+                      0,
+                    ),
+                  ),
+                },
+              ]}
+            />
           </div>
         )}
 
