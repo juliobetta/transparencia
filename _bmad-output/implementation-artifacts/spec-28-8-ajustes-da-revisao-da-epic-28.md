@@ -2,7 +2,7 @@
 title: 'Ajustes da revisão da Epic 28 (cidade só com dados federais e estaduais)'
 type: 'feature'
 created: '2026-11-20'
-status: 'draft'
+status: 'ready-for-dev'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -40,7 +40,15 @@ context:
 
 </frozen-after-approval>
 
-## Open Questions
+## Decisões aprovadas (Julio, 2026-11-21, seguindo a Mary)
+
+1. Emendas na home: (a) a home usa a query federal para todas as cidades e oculta a seção sem dado; carregar a 28.5 em Porciúncula e Natividade fica como seguimento.
+2. Função da emenda: (a) `codigo_funcao` e `nome_funcao` no mart `fct_emendas_federais`, com teste dbt; emenda "Múltiplo" fica fora dos filtros por área e a tela diz isso. O Julio roda o dbt numa rodada única junto com o seed da decisão 3 (`make db/backup`, `dbt seed`, `dbt run`, `dbt test`, `db/test/build`).
+3. Unidade gestora → área: (a) seed de padrões de nome sem cidade (`FUNDO MUN SAUDE%`, `FUNDO MUN EDUCACAO%`), aplicado no mart; "Prefeitura" e demais unidades ficam sem área ("outras"); sem palavra-chave no objeto.
+4. "Quem recebe..." sem provedor: (a) quem recebeu das emendas federais da função Saúde, via `fct_emendas_federais_favorecido` por `codigo_emenda` + `portal_slug`, só PJ; rótulo "quem recebeu das emendas federais da saúde", dizendo que não é o total pago pela saúde. `jurista-fiscal` revisa a nomenclatura.
+5. Educação sem licitação no ano: (a) "Para fiscalizar" mostra só emendas; sem nenhuma, a seção some, sem texto de lacuna.
+
+## Open Questions (histórico)
 
 1. **Emendas na home de cidade com provedor.** O mart `fct_emendas_federais` só tem `itaperuna-rj` (112 linhas); Porciúncula e Natividade só têm `fct_emendas_federais_pagamentos` e o fluxo antigo (`EmendasSection`). Opções: (a) home usa a query federal para todos e oculta a seção sem dado (recomendado; entrega agora, sem carga); (b) carregar a 28.5 nas duas cidades antes (local, por Julio/orquestrador); (c) reaproveitar o fluxo antigo na home (duas fontes e dois critérios). Recomendação: (a), (b) como seguimento.
 2. **Função da emenda (Saúde/Educação).** `fct_emendas_federais` não traz função; `stg_emendas_federais__emendas` tem `codigo_funcao`/`nome_funcao`. Precisa de coluna nova no mart (dbt) e de uma rodada local de `make dbt/run` por Julio/orquestrador (eu não rodo). Opções: (a) `codigo_funcao` e `nome_funcao` no mart, com teste dbt (recomendado); (b) join na query Kysely com o staging (cruza fora do mart, fere a camada). Confirmar quem roda o dbt.
