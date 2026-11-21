@@ -82,16 +82,14 @@ export function EmendasFederaisSection({
             pergunta: "Quanto a União diz ter pago?",
             valor: fmtCompact(totais.pagoEmenda),
             legenda:
-              "Pago segundo a União, em cada emenda. Não se soma ao recebido.",
+              selectedYear === undefined
+                ? "Pago segundo a União, em cada emenda."
+                : `Pago segundo a União na emenda inteira, não só em ${selectedYear}.`,
           }}
         />
 
         <p className="caption">
-          O recebido soma os pagamentos feitos a quem recebeu na cidade, no mês
-          em que o dinheiro foi pago, mesmo anos depois da emenda. O pago vem do
-          registro da emenda na União, que usa outro critério: pode ser R$ 0,00
-          mesmo quando a cidade já recebeu, e em emenda de vários municípios ele
-          não aparece. Por isso os dois números não batem e não se somam.
+          Recebido e pago usam critérios diferentes e não se somam.
         </p>
 
         {emendas.avisoConferencia && (
@@ -141,6 +139,14 @@ export function EmendasFederaisSection({
         </div>
 
         <DetalhesRecolhiveis>
+          <p>
+            O recebido soma os pagamentos feitos a quem recebeu na cidade, no
+            mês em que o dinheiro foi pago, mesmo anos depois da emenda. O pago
+            vem do registro da emenda na União, que usa outro critério: pode ser
+            R$ 0,00 mesmo quando a cidade já recebeu, e em emenda de vários
+            municípios ele não aparece. Por isso os dois números não batem e não
+            se somam.
+          </p>
           <p>
             {rotulos.recebidoOutrosFavorecidos}:{" "}
             {fmtCurrency(totais.recebidoOutrosFavorecidos)}

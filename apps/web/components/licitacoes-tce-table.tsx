@@ -15,6 +15,7 @@ import { CelulaAbreDetalhes } from "./celula-abre-detalhes";
 import {
   LicitacaoCartoesValor,
   LicitacaoMetadados,
+  LicitacaoObjetoIntegral,
 } from "./licitacao-detalhe-blocos";
 
 export interface LicitacoesTceTableProps {
@@ -176,14 +177,7 @@ export function LicitacoesTceTable({ licitacoes }: LicitacoesTceTableProps) {
                 { rotulo: "Exercício", valor: selecionada.ano },
               ]}
             />
-            <div className="min-w-0">
-              <span className="text-mute2 text-xs font-semibold tracking-wider uppercase">
-                Objeto Integral da Licitação
-              </span>
-              <div className="border-line bg-page text-ink mt-1.5 rounded-md border p-3.5 text-sm leading-relaxed [overflow-wrap:anywhere] break-words whitespace-pre-wrap sm:p-4">
-                {selecionada.objeto ?? "Objeto não informado."}
-              </div>
-            </div>
+            <LicitacaoObjetoIntegral objeto={selecionada.objeto} />
             <LicitacaoCartoesValor
               valorEstimado={valorExibicao(selecionada)}
               valorHomologado={SEM_VALOR}

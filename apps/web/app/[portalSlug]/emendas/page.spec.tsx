@@ -56,7 +56,7 @@ describe("EmendasPage", () => {
     expect(screen.queryByText(/gasto com emendas/i)).toBeNull();
     expect(
       screen.getByText(/os dois números não batem e não se somam/),
-    ).toBeVisible();
+    ).toBeInTheDocument();
   });
 
   it("cidade com provedor: redireciona para a página da cidade, sem carregar dados", async () => {

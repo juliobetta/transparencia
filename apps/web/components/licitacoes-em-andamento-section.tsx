@@ -30,6 +30,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   LicitacaoCartoesValor,
   LicitacaoMetadados,
+  LicitacaoObjetoIntegral,
 } from "@/components/licitacao-detalhe-blocos";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
@@ -1011,25 +1012,10 @@ export function LicitacoesEmAndamentoSection({
                 )}
 
                 {/* Bloco 2: Objeto Integral da Licitação */}
-                <div className="min-w-0">
-                  <span className="text-mute2 text-xs font-semibold tracking-wider uppercase">
-                    Objeto Integral da Licitação
-                  </span>
-                  <div className="border-line bg-page text-ink mt-1.5 rounded-md border p-3.5 text-sm leading-relaxed [overflow-wrap:anywhere] break-words [word-break:break-word] whitespace-pre-wrap sm:p-4">
-                    {selectedLicitacaoForItens.objeto ||
-                      "Objeto não informado."}
-                  </div>
-                  {selectedLicitacaoForItens.discriminacao &&
-                    selectedLicitacaoForItens.discriminacao !==
-                      selectedLicitacaoForItens.objeto && (
-                      <div className="text-mute2 mt-2 text-xs [overflow-wrap:anywhere] break-words [word-break:break-word]">
-                        <span className="text-mute2 font-semibold">
-                          Detalhamento complementar:{" "}
-                        </span>
-                        <span>{selectedLicitacaoForItens.discriminacao}</span>
-                      </div>
-                    )}
-                </div>
+                <LicitacaoObjetoIntegral
+                  objeto={selectedLicitacaoForItens.objeto}
+                  complemento={selectedLicitacaoForItens.discriminacao}
+                />
 
                 {/* Bloco 3: Grid de Valores Financeiros */}
                 <LicitacaoCartoesValor
