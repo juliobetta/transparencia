@@ -4763,6 +4763,24 @@ So that every section is complete.
 
 **Dependências:** 28.1 a 28.6 e Epic 16.
 
+### Story 28.8: Ajustes da Revisão da Epic 28 (Cidade Só com Dados Federais e Estaduais)
+
+As a citizen of a city without municipal portal data,  
+I want every screen to look and behave like the rest of the portal and to say only what the sources support,  
+So that I can trust and navigate it the same way as any other city.
+
+**Origem:** revisão do Julio da epic (2026-11-20), antes da 28.7. Supervisão de UI/UX pela Sally (`bmad-agent-ux-designer`); decisões de produto e dado pela Mary. Tudo numa story só, por decisão do Julio.
+
+**Escopo:**
+- **Home:** barra do mínimo constitucional de saúde quando não há dado de farmácia; "O que este portal cobre" no estilo de "Mais detalhes", uma coluna, link sem dado não clicável e sem seta; seção de emendas para todas as cidades (card na home); painel de Educação com a posição no estado.
+- **Radar Cívico:** sem dados do portal municipal, trocar "Contas e Indicadores em Plena Conformidade Histórica" por mensagem que não afirme o que não sabemos.
+- **Saúde:** hero sem "De onde vem o dinheiro da saúde" e "Tem o meu remédio na Farmácia SUS hoje?" quando não há dado; omitir seções que dependem do portal municipal; "Para fiscalizar" com licitações do TCE e emendas federais da função Saúde; "Quem recebe o dinheiro da saúde" só com o que as fontes sustentam (contratos do TCE sem nome de unidade gestora ficam de fora; decisão b da Mary); emendas federais; "De onde vêm estes dados" sem o portal da prefeitura.
+- **Educação:** omitir "Quanto do que a Prefeitura reservou... já foi pago?"; "Para fiscalizar" com TCE e emendas federais da função Educação.
+- **`/licitacoes` sem provedor:** hero com "Licitações declaradas" e "Valor pago nos contratos" em destaque (sem "Contratos declarados"); licitações antes de contratos; listas e modal de licitação no estilo das cidades com dados, sem scroll horizontal; vigência dos contratos com assinatura e vencimento (as datas existem nos contratos do TCE).
+- **`/emendas`:** só no modo sem provedor, com redirecionamento para a home nas demais cidades; filtro pelo ano selecionado (pelo ano do pagamento); hero com os dois valores abreviados pelo helper existente; tabelas no padrão do portal, sem scroll horizontal; "Ver detalhes" em accordion no padrão do app.
+
+**Dependências:** 28.1 a 28.6.
+
 ---
 
 ## Backlog de Dívida Técnica
