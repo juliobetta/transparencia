@@ -2,25 +2,33 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeEmendas, makeFavorecidos } from "./fixtures";
 
-const { semProvedorMock, loadMock } = vi.hoisted(() => ({
+const { semProvedorMock, loadMock, redirectMock } = vi.hoisted(() => ({
   semProvedorMock: vi.fn(),
   loadMock: vi.fn(),
+  redirectMock: vi.fn(() => {
+    throw new Error("NEXT_REDIRECT");
+  }),
 }));
 
 vi.mock("@/components/secao-indisponivel", () => ({
   cidadeSemProvedorMunicipal: semProvedorMock,
   SecaoIndisponivel: () => <p>pagina neutra</p>,
 }));
+vi.mock("next/navigation", () => ({ redirect: redirectMock }));
 vi.mock("./loader", () => ({ loadEmendasFederaisData: loadMock }));
 
 const { default: EmendasPage } = await import("./page");
 
-const props = { params: Promise.resolve({ portalSlug: "cidade" }) };
+const props = {
+  params: Promise.resolve({ portalSlug: "cidade" }),
+  searchParams: Promise.resolve({}),
+};
 
 describe("EmendasPage", () => {
   beforeEach(() => {
     semProvedorMock.mockReset();
     loadMock.mockReset();
+    redirectMock.mockClear();
   });
 
   it("cidade sem provedor: mostra o que chegou e o pago segundo a União lado a lado, com o aviso de conferência", async () => {
@@ -38,9 +46,9 @@ describe("EmendasPage", () => {
       screen.getAllByText("Recebido pela Prefeitura e pelos fundos municipais")
         .length,
     ).toBeGreaterThan(0);
-    expect(screen.getAllByText("Pago segundo a União").length).toBeGreaterThan(
-      0,
-    );
+    expect(
+      screen.getByText("Quanto a União diz ter pago?"),
+    ).toBeInTheDocument();
     expect(screen.getByText("FUNDO MUNICIPAL DE TESTE")).toBeInTheDocument();
     expect(
       screen.getByText(/não conseguiu comparar estes valores/),
@@ -51,11 +59,49 @@ describe("EmendasPage", () => {
     ).toBeVisible();
   });
 
-  it("cidade com provedor: página neutra, sem carregar dados", async () => {
+  it("cidade com provedor: redireciona para a página da cidade, sem carregar dados", async () => {
     semProvedorMock.mockResolvedValue(false);
-    render(await EmendasPage(props));
-    expect(screen.getByText("pagina neutra")).toBeInTheDocument();
+    await expect(EmendasPage(props)).rejects.toThrow("NEXT_REDIRECT");
+    expect(redirectMock).toHaveBeenCalledWith("/cidade#emendas-federais");
     expect(loadMock).not.toHaveBeenCalled();
+  });
+
+  it("filtra pelo ano do pagamento da URL e mostra as duas perguntas do hero", async () => {
+    semProvedorMock.mockResolvedValue(true);
+    loadMock.mockResolvedValue({
+      portalSlug: "cidade",
+      selectedYear: 2025,
+      emendas: makeEmendas(),
+      favorecidos: makeFavorecidos(),
+    });
+    render(
+      await EmendasPage({
+        ...props,
+        searchParams: Promise.resolve({ ano: "2025" }),
+      }),
+    );
+    expect(loadMock).toHaveBeenCalledWith("cidade", 2025);
+    expect(
+      screen.getByText("Quanto de emendas federais chegou à cidade?"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Quanto a União diz ter pago?"),
+    ).toBeInTheDocument();
+  });
+
+  it("ano sem pagamento: diz o ano e nunca mostra R$ 0", async () => {
+    semProvedorMock.mockResolvedValue(true);
+    loadMock.mockResolvedValue({
+      portalSlug: "cidade",
+      selectedYear: 2024,
+      emendas: makeEmendas([]),
+      favorecidos: null,
+    });
+    const { container } = render(await EmendasPage(props));
+    expect(
+      screen.getByText(/Nenhuma emenda federal foi paga à cidade em 2024/),
+    ).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/R\$\s*0,00/);
   });
 
   it("consulta principal falha: página neutra, sem 404", async () => {

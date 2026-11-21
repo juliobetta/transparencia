@@ -6,6 +6,7 @@ const base = {
   idRegistro: "l1",
   ano: 2031,
   unidadeGestora: "A",
+  areaUnidadeGestora: "outras" as const,
   modalidade: "pregao_eletronico",
   tipoLicitacao: "menor_preco",
   processoLicitatorio: "0001/2031",

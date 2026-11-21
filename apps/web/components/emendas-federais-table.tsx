@@ -11,6 +11,7 @@ import { useState } from "react";
 import type { EmendaFederalLinha } from "@/app/[portalSlug]/emendas/view-model";
 import { mesEAno } from "@/lib/rotulos-emendas-federais";
 import { AcaoVerDetalhes } from "./acao-ver-detalhes";
+import { CelulaAbreDetalhes } from "./celula-abre-detalhes";
 
 export interface EmendasFederaisTableProps {
   emendas: EmendaFederalLinha[];
@@ -39,21 +40,10 @@ export function EmendasFederaisTable({
       sortable: true,
       className: "numeric",
       renderCell: (row) => (
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          onClick={() => setSelecionada(row)}
-          className="text-brand-text cursor-pointer underline underline-offset-2"
-        >
+        <CelulaAbreDetalhes onClick={() => setSelecionada(row)}>
           {row.codigoEmenda}
-        </button>
+        </CelulaAbreDetalhes>
       ),
-    },
-    {
-      header: "Ano da emenda",
-      accessorKey: "ano",
-      sortable: true,
-      className: "numeric",
     },
     { header: "Tipo", accessorKey: "tipoRotulo", sortable: true },
     {
@@ -66,14 +56,9 @@ export function EmendasFederaisTable({
           ? SEM_VALOR
           : fmtCurrency(row.recebidoFavorecido),
     },
-    {
-      header: rotuloPago,
-      accessorKey: "pagoEmenda",
-      align: "right",
-      sortable: true,
-      renderCell: (row) =>
-        row.pagoEmenda === null ? SEM_VALOR : fmtCurrency(row.pagoEmenda),
-    },
+    // Só no CSV: o detalhe expansível mostra estes campos na tela.
+    { header: "Ano da emenda", accessorKey: "ano", exportOnly: true },
+    { header: rotuloPago, accessorKey: "pagoEmenda", exportOnly: true },
   ];
 
   return (
@@ -97,18 +82,26 @@ export function EmendasFederaisTable({
                   ? SEM_VALOR
                   : fmtCurrency(row.recebidoFavorecido)}
               </span>
-              <span className="numeric block">
-                {rotuloPago}:{" "}
-                {row.pagoEmenda === null
-                  ? SEM_VALOR
-                  : fmtCurrency(row.pagoEmenda)}
-              </span>
             </div>
           ),
           detalhes: null,
         })}
         renderExpandedRow={(row) => (
-          <div>
+          <div className="space-y-4">
+            <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              <div>
+                <dt className="eyebrow">Ano da emenda</dt>
+                <dd className="numeric">{row.ano}</dd>
+              </div>
+              <div>
+                <dt className="eyebrow">{rotuloPago}</dt>
+                <dd className="numeric">
+                  {row.pagoEmenda === null
+                    ? SEM_VALOR
+                    : fmtCurrency(row.pagoEmenda)}
+                </dd>
+              </div>
+            </dl>
             {!row.valorInformadoPorMunicipio && (
               <p className="caption">{rotuloNaoInformado}</p>
             )}

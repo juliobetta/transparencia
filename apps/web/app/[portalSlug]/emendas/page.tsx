@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { EmendasFederaisSection } from "@/components/emendas-federais-section";
 import { PageEyebrow } from "@/components/page-eyebrow";
 import {
@@ -6,6 +7,7 @@ import {
   SecaoIndisponivel,
 } from "@/components/secao-indisponivel";
 import { createPortalMetadata } from "@/lib/metadata";
+import { parseLicitacoesContext } from "../licitacoes/loader";
 import { loadEmendasFederaisData } from "./loader";
 import { buildEmendasFederaisViewModel } from "./view-model";
 
@@ -13,6 +15,7 @@ export const dynamic = "force-dynamic";
 
 interface EmendasPageProps {
   params: Promise<{ portalSlug: string }>;
+  searchParams: Promise<{ ano?: string }>;
 }
 
 export async function generateMetadata({
@@ -27,14 +30,18 @@ export async function generateMetadata({
   });
 }
 
-/** Só existe para cidade sem provedor municipal: as demais veem as emendas em Receitas. */
-export default async function EmendasPage({ params }: EmendasPageProps) {
+/** Página inteira só para cidade sem provedor municipal: nas demais, as emendas ficam no fim da página da cidade. */
+export default async function EmendasPage({
+  params,
+  searchParams,
+}: EmendasPageProps) {
   const { portalSlug } = await params;
   const titulo = "Emendas federais";
   if (!(await cidadeSemProvedorMunicipal(portalSlug))) {
-    return <SecaoIndisponivel portalSlug={portalSlug} titulo={titulo} />;
+    redirect(`/${portalSlug}#emendas-federais`);
   }
-  const dados = await loadEmendasFederaisData(portalSlug);
+  const { selectedYear } = parseLicitacoesContext(await searchParams);
+  const dados = await loadEmendasFederaisData(portalSlug, selectedYear);
   // Falha da consulta principal: página neutra, sem 404.
   if (!dados.emendas) {
     return <SecaoIndisponivel portalSlug={portalSlug} titulo={titulo} />;

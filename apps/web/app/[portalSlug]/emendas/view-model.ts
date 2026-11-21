@@ -29,6 +29,7 @@ export interface EmendaFederalLinha extends EmendaFederalDTO {
 
 export interface EmendasFederaisViewModel {
   portalSlug: string;
+  selectedYear?: number;
   emendas: EmendasFederaisDTO;
   linhas: EmendaFederalLinha[];
   entesMunicipais: EnteMunicipalLinha[];
@@ -51,6 +52,7 @@ const linhaFornecedor = (
 
 export function buildEmendasFederaisViewModel({
   portalSlug,
+  selectedYear,
   emendas,
   favorecidos,
 }: RawEmendasFederaisData & {
@@ -66,6 +68,7 @@ export function buildEmendasFederaisViewModel({
   );
   return {
     portalSlug,
+    selectedYear,
     emendas,
     favorecidos,
     linhas: emendas.emendas.map((emenda) => ({

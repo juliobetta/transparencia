@@ -24,7 +24,14 @@ describe("ContratosTceSection", () => {
       }),
     ).toBeInTheDocument();
     expect(screen.getByText(/sem conferir/)).toBeInTheDocument();
-    expect(screen.getByText("Valor pago nos contratos")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Quanto a Prefeitura declarou ter pago em contratos em 2031?",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Quantas licitações a Prefeitura declarou em 2031?"),
+    ).toBeInTheDocument();
     expect(
       screen.queryByText("Valor pago, sem os contratos em conferência"),
     ).not.toBeInTheDocument();
@@ -49,7 +56,7 @@ describe("ContratosTceSection", () => {
     expect(
       screen.getAllByText("Fornecedor Exemplo LTDA").length,
     ).toBeGreaterThan(0);
-    expect(screen.getAllByText("12345678000190").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("12.345.678/0001-90").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Pessoa física").length).toBeGreaterThan(0);
   });
 
@@ -68,13 +75,15 @@ describe("ContratosTceSection", () => {
         viewModel={buildContratosTceViewModel({ ...base, tce })}
       />,
     );
-    expect(screen.getByText("Valor pago nos contratos")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Quanto a Prefeitura declarou ter pago em contratos em 2031?",
+      ),
+    ).toBeInTheDocument();
     expect(
       screen.getByText("Valor pago, sem os contratos em conferência"),
     ).toBeInTheDocument();
-    expect(screen.getAllByText("Valor em conferência").length).toBeGreaterThan(
-      0,
-    );
+    expect(screen.getByText("Valores em conferência")).toBeInTheDocument();
     expect(screen.getByText(/não indica irregularidade/)).toBeInTheDocument();
     expect(container.textContent).not.toMatch(
       /Merece atenção|suspeit|descumpr|fraude/i,
@@ -92,7 +101,7 @@ describe("ContratosTceSection", () => {
       />,
     );
     expect(
-      screen.getByText("Nenhum contrato declarado neste ano."),
+      screen.getByText("Nenhum contrato declarado em 2031."),
     ).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/R\$\s*0,00/);
     expect(screen.queryByRole("heading", { name: "Contratos" })).toBeNull();

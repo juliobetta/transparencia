@@ -1,12 +1,8 @@
-import {
-  AlertBox,
-  fmtCurrency,
-  Indicator,
-  IndicatorPanel,
-} from "@transparencia/ui";
+import { AlertBox, fmtCompact, fmtCurrency } from "@transparencia/ui";
 import type { EmendasFederaisViewModel } from "@/app/[portalSlug]/emendas/view-model";
 import { DetalhesRecolhiveis } from "./detalhes-recolhiveis";
 import { EmendasFederaisTable } from "./emendas-federais-table";
+import { HeroDoisValores } from "./hero-dois-valores";
 import { SectionWithHeader } from "./section-with-header";
 
 export interface EmendasFederaisSectionProps {
@@ -15,7 +11,19 @@ export interface EmendasFederaisSectionProps {
 
 const SEM_VALOR = "—";
 
-/** Emendas federais da cidade sem portal municipal: o que chegou e o que a União diz ter pago, lado a lado. */
+const intervaloDoPeriodo = (
+  periodo: { anoMin: number; anoMax: number } | null,
+): string => {
+  if (!periodo) return "";
+  return periodo.anoMin === periodo.anoMax
+    ? ` (${periodo.anoMin})`
+    : ` (${periodo.anoMin}–${periodo.anoMax})`;
+};
+
+const quantidadeEmendas = (quantidade: number): string =>
+  `${quantidade} ${quantidade === 1 ? "emenda" : "emendas"}`;
+
+/** Emendas federais da cidade: o que chegou e o que a União diz ter pago, lado a lado. */
 export function EmendasFederaisSection({
   viewModel,
 }: EmendasFederaisSectionProps) {
@@ -26,9 +34,9 @@ export function EmendasFederaisSection({
     favorecidos,
     semRecebido,
     semEmendas,
+    selectedYear,
   } = viewModel;
   const { totais, rotulos, periodo } = emendas;
-  const intervalo = periodo ? ` (${periodo.anoMin}–${periodo.anoMax})` : "";
 
   if (semEmendas) {
     return (
@@ -37,7 +45,10 @@ export function EmendasFederaisSection({
         title="Quanto dinheiro de emendas federais chegou à cidade, e para quem?"
       >
         <p className="caption">
-          {SEM_VALOR} O arquivo da União não traz emendas para esta cidade.
+          {SEM_VALOR}{" "}
+          {selectedYear === undefined
+            ? "O arquivo da União não traz emendas para esta cidade."
+            : `Nenhuma emenda federal foi paga à cidade em ${selectedYear}. Escolha outro ano para ver os demais pagamentos.`}
         </p>
       </SectionWithHeader>
     );
@@ -46,34 +57,29 @@ export function EmendasFederaisSection({
   return (
     <SectionWithHeader
       id="emendas-federais"
-      title={`Quanto dinheiro de emendas federais chegou à cidade, e para quem?${intervalo}`}
+      title={`Quanto dinheiro de emendas federais chegou à cidade, e para quem?${intervaloDoPeriodo(periodo)}`}
       description={`${emendas.notaConciliacao}`}
     >
       <div className="space-y-6">
-        {periodo && (
-          <p className="caption">
-            O período é o do pagamento; a coluna Ano da emenda mostra quando a
-            emenda foi criada.
-          </p>
-        )}
-        <IndicatorPanel>
-          <Indicator
-            label={rotulos.recebidoFavorecido}
-            value={
-              semRecebido ? SEM_VALOR : fmtCurrency(totais.recebidoFavorecido)
-            }
-            note={
-              semRecebido
-                ? "Nenhuma emenda aparece como recebida pela Prefeitura ou por um fundo municipal."
-                : `Em ${totais.quantidadeChegou} ${totais.quantidadeChegou === 1 ? "emenda" : "emendas"}. Receber não é o mesmo que gastar.`
-            }
-          />
-          <Indicator
-            label={rotulos.pagoEmenda}
-            value={fmtCurrency(totais.pagoEmenda)}
-            note="Valor informado pela União em cada emenda, que não é somado ao recebido."
-          />
-        </IndicatorPanel>
+        <HeroDoisValores
+          primeiro={{
+            testId: "emendas-destaque-recebido",
+            pergunta: "Quanto de emendas federais chegou à cidade?",
+            valor: semRecebido
+              ? undefined
+              : fmtCompact(totais.recebidoFavorecido),
+            legenda: semRecebido
+              ? "Nenhuma emenda aparece como recebida pela Prefeitura ou por um fundo municipal."
+              : `Recebido pela Prefeitura e pelos fundos municipais, em ${quantidadeEmendas(totais.quantidadeChegou)}. Receber não é o mesmo que gastar.`,
+          }}
+          segundo={{
+            testId: "emendas-destaque-pago",
+            pergunta: "Quanto a União diz ter pago?",
+            valor: fmtCompact(totais.pagoEmenda),
+            legenda:
+              "Pago segundo a União, em cada emenda. Não se soma ao recebido.",
+          }}
+        />
 
         <p className="caption">
           O recebido soma os pagamentos feitos a quem recebeu na cidade, no mês
@@ -92,19 +98,37 @@ export function EmendasFederaisSection({
         {entesMunicipais.length > 0 && (
           <div className="space-y-2">
             <h3>Quem recebeu na Prefeitura</h3>
-            <ul>
-              {entesMunicipais.map((ente) => (
-                <li
-                  key={ente.documentoFavorecido}
-                  className="border-line flex justify-between gap-4 border-b py-2"
-                >
-                  <span>{ente.nomeExibicao}</span>
-                  <span className="numeric">
-                    {fmtCurrency(ente.recebidoFavorecido)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <table>
+              <thead>
+                <tr>
+                  <th className="eyebrow text-left">Prefeitura ou fundo</th>
+                  <th className="eyebrow text-right">Recebido</th>
+                </tr>
+              </thead>
+              <tbody>
+                {entesMunicipais.map((ente) => (
+                  <tr key={ente.documentoFavorecido}>
+                    <td>{ente.nomeExibicao}</td>
+                    <td className="numeric">
+                      {fmtCurrency(ente.recebidoFavorecido)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th className="text-left">Total</th>
+                  <td className="numeric">
+                    {fmtCurrency(
+                      entesMunicipais.reduce(
+                        (total, ente) => total + ente.recebidoFavorecido,
+                        0,
+                      ),
+                    )}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
           </div>
         )}
 
