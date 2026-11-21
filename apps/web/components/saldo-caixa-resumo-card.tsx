@@ -13,7 +13,8 @@ import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 export interface SaldoCaixaResumoCardProps {
   posicaoFinanceira?: SiconfiPosicaoFinanceiraDTO | null;
   ano: number;
-  detailUrl: string;
+  /** Página do detalhamento por entidade; sem ela (cidade sem portal municipal) os links não aparecem. */
+  detailUrl?: string;
   hasEntityFilter?: boolean;
   className?: string;
 }
@@ -123,15 +124,17 @@ export function SaldoCaixaResumoCard({
             Aguardando homologação da remessa MSC pelo Tesouro Nacional para o
             exercício de {ano}.
           </p>
-          <div className="mt-3">
-            <Link
-              href={detailUrl}
-              className="text-brand inline-flex items-center gap-1 text-xs font-semibold hover:underline"
-            >
-              <span>Ver execução orçamentária municipal</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
+          {detailUrl && (
+            <div className="mt-3">
+              <Link
+                href={detailUrl}
+                className="text-brand inline-flex items-center gap-1 text-xs font-semibold hover:underline"
+              >
+                <span>Ver execução orçamentária municipal</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          )}
         </div>
       </section>
     );
@@ -249,13 +252,17 @@ export function SaldoCaixaResumoCard({
             Saldo em contas bancárias não equivale a superávit orçamentário
             livre.
           </p>
-          <Link
-            href={detailUrl}
-            className="text-brand inline-flex items-center gap-1 text-xs font-medium hover:underline"
-          >
-            <span>Ver detalhamento por entidade em Execução Orçamentária</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          {detailUrl && (
+            <Link
+              href={detailUrl}
+              className="text-brand inline-flex items-center gap-1 text-xs font-medium hover:underline"
+            >
+              <span>
+                Ver detalhamento por entidade em Execução Orçamentária
+              </span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          )}
         </div>
       </div>
     </section>

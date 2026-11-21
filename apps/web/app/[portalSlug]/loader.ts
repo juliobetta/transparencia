@@ -283,7 +283,10 @@ async function fetchRawVisaoGeralData(
       [],
     ),
     getLimiteMaximoLrfPessoal(selectedYear),
-    getSiconfiPosicaoFinanceira(tenantSlug, selectedYear),
+    // Sem portal municipal o caixa do Tesouro é uma seção própria da home: falha vira "sem dado", sem derrubar a página.
+    semProvedorMunicipal
+      ? getSiconfiPosicaoFinanceira(tenantSlug, selectedYear).catch(() => null)
+      : getSiconfiPosicaoFinanceira(tenantSlug, selectedYear),
     onlyWithEntities(
       () => getRadarCivicoAlertas(tenantSlug, { ano: selectedYear, limite: 6 }),
       [],
