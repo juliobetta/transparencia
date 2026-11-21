@@ -42,10 +42,15 @@ export interface EmendasFederaisViewModel {
   semEmendas: boolean;
 }
 
-/** Nome de parlamentar em maiúsculas e minúsculas; bancada e comissão aparecem como a fonte traz. */
+/** Nome de parlamentar em maiúsculas e minúsculas (cada autor, se houver mais de um); bancada e comissão aparecem como a fonte traz. */
 const autorDaEmenda = (nome: string | null): string | null => {
   if (!nome) return null;
-  return /^(bancada|comiss)/i.test(nome) ? nome : toTitleCase(nome);
+  return nome
+    .split("; ")
+    .map((parte) =>
+      /^(bancada|comiss)/i.test(parte) ? parte : toTitleCase(parte),
+    )
+    .join("; ");
 };
 
 const linhaFornecedor = (

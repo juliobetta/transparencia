@@ -48,3 +48,26 @@ describe("buildEmendasFederaisViewModel", () => {
     expect(viewModel.semEmendas).toBe(true);
   });
 });
+
+describe("autor da emenda", () => {
+  it("mais de um autor: mostra todos os nomes, cada um em maiúsculas e minúsculas; bancada como vem", () => {
+    const emenda = {
+      ...emendaMultipla,
+      nomeAutorEmenda: "GLAUBER BRAGA; MARCOS SOARES",
+    };
+    const bancada = {
+      ...emendaMultipla,
+      codigoEmenda: "203100000009",
+      nomeAutorEmenda: "BANCADA DO RJ",
+    };
+    const vm = buildEmendasFederaisViewModel({
+      portalSlug: "cidade",
+      emendas: makeEmendas([emenda, bancada]),
+      favorecidos: null,
+    });
+    expect(vm.linhas.map((l) => l.autorExibicao)).toEqual([
+      "Glauber Braga; Marcos Soares",
+      "BANCADA DO RJ",
+    ]);
+  });
+});
