@@ -26,6 +26,8 @@ export interface EmendaFederalDTO {
   origem: "federal";
   tipoEmenda: TipoEmendaFederal;
   /** Função orçamentária da emenda (ex.: "10" Saúde); nula em emenda de vários municípios ou com mais de uma função. */
+  /** Autor da emenda: parlamentar, bancada ou comissão que a indicou (não é quem recebeu o dinheiro); nulo quando a fonte não informa. */
+  nomeAutorEmenda: string | null;
   codigoFuncao: string | null;
   nomeFuncao: string | null;
   /** Falso em emenda de vários municípios: o arquivo da União traz o total, então empenhado e liquidado ficam nulos. */
@@ -153,6 +155,7 @@ export async function getEmendasFederais({
         "ano_emenda",
         "origem",
         "tipo_emenda",
+        "nome_autor_emenda",
         "codigo_funcao",
         "nome_funcao",
         "valor_informado_por_municipio",
@@ -234,6 +237,7 @@ export async function getEmendasFederais({
       ano: Number(linha.ano_emenda),
       origem: "federal",
       tipoEmenda: linha.tipo_emenda as TipoEmendaFederal,
+      nomeAutorEmenda: linha.nome_autor_emenda ?? null,
       codigoFuncao: linha.codigo_funcao ?? null,
       nomeFuncao: linha.nome_funcao ?? null,
       valorInformadoPorMunicipio: Boolean(linha.valor_informado_por_municipio),

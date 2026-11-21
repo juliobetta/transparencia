@@ -30,6 +30,7 @@ COLUMNS_BY_TABLE: dict[str, dict[str, str]] = {
         "Código Município IBGE": "codigo_municipio_ibge",
         "Município": "municipio",
         "UF": "uf",
+        "Nome do Autor da Emenda": "nome_autor",
         "Código Função": "codigo_funcao",
         "Nome Função": "nome_funcao",
         "Valor Empenhado": "valor_empenhado",

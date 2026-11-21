@@ -26,6 +26,8 @@ models:
           - not_null
           - accepted_values:
               values: [individual_finalidade_definida, transferencia_especial, comissao, relator, bancada, nao_informado]
+      - name: nome_autor_emenda
+        description: "Autor da emenda (parlamentar, bancada ou comissão que a indicou; não é quem recebeu o dinheiro). Nulo quando a fonte não informa ou traz mais de um autor"
       - name: codigo_funcao
         description: "Função orçamentária da emenda (ex.: 10 Saúde, 12 Educação); nula em emenda Múltipla ou com mais de uma função no município"
         tests:

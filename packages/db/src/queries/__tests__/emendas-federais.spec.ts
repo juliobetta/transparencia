@@ -15,12 +15,14 @@ function emenda(dados: {
   recebido?: number | null;
   outros?: number | null;
   objeto?: string | null;
+  autor?: string | null;
 }) {
   return {
     portal_slug: dados.portalSlug ?? PORTAL_TESTE,
     codigo_emenda: dados.codigo,
     origem: "federal",
     tipo_emenda: "transferencia_especial",
+    nome_autor_emenda: dados.autor ?? null,
     codigo_funcao: null,
     nome_funcao: null,
     ano_emenda: dados.ano ?? 2031,
@@ -230,6 +232,7 @@ describe("getEmendasFederais por função e por ano do pagamento", () => {
             portalSlug: PORTAL_FUNCAO,
             pago: 10,
             recebido: 300,
+            autor: "AUTOR TESTE",
           }),
           codigo_funcao: "10",
           nome_funcao: "Saúde",
@@ -314,6 +317,15 @@ describe("getEmendasFederais por função e por ano do pagamento", () => {
       .deleteFrom("fct_emendas_federais_favorecido")
       .where("portal_slug", "=", PORTAL_FUNCAO)
       .execute();
+  });
+
+  it("expõe o autor da emenda por emenda e nulo quando a fonte não informa", async () => {
+    const { emendas } = await getEmendasFederais({ portalSlug: PORTAL_FUNCAO });
+    const porCodigo = Object.fromEntries(
+      emendas.map((e) => [e.codigoEmenda, e.nomeAutorEmenda]),
+    );
+    expect(porCodigo["203100000011"]).toBe("AUTOR TESTE");
+    expect(porCodigo["203100000013"]).toBeNull();
   });
 
   it("filtra pela função; emenda sem função fica de fora do filtro", async () => {

@@ -18,6 +18,8 @@ with principal as (
         min(tipo_emenda) as tipo_emenda,
         min(ano_emenda) as ano_emenda,
         -- Emenda com mais de uma função nas linhas do município fica sem função ("outras"), sem escolher uma.
+        -- Autor (parlamentar, bancada ou comissão que indicou a emenda; não é quem recebeu): só com um autor único.
+        case when count(distinct nome_autor_emenda) = 1 then min(nome_autor_emenda) end as nome_autor_emenda,
         case when count(distinct codigo_funcao) = 1 then min(codigo_funcao) end as codigo_funcao,
         case when count(distinct codigo_funcao) = 1 then min(nome_funcao) end as nome_funcao,
         sum(empenhado_emenda) as empenhado_emenda,
@@ -72,6 +74,7 @@ select
     'federal' as origem,
     coalesce(principal.tipo_emenda, favorecido.tipo_emenda) as tipo_emenda,
     coalesce(principal.ano_emenda, left(coalesce(principal.codigo_emenda, favorecido.codigo_emenda), 4)::integer) as ano_emenda,
+    principal.nome_autor_emenda,
     principal.codigo_funcao,
     principal.nome_funcao,
     principal.codigo_emenda is not null as valor_informado_por_municipio,

@@ -245,3 +245,38 @@ def test_emenda_with_two_functions_or_only_beneficiary_rows_has_no_function(conn
 
     assert tuple(_function(conn, PORTAL_A, "202511110001")) == (None, None)
     assert tuple(_function(conn, PORTAL_A, "202511110002")) == (None, None)
+
+
+def _author(conn, portal, code):
+    return conn.execute(
+        text(
+            "SELECT nome_autor_emenda FROM analytics.fct_emendas_federais WHERE portal_slug = :p AND codigo_emenda = :c"
+        ),
+        {"p": portal, "c": code},
+    ).scalar_one()
+
+
+def test_emenda_carries_the_author_name_from_the_main_file_only(conn, raw):
+    raw("principal", PORTAL_A, [{**_principal("202511110001"), "nome_autor": "MARCOS SOARES"}])
+    raw("por_favorecido", PORTAL_A, [_payment("202511110002", "30,00")])
+
+    assert _author(conn, PORTAL_A, "202511110001") == "MARCOS SOARES"
+    # A beneficiary-only amendment has no main-file row, so no author: it is never taken from the beneficiary.
+    assert _author(conn, PORTAL_A, "202511110002") is None
+
+
+def test_missing_or_ambiguous_author_stays_null_and_never_becomes_a_name(conn, raw):
+    raw(
+        "principal",
+        PORTAL_A,
+        [
+            {**_principal("202511110001"), "nome_autor": "Sem informação"},
+            {**_principal("202511110003"), "nome_autor": "AUTOR UM"},
+            {**_principal("202511110003"), "nome_autor": "AUTOR DOIS"},
+            {**_principal("202511110004"), "nome_autor": "BANCADA DO ESTADO"},
+        ],
+    )
+
+    assert _author(conn, PORTAL_A, "202511110001") is None
+    assert _author(conn, PORTAL_A, "202511110003") is None
+    assert _author(conn, PORTAL_A, "202511110004") == "BANCADA DO ESTADO"

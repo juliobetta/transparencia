@@ -19,6 +19,7 @@ sources:
           - name: codigo_municipio_ibge
           - name: municipio
           - name: uf
+          - name: nome_autor
           - name: codigo_funcao
           - name: nome_funcao
           - name: valor_empenhado
