@@ -1245,28 +1245,36 @@ describe("buildVisaoGeralViewModel - emendas federais", () => {
       },
     });
 
-  it("sem consulta ou com falha: a seção não existe", () => {
+  it("sem consulta ou com falha: o card não existe", () => {
     expect(
-      buildVisaoGeralViewModel(makeRawVisaoGeral()).emendasFederais,
+      buildVisaoGeralViewModel(makeRawVisaoGeral()).emendasResumo,
     ).toBeNull();
     expect(
-      buildVisaoGeralViewModel(dadosComEmendas(null)).emendasFederais,
+      buildVisaoGeralViewModel(dadosComEmendas(null)).emendasResumo,
     ).toBeNull();
   });
 
-  it("com emendas no ano: entrega o view model das emendas", () => {
-    const vm = buildVisaoGeralViewModel(dadosComEmendas(makeEmendas()));
-    expect(vm.emendasFederais?.semEmendas).toBe(false);
+  it("com emendas no ano: entrega os totais que o db calculou, sem recalcular", () => {
+    const emendas = makeEmendas();
+    const vm = buildVisaoGeralViewModel(dadosComEmendas(emendas));
+    expect(vm.emendasResumo).toEqual({
+      ano: vm.selectedYear,
+      recebidoFavorecido: emendas.totais.recebidoFavorecido,
+      pagoEmenda: emendas.totais.pagoEmenda,
+      quantidadeEmendas: emendas.totais.quantidadeEmendas,
+      quantidadeChegou: emendas.totais.quantidadeChegou,
+    });
+    expect(vm.emendasDetailUrl).toContain("/emendas");
   });
 
   it("ano sem pagamento: some se a cidade nunca teve emendas, fica se tem em outros anos", () => {
     expect(
       buildVisaoGeralViewModel(dadosComEmendas(makeEmendas([]), false))
-        .emendasFederais,
+        .emendasResumo,
     ).toBeNull();
     expect(
       buildVisaoGeralViewModel(dadosComEmendas(makeEmendas([]), true))
-        .emendasFederais?.semEmendas,
-    ).toBe(true);
+        .emendasResumo?.quantidadeEmendas,
+    ).toBe(0);
   });
 });

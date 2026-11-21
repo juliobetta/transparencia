@@ -1,13 +1,7 @@
 "use client";
 
 import type { ResumoObrasDTO } from "@transparencia/db";
-import {
-  Badge,
-  Indicator,
-  IndicatorPanel,
-  ShareButton,
-  ThresholdMeter,
-} from "@transparencia/ui";
+import { Badge, ShareButton, ThresholdMeter } from "@transparencia/ui";
 import {
   ArrowDown,
   ArrowRight,
@@ -425,27 +419,14 @@ function SituacaoCard({
         )}
       </>
     ) : null;
-  // Mesma classificação estadual do card do Ideb, sem recalcular.
-  const rankingEstadual =
-    card.area === "educacao" ? props.educacaoResumo?.rankingTexto : null;
-  const extrasEducacao = rankingEstadual ? (
-    <IndicatorPanel>
-      <Indicator
-        label="Posição no estado"
-        value={rankingEstadual}
-        note="Posição no Ideb entre os municípios do estado."
-      />
-    </IndicatorPanel>
-  ) : null;
-  const temDetalhe = Boolean(
-    extrasSaude || extrasObras || extrasEducacao || card.apoio,
-  );
+  const temDetalhe = Boolean(extrasSaude || extrasObras || card.apoio);
 
   // Resposta à esquerda e detalhe (busca, barra, mapa, mínimo) à direita a
   // partir de md, com as ações embaixo da resposta; no celular tudo empilha
   // na ordem de leitura e as ações fecham o card.
   return (
     <article
+      id={card.ancora ?? undefined}
       aria-label={card.eyebrow}
       className={`panel panel-top ${CLASSE_BORDA_POR_TOM[card.tom]}`}
     >
@@ -469,6 +450,9 @@ function SituacaoCard({
               )}
             </p>
           )}
+          {card.linhaComplementar && (
+            <p className="mt-1">{card.linhaComplementar}</p>
+          )}
           {card.notaPeriodo && (
             <p className="caption text-mute2 mt-1">{card.notaPeriodo}</p>
           )}
@@ -481,7 +465,6 @@ function SituacaoCard({
           <div className="min-w-0 space-y-4 md:col-start-2 md:row-span-2 md:row-start-1">
             {extrasSaude}
             {extrasObras}
-            {extrasEducacao}
             {card.apoio && (
               <LinhaApoioMinimo
                 apoio={card.apoio}

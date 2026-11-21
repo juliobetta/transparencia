@@ -132,6 +132,7 @@ describe("SituacaoCidadeSection educação e saúde", () => {
     metaTexto: null,
     metaTom: "neutro",
     rankingTexto: "1º de 92 municípios",
+    rankingFraseEstado: "1º entre 92 municípios do estado no Ideb",
     rankingVariacaoTexto: null,
     rankingVariacaoTom: "neutro",
     exercicioDespesa: 2024,
@@ -139,7 +140,7 @@ describe("SituacaoCidadeSection educação e saúde", () => {
     despesaLiquidadaEducacaoCompleta: null,
   };
 
-  it("educação mostra a posição no estado, a mesma do card do Ideb", () => {
+  it("educação mostra a posição no estado como linha de texto simples, sem painel nem eyebrow", () => {
     render(
       <SituacaoCidadeSection
         {...propsBase}
@@ -150,8 +151,10 @@ describe("SituacaoCidadeSection educação e saúde", () => {
         }
       />,
     );
-    expect(screen.getByText("Posição no estado")).toBeInTheDocument();
-    expect(screen.getByText("1º de 92 municípios")).toBeInTheDocument();
+    expect(
+      screen.getByText("1º entre 92 municípios do estado no Ideb"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Posição no estado")).toBeNull();
   });
 
   it("saúde sem farmácia: barra Aplicado / Exigido por lei e só o SIOPS como fonte", () => {

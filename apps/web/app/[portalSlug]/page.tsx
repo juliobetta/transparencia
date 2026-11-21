@@ -3,7 +3,6 @@ import { AberturaHome } from "@/components/abertura-home";
 import { BlocoCobertura } from "@/components/bloco-cobertura";
 import { DinheiroPublicoSection } from "@/components/dinheiro-publico-section";
 import { DinheiroQueEntraSection } from "@/components/dinheiro-que-entra-section";
-import { EmendasFederaisSection } from "@/components/emendas-federais-section";
 import { FaixaCobertura } from "@/components/faixa-cobertura";
 import { MaisDetalhesSection } from "@/components/mais-detalhes-section";
 import { OrcamentoPagoSection } from "@/components/orcamento-pago-section";
@@ -74,6 +73,8 @@ export default async function VisaoGeralPage({
           saudeDetailUrl={viewModel.saudeDetailUrl}
           obrasDetailUrl={viewModel.obrasDetailUrl}
           educacaoDetailUrl={viewModel.educacaoDetailUrl}
+          emendasResumo={viewModel.emendasResumo}
+          emendasDetailUrl={viewModel.emendasDetailUrl}
           farmaciaDetailUrl={viewModel.farmaciaDetailUrl}
           farmaciaIndiceUrl={viewModel.farmaciaIndiceUrl}
           farmaciaRequerimento={viewModel.farmaciaRequerimento}
@@ -113,19 +114,12 @@ export default async function VisaoGeralPage({
         <BlocoCobertura
           lacunas={viewModel.coverageGaps}
           hrefContratosLicitacoes={`/${portalSlug}/licitacoes`}
-          hrefEmendas={`#emendas-federais`}
+          hrefEmendas={`/${portalSlug}/emendas`}
         />
       ) : null}
 
       {viewModel.detailShortcuts.length > 0 ? (
         <MaisDetalhesSection shortcuts={viewModel.detailShortcuts} />
-      ) : null}
-
-      {viewModel.emendasFederais ? (
-        <EmendasFederaisSection
-          viewModel={viewModel.emendasFederais}
-          recolhida
-        />
       ) : null}
     </div>
   );

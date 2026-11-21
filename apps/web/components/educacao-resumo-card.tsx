@@ -19,6 +19,8 @@ export interface EducacaoResumoCardData {
   metaTexto: string | null;
   metaTom: EducacaoResumoTom;
   rankingTexto: string | null;
+  /** Posição por extenso para o card da home ("1º entre 92 municípios do estado no Ideb"). */
+  rankingFraseEstado?: string | null;
   rankingVariacaoTexto: string | null;
   rankingVariacaoTom: EducacaoResumoTom;
   exercicioDespesa: number;

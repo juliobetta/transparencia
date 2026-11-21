@@ -94,6 +94,11 @@ context:
 
 ## Implementation Notes
 
+- **Função da emenda (premissa da spec corrigida):** `stg_emendas_federais__emendas` não existe nesta branch; a função não era coletada. Mapeadas `Código Função` e `Nome Função` no extrator, loader (com `ADD COLUMN IF NOT EXISTS`), `_sources.yml`, staging e mart. Emenda Múltipla ou com mais de uma função fica sem função ("outras").
+- **Área da licitação por unidade gestora:** seed `seed_unidade_gestora_area` (padrões `FUNDO MUN SAUDE%` e `FUNDO MUN EDUCACAO%`). Limite aceito: cidade nova com outros nomes de unidade (ex.: "FMS") cai em "outras"; ao incluir cidade, conferir os nomes e completar o seed.
+- **Mudança pedida pelo Julio depois da etapa 3 (card de emendas):** a seção recolhida de emendas no fim da home foi trocada por um card no padrão de Saúde/Obras/Educação (`area: "emendas"`, âncora `#emendas-federais`, "Ver detalhes" para `/emendas` com o ano ativo, "Compartilhar"). `/emendas` agora existe para qualquer cidade com emendas federais carregadas; sem nenhuma, redireciona para a home simples. A "Posição no estado" da Educação virou linha de texto simples abaixo do Ideb (`rankingFraseEstado`), sem painel nem eyebrow.
+- **/saude e /educacao sem portal municipal:** `FiscalizacaoFederalArea` compartilhado; "Quem recebeu das emendas federais da saúde" só PJ, com a ressalva de que não é o total pago pela saúde (jurista-fiscal: atribuir a fonte e dizer que a área das licitações é inferida pelo nome da unidade).
+
 ## Design Notes
 
 Divisão sugerida (um commit por etapa, validação própria): 1 compartilhados (accordion, modal, hero) → 2 `/licitacoes` e `/emendas` + dbt → 3 home e Radar → 4 `/saude` e `/educacao`. A etapa 2 depende da rodada local de dbt (Questões 2 e 3). EXPERIENCE pede um `stat-value-lg` por página; exceção registrada no hero de dois valores, já usada em Porciúncula.

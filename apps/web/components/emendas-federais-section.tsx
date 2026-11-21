@@ -12,8 +12,6 @@ import { SectionWithHeader } from "./section-with-header";
 
 export interface EmendasFederaisSectionProps {
   viewModel: EmendasFederaisViewModel;
-  /** Na página da cidade a seção nasce recolhida, com o resumo numérico sempre visível. */
-  recolhida?: boolean;
 }
 
 const SEM_VALOR = "—";
@@ -33,7 +31,6 @@ const quantidadeEmendas = (quantidade: number): string =>
 /** Emendas federais da cidade: o que chegou e o que a União diz ter pago, lado a lado. */
 export function EmendasFederaisSection({
   viewModel,
-  recolhida = false,
 }: EmendasFederaisSectionProps) {
   const {
     emendas,
@@ -46,20 +43,11 @@ export function EmendasFederaisSection({
   } = viewModel;
   const { totais, rotulos, periodo } = emendas;
 
-  const resumoRecolhida = semRecebido
-    ? `Nenhum valor recebido ainda · ${quantidadeEmendas(totais.quantidadeEmendas)}`
-    : `${fmtCompact(totais.recebidoFavorecido)} recebidos · ${quantidadeEmendas(totais.quantidadeChegou)}`;
-
   if (semEmendas) {
     return (
       <SectionWithHeader
         id="emendas-federais"
         title="Quanto dinheiro de emendas federais chegou à cidade, e para quem?"
-        summary={
-          recolhida && selectedYear !== undefined
-            ? `Nenhuma emenda paga em ${selectedYear}`
-            : undefined
-        }
       >
         <p className="caption">
           {SEM_VALOR}{" "}
@@ -76,7 +64,6 @@ export function EmendasFederaisSection({
       id="emendas-federais"
       title={`Quanto dinheiro de emendas federais chegou à cidade, e para quem?${intervaloDoPeriodo(periodo)}`}
       description={`${emendas.notaConciliacao}`}
-      summary={recolhida ? resumoRecolhida : undefined}
     >
       <div className="space-y-6">
         <HeroDoisValores

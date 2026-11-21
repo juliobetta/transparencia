@@ -11,11 +11,11 @@ import {
 } from "@transparencia/ui";
 import { env } from "@/env";
 import { buildAlertaUrl } from "@/lib/radar-url";
+import type { EmendasResumoEntrada } from "@/lib/situacao-cidade";
 import {
   buildRankingTrend,
   isDestaqueEvolucaoIdeb,
 } from "./educacao/view-model";
-import { buildEmendasFederaisViewModel } from "./emendas/view-model";
 import {
   buildExemplosFarmacia,
   buildRequerimentoFiscalizacao,
@@ -125,6 +125,9 @@ function buildEducacaoResumoCard(resumo: ResumoEducacaoRaw, exercicio: number) {
     })(),
     rankingTexto: rankingValido
       ? `${resumo.posicaoRanking}º de ${resumo.totalMunicipios} municípios`
+      : null,
+    rankingFraseEstado: rankingValido
+      ? `${resumo.posicaoRanking}º entre ${resumo.totalMunicipios} municípios do estado no Ideb`
       : null,
     rankingVariacaoTexto: rankingTrend?.value ?? null,
     rankingVariacaoTom,
@@ -239,18 +242,27 @@ function buildObrasMiniMap(obrasPreview: VisaoGeralRawData["obrasPreview"]) {
 }
 
 /** Emendas federais da home: sem dado do mart ou com falha da consulta, nada é mostrado. */
-function buildEmendasDaHome(
+function buildEmendasResumoDaHome(
   emendasFederais: VisaoGeralRawData["emendasFederais"],
-) {
-  if (!emendasFederais?.emendas) return null;
-  const viewModel = buildEmendasFederaisViewModel({
-    ...emendasFederais,
-    emendas: emendasFederais.emendas,
-  });
-  // Ano sem pagamento: a seção fica, com a linha curta, só se a cidade tem emendas em outros anos.
-  return viewModel.semEmendas && !emendasFederais.temEmendasEmOutrosAnos
-    ? null
-    : viewModel;
+  ano: number,
+): EmendasResumoEntrada | null {
+  const emendas = emendasFederais?.emendas;
+  if (!emendas) return null;
+  const { totais } = emendas;
+  // Ano sem pagamento: o card fica com a linha "nenhuma emenda paga", só se a cidade tem emendas em outros anos.
+  if (
+    totais.quantidadeEmendas === 0 &&
+    !emendasFederais.temEmendasEmOutrosAnos
+  ) {
+    return null;
+  }
+  return {
+    ano,
+    recebidoFavorecido: totais.recebidoFavorecido,
+    pagoEmenda: totais.pagoEmenda,
+    quantidadeEmendas: totais.quantidadeEmendas,
+    quantidadeChegou: totais.quantidadeChegou,
+  };
 }
 
 export function buildVisaoGeralViewModel(raw: VisaoGeralRawData) {
@@ -590,7 +602,8 @@ export function buildVisaoGeralViewModel(raw: VisaoGeralRawData) {
     minimoEducacao: raw.minimoEducacao,
     situacaoHome: raw.situacaoHome,
     coverageGaps: raw.perfilCidade?.lacunas ?? [],
-    emendasFederais: buildEmendasDaHome(raw.emendasFederais),
+    emendasResumo: buildEmendasResumoDaHome(raw.emendasFederais, selectedYear),
+    emendasDetailUrl: routeUrl("/emendas"),
     somenteFederalEstadual,
     decimoTerceiroHome: raw.decimoTerceiro
       ? {

@@ -30,22 +30,27 @@ export async function generateMetadata({
   });
 }
 
-/** Página inteira só para cidade sem provedor municipal: nas demais, as emendas ficam no fim da página da cidade. */
+/** Existe para qualquer cidade com emendas federais carregadas; sem nenhuma, volta para a página da cidade. */
 export default async function EmendasPage({
   params,
   searchParams,
 }: EmendasPageProps) {
   const { portalSlug } = await params;
   const titulo = "Emendas federais";
-  if (!(await cidadeSemProvedorMunicipal(portalSlug))) {
-    redirect(`/${portalSlug}#emendas-federais`);
-  }
   const { selectedYear } = parseLicitacoesContext(await searchParams);
   const dados = await loadEmendasFederaisData(portalSlug, selectedYear);
   // Falha da consulta principal: página neutra, sem 404.
   if (!dados.emendas) {
     return <SecaoIndisponivel portalSlug={portalSlug} titulo={titulo} />;
   }
+  // Ano sem pagamento só vale a página se a cidade tem emendas em outros anos.
+  if (dados.emendas.totais.quantidadeEmendas === 0) {
+    const todosOsAnos = await loadEmendasFederaisData(portalSlug);
+    if (!todosOsAnos.emendas?.totais.quantidadeEmendas) {
+      redirect(`/${portalSlug}`);
+    }
+  }
+  const semProvedor = await cidadeSemProvedorMunicipal(portalSlug);
   const viewModel = buildEmendasFederaisViewModel({
     ...dados,
     emendas: dados.emendas,
@@ -56,8 +61,9 @@ export default async function EmendasPage({
         <PageEyebrow>Transferências da União</PageEyebrow>
         <h1>{titulo}</h1>
         <p>
-          Esta cidade ainda não tem o portal da Prefeitura neste site. Os dados
-          abaixo vêm do Portal da Transparência da União.
+          {semProvedor
+            ? "Esta cidade ainda não tem o portal da Prefeitura neste site. Os dados abaixo vêm do Portal da Transparência da União."
+            : "Os dados abaixo vêm do Portal da Transparência da União."}
         </p>
       </div>
       <EmendasFederaisSection viewModel={viewModel} />
