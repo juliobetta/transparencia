@@ -1,5 +1,5 @@
 import type { LacunaCoberturaDTO, NivelCobertura } from "@transparencia/db";
-import { Badge } from "@transparencia/ui";
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { SectionWithHeader } from "./section-with-header";
 
@@ -39,6 +39,15 @@ const rotuloDaSecao = (secao: string): string => {
   return palavras.charAt(0).toUpperCase() + palavras.slice(1);
 };
 
+const hrefDaLinha = (
+  secao: string,
+  destinos: { hrefContratosLicitacoes?: string; hrefEmendas?: string },
+): string | undefined => {
+  if (secao === "contratos_licitacoes") return destinos.hrefContratosLicitacoes;
+  if (secao === "emendas") return destinos.hrefEmendas;
+  return undefined;
+};
+
 export interface BlocoCoberturaProps {
   lacunas: LacunaCoberturaDTO[];
   /** Destino do link da linha de contratos e licitações; sem ele a linha não linka. */
@@ -63,31 +72,58 @@ export function BlocoCobertura({
       title="O que este portal cobre"
       description="O que ainda não aparece para esta cidade, área por área."
     >
-      <ul>
-        {linhas.map(({ lacuna, rotulo }) => (
-          <li
-            key={lacuna.secao}
-            className="border-line flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b py-3 first:border-t"
-          >
-            <span className="flex min-w-0 flex-col">
-              <span className="font-semibold">{rotulo}</span>
-              <span className="caption">{lacuna.descricao}</span>
-              {lacuna.semPortalMunicipal && (
-                <span className="caption">{NOTA_SEM_PORTAL_MUNICIPAL}</span>
-              )}
-              {lacuna.secao === "contratos_licitacoes" &&
-                hrefContratosLicitacoes && (
-                  <Link href={hrefContratosLicitacoes}>
-                    Ver os contratos e licitações
-                  </Link>
+      <ul className="grid grid-cols-1">
+        {linhas.map(({ lacuna, rotulo }) => {
+          const href = hrefDaLinha(lacuna.secao, {
+            hrefContratosLicitacoes,
+            hrefEmendas,
+          });
+          const conteudo = (
+            <>
+              <span className="flex min-w-0 flex-col">
+                <span
+                  className={
+                    href
+                      ? "group-hover:text-brand font-semibold group-hover:underline"
+                      : "font-semibold"
+                  }
+                >
+                  {rotulo}
+                </span>
+                <span className="caption">{ROTULO_NIVEL[lacuna.nivel]}</span>
+                <span className="caption">{lacuna.descricao}</span>
+                {lacuna.semPortalMunicipal && (
+                  <span className="caption">{NOTA_SEM_PORTAL_MUNICIPAL}</span>
                 )}
-              {lacuna.secao === "emendas" && hrefEmendas && (
-                <Link href={hrefEmendas}>Ver as emendas federais</Link>
+              </span>
+              {href && (
+                <ChevronRight
+                  className="text-mute h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                />
               )}
-            </span>
-            <Badge>{ROTULO_NIVEL[lacuna.nivel]}</Badge>
-          </li>
-        ))}
+            </>
+          );
+          return (
+            <li
+              key={lacuna.secao}
+              className="border-line border-b first:border-t"
+            >
+              {href ? (
+                <Link
+                  href={href}
+                  className="group text-ink flex min-h-16 items-center justify-between gap-3 py-3 no-underline"
+                >
+                  {conteudo}
+                </Link>
+              ) : (
+                <div className="text-mute flex min-h-16 items-center justify-between gap-3 py-3">
+                  {conteudo}
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </SectionWithHeader>
   );

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { makeEmendas } from "./emendas/fixtures";
 import type { loadVisaoGeralData } from "./loader";
 import { buildVisaoGeralViewModel } from "./view-model";
 
@@ -1226,5 +1227,46 @@ describe("buildVisaoGeralViewModel - perfil da cidade", () => {
     );
     expect(vm.somenteFederalEstadual).toBe(false);
     expect(vm.detailShortcuts).toHaveLength(3);
+  });
+});
+
+describe("buildVisaoGeralViewModel - emendas federais", () => {
+  const dadosComEmendas = (
+    emendas: ReturnType<typeof makeEmendas> | null,
+    temEmendasEmOutrosAnos = false,
+  ) =>
+    makeRawVisaoGeral({
+      emendasFederais: {
+        portalSlug: "cidade",
+        selectedYear: 2026,
+        emendas,
+        favorecidos: null,
+        temEmendasEmOutrosAnos,
+      },
+    });
+
+  it("sem consulta ou com falha: a seção não existe", () => {
+    expect(
+      buildVisaoGeralViewModel(makeRawVisaoGeral()).emendasFederais,
+    ).toBeNull();
+    expect(
+      buildVisaoGeralViewModel(dadosComEmendas(null)).emendasFederais,
+    ).toBeNull();
+  });
+
+  it("com emendas no ano: entrega o view model das emendas", () => {
+    const vm = buildVisaoGeralViewModel(dadosComEmendas(makeEmendas()));
+    expect(vm.emendasFederais?.semEmendas).toBe(false);
+  });
+
+  it("ano sem pagamento: some se a cidade nunca teve emendas, fica se tem em outros anos", () => {
+    expect(
+      buildVisaoGeralViewModel(dadosComEmendas(makeEmendas([]), false))
+        .emendasFederais,
+    ).toBeNull();
+    expect(
+      buildVisaoGeralViewModel(dadosComEmendas(makeEmendas([]), true))
+        .emendasFederais?.semEmendas,
+    ).toBe(true);
   });
 });

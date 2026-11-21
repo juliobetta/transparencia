@@ -15,6 +15,7 @@ import {
   buildRankingTrend,
   isDestaqueEvolucaoIdeb,
 } from "./educacao/view-model";
+import { buildEmendasFederaisViewModel } from "./emendas/view-model";
 import {
   buildExemplosFarmacia,
   buildRequerimentoFiscalizacao,
@@ -235,6 +236,21 @@ function buildObrasMiniMap(obrasPreview: VisaoGeralRawData["obrasPreview"]) {
   })();
 
   return { obrasMiniMapMarkers, obrasMapCenter };
+}
+
+/** Emendas federais da home: sem dado do mart ou com falha da consulta, nada é mostrado. */
+function buildEmendasDaHome(
+  emendasFederais: VisaoGeralRawData["emendasFederais"],
+) {
+  if (!emendasFederais?.emendas) return null;
+  const viewModel = buildEmendasFederaisViewModel({
+    ...emendasFederais,
+    emendas: emendasFederais.emendas,
+  });
+  // Ano sem pagamento: a seção fica, com a linha curta, só se a cidade tem emendas em outros anos.
+  return viewModel.semEmendas && !emendasFederais.temEmendasEmOutrosAnos
+    ? null
+    : viewModel;
 }
 
 export function buildVisaoGeralViewModel(raw: VisaoGeralRawData) {
@@ -574,6 +590,7 @@ export function buildVisaoGeralViewModel(raw: VisaoGeralRawData) {
     minimoEducacao: raw.minimoEducacao,
     situacaoHome: raw.situacaoHome,
     coverageGaps: raw.perfilCidade?.lacunas ?? [],
+    emendasFederais: buildEmendasDaHome(raw.emendasFederais),
     somenteFederalEstadual,
     decimoTerceiroHome: raw.decimoTerceiro
       ? {
