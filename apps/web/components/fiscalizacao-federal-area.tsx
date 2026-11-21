@@ -3,6 +3,7 @@ import {
   fmtCompact,
   fmtCpfCnpj,
   fmtCurrency,
+  fmtDate,
 } from "@transparencia/ui";
 import type { EmendasFederaisViewModel } from "@/app/[portalSlug]/emendas/view-model";
 import type { LicitacaoTceLinha } from "@/app/[portalSlug]/licitacoes/view-model-tce";
@@ -99,6 +100,9 @@ export function FiscalizacaoFederalArea({
             }
           />
           <p className="caption">
+            {emendasDaArea.emendas.dataArquivo
+              ? `Dados da Controladoria-Geral da União (CGU) de ${fmtDate(emendasDaArea.emendas.dataArquivo)}. `
+              : ""}
             Emendas que atendem vários municípios não entram aqui: a União não
             informa a área de cada cidade.
           </p>

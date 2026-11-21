@@ -48,6 +48,8 @@ export interface EmendasResumoEntrada {
   pagoEmenda: number;
   quantidadeEmendas: number;
   quantidadeChegou: number;
+  /** Data (aaaa-mm-dd) do arquivo da CGU de onde vêm os valores; nulo se a fonte não informa. */
+  dataArquivo?: string | null;
 }
 
 export interface SituacaoCidadeCardModel {
@@ -390,7 +392,9 @@ const montarCardEmendas = (
         : `em ${fmtNumber(emendasResumo.quantidadeChegou)} ${emendasResumo.quantidadeChegou === 1 ? "emenda" : "emendas"}`,
     sentidoComplemento: null,
     fontes: FONTES_EMENDAS,
-    notaOrigem: null,
+    notaOrigem: emendasResumo.dataArquivo
+      ? `Dados de ${fmtDate(emendasResumo.dataArquivo)}.`
+      : null,
     linhaComplementar: semPagamentoNoAno
       ? null
       : `Recebido pela Prefeitura e pelos fundos municipais. Segundo a União, o pago nas emendas é de ${fmtCompact(pagoEmenda)}, por outro critério: os dois não se somam.`,

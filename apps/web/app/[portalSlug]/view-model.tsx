@@ -262,6 +262,7 @@ function buildEmendasResumoDaHome(
     pagoEmenda: totais.pagoEmenda,
     quantidadeEmendas: totais.quantidadeEmendas,
     quantidadeChegou: totais.quantidadeChegou,
+    dataArquivo: emendas.dataArquivo,
   };
 }
 

@@ -46,7 +46,7 @@ export const makeEmendas = (
   dataArquivo: "2031-04-01",
   periodo: { anoMin: 2030, anoMax: 2031 },
   avisoConferencia:
-    "O portal não conseguiu comparar estes valores com os da Prefeitura. Fonte: Portal da Transparência (CGU), arquivo de 2031-04-01.",
+    "O portal não conseguiu comparar estes valores com os da Prefeitura. Fonte: Portal da Transparência (CGU), arquivo de 01/04/2031.",
   rotulos: {
     pagoEmenda: "Pago segundo a União",
     recebidoFavorecido: "Recebido pela Prefeitura e pelos fundos municipais",

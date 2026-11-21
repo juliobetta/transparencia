@@ -101,8 +101,12 @@ const ROTULOS: RotulosEmendasFederaisDTO = {
     "Não informado por município: a União não separa quanto cabe a cada cidade",
 };
 
+/** Data ISO (aaaa-mm-dd) como o cidadão lê: dd/mm/aaaa. */
+const dataLegivel = (dataIso: string | null): string | null =>
+  dataIso ? dataIso.slice(0, 10).split("-").reverse().join("/") : null;
+
 const avisoConferencia = (dataArquivo: string | null): string =>
-  `O portal não conseguiu comparar estes valores com os da Prefeitura. Fonte: Portal da Transparência (CGU), arquivo de ${dataArquivo ?? "data não informada"}.`;
+  `O portal não conseguiu comparar estes valores com os da Prefeitura. Fonte: Portal da Transparência (CGU), arquivo de ${dataLegivel(dataArquivo) ?? "data não informada"}.`;
 
 type NumericValue = string | number | null;
 

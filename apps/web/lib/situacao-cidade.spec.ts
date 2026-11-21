@@ -293,6 +293,7 @@ describe("buildSituacaoCidadeCards - emendas federais", () => {
     pagoEmenda: 5_000_000,
     quantidadeEmendas: 32,
     quantidadeChegou: 30,
+    dataArquivo: "2031-04-01",
   };
   const comEmendas = (parcial: Partial<typeof resumo> = {}) =>
     base({
@@ -316,6 +317,8 @@ describe("buildSituacaoCidadeCards - emendas federais", () => {
     expect(emendas?.complemento).toBe("em 30 emendas");
     expect(emendas?.linhaComplementar).toMatch(/não se somam/);
     expect(emendas?.fontes).toEqual([FONTES_OFICIAIS.cguEmendas]);
+    // A data da fonte aparece legível (dd/mm/aaaa), nunca em formato ISO.
+    expect(emendas?.notaOrigem).toBe("Dados de 01/04/2031.");
     expect(emendas?.ancora).toBe("emendas-federais");
     expect(emendas?.detailUrl).toBe("/p/emendas?ano=2031");
     expect(emendas?.tom).toBe("neutro");

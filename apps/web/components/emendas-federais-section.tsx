@@ -3,6 +3,7 @@ import {
   DenseTable,
   fmtCompact,
   fmtCurrency,
+  fmtDate,
 } from "@transparencia/ui";
 import type { EmendasFederaisViewModel } from "@/app/[portalSlug]/emendas/view-model";
 import { DetalhesRecolhiveis } from "./detalhes-recolhiveis";
@@ -89,6 +90,9 @@ export function EmendasFederaisSection({
         />
 
         <p className="caption">
+          {emendas.dataArquivo
+            ? `Dados da Controladoria-Geral da União (CGU) de ${fmtDate(emendas.dataArquivo)}. `
+            : ""}
           Recebido e pago usam critérios diferentes e não se somam.
         </p>
 

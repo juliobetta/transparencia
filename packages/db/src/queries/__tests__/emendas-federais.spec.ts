@@ -159,7 +159,7 @@ describe("getEmendasFederais: textos e período", () => {
     try {
       const resultado = await getEmendasFederais({ portalSlug: PORTAL_TESTE });
       expect(resultado.avisoConferencia).toBe(
-        "O portal não conseguiu comparar estes valores com os da Prefeitura. Fonte: Portal da Transparência (CGU), arquivo de 2031-04-01.",
+        "O portal não conseguiu comparar estes valores com os da Prefeitura. Fonte: Portal da Transparência (CGU), arquivo de 01/04/2031.",
       );
       expect(resultado.rotulos.pagoEmenda).toBe("Pago segundo a União");
       expect(resultado.rotulos.recebidoFavorecido).not.toMatch(/gast/i);

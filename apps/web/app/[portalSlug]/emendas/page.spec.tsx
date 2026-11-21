@@ -59,6 +59,20 @@ describe("EmendasPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("mostra a data do arquivo da fonte em dd/mm/aaaa, nunca em formato ISO", async () => {
+    semProvedorMock.mockResolvedValue(true);
+    loadMock.mockResolvedValue({
+      portalSlug: "cidade",
+      emendas: makeEmendas(),
+      favorecidos: null,
+    });
+    const { container } = render(await EmendasPage(props));
+    expect(container.textContent).toMatch(
+      /Dados da Controladoria-Geral da União \(CGU\) de 01\/04\/2031/,
+    );
+    expect(container.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+  });
+
   it("cidade sem nenhuma emenda federal: redireciona para a página da cidade, sem âncora", async () => {
     semProvedorMock.mockResolvedValue(false);
     loadMock.mockResolvedValue({

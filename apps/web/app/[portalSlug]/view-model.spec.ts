@@ -1263,6 +1263,7 @@ describe("buildVisaoGeralViewModel - emendas federais", () => {
       pagoEmenda: emendas.totais.pagoEmenda,
       quantidadeEmendas: emendas.totais.quantidadeEmendas,
       quantidadeChegou: emendas.totais.quantidadeChegou,
+      dataArquivo: emendas.dataArquivo,
     });
     expect(vm.emendasDetailUrl).toContain("/emendas");
   });
