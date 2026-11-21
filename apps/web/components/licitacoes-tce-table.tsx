@@ -118,11 +118,11 @@ export function LicitacoesTceTable({ licitacoes }: LicitacoesTceTableProps) {
             <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               <div>
                 <dt className="eyebrow">Edital</dt>
-                <dd className="numeric">{row.numeroEdital ?? SEM_VALOR}</dd>
+                <dd>{row.numeroEdital ?? SEM_VALOR}</dd>
               </div>
               <div>
                 <dt className="eyebrow">Homologação</dt>
-                <dd className="numeric">
+                <dd>
                   {row.dataHomologacao
                     ? fmtDate(row.dataHomologacao)
                     : SEM_VALOR}

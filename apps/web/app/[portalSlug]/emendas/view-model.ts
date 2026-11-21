@@ -5,6 +5,7 @@ import type {
   EnteMunicipalEmendaDTO,
   FavorecidoEmendaDTO,
 } from "@transparencia/db";
+import { toTitleCase } from "@transparencia/ui";
 import {
   nomeExibicaoFavorecido,
   rotuloCategoriaFavorecido,
@@ -24,6 +25,8 @@ export interface EnteMunicipalLinha extends EnteMunicipalEmendaDTO {
 /** Linha da lista de emendas: só rótulos e agrupamentos de exibição; nenhuma conta nova. */
 export interface EmendaFederalLinha extends EmendaFederalDTO {
   tipoRotulo: string;
+  /** Autor da emenda como a tela mostra; nulo quando a fonte não informa (a tela diz "Autor não informado"). */
+  autorExibicao: string | null;
   fornecedores: FornecedorEmendaLinha[];
 }
 
@@ -38,6 +41,12 @@ export interface EmendasFederaisViewModel {
   semRecebido: boolean;
   semEmendas: boolean;
 }
+
+/** Nome de parlamentar em maiúsculas e minúsculas; bancada e comissão aparecem como a fonte traz. */
+const autorDaEmenda = (nome: string | null): string | null => {
+  if (!nome) return null;
+  return /^(bancada|comiss)/i.test(nome) ? nome : toTitleCase(nome);
+};
 
 const linhaFornecedor = (
   fornecedor: FavorecidoEmendaDTO,
@@ -74,6 +83,7 @@ export function buildEmendasFederaisViewModel({
     linhas: emendas.emendas.map((emenda) => ({
       ...emenda,
       tipoRotulo: rotuloTipoEmendaFederal(emenda.tipoEmenda),
+      autorExibicao: autorDaEmenda(emenda.nomeAutorEmenda),
       fornecedores: fornecedoresPorEmenda.get(emenda.codigoEmenda) ?? [],
     })),
     entesMunicipais: (favorecidos?.entesMunicipais ?? []).map((ente) => ({

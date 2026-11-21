@@ -124,7 +124,7 @@ export function ContratosTceTable({ contratos }: ContratosTceTableProps) {
             <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               <div>
                 <dt className="eyebrow">Contrato</dt>
-                <dd className="numeric">{row.numeroExibicao}</dd>
+                <dd>{row.numeroExibicao}</dd>
               </div>
               <div>
                 <dt className="eyebrow">Modalidade</dt>
@@ -132,7 +132,7 @@ export function ContratosTceTable({ contratos }: ContratosTceTableProps) {
               </div>
               <div>
                 <dt className="eyebrow">Pago</dt>
-                <dd className="numeric">{fmtCurrency(row.pagoContrato)}</dd>
+                <dd>{fmtCurrency(row.pagoContrato)}</dd>
               </div>
             </dl>
             {row.percentualPagoContrato !== null && (

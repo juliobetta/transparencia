@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import {
   emendaComRecebido,
@@ -13,6 +13,7 @@ const linha = (
 ): EmendaFederalLinha => ({
   ...base,
   tipoRotulo: "Individual, transferência especial",
+  autorExibicao: "Marcos Soares",
   fornecedores: [],
   ...parcial,
 });
@@ -51,5 +52,70 @@ describe("EmendasFederaisTable total", () => {
     const rodape = screen.getAllByRole("row").at(-1) as HTMLElement;
     expect(within(rodape).getByText("Total de 2 emendas")).toBeInTheDocument();
     expect(rodape.textContent).toMatch(/50,00/);
+  });
+});
+
+describe("EmendasFederaisTable autor e detalhe", () => {
+  it("mostra o autor da emenda na linha, 'Autor não informado' quando a fonte não traz, e a busca encontra pelo autor", () => {
+    const emendas = [
+      linha({ codigoEmenda: "203100000001", autorExibicao: "Marcos Soares" }),
+      linha({ codigoEmenda: "203100000002", autorExibicao: null }),
+    ];
+    render(<EmendasFederaisTable emendas={emendas} {...props} />);
+    expect(screen.getAllByText("Autor da emenda").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Marcos Soares").length).toBeGreaterThan(0);
+    expect(screen.getByText("Autor não informado")).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText(/Buscar por número, autor/), {
+      target: { value: "marcos" },
+    });
+    expect(screen.queryByText("Autor não informado")).toBeNull();
+    expect(screen.getAllByText("Marcos Soares").length).toBeGreaterThan(0);
+  });
+
+  it("sem modal: o detalhe expande na própria linha com autor, ano, pago e a ausência de quem recebeu", () => {
+    render(
+      <EmendasFederaisTable
+        emendas={[linha({ codigoEmenda: "203100000001", ano: 2031 })]}
+        {...props}
+      />,
+    );
+    expect(screen.queryByRole("link", { name: /Ver detalhes/ })).toBeNull();
+    fireEvent.click(screen.getAllByText("203100000001")[0] as HTMLElement);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getAllByText("Ano da emenda").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Pago segundo a União").length).toBeGreaterThan(
+      0,
+    );
+    expect(
+      screen.getAllByText(/Nenhuma empresa ou entidade da cidade aparece/)
+        .length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("detalhe lista quem recebeu (PJ) com total", () => {
+    const fornecedor = {
+      codigoEmenda: "203100000001",
+      documentoFavorecido: "12345678000190",
+      nomeFavorecido: "EMPRESA X LTDA",
+      categoria: "fornecedor" as const,
+      naturezaJuridicaCodigo: "x",
+      recebidoFavorecido: 40,
+      primeiroMesPagamento: "2031-03-01",
+      ultimoMesPagamento: "2031-03-01",
+      nomeExibicao: "EMPRESA X LTDA",
+      categoriaRotulo: "Empresa ou entidade",
+    };
+    render(
+      <EmendasFederaisTable
+        emendas={[linha({ fornecedores: [fornecedor] })]}
+        {...props}
+      />,
+    );
+    fireEvent.click(screen.getAllByText(/\d{12}/)[0] as HTMLElement);
+    expect(
+      screen.getAllByText("Quem recebeu desta emenda").length,
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText("EMPRESA X LTDA").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("03/2031").length).toBeGreaterThan(0);
   });
 });

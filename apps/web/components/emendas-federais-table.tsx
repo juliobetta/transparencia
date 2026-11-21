@@ -5,13 +5,12 @@ import {
   DenseTable,
   fmtCpfCnpj,
   fmtCurrency,
-  ModalDialog,
 } from "@transparencia/ui";
-import { useState } from "react";
-import type { EmendaFederalLinha } from "@/app/[portalSlug]/emendas/view-model";
+import type {
+  EmendaFederalLinha,
+  FornecedorEmendaLinha,
+} from "@/app/[portalSlug]/emendas/view-model";
 import { mesEAno } from "@/lib/rotulos-emendas-federais";
-import { AcaoVerDetalhes } from "./acao-ver-detalhes";
-import { CelulaAbreDetalhes } from "./celula-abre-detalhes";
 
 export interface EmendasFederaisTableProps {
   emendas: EmendaFederalLinha[];
@@ -21,18 +20,17 @@ export interface EmendasFederaisTableProps {
 }
 
 const SEM_VALOR = "—";
+const AUTOR_NAO_INFORMADO = (
+  <span className="caption">Autor não informado</span>
+);
 
-/** Lista de emendas com busca; os fornecedores de cada emenda ficam no modal "Detalhes da emenda". */
+/** Lista de emendas com busca; autor, valores e quem recebeu cada emenda ficam no detalhe expansível da linha. */
 export function EmendasFederaisTable({
   emendas,
   rotuloRecebido,
   rotuloPago,
   rotuloNaoInformado,
 }: EmendasFederaisTableProps) {
-  const [selecionada, setSelecionada] = useState<EmendaFederalLinha | null>(
-    null,
-  );
-
   // O total soma todas as emendas do ano exibido (a tabela pagina); recebido nulo conta como 0 e o pago não entra.
   const totalRecebido = emendas.reduce(
     (total, emenda) => total + (emenda.recebidoFavorecido ?? 0),
@@ -45,11 +43,15 @@ export function EmendasFederaisTable({
       sortable: true,
       className: "whitespace-nowrap",
       footer: `Total de ${emendas.length} ${emendas.length === 1 ? "emenda" : "emendas"}`,
-      renderCell: (row) => (
-        <CelulaAbreDetalhes onClick={() => setSelecionada(row)}>
-          <span className="numeric">{row.codigoEmenda}</span>
-        </CelulaAbreDetalhes>
-      ),
+      // O número só identifica a emenda: clicar na linha expande ou recolhe o detalhe.
+      renderCell: (row) => <span className="numeric">{row.codigoEmenda}</span>,
+    },
+    {
+      header: "Autor da emenda",
+      accessorKey: "autorExibicao",
+      sortable: true,
+      renderCell: (row) => row.autorExibicao ?? AUTOR_NAO_INFORMADO,
+      exportValue: (row) => row.autorExibicao ?? "",
     },
     { header: "Tipo", accessorKey: "tipoRotulo", sortable: true },
     {
@@ -69,108 +71,136 @@ export function EmendasFederaisTable({
   ];
 
   return (
-    <>
-      <DenseTable
-        data={emendas}
-        columns={colunas}
-        rowKey="codigoEmenda"
-        searchPlaceholder="Buscar por número ou tipo da emenda..."
-        searchableKeys={["codigoEmenda", "tipoRotulo"]}
-        renderMobileRow={(row) => ({
-          resumo: (
+    <DenseTable
+      data={emendas}
+      columns={colunas}
+      rowKey="codigoEmenda"
+      searchPlaceholder="Buscar por número, autor ou tipo da emenda..."
+      searchableKeys={["codigoEmenda", "autorExibicao", "tipoRotulo"]}
+      renderMobileRow={(row) => ({
+        resumo: (
+          <div>
+            <strong className="numeric">{row.codigoEmenda}</strong>
+            <span className="caption block">
+              {row.tipoRotulo} · {row.ano}
+            </span>
+            <span className="caption block">
+              Autor da emenda: {row.autorExibicao ?? "não informado"}
+            </span>
+            <span className="numeric block">
+              {rotuloRecebido}:{" "}
+              {row.recebidoFavorecido === null
+                ? SEM_VALOR
+                : fmtCurrency(row.recebidoFavorecido)}
+            </span>
+          </div>
+        ),
+        detalhes: null,
+      })}
+      renderExpandedRow={(row) => (
+        <div className="space-y-4">
+          <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
-              <strong className="numeric">{row.codigoEmenda}</strong>
-              <span className="caption block">
-                {row.tipoRotulo} · {row.ano}
-              </span>
-              <span className="numeric block">
-                {rotuloRecebido}:{" "}
-                {row.recebidoFavorecido === null
-                  ? SEM_VALOR
-                  : fmtCurrency(row.recebidoFavorecido)}
-              </span>
+              <dt className="eyebrow">Autor da emenda</dt>
+              <dd>{row.autorExibicao ?? AUTOR_NAO_INFORMADO}</dd>
             </div>
-          ),
-          detalhes: null,
-        })}
-        renderExpandedRow={(row) => (
-          <div className="space-y-4">
-            <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-              <div>
-                <dt className="eyebrow">Ano da emenda</dt>
-                <dd className="numeric">{row.ano}</dd>
-              </div>
-              <div>
-                <dt className="eyebrow">{rotuloPago}</dt>
-                <dd className="numeric">
-                  {row.pagoEmenda === null
-                    ? SEM_VALOR
-                    : fmtCurrency(row.pagoEmenda)}
-                </dd>
-              </div>
-            </dl>
-            {!row.valorInformadoPorMunicipio && (
-              <p className="caption">{rotuloNaoInformado}</p>
-            )}
-            <AcaoVerDetalhes onClick={() => setSelecionada(row)} />
-          </div>
-        )}
-        defaultSortKey="recebidoFavorecido"
-        defaultSortDir="desc"
-        pageSize={10}
-        sortable
-        enableExportCsv
-        hideCsvOnMobile
-        exportFilename="emendas_federais.csv"
-        recordLabel="emendas"
-        emptyMessage="Nenhuma emenda encontrada."
+            <div>
+              <dt className="eyebrow">Ano da emenda</dt>
+              <dd>{row.ano}</dd>
+            </div>
+            <div>
+              <dt className="eyebrow">{rotuloPago}</dt>
+              <dd>
+                {row.pagoEmenda === null
+                  ? SEM_VALOR
+                  : fmtCurrency(row.pagoEmenda)}
+              </dd>
+            </div>
+          </dl>
+          {row.objetoPlano && (
+            <div>
+              <p className="eyebrow">Objeto, segundo o plano de trabalho</p>
+              <p>{row.objetoPlano}</p>
+            </div>
+          )}
+          {!row.valorInformadoPorMunicipio && (
+            <p className="caption">{rotuloNaoInformado}</p>
+          )}
+          <QuemRecebeu fornecedores={row.fornecedores} />
+        </div>
+      )}
+      defaultSortKey="recebidoFavorecido"
+      defaultSortDir="desc"
+      pageSize={10}
+      sortable
+      enableExportCsv
+      hideCsvOnMobile
+      exportFilename="emendas_federais.csv"
+      recordLabel="emendas"
+      emptyMessage="Nenhuma emenda encontrada."
+    />
+  );
+}
+
+const periodoDoPagamento = (fornecedor: FornecedorEmendaLinha): string =>
+  fornecedor.primeiroMesPagamento === fornecedor.ultimoMesPagamento
+    ? mesEAno(fornecedor.primeiroMesPagamento)
+    : `${mesEAno(fornecedor.primeiroMesPagamento)} a ${mesEAno(fornecedor.ultimoMesPagamento)}`;
+
+/** Empresas e entidades da cidade que receberam desta emenda (só pessoa jurídica), com o total; ou a ausência. */
+function QuemRecebeu({
+  fornecedores,
+}: {
+  fornecedores: FornecedorEmendaLinha[];
+}) {
+  if (fornecedores.length === 0) {
+    return (
+      <p className="caption">
+        Nenhuma empresa ou entidade da cidade aparece como favorecida desta
+        emenda.
+      </p>
+    );
+  }
+  const total = fornecedores.reduce(
+    (soma, fornecedor) => soma + fornecedor.recebidoFavorecido,
+    0,
+  );
+  return (
+    <div className="space-y-2">
+      <p className="eyebrow">Quem recebeu desta emenda</p>
+      <DenseTable
+        data={fornecedores}
+        rowKey="documentoFavorecido"
+        enableExportCsv={false}
+        columns={[
+          {
+            header: "Empresa ou entidade",
+            accessorKey: "nomeExibicao",
+            footer: "Total",
+            renderCell: (fornecedor) => (
+              <span>
+                {fornecedor.nomeExibicao}
+                <span className="caption block">
+                  {fornecedor.categoriaRotulo} ·{" "}
+                  {fmtCpfCnpj(fornecedor.documentoFavorecido)}
+                </span>
+              </span>
+            ),
+          },
+          {
+            header: "Pago em",
+            accessorKey: "primeiroMesPagamento",
+            renderCell: periodoDoPagamento,
+          },
+          {
+            header: "Recebido",
+            accessorKey: "recebidoFavorecido",
+            align: "right",
+            format: "currency",
+            footer: fmtCurrency(total),
+          },
+        ]}
       />
-      <ModalDialog
-        isOpen={selecionada !== null}
-        onClose={() => setSelecionada(null)}
-        title="Detalhes da emenda"
-        subtitle={
-          selecionada
-            ? `${selecionada.codigoEmenda} · ${selecionada.tipoRotulo}`
-            : undefined
-        }
-      >
-        {selecionada && (
-          <div className="space-y-4">
-            {selecionada.objetoPlano && <p>{selecionada.objetoPlano}</p>}
-            {selecionada.fornecedores.length === 0 ? (
-              <p className="caption">
-                Nenhuma empresa ou entidade da cidade aparece como favorecida
-                desta emenda.
-              </p>
-            ) : (
-              <ul>
-                {selecionada.fornecedores.map((fornecedor) => (
-                  <li
-                    key={`${fornecedor.documentoFavorecido}`}
-                    className="border-line border-b py-2"
-                  >
-                    <strong>{fornecedor.nomeExibicao}</strong>
-                    <span className="caption numeric block">
-                      {fornecedor.categoriaRotulo} ·{" "}
-                      {fmtCpfCnpj(fornecedor.documentoFavorecido)}
-                    </span>
-                    <span className="numeric">
-                      {fmtCurrency(fornecedor.recebidoFavorecido)}
-                    </span>
-                    <span className="caption block">
-                      {fornecedor.primeiroMesPagamento ===
-                      fornecedor.ultimoMesPagamento
-                        ? `Pago em ${mesEAno(fornecedor.primeiroMesPagamento)}`
-                        : `Pago entre ${mesEAno(fornecedor.primeiroMesPagamento)} e ${mesEAno(fornecedor.ultimoMesPagamento)}`}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </ModalDialog>
-    </>
+    </div>
   );
 }

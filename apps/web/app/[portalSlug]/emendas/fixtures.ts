@@ -9,6 +9,7 @@ export const emendaComRecebido: EmendaFederalDTO = {
   ano: 2031,
   origem: "federal",
   tipoEmenda: "transferencia_especial",
+  nomeAutorEmenda: "MARCOS SOARES",
   codigoFuncao: "10",
   nomeFuncao: "Saúde",
   valorInformadoPorMunicipio: true,
@@ -26,6 +27,7 @@ export const emendaComRecebido: EmendaFederalDTO = {
 export const emendaMultipla: EmendaFederalDTO = {
   ...emendaComRecebido,
   codigoEmenda: "203100000002",
+  nomeAutorEmenda: null,
   codigoFuncao: null,
   nomeFuncao: null,
   valorInformadoPorMunicipio: false,
