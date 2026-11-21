@@ -18,6 +18,8 @@ select
         when {{ target.schema }}.unaccent(lower(tipo_emenda)) like '%bancada%' then 'bancada'
         else 'nao_informado'
     end as tipo_emenda,
+    case when trim(codigo_funcao) ~ '^[0-9]{2}$' then trim(codigo_funcao) end as codigo_funcao,
+    case when trim(codigo_funcao) ~ '^[0-9]{2}$' then nullif(trim(nome_funcao), '') end as nome_funcao,
     case when trim(valor_empenhado) ~ '^-?[0-9]+(,[0-9]+)?$' then replace(trim(valor_empenhado), ',', '.')::numeric(15, 2) end as empenhado_emenda,
     case when trim(valor_liquidado) ~ '^-?[0-9]+(,[0-9]+)?$' then replace(trim(valor_liquidado), ',', '.')::numeric(15, 2) end as liquidado_emenda,
     case when trim(valor_pago) ~ '^-?[0-9]+(,[0-9]+)?$' then replace(trim(valor_pago), ',', '.')::numeric(15, 2) end as pago_emenda,

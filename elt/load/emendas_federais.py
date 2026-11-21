@@ -30,6 +30,8 @@ COLUMNS_BY_TABLE: dict[str, dict[str, str]] = {
         "Código Município IBGE": "codigo_municipio_ibge",
         "Município": "municipio",
         "UF": "uf",
+        "Código Função": "codigo_funcao",
+        "Nome Função": "nome_funcao",
         "Valor Empenhado": "valor_empenhado",
         "Valor Liquidado": "valor_liquidado",
         "Valor Pago": "valor_pago",
@@ -70,6 +72,12 @@ def ensure_emendas_federais_tables(engine: Engine, schema: str = SCHEMA) -> None
             '"portal_slug" TEXT NOT NULL,\n"ordem_linha" TEXT NOT NULL,\n'
             f'{columns},\nPRIMARY KEY ("portal_slug", "ordem_linha"))'
         )
+    # Tabela criada antes de uma coluna entrar no mapeamento ganha a coluna nova (a carga seguinte a preenche).
+    statements += [
+        f'ALTER TABLE "{schema}"."{table}" ADD COLUMN IF NOT EXISTS "{column}" TEXT'
+        for table, mapping in COLUMNS_BY_TABLE.items()
+        for column in mapping.values()
+    ]
     with engine.begin() as conn:
         for statement in statements:
             conn.execute(text(statement))

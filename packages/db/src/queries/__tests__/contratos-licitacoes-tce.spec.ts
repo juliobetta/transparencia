@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "../../client";
 import {
   getContratosLicitacoesTce,
+  getLicitacoesTcePorArea,
   PADRAO_OBJETO_COM_DADO_PESSOAL,
   TEXTO_OBJETO_NAO_EXIBIDO,
 } from "../contratos-licitacoes-tce";
@@ -390,5 +391,93 @@ describe("getContratosLicitacoesTce", () => {
       expect(resultado.totais.quantidadeLicitacoes).toBe(4);
       expect(resultado.totais.quantidadeLicitacoesSigilosas).toBe(1);
     });
+  });
+});
+
+const PORTAL_AREA = "portal_tce_area_teste";
+
+describe("getLicitacoesTcePorArea e percentual pago do contrato", () => {
+  beforeAll(async () => {
+    await db
+      .deleteFrom("fct_tcerj_licitacoes")
+      .where("portal_slug", "=", PORTAL_AREA)
+      .execute();
+    await db
+      .deleteFrom("fct_tcerj_contratos")
+      .where("portal_slug", "=", PORTAL_AREA)
+      .execute();
+    await db
+      .insertInto("fct_tcerj_licitacoes")
+      .values([
+        {
+          ...licitacao(PORTAL_AREA, "a1", { unidade: "FUNDO MUN SAUDE X" }),
+          area_unidade_gestora: "saude",
+        },
+        {
+          ...licitacao(PORTAL_AREA, "a2", { unidade: "FUNDO MUN EDUCACAO X" }),
+          area_unidade_gestora: "educacao",
+        },
+        {
+          ...licitacao(PORTAL_AREA, "a3", { unidade: "PREFEITURA X" }),
+          area_unidade_gestora: "outras",
+        },
+      ])
+      .execute();
+    await db
+      .insertInto("fct_tcerj_contratos")
+      .values([
+        contrato({ portalSlug: PORTAL_AREA, id: "p1", valor: 200, pago: 50 }),
+        contrato({
+          portalSlug: PORTAL_AREA,
+          id: "p2",
+          valor: 100,
+          pago: 5000,
+          conferir: "pago_acima_da_escala",
+        }),
+      ])
+      .execute();
+  });
+
+  afterAll(async () => {
+    await db
+      .deleteFrom("fct_tcerj_licitacoes")
+      .where("portal_slug", "=", PORTAL_AREA)
+      .execute();
+    await db
+      .deleteFrom("fct_tcerj_contratos")
+      .where("portal_slug", "=", PORTAL_AREA)
+      .execute();
+  });
+
+  it("devolve só as licitações da área pedida, no ano e no portal", async () => {
+    const resultado = await getLicitacoesTcePorArea({
+      portalSlug: PORTAL_AREA,
+      ano: 2031,
+      area: "saude",
+    });
+    expect(resultado.quantidadeLicitacoes).toBe(1);
+    expect(resultado.licitacoes.map((item) => item.idRegistro)).toEqual(["a1"]);
+    expect(resultado.licitacoes[0].areaUnidadeGestora).toBe("saude");
+  });
+
+  it("outro portal ou ano sem licitação da área devolve vazio", async () => {
+    const outroAno = await getLicitacoesTcePorArea({
+      portalSlug: PORTAL_AREA,
+      ano: 2030,
+      area: "saude",
+    });
+    expect(outroAno.licitacoes).toEqual([]);
+  });
+
+  it("percentual pago do contrato: nulo com o selo de conferência", async () => {
+    const dados = await getContratosLicitacoesTce({
+      portalSlug: PORTAL_AREA,
+      ano: 2031,
+    });
+    const porId = new Map(
+      dados.contratos.map((item) => [item.idRegistro, item]),
+    );
+    expect(porId.get("p1")?.percentualPagoContrato).toBe(25);
+    expect(porId.get("p2")?.percentualPagoContrato).toBeNull();
   });
 });

@@ -54,3 +54,25 @@ def test_replaces_only_the_same_portal(engine):
     load_emendas_federais(engine, "principal", "cidade-a", [], LOADED_AT)
 
     assert [row[0] for row in _rows(engine, "principal")] == ["cidade-b"]
+
+
+def test_existing_table_without_the_function_columns_gets_them(engine):
+    schema = "raw_emendas_federais_coluna_nova"
+    with engine.begin() as conn:
+        conn.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
+        conn.execute(text(f'CREATE SCHEMA "{schema}"'))
+        conn.execute(text(f'CREATE TABLE "{schema}"."principal" ("portal_slug" TEXT, "ordem_linha" TEXT)'))
+    try:
+        ensure_emendas_federais_tables(engine, schema)
+        with engine.connect() as conn:
+            columns = conn.execute(
+                text(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_schema = :s AND table_name = 'principal'"
+                ),
+                {"s": schema},
+            ).scalars()
+            assert {"codigo_funcao", "nome_funcao"} <= set(columns)
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))

@@ -2,6 +2,8 @@
 -- nunca somada à estadual nem à municipal, e os estágios (empenhado, liquidado, pago) nunca são somados entre si.
 -- empenhado/liquidado/pago_emenda vêm do arquivo principal só quando a localidade da emenda é o município; emenda
 -- Múltipla (o principal traz o total de vários municípios) fica nula ("não informado por município"), sem rateio.
+-- codigo_funcao/nome_funcao (função orçamentária, ex.: 10 Saúde) vêm só do arquivo principal: emenda Múltipla ou com
+-- mais de uma função fica sem função.
 -- recebido_favorecido é o que as entidades públicas municipais receberam (data do pagamento em PorFavorecido);
 -- recebido_outros_favorecidos é o que foi pago na cidade a empresas e entidades privadas.
 {{ config(
@@ -15,6 +17,9 @@ with principal as (
         codigo_emenda,
         min(tipo_emenda) as tipo_emenda,
         min(ano_emenda) as ano_emenda,
+        -- Emenda com mais de uma função nas linhas do município fica sem função ("outras"), sem escolher uma.
+        case when count(distinct codigo_funcao) = 1 then min(codigo_funcao) end as codigo_funcao,
+        case when count(distinct codigo_funcao) = 1 then min(nome_funcao) end as nome_funcao,
         sum(empenhado_emenda) as empenhado_emenda,
         sum(liquidado_emenda) as liquidado_emenda,
         sum(pago_emenda) as pago_emenda,
@@ -67,6 +72,8 @@ select
     'federal' as origem,
     coalesce(principal.tipo_emenda, favorecido.tipo_emenda) as tipo_emenda,
     coalesce(principal.ano_emenda, left(coalesce(principal.codigo_emenda, favorecido.codigo_emenda), 4)::integer) as ano_emenda,
+    principal.codigo_funcao,
+    principal.nome_funcao,
     principal.codigo_emenda is not null as valor_informado_por_municipio,
     principal.empenhado_emenda,
     principal.liquidado_emenda,

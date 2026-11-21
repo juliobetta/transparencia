@@ -21,6 +21,9 @@ export interface EmendaFederalDTO {
   ano: number;
   origem: "federal";
   tipoEmenda: TipoEmendaFederal;
+  /** Função orçamentária da emenda (ex.: "10" Saúde); nula em emenda de vários municípios ou com mais de uma função. */
+  codigoFuncao: string | null;
+  nomeFuncao: string | null;
   /** Falso em emenda de vários municípios: o arquivo da União traz o total, então empenhado e liquidado ficam nulos. */
   valorInformadoPorMunicipio: boolean;
   empenhadoEmenda: number | null;
@@ -75,6 +78,10 @@ export interface RotulosEmendasFederaisDTO {
 
 export interface GetEmendasFederaisParams {
   portalSlug: string;
+  /** Ano do pagamento: só entram as emendas pagas no ano, e o recebido passa a ser o do ano. */
+  ano?: number;
+  /** Só emendas desta função orçamentária (ex.: "10" Saúde); emenda sem função fica de fora. */
+  codigoFuncao?: string;
 }
 
 const NOTA_CONCILIACAO =
@@ -123,12 +130,14 @@ const emptyResult: EmendasFederaisDTO = {
 /** Emendas parlamentares federais do município, com a regra de que só o valor pago diz que o dinheiro chegou. */
 export async function getEmendasFederais({
   portalSlug,
+  ano,
+  codigoFuncao,
 }: GetEmendasFederaisParams): Promise<EmendasFederaisDTO> {
   if (typeof portalSlug !== "string" || portalSlug.trim() === "") {
     return emptyResult;
   }
 
-  const [linhas, portal] = await Promise.all([
+  const [linhasTodas, portal, pagamentosDoAno] = await Promise.all([
     db
       .selectFrom("fct_emendas_federais")
       .select([
@@ -136,6 +145,8 @@ export async function getEmendasFederais({
         "ano_emenda",
         "origem",
         "tipo_emenda",
+        "codigo_funcao",
+        "nome_funcao",
         "valor_informado_por_municipio",
         "empenhado_emenda",
         "liquidado_emenda",
@@ -153,6 +164,9 @@ export async function getEmendasFederais({
         sql<string | null>`data_arquivo::text`.as("data_arquivo"),
       ])
       .where("portal_slug", "=", portalSlug)
+      .$if(codigoFuncao !== undefined, (qb) =>
+        qb.where("codigo_funcao", "=", codigoFuncao as string),
+      )
       .orderBy("ano_emenda", "desc")
       .orderBy("codigo_emenda")
       .execute(),
@@ -161,7 +175,48 @@ export async function getEmendasFederais({
       .select("base_host")
       .where("portal_slug", "=", portalSlug)
       .executeTakeFirst(),
+    ano === undefined
+      ? Promise.resolve(null)
+      : db
+          .selectFrom("fct_emendas_federais_favorecido")
+          .select([
+            "codigo_emenda",
+            sql<NumericValue>`sum(recebido_favorecido) filter (where categoria_favorecido = 'ente_municipal')`.as(
+              "recebido_entes",
+            ),
+            sql<NumericValue>`sum(recebido_favorecido) filter (where categoria_favorecido <> 'ente_municipal')`.as(
+              "recebido_outros",
+            ),
+            sql<string | null>`max(mes_pagamento)::text`.as("ultimo_mes"),
+          ])
+          .where("portal_slug", "=", portalSlug)
+          .where("ano_pagamento", "=", ano as number)
+          .groupBy("codigo_emenda")
+          .execute(),
   ]);
+
+  // Com ano, o recebido e o último mês passam a ser os do ano, e só ficam as emendas pagas nele.
+  const pagamentosPorEmenda = new Map(
+    (pagamentosDoAno ?? []).map((pagamento) => [
+      pagamento.codigo_emenda,
+      pagamento,
+    ]),
+  );
+  const linhas =
+    pagamentosDoAno === null
+      ? linhasTodas
+      : linhasTodas
+          .filter((linha) => pagamentosPorEmenda.has(linha.codigo_emenda))
+          .map((linha) => {
+            const pagamento = pagamentosPorEmenda.get(linha.codigo_emenda);
+            return {
+              ...linha,
+              recebido_favorecido: pagamento?.recebido_entes ?? null,
+              recebido_outros_favorecidos: pagamento?.recebido_outros ?? null,
+              primeiro_mes_recebimento: null,
+              ultimo_mes_recebimento: pagamento?.ultimo_mes ?? null,
+            };
+          });
 
   const emendas: EmendaFederalDTO[] = linhas.map((linha) => {
     const pagoEmenda = toNumberOrNull(linha.pago_emenda);
@@ -171,6 +226,8 @@ export async function getEmendasFederais({
       ano: Number(linha.ano_emenda),
       origem: "federal",
       tipoEmenda: linha.tipo_emenda as TipoEmendaFederal,
+      codigoFuncao: linha.codigo_funcao ?? null,
+      nomeFuncao: linha.nome_funcao ?? null,
       valorInformadoPorMunicipio: Boolean(linha.valor_informado_por_municipio),
       empenhadoEmenda: toNumberOrNull(linha.empenhado_emenda),
       liquidadoEmenda: toNumberOrNull(linha.liquidado_emenda),

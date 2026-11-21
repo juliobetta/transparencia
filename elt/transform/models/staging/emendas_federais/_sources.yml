@@ -19,6 +19,8 @@ sources:
           - name: codigo_municipio_ibge
           - name: municipio
           - name: uf
+          - name: codigo_funcao
+          - name: nome_funcao
           - name: valor_empenhado
           - name: valor_liquidado
           - name: valor_pago

@@ -215,3 +215,33 @@ def test_old_emenda_enters_only_when_it_was_paid_in_the_period(conn, raw):
 
     assert list(rows) == ["201711110001"]
     assert (rows["201711110001"].ano_emenda, rows["201711110001"].valor_informado_por_municipio) == (2017, True)
+
+
+def _function(conn, portal, code):
+    return conn.execute(
+        text(
+            "SELECT codigo_funcao, nome_funcao FROM analytics.fct_emendas_federais WHERE portal_slug = :p AND codigo_emenda = :c"
+        ),
+        {"p": portal, "c": code},
+    ).one()
+
+
+def test_emenda_carries_the_function_from_the_main_file(conn, raw):
+    raw("principal", PORTAL_A, [{**_principal("202511110001"), "codigo_funcao": "10", "nome_funcao": "Saúde"}])
+
+    assert tuple(_function(conn, PORTAL_A, "202511110001")) == ("10", "Saúde")
+
+
+def test_emenda_with_two_functions_or_only_beneficiary_rows_has_no_function(conn, raw):
+    raw(
+        "principal",
+        PORTAL_A,
+        [
+            {**_principal("202511110001"), "codigo_funcao": "10", "nome_funcao": "Saúde"},
+            {**_principal("202511110001"), "codigo_funcao": "12", "nome_funcao": "Educação"},
+        ],
+    )
+    raw("por_favorecido", PORTAL_A, [_payment("202511110002")])
+
+    assert tuple(_function(conn, PORTAL_A, "202511110001")) == (None, None)
+    assert tuple(_function(conn, PORTAL_A, "202511110002")) == (None, None)

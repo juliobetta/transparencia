@@ -8,6 +8,15 @@ select
     ano,
     id_registro,
     unidade_gestora,
+    -- Área pela unidade gestora (seed de padrões de nome); sem padrão, 'outras'.
+    coalesce(
+        (
+            select min(mapeamento.area)
+            from {{ ref('seed_unidade_gestora_area') }} as mapeamento
+            where licitacao.unidade_gestora like mapeamento.padrao_unidade_gestora
+        ),
+        'outras'
+    ) as area_unidade_gestora,
     mes,
     modalidade,
     tipo_licitacao,
@@ -24,4 +33,4 @@ select
     percentual_recursos_uniao,
     quantidade_linhas_repetidas,
     carregado_em
-from {{ ref('stg_tcerj__licitacoes') }}
+from {{ ref('stg_tcerj__licitacoes') }} as licitacao

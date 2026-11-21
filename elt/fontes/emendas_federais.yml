@@ -17,6 +17,8 @@ arquivos:
       - Código Município IBGE
       - Município
       - UF
+      - Código Função
+      - Nome Função
       - Valor Empenhado
       - Valor Liquidado
       - Valor Pago

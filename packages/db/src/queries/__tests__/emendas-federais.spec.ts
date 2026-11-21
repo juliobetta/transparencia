@@ -21,6 +21,8 @@ function emenda(dados: {
     codigo_emenda: dados.codigo,
     origem: "federal",
     tipo_emenda: "transferencia_especial",
+    codigo_funcao: null,
+    nome_funcao: null,
     ano_emenda: dados.ano ?? 2031,
     valor_informado_por_municipio: dados.empenhado !== null,
     empenhado_emenda: dados.empenhado ?? null,
@@ -204,5 +206,158 @@ describe("getEmendasFederais: objeto do plano", () => {
       "203100000005": "Descrição não exibida para proteger dados pessoais",
       "203100000006": "Aquisição de medicamentos para a farmácia judicial",
     });
+  });
+});
+
+const PORTAL_FUNCAO = "portal_emendas_federais_funcao_teste";
+
+describe("getEmendasFederais por função e por ano do pagamento", () => {
+  beforeAll(async () => {
+    await db
+      .deleteFrom("fct_emendas_federais")
+      .where("portal_slug", "=", PORTAL_FUNCAO)
+      .execute();
+    await db
+      .deleteFrom("fct_emendas_federais_favorecido")
+      .where("portal_slug", "=", PORTAL_FUNCAO)
+      .execute();
+    await db
+      .insertInto("fct_emendas_federais")
+      .values([
+        {
+          ...emenda({
+            codigo: "203100000011",
+            portalSlug: PORTAL_FUNCAO,
+            pago: 10,
+            recebido: 300,
+          }),
+          codigo_funcao: "10",
+          nome_funcao: "Saúde",
+        },
+        {
+          ...emenda({
+            codigo: "203100000012",
+            portalSlug: PORTAL_FUNCAO,
+            pago: 20,
+            recebido: 100,
+          }),
+          codigo_funcao: "12",
+          nome_funcao: "Educação",
+        },
+        emenda({
+          codigo: "203100000013",
+          portalSlug: PORTAL_FUNCAO,
+          empenhado: null,
+          recebido: 50,
+        }),
+      ])
+      .execute();
+    const pagamento = ({
+      codigo,
+      mes,
+      recebido,
+      categoria,
+    }: {
+      codigo: string;
+      mes: string;
+      recebido: number;
+      categoria: string;
+    }) => ({
+      portal_slug: PORTAL_FUNCAO,
+      codigo_emenda: codigo,
+      documento_favorecido: `doc-${codigo}-${categoria}`,
+      mes_pagamento: mes,
+      ano_pagamento: Number(mes.slice(0, 4)),
+      nome_favorecido: "NOME",
+      categoria_favorecido: categoria,
+      natureza_juridica_codigo: "x",
+      recebido_favorecido: recebido,
+      data_arquivo: "2031-04-01",
+    });
+    await db
+      .insertInto("fct_emendas_federais_favorecido")
+      .values([
+        pagamento({
+          codigo: "203100000011",
+          mes: "2030-05-01",
+          recebido: 100,
+          categoria: "ente_municipal",
+        }),
+        pagamento({
+          codigo: "203100000011",
+          mes: "2031-03-01",
+          recebido: 200,
+          categoria: "ente_municipal",
+        }),
+        pagamento({
+          codigo: "203100000011",
+          mes: "2031-03-01",
+          recebido: 40,
+          categoria: "fornecedor",
+        }),
+        pagamento({
+          codigo: "203100000012",
+          mes: "2030-06-01",
+          recebido: 100,
+          categoria: "ente_municipal",
+        }),
+      ])
+      .execute();
+  });
+
+  afterAll(async () => {
+    await db
+      .deleteFrom("fct_emendas_federais")
+      .where("portal_slug", "=", PORTAL_FUNCAO)
+      .execute();
+    await db
+      .deleteFrom("fct_emendas_federais_favorecido")
+      .where("portal_slug", "=", PORTAL_FUNCAO)
+      .execute();
+  });
+
+  it("filtra pela função; emenda sem função fica de fora do filtro", async () => {
+    const { emendas } = await getEmendasFederais({
+      portalSlug: PORTAL_FUNCAO,
+      codigoFuncao: "10",
+    });
+    expect(emendas.map((e) => e.codigoEmenda)).toEqual(["203100000011"]);
+    expect(emendas[0]).toMatchObject({
+      codigoFuncao: "10",
+      nomeFuncao: "Saúde",
+    });
+  });
+
+  it("sem filtro, a emenda sem função vem com função nula", async () => {
+    const { emendas } = await getEmendasFederais({ portalSlug: PORTAL_FUNCAO });
+    expect(
+      emendas.find((e) => e.codigoEmenda === "203100000013"),
+    ).toMatchObject({
+      codigoFuncao: null,
+      nomeFuncao: null,
+    });
+  });
+
+  it("com ano: só as emendas pagas no ano, com o recebido do ano", async () => {
+    const { emendas, totais, periodo } = await getEmendasFederais({
+      portalSlug: PORTAL_FUNCAO,
+      ano: 2031,
+    });
+    expect(emendas.map((e) => e.codigoEmenda)).toEqual(["203100000011"]);
+    expect(emendas[0]).toMatchObject({
+      recebidoFavorecido: 200,
+      recebidoOutrosFavorecidos: 40,
+      chegouComBaseNoRecebido: true,
+    });
+    expect(totais.recebidoFavorecido).toBe(200);
+    expect(periodo).toEqual({ anoMin: 2031, anoMax: 2031 });
+  });
+
+  it("ano sem pagamento: nenhuma emenda", async () => {
+    const { emendas } = await getEmendasFederais({
+      portalSlug: PORTAL_FUNCAO,
+      ano: 2029,
+    });
+    expect(emendas).toEqual([]);
   });
 });

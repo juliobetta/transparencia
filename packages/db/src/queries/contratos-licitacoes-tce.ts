@@ -34,15 +34,21 @@ export interface ContratoTceDTO {
   empenhadoContrato: number;
   liquidadoContrato: number;
   pagoContrato: number;
+  /** Percentual do valor do contrato já pago; nulo em contrato com o selo "valor a conferir" (o pago pode passar de 100%) ou sem valor. */
+  percentualPagoContrato: number | null;
   /** O pago passa muito do valor do contrato: o dado entra como veio e a tela mostra o selo "valor a conferir". */
   valorAConferir: boolean;
   motivoValorAConferir: MotivoValorAConferir | null;
 }
 
+export type AreaUnidadeGestora = "saude" | "educacao" | "outras";
+
 export interface LicitacaoTceDTO {
   idRegistro: string;
   ano: number;
   unidadeGestora: string | null;
+  /** Área pela unidade gestora (padrões de nome, sem cidade); "outras" quando nenhum padrão casa. */
+  areaUnidadeGestora: AreaUnidadeGestora;
   modalidade: string;
   tipoLicitacao: string;
   processoLicitatorio: string | null;
@@ -166,6 +172,13 @@ const fornecedorDoContrato = (
       };
 };
 
+const percentualPago = (
+  pago: number,
+  valorContrato: number,
+  valorAConferir: boolean,
+): number | null =>
+  valorAConferir || valorContrato <= 0 ? null : (pago / valorContrato) * 100;
+
 const toNumber = (value: string | number | null | undefined): number =>
   value === null || value === undefined ? 0 : Number(value);
 
@@ -254,6 +267,7 @@ export async function getContratosLicitacoesTce({
           "id_registro",
           "ano",
           "unidade_gestora",
+          "area_unidade_gestora",
           "modalidade",
           "tipo_licitacao",
           "processo_licitatorio",
@@ -346,6 +360,11 @@ export async function getContratosLicitacoesTce({
       empenhadoContrato: toNumber(linha.empenhado_contrato),
       liquidadoContrato: toNumber(linha.liquidado_contrato),
       pagoContrato: toNumber(linha.pago_contrato),
+      percentualPagoContrato: percentualPago(
+        toNumber(linha.pago_contrato),
+        toNumber(linha.valor_contrato),
+        Boolean(linha.valor_a_conferir),
+      ),
       valorAConferir: Boolean(linha.valor_a_conferir),
       motivoValorAConferir: linha.motivo_valor_a_conferir ?? null,
     })),
@@ -353,6 +372,7 @@ export async function getContratosLicitacoesTce({
       idRegistro: linha.id_registro,
       ano: Number(linha.ano),
       unidadeGestora: linha.unidade_gestora,
+      areaUnidadeGestora: linha.area_unidade_gestora as AreaUnidadeGestora,
       modalidade: linha.modalidade,
       tipoLicitacao: linha.tipo_licitacao,
       processoLicitatorio: linha.processo_licitatorio,
@@ -384,5 +404,80 @@ export async function getContratosLicitacoesTce({
       anos,
       explicacao: EXPLICACAO_COMPLETUDE,
     },
+  };
+}
+
+export interface GetLicitacoesTcePorAreaParams {
+  portalSlug: string;
+  ano: number;
+  area: Exclude<AreaUnidadeGestora, "outras">;
+  limit?: number;
+}
+
+export interface LicitacoesTcePorAreaDTO {
+  licitacoes: LicitacaoTceDTO[];
+  quantidadeLicitacoes: number;
+}
+
+/** Licitações que a Prefeitura declara ao TCE para uma área (pela unidade gestora), no ano; dado declarado, não conferido. */
+export async function getLicitacoesTcePorArea({
+  portalSlug,
+  ano,
+  area,
+  limit = DEFAULT_LIMIT,
+}: GetLicitacoesTcePorAreaParams): Promise<LicitacoesTcePorAreaDTO> {
+  if (typeof portalSlug !== "string" || portalSlug.trim() === "") {
+    return { licitacoes: [], quantidadeLicitacoes: 0 };
+  }
+  const base = db
+    .selectFrom("fct_tcerj_licitacoes")
+    .where("portal_slug", "=", portalSlug)
+    .where("ano", "=", ano)
+    .where("area_unidade_gestora", "=", area);
+  const [linhas, total] = await Promise.all([
+    base
+      .select([
+        "id_registro",
+        "ano",
+        "unidade_gestora",
+        "area_unidade_gestora",
+        "modalidade",
+        "tipo_licitacao",
+        "processo_licitatorio",
+        "numero_edital",
+        "objeto",
+        sql<string | null>`data_publicacao_oficial::text`.as(
+          "data_publicacao_oficial",
+        ),
+        sql<string | null>`data_homologacao::text`.as("data_homologacao"),
+        "valor_estimado",
+        "orcamento_sigiloso",
+      ])
+      .orderBy("data_publicacao_oficial", (ob) => ob.desc().nullsLast())
+      .orderBy("id_registro")
+      .limit(limit)
+      .execute(),
+    base.select(sql<string>`count(*)`.as("quantidade")).executeTakeFirst(),
+  ]);
+  return {
+    quantidadeLicitacoes: Number(total?.quantidade ?? 0),
+    licitacoes: linhas.map((linha) => ({
+      idRegistro: linha.id_registro,
+      ano: Number(linha.ano),
+      unidadeGestora: linha.unidade_gestora,
+      areaUnidadeGestora: linha.area_unidade_gestora as AreaUnidadeGestora,
+      modalidade: linha.modalidade,
+      tipoLicitacao: linha.tipo_licitacao,
+      processoLicitatorio: linha.processo_licitatorio,
+      numeroEdital: linha.numero_edital,
+      objeto: objetoExibivel(linha.objeto, false),
+      dataPublicacao: linha.data_publicacao_oficial,
+      dataHomologacao: linha.data_homologacao,
+      valorEstimado: valorEstimadoExibivel(
+        linha.valor_estimado,
+        Boolean(linha.orcamento_sigiloso),
+      ),
+      orcamentoSigiloso: Boolean(linha.orcamento_sigiloso),
+    })),
   };
 }
