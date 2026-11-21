@@ -1,6 +1,7 @@
 import type { ResumoObrasDTO, SituacaoHomeDTO } from "@transparencia/db";
 import { describe, expect, it } from "vitest";
 import type { EducacaoResumoCardData } from "@/components/educacao-resumo-card";
+import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import {
   type BuildSituacaoCidadeParams,
   buildSituacaoCidadeCards,
@@ -201,7 +202,13 @@ describe("buildSituacaoCidadeCards", () => {
   it("farmácia indisponível: o mínimo vira a manchete; sem mínimo o card some", () => {
     const comMinimo = card(base({ farmaciaStatus: "indisponivel" }), "saude");
     expect(comMinimo?.manchete).toMatch(/^Sim:/);
-    expect(comMinimo?.apoio).toBeNull();
+    // A barra do mínimo (Aplicado / Exigido por lei) fica, e a fonte é só o SIOPS.
+    expect(comMinimo?.apoio?.barraPercentual).toBeGreaterThan(0);
+    expect(comMinimo?.apoio?.aplicadoTexto).toBeTruthy();
+    expect(comMinimo?.apoio?.limiteTexto).toBeTruthy();
+    expect(comMinimo?.fontes.map((fonte) => fonte.nome)).toEqual([
+      FONTES_OFICIAIS.siops.nome,
+    ]);
     const semMinimo = card(
       base({
         farmaciaStatus: "indisponivel",

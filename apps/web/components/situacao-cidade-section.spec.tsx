@@ -119,3 +119,57 @@ describe("SituacaoCidadeSection mini mapa de obras", () => {
     expect(detalhes).toContain("/p/obras?ano=2024");
   });
 });
+
+describe("SituacaoCidadeSection educação e saúde", () => {
+  const educacaoResumo = {
+    ano: 2024,
+    notaIdebTexto: "6,1",
+    enfaseTom: "neutro",
+    enfaseTitulo: null,
+    evolucaoTexto: null,
+    evolucaoTom: "neutro",
+    notaAnteriorTexto: null,
+    metaTexto: null,
+    metaTom: "neutro",
+    rankingTexto: "1º de 92 municípios",
+    rankingVariacaoTexto: null,
+    rankingVariacaoTom: "neutro",
+    exercicioDespesa: 2024,
+    despesaLiquidadaEducacaoTexto: null,
+    despesaLiquidadaEducacaoCompleta: null,
+  };
+
+  it("educação mostra a posição no estado, a mesma do card do Ideb", () => {
+    render(
+      <SituacaoCidadeSection
+        {...propsBase}
+        educacaoResumo={
+          educacaoResumo as unknown as React.ComponentProps<
+            typeof SituacaoCidadeSection
+          >["educacaoResumo"]
+        }
+      />,
+    );
+    expect(screen.getByText("Posição no estado")).toBeInTheDocument();
+    expect(screen.getByText("1º de 92 municípios")).toBeInTheDocument();
+  });
+
+  it("saúde sem farmácia: barra Aplicado / Exigido por lei e só o SIOPS como fonte", () => {
+    render(
+      <SituacaoCidadeSection
+        {...propsBase}
+        farmaciaStatus="indisponivel"
+        minimoSaude={{
+          limite: 15,
+          percentualAplicado: 21.4,
+          baseLegal: "LC 141/2012",
+          urlBaseLegal: "https://www.planalto.gov.br/x",
+        }}
+      />,
+    );
+    expect(screen.getByText(/Aplicado: 21,4%/)).toBeInTheDocument();
+    expect(screen.getByText(/Exigido por lei: 15,0%/)).toBeInTheDocument();
+    expect(screen.queryByText("BNAFAR")).toBeNull();
+    expect(screen.getAllByText("SIOPS").length).toBeGreaterThan(0);
+  });
+});

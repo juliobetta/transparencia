@@ -30,6 +30,9 @@ export interface ApoioMinimoModel {
   pergunta: string;
   estado: EstadoApoioMinimo;
   texto: string;
+  /** Percentuais já formatados, para o par "Aplicado / Exigido por lei" acima da barra. */
+  aplicadoTexto: string;
+  limiteTexto: string;
   /** Largura da barra aplicada, em escala de 0 a 100%. */
   barraPercentual: number;
   /** Posição do traço do mínimo, em escala de 0 a 100%. */
@@ -122,6 +125,8 @@ const montarApoioMinimo = (
     pergunta,
     estado,
     texto: textos[estado],
+    aplicadoTexto,
+    limiteTexto,
     barraPercentual: Math.min(Math.max(aplicado, 0), 100),
     tracoMinimoPercentual: Math.min(Math.max(limite, 0), 100),
     baseLegal: minimo.baseLegal,
@@ -191,14 +196,15 @@ const montarCardSaude = (
     manchete: manchete ?? apoio?.texto ?? null,
     complemento: null,
     sentidoComplemento: null,
-    fontes: FONTES_SAUDE,
+    // Sem farmácia o card vem só do mínimo, que é do SIOPS: BNAFAR e Hórus não entram.
+    fontes: manchete ? FONTES_SAUDE : [FONTES_OFICIAIS.siops],
     notaOrigem: null,
     // O estoque é sempre o de hoje: em ano encerrado o card avisa.
     notaPeriodo:
       manchete && !params.isCurrentYear
         ? `Situação atual, não de ${params.ano}.`
         : null,
-    apoio: manchete ? apoio : null,
+    apoio,
     motivoAtencao,
     tom:
       farmaciaStatus === "apagao" ? "neutro" : tomDoCard(motivoAtencao, apoio),

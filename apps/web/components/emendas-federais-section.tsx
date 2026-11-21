@@ -96,8 +96,8 @@ export function EmendasFederaisSection({
             valor: fmtCompact(totais.pagoEmenda),
             legenda:
               selectedYear === undefined
-                ? "Pago segundo a União, em cada emenda."
-                : `Pago segundo a União na emenda inteira, não só em ${selectedYear}.`,
+                ? "Soma do que a União diz ter pago em cada emenda."
+                : `Soma do que a União diz ter pago nessa emenda, não só em ${selectedYear}.`,
           }}
         />
 
