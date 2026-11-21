@@ -456,38 +456,44 @@ export function buildVisaoGeralViewModel(raw: VisaoGeralRawData) {
     dataAtualizacao === "N/D"
       ? `Dados de ${selectedYear}`
       : `Dados de ${selectedYear}, atualizados em ${dataAtualizacao}`;
-  const detailShortcuts = [
-    {
-      label: "Despesas",
-      title: "Em que a Prefeitura gastou",
-      url: routeUrl("/despesas"),
-      summary: buildResumoDespesas(
-        execSummary.totalPago,
-        selectedYear,
-        isCurrentYear,
-      ),
-    },
-    {
-      label: "Licitações e Contratos",
-      title: "Compras e contratações",
-      url: routeUrl("/licitacoes"),
-      summary: buildResumoContratacoes(
-        raw.totalContratacoes,
-        selectedYear,
-        isCurrentYear,
-      ),
-    },
-    {
-      label: "Pessoal",
-      title: "Servidores e folha de pagamento",
-      url: routeUrl("/pessoal"),
-      summary: buildResumoPessoal(
-        raw.totalProfissionais,
-        raw.mesReferenciaPessoal,
-        selectedYear,
-      ),
-    },
-  ].map(({ summary, ...shortcut }) => ({
+  // Sem portal municipal, despesas, licitações e pessoal não têm de onde vir: os atalhos saem.
+  const somenteFederalEstadual = raw.semProvedorMunicipal;
+  const detailShortcuts = (
+    somenteFederalEstadual
+      ? []
+      : [
+          {
+            label: "Despesas",
+            title: "Em que a Prefeitura gastou",
+            url: routeUrl("/despesas"),
+            summary: buildResumoDespesas(
+              execSummary.totalPago,
+              selectedYear,
+              isCurrentYear,
+            ),
+          },
+          {
+            label: "Licitações e Contratos",
+            title: "Compras e contratações",
+            url: routeUrl("/licitacoes"),
+            summary: buildResumoContratacoes(
+              raw.totalContratacoes,
+              selectedYear,
+              isCurrentYear,
+            ),
+          },
+          {
+            label: "Pessoal",
+            title: "Servidores e folha de pagamento",
+            url: routeUrl("/pessoal"),
+            summary: buildResumoPessoal(
+              raw.totalProfissionais,
+              raw.mesReferenciaPessoal,
+              selectedYear,
+            ),
+          },
+        ]
+  ).map(({ summary, ...shortcut }) => ({
     ...shortcut,
     title: summary ?? shortcut.title,
   }));
@@ -567,6 +573,8 @@ export function buildVisaoGeralViewModel(raw: VisaoGeralRawData) {
     minimoSaude: raw.minimoSaude,
     minimoEducacao: raw.minimoEducacao,
     situacaoHome: raw.situacaoHome,
+    coverageGaps: raw.perfilCidade?.lacunas ?? [],
+    somenteFederalEstadual,
     decimoTerceiroHome: raw.decimoTerceiro
       ? {
           pago: raw.decimoTerceiro.pago,

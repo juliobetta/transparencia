@@ -3,6 +3,7 @@ import { db } from "../../client";
 import { getEmendasFederais } from "../emendas-federais";
 
 const PORTAL_TESTE = "portal_emendas_federais_teste";
+const PORTAL_OBJETO_TESTE = "portal_emendas_federais_objeto_teste";
 
 function emenda(dados: {
   codigo: string;
@@ -13,6 +14,7 @@ function emenda(dados: {
   pago?: number | null;
   recebido?: number | null;
   outros?: number | null;
+  objeto?: string | null;
 }) {
   return {
     portal_slug: dados.portalSlug ?? PORTAL_TESTE,
@@ -29,7 +31,7 @@ function emenda(dados: {
     primeiro_mes_recebimento: dados.recebido ? "2031-03-01" : null,
     ultimo_mes_recebimento: dados.recebido ? "2031-03-01" : null,
     quantidade_planos: 0,
-    objeto_plano: null,
+    objeto_plano: dados.objeto ?? null,
     data_arquivo: "2031-04-01",
   };
 }
@@ -37,7 +39,7 @@ function emenda(dados: {
 async function limpar() {
   await db
     .deleteFrom("fct_emendas_federais")
-    .where("portal_slug", "=", PORTAL_TESTE)
+    .where("portal_slug", "in", [PORTAL_TESTE, PORTAL_OBJETO_TESTE])
     .execute();
 }
 
@@ -162,5 +164,45 @@ describe("getEmendasFederais: textos e período", () => {
     } finally {
       await limpar();
     }
+  });
+});
+
+describe("getEmendasFederais: objeto do plano", () => {
+  beforeAll(async () => {
+    await limpar();
+    await db
+      .insertInto("fct_emendas_federais")
+      .values([
+        {
+          ...emenda({
+            codigo: "203100000005",
+            portalSlug: PORTAL_OBJETO_TESTE,
+            empenhado: 1,
+            objeto: "Home care aos pacientes atendidos em mandado judicial",
+          }),
+        },
+        emenda({
+          codigo: "203100000006",
+          portalSlug: PORTAL_OBJETO_TESTE,
+          empenhado: 1,
+          objeto: "Aquisição de medicamentos para a farmácia judicial",
+        }),
+      ])
+      .execute();
+  });
+
+  afterAll(limpar);
+
+  it("aplica a regra provisória de dado pessoal no ponto único do db", async () => {
+    const { emendas } = await getEmendasFederais({
+      portalSlug: PORTAL_OBJETO_TESTE,
+    });
+    const objetos = Object.fromEntries(
+      emendas.map((e) => [e.codigoEmenda, e.objetoPlano]),
+    );
+    expect(objetos).toEqual({
+      "203100000005": "Descrição não exibida para proteger dados pessoais",
+      "203100000006": "Aquisição de medicamentos para a farmácia judicial",
+    });
   });
 });

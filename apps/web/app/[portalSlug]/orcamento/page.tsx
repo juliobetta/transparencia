@@ -5,7 +5,8 @@ import { FunnelExecucaoHorizontal } from "@/components/funil-execucao-horizontal
 import { GastoPorFuncaoBars } from "@/components/gasto-por-funcao-bars";
 import { PageEyebrow } from "@/components/page-eyebrow";
 import { SaldoCaixaEntidadesSection } from "@/components/saldo-caixa-entidades-section";
-import { createPortalMetadata } from "@/lib/metadata";
+import { secaoIndisponivelSemProvedor } from "@/components/secao-indisponivel";
+import { createSecaoMunicipalMetadata } from "@/lib/metadata";
 import { loadOrcamentoData } from "./loader";
 import { buildOrcamentoViewModel } from "./view-model";
 
@@ -20,7 +21,7 @@ export async function generateMetadata({
   params,
 }: OrcamentoPageProps): Promise<Metadata> {
   const { portalSlug } = await params;
-  return createPortalMetadata("Orçamento", portalSlug, {
+  return createSecaoMunicipalMetadata("Orçamento", portalSlug, {
     description:
       "Acompanhamento da execução orçamentária municipal, dotação atualizada, empenho, liquidação e pagamento.",
     path: "/orcamento",
@@ -40,6 +41,11 @@ export default async function OrcamentoPage({
 }: OrcamentoPageProps) {
   const { portalSlug } = await params;
   const resolvedSearchParams = await searchParams;
+  const secaoIndisponivel = await secaoIndisponivelSemProvedor(
+    portalSlug,
+    "Orçamento",
+  );
+  if (secaoIndisponivel) return secaoIndisponivel;
   const rawData = await loadOrcamentoData(portalSlug, resolvedSearchParams);
   const viewModel = buildOrcamentoViewModel(rawData);
 

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { AberturaHome } from "@/components/abertura-home";
+import { BlocoCobertura } from "@/components/bloco-cobertura";
 import { DinheiroPublicoSection } from "@/components/dinheiro-publico-section";
 import { DinheiroQueEntraSection } from "@/components/dinheiro-que-entra-section";
+import { FaixaCobertura } from "@/components/faixa-cobertura";
 import { MaisDetalhesSection } from "@/components/mais-detalhes-section";
 import { OrcamentoPagoSection } from "@/components/orcamento-pago-section";
 import { SituacaoCidadeSection } from "@/components/situacao-cidade-section";
@@ -53,6 +55,10 @@ export default async function VisaoGeralPage({
           periodLabel={viewModel.periodLabel}
         />
 
+        {viewModel.somenteFederalEstadual ? (
+          <FaixaCobertura linksToCoverage={viewModel.coverageGaps.length > 0} />
+        ) : null}
+
         <SituacaoCidadeSection
           title={viewModel.situacaoTitle}
           situacao={viewModel.situacaoHome}
@@ -77,28 +83,42 @@ export default async function VisaoGeralPage({
         />
       </div>
 
-      {viewModel.decimoTerceiroHome ? (
-        <DinheiroQueEntraSection {...viewModel.decimoTerceiroHome} />
+      {viewModel.somenteFederalEstadual ? null : (
+        <>
+          {viewModel.decimoTerceiroHome ? (
+            <DinheiroQueEntraSection {...viewModel.decimoTerceiroHome} />
+          ) : null}
+
+          <DinheiroPublicoSection
+            arrecadadoTitle={viewModel.arrecadadoTitle}
+            totalArrecadado={viewModel.totalArrecadado}
+            previstoTotal={viewModel.previstoTotal}
+            percentualPrevisto={viewModel.realizationPercent}
+            receitasDetailUrl={viewModel.receitasDetailUrl}
+          />
+
+          <OrcamentoPagoSection
+            pagoTitle={viewModel.pagoTitle}
+            {...viewModel.execucaoPaga}
+            posicaoFinanceira={viewModel.posicaoFinanceira}
+            ano={viewModel.selectedYear}
+            orcamentoDetailUrl={viewModel.orcamentoDetailUrl}
+            hasEntityFilter={viewModel.hasEntityFilter}
+          />
+        </>
+      )}
+
+      {viewModel.somenteFederalEstadual && viewModel.coverageGaps.length > 0 ? (
+        <BlocoCobertura
+          lacunas={viewModel.coverageGaps}
+          hrefContratosLicitacoes={`/${portalSlug}/licitacoes`}
+          hrefEmendas={`/${portalSlug}/emendas`}
+        />
       ) : null}
 
-      <DinheiroPublicoSection
-        arrecadadoTitle={viewModel.arrecadadoTitle}
-        totalArrecadado={viewModel.totalArrecadado}
-        previstoTotal={viewModel.previstoTotal}
-        percentualPrevisto={viewModel.realizationPercent}
-        receitasDetailUrl={viewModel.receitasDetailUrl}
-      />
-
-      <OrcamentoPagoSection
-        pagoTitle={viewModel.pagoTitle}
-        {...viewModel.execucaoPaga}
-        posicaoFinanceira={viewModel.posicaoFinanceira}
-        ano={viewModel.selectedYear}
-        orcamentoDetailUrl={viewModel.orcamentoDetailUrl}
-        hasEntityFilter={viewModel.hasEntityFilter}
-      />
-
-      <MaisDetalhesSection shortcuts={viewModel.detailShortcuts} />
+      {viewModel.detailShortcuts.length > 0 ? (
+        <MaisDetalhesSection shortcuts={viewModel.detailShortcuts} />
+      ) : null}
     </div>
   );
 }

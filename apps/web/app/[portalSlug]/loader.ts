@@ -4,6 +4,7 @@ import type {
 } from "@transparencia/db";
 import {
   calcularSituacaoHome,
+  getCoberturaPorSecao,
   getContratosServicosVigentes,
   getDecimoTerceiroHome,
   getDistribucaoModalidadesMetrics,
@@ -29,9 +30,12 @@ import {
   getResumoObrasPorPortal,
   getSaudeMinimoConstitucional,
   getSiconfiPosicaoFinanceira,
+  montarPerfilCidade,
+  portalSemProvedorMunicipal,
 } from "@transparencia/db";
 import { notFound } from "next/navigation";
 import { createCachedDataLoader } from "@/lib/cache";
+import { getPostHogServer } from "@/posthog-server";
 
 const RESUMO_FARMACIA_INDISPONIVEL: ResumoFarmaciaSusDTO = {
   status: "indisponivel",
@@ -183,16 +187,25 @@ async function fetchRawVisaoGeralData(
   const context = parsePortalRouteContext(searchParams);
   const { selectedYear, entidadesIds } = context;
 
-  const empresaIds = await resolveEmpresaIds(tenantSlug, entidadesIds);
-  // An unknown slug (for example, a WordPress path from an automated scan)
-  // resolves to no entities. Return the framework 404 instead of aborting the
-  // metrics lookup with a handled exception.
-  if (empresaIds.length === 0) {
+  const [empresaIds, portalConfig] = await Promise.all([
+    resolveEmpresaIds(tenantSlug, entidadesIds),
+    getPortalConfig(tenantSlug),
+  ]);
+  const hasNoEntities = empresaIds.length === 0;
+  // O modo vem do cadastro do portal, não da cobertura: falha passageira da cobertura não muda o modo.
+  const semProvedorMunicipal = portalConfig
+    ? portalSemProvedorMunicipal(portalConfig)
+    : false;
+  // Slug desconhecido (por exemplo, um caminho de WordPress vindo de scan automatizado)
+  // e portal com provedor municipal mas sem entidades dão 404. Só o portal sem provedor
+  // municipal segue sem entidades, sem consultar os marts municipais.
+  if (hasNoEntities && (!portalConfig || !semProvedorMunicipal)) {
     notFound();
   }
+  const onlyWithEntities = <T>(query: () => Promise<T>, emptyValue: T) =>
+    hasNoEntities ? Promise.resolve(emptyValue) : query();
 
   const [
-    portalConfig,
     posicaoMetricas,
     execMetricas,
     execucaoAnoAnterior,
@@ -216,28 +229,72 @@ async function fetchRawVisaoGeralData(
     modalidades,
     regimePessoal,
   ] = await Promise.all([
-    getPortalConfig(tenantSlug),
-    getPosicaoFiscalMetrics(tenantSlug, selectedYear, empresaIds),
-    getExecucaoOrcamentariaMetrics(tenantSlug, selectedYear, empresaIds),
+    onlyWithEntities(
+      () => getPosicaoFiscalMetrics(tenantSlug, selectedYear, empresaIds),
+      null,
+    ),
+    onlyWithEntities(
+      () =>
+        getExecucaoOrcamentariaMetrics(tenantSlug, selectedYear, empresaIds),
+      [],
+    ),
     // Mesma régua de /orcamento: percentual pago do ano anterior inteiro.
-    getExecucaoAnoAnterior(tenantSlug, selectedYear, empresaIds),
-    getLicitacaoGapsMetrics(tenantSlug, selectedYear, empresaIds),
-    getFontesReceitaMetrics(tenantSlug, selectedYear, empresaIds),
-    getPosicaoFiscalDetalhesMetrics(tenantSlug, selectedYear, empresaIds),
-    getFolhaVsServicosMetrics({
-      years: [selectedYear],
-      empresaIds,
-      portalSlug: tenantSlug,
-    }),
-    getPercentualChefiasEfetivasMetrics(tenantSlug, selectedYear),
-    getContratosServicosVigentes(tenantSlug, selectedYear, empresaIds),
+    onlyWithEntities(
+      () => getExecucaoAnoAnterior(tenantSlug, selectedYear, empresaIds),
+      { anoAnterior: selectedYear - 1, percentualPago: null },
+    ),
+    onlyWithEntities(
+      () => getLicitacaoGapsMetrics(tenantSlug, selectedYear, empresaIds),
+      [],
+    ),
+    onlyWithEntities(
+      () => getFontesReceitaMetrics(tenantSlug, selectedYear, empresaIds),
+      null,
+    ),
+    onlyWithEntities(
+      () =>
+        getPosicaoFiscalDetalhesMetrics(tenantSlug, selectedYear, empresaIds),
+      {
+        portalSlug: tenantSlug,
+        ano: selectedYear,
+        restosPendentesTotal: 0,
+        restosPendentesAnteriores: 0,
+        restosPendentes: [],
+        topCredoresAdmAtual: [],
+        totalCredoresAdmAtual: 0,
+      },
+    ),
+    onlyWithEntities(
+      () =>
+        getFolhaVsServicosMetrics({
+          years: [selectedYear],
+          empresaIds,
+          portalSlug: tenantSlug,
+        }),
+      [],
+    ),
+    onlyWithEntities(
+      () => getPercentualChefiasEfetivasMetrics(tenantSlug, selectedYear),
+      null,
+    ),
+    onlyWithEntities(
+      () => getContratosServicosVigentes(tenantSlug, selectedYear, empresaIds),
+      [],
+    ),
     getLimiteMaximoLrfPessoal(selectedYear),
     getSiconfiPosicaoFinanceira(tenantSlug, selectedYear),
-    getRadarCivicoAlertas(tenantSlug, { ano: selectedYear, limite: 6 }),
-    getLicitacoesEmAndamentoMetrics(tenantSlug, {
-      ano: selectedYear,
-      empresaIds,
-    }),
+    onlyWithEntities(
+      () => getRadarCivicoAlertas(tenantSlug, { ano: selectedYear, limite: 6 }),
+      [],
+    ),
+    onlyWithEntities(
+      () =>
+        getLicitacoesEmAndamentoMetrics(tenantSlug, {
+          ano: selectedYear,
+          empresaIds,
+        }),
+      [],
+    ),
     getResumoObrasPorPortal(tenantSlug, { ano: selectedYear }),
     getObrasPorPortal(tenantSlug, { ano: selectedYear, limite: 25 }),
     getResumoEducacao(tenantSlug, selectedYear),
@@ -253,14 +310,24 @@ async function fetchRawVisaoGeralData(
     getEducacaoSiope({ portalSlug: tenantSlug, ano: selectedYear }).catch(
       () => null,
     ),
-    getDecimoTerceiroHome(tenantSlug, selectedYear, { empresaIds }),
+    onlyWithEntities(
+      () => getDecimoTerceiroHome(tenantSlug, selectedYear, { empresaIds }),
+      null,
+    ),
     // Mesmas queries de /licitacoes e /pessoal: alimentam o resumo dos atalhos.
-    getDistribucaoModalidadesMetrics(
-      tenantSlug,
-      selectedYear,
-      empresaIds,
-    ).catch(() => []),
-    getPessoalRegimeMetrics(tenantSlug, selectedYear).catch(() => []),
+    onlyWithEntities(
+      () =>
+        getDistribucaoModalidadesMetrics(
+          tenantSlug,
+          selectedYear,
+          empresaIds,
+        ).catch(() => []),
+      [],
+    ),
+    onlyWithEntities(
+      () => getPessoalRegimeMetrics(tenantSlug, selectedYear).catch(() => []),
+      [],
+    ),
   ]);
 
   const minimoSaude = minimoSaudeDto?.minimo ?? null;
@@ -337,6 +404,7 @@ async function fetchRawVisaoGeralData(
     minimoSaude,
     minimoEducacao,
     situacaoHome,
+    semProvedorMunicipal,
     decimoTerceiro,
     totalContratacoes: modalidades.reduce(
       (acc, item) => acc + item.quantidade,
@@ -353,7 +421,35 @@ async function fetchRawVisaoGeralData(
   };
 }
 
-export const loadVisaoGeralData = createCachedDataLoader(
+const loadVisaoGeralDataCached = createCachedDataLoader(
   fetchRawVisaoGeralData,
   "visao-geral",
 );
+
+// Cache próprio: a falha da cobertura é lançada (não é cacheada) e tratada fora do cache da home.
+const loadCoberturaPorSecaoCached = createCachedDataLoader(
+  getCoberturaPorSecao,
+  "cobertura-secao",
+);
+
+export async function loadVisaoGeralData(
+  portalSlug: string,
+  searchParams: PortalRouteSearchParams,
+) {
+  const [dados, cobertura] = await Promise.all([
+    loadVisaoGeralDataCached(portalSlug, searchParams),
+    // Sem cobertura a home segue sem o bloco de lacunas; o erro vai ao PostHog.
+    loadCoberturaPorSecaoCached(requirePortalSlug(portalSlug)).catch(
+      (erro: unknown) => {
+        getPostHogServer()?.captureException(erro as Error, undefined, {
+          route: "visao-geral:cobertura",
+        });
+        return null;
+      },
+    ),
+  ]);
+  const perfilCidade = cobertura
+    ? montarPerfilCidade({ cobertura, situacaoHome: dados.situacaoHome })
+    : null;
+  return { ...dados, perfilCidade };
+}

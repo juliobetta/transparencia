@@ -3,6 +3,7 @@
 import {
   ChevronDown,
   FileText,
+  Landmark,
   LayoutDashboard,
   PanelLeftClose,
   PanelLeftOpen,
@@ -57,6 +58,8 @@ export interface PortalOption {
   anoInicial?: number;
   dataExtracao?: string;
   previdencia?: PrevidenciaNavConfig;
+  /** Cidade cadastrada sem portal municipal: o menu ganha a página de emendas federais. */
+  semProvedorMunicipal?: boolean;
 }
 
 export interface LinkComponentProps {
@@ -116,6 +119,8 @@ export interface SidebarProps {
   onMobileOpenChange?: (open: boolean) => void;
   radarAlertCount?: number;
   previdencia?: PrevidenciaNavConfig;
+  /** Cidade sem portal municipal: o menu ganha a página de emendas federais. */
+  semProvedorMunicipal?: boolean;
 }
 
 const cityNamePrefix = /^Prefeitura( Municipal)? (de|do|da|dos|das)\s+/i;
@@ -278,6 +283,7 @@ export function Sidebar({
   onMobileOpenChange,
   radarAlertCount,
   previdencia,
+  semProvedorMunicipal,
   linkComponent: Link = DefaultLink,
   currentPathname: pathname,
 }: SidebarProps) {
@@ -450,6 +456,9 @@ export function Sidebar({
         { name: "Despesas Detalhadas", href: "/despesas", icon: Receipt },
         { name: "Licitações e Contratos", href: "/licitacoes", icon: FileText },
         { name: "Pessoal", href: "/pessoal", icon: Users },
+        ...(semProvedorMunicipal
+          ? [{ name: "Emendas", href: "/emendas", icon: Landmark }]
+          : []),
       ],
     },
   ];

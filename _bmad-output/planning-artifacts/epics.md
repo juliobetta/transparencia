@@ -4679,7 +4679,7 @@ So that I can tell the difference between an intention and money that arrived.
 
 ---
 
-### Story 28.6: Tela de Cidade Só com Dados Federais e Estaduais
+### Story 28.6a: Tela de Cidade Só com Dados Federais e Estaduais (perfil, faixa e cobertura)
 
 As a citizen opening a city with only federal and state data,  
 I want the page to show what exists, say what it covers, and not pretend to be complete,  
@@ -4689,6 +4689,8 @@ So that I trust what I see and know what is still missing.
 
 **Origem:** party mode de 2026-11-18. **Ler `DESIGN.md` e `EXPERIENCE.md` antes de começar** (Regra 25).
 
+**Divisão (decidida em 2026-11-20):** a Story 28.6 foi dividida em três partes, nesta ordem: **28.6a** (esta: perfil da cidade, faixa, dobra, bloco "O que este portal cobre" e farmácia fora da dobra), **28.6b** (contratos e licitações do TCE-RJ na tela, com os dois totais lado a lado, com e sem os valores "a conferir", e a completude como estimativa) e **28.6c** (emendas federais na tela e o mart por favorecido, `fct_emendas_federais_favorecido`: entes municipais em destaque, pessoa jurídica atrás de "Ver detalhes", nome e CNPJ de pessoa jurídica conforme o parecer do `jurista-fiscal`, sem pessoa física). Na 28.6b e na 28.6c valem os mesmos critérios de linguagem, de revisão (`editor-cidadao` e `jurista-fiscal`) e de teste abaixo. As specs de cada parte ficam em `_bmad-output/implementation-artifacts/`.
+
 **Acceptance Criteria:**
 - **Given** um município com o nível de cobertura da Story 28.2
 - **When** a home abre
@@ -4696,11 +4698,51 @@ So that I trust what I see and know what is still missing.
 - **And** cada seção diz **o que cobre** (por exemplo "obras financiadas com recursos federais"), e não só "fonte: governo federal".
 - **And** **cards da dobra sem dado não aparecem** (decisão da Epic 27: cidade sem dado não ganha card vazio); a lacuna aparece como aviso curto **fora da dobra**.
 - **And** a farmácia, quando o estado é `sem_envio_base_federal`, **sai da dobra**: o painel de saúde mostra só o que existe (mínimo constitucional e rede), com uma linha "O estoque de medicamentos desta cidade não aparece na base nacional" fora da dobra, e a página `/farmacia` continua existindo com a explicação do que a base cobre. Esse estado nunca gera "Merece atenção" (mesma regra da Epic 27 para apagão).
-- **And** **critério de "estranho" (do John):** se mais da metade das seções **acima da dobra** estiver vazia, a faixa é revista ou a lacuna é escondida; o limite inicial é "mais da metade" e **precisa de confirmação do Julio** no piloto.
+- **And** **critério de "estranho" (do John), atendido por desenho (decisão D-1 da 28.6a):** a faixa nunca some e os blocos vazios da dobra nunca aparecem (só o bloco "O que este portal cobre" os lista); sem campo nem limiar no código. Se a segunda cidade pedir outra ação, o critério volta.
 - **And** **nenhum texto cita obrigatoriedade, lei ou "descumpre"** sobre a farmácia; todo texto novo passa pelo `editor-cidadao` e pelo `jurista-fiscal`.
 - **And** dado derivado ou parcial diz que é (Regra 27); `llms.txt` e `llms-full.txt` atualizados (Regra 12); testes de página e de view-model; `pnpm test` e `pnpm typecheck` passam.
 
 **Dependências:** 28.2 (obrigatória); 28.3, 28.4 e 28.5 para ter conteúdo.
+
+---
+
+### Story 28.6b: Contratos e Licitações do TCE-RJ na Tela da Cidade
+
+As a citizen opening a city with only federal and state data,  
+I want to see the city's contracts and tenders from the state audit court, with the caveats that apply,  
+So that I know what was declared and how complete it is.
+
+**Pergunta do cidadão (Regra 27):** "Quais contratos e licitações a Prefeitura declarou ao Tribunal de Contas, e esse dado está completo?"
+
+**Acceptance Criteria:**
+- **Given** o DTO da Story 28.4 (`declarado_pelo_municipio`, completude, selo `valor_a_conferir`)
+- **When** a seção abre
+- **Then** a tela mostra **dois totais lado a lado**, com e sem os valores marcados "a conferir" (o `@transparencia/db` entrega o segundo, `pagoContratoSemConferir`), com texto sem tom de acusação.
+- **And** a completude aparece como **estimativa** e diz como foi calculada; o dado declarado pelo município diz que é declarado.
+- **And** PNCP e TCE-RJ aparecem em listas separadas, cada uma com sua fonte, sem cruzar.
+- **And** todo texto novo passa pelo `editor-cidadao` e pelo `jurista-fiscal`; `llms.txt` e `llms-full.txt` atualizados; testes de página e de view-model; `pnpm test` e `pnpm typecheck` passam.
+
+**Dependências:** 28.4 e 28.6a.
+
+---
+
+### Story 28.6c: Emendas Federais na Tela da Cidade e Mart por Favorecido
+
+As a citizen opening a city with only federal and state data,  
+I want to see how much money from federal amendments reached the city, and who received it,  
+So that I understand what arrived without mistaking receipt for spending.
+
+**Pergunta do cidadão (Regra 27):** "Quanto dinheiro de emendas federais chegou à cidade, e para quem?"
+
+**Acceptance Criteria:**
+- **Given** o DTO da Story 28.5 (`chegouComBaseNoRecebido`, rótulos prontos, `avisoConferencia`)
+- **When** a seção abre
+- **Then** os entes municipais (Prefeitura e fundos) aparecem em destaque, e os fornecedores pessoa jurídica ficam atrás de "Ver detalhes", a partir do novo mart `fct_emendas_federais_favorecido` (`portal_slug` na chave, sem pessoa física no grão); nome e CNPJ de pessoa jurídica, inclusive empresário individual, seguem o parecer do `jurista-fiscal`.
+- **And** "recebido" nunca é apresentado como "gasto", e o pago do arquivo principal e o recebido nunca se somam na tela.
+- **And** o aviso "sem conferência com o município" diz que o portal não conseguiu comparar, com fonte e data do arquivo, sem tom de acusação.
+- **And** todo texto novo passa pelo `editor-cidadao` e pelo `jurista-fiscal`; `llms.txt` e `llms-full.txt` atualizados; testes de página e de view-model; `pnpm test` e `pnpm typecheck` passam.
+
+**Dependências:** 28.5 e 28.6a.
 
 ---
 

@@ -1,6 +1,6 @@
 import type { FonteEmendaDTO } from "@transparencia/db";
 import { fmtDate } from "@transparencia/ui";
-import { ExternalLink } from "lucide-react";
+import { LeiLink } from "./lei-e-fonte";
 
 const ROTULO_ESFERA: Record<FonteEmendaDTO["esfera"], string> = {
   estadual: "Governo estadual",
@@ -62,10 +62,7 @@ export function FontesEmendas({ fontes }: { fontes: FonteEmendaDTO[] }) {
             </span>
             <span className="block">
               {grupo.orgao}. {grupo.arquivos.map(descreverArquivo).join("; ")}.{" "}
-              <a href={grupo.url} target="_blank" rel="noopener noreferrer">
-                Página oficial
-                <ExternalLink aria-hidden className="ml-1 inline size-3" />
-              </a>
+              <LeiLink label="Página oficial" url={grupo.url} />
             </span>
           </li>
         ))}

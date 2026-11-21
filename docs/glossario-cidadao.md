@@ -89,6 +89,13 @@ Tradução de termos da administração pública para o texto exibido no portal.
 | Posição em [data] | Situação do dado na data da consulta | "Atualizado" sem data |
 | Pago a empresas e entidades da cidade | Dinheiro da emenda federal pago a empresas, associações e outras entidades da cidade, não à Prefeitura nem aos fundos | "Desviado", "terceirizado", "aplicado por outros" |
 | Não informado por município | A emenda atende vários municípios e a União não separa quanto cabe a cada cidade; só o pagamento aparece por município | "Zero", "sem valor" |
+| Quem recebeu (favorecido) | Empresa, entidade ou órgão que recebeu o dinheiro da emenda; no portal, só pessoa jurídica | "Favorecido" sem explicação, "beneficiário" |
+| Repasse (emenda) | Um pagamento de uma emenda a quem recebeu na cidade; a contagem é emenda × quem recebeu | "Transferência" sem contexto |
+| Ano da emenda | Ano em que a emenda foi criada, não o do pagamento | "Ano do pagamento" |
+| Recebido (emendas federais) | Soma dos pagamentos feitos a quem recebeu na cidade, no mês em que o dinheiro foi pago, mesmo anos depois da emenda | "Gasto", "total da emenda" |
+| Pago segundo a União | Valor do registro da emenda na União, que usa outro critério; pode ser R$ 0,00 mesmo quando a cidade já recebeu, e não é somado ao recebido | "Gasto", "total da emenda" |
+| Empresário individual | Empresa de uma só pessoa; aparece só pelo rótulo e pelo CNPJ, porque o nome costuma ser o da pessoa | Nome ou CPF da pessoa |
+| Quem recebeu (nome não exibido) | Favorecido cujo nome o portal não exibe por poder conter dado pessoal; o CNPJ continua visível | "Oculto", "suspeito" |
 
 ## Como acrescentar um termo
 1. Definir o texto ao cidadão em até uma frase, sem sigla não explicada.

@@ -15,10 +15,17 @@ import { LicitacoesSearchBar } from "@/components/licitacoes-search-bar";
 import { LicitacoesTable } from "@/components/licitacoes-table";
 import { LicitacoesTempoNaPagina } from "@/components/licitacoes-tempo-na-pagina";
 import { PageEyebrow } from "@/components/page-eyebrow";
+import {
+  cidadeSemProvedorMunicipal,
+  SecaoIndisponivel,
+} from "@/components/secao-indisponivel";
 import { urlLegislacao } from "@/lib/constants/legislacao";
 import { createPortalMetadata } from "@/lib/metadata";
+import { ContratosTcePage } from "./contratos-tce-page";
 import { loadLicitacoesData } from "./loader";
+import { loadContratosTceData } from "./loader-tce";
 import { buildLicitacoesViewModel } from "./view-model";
+import { buildContratosTceViewModel } from "./view-model-tce";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +64,29 @@ export default async function LicitacoesPage({
 }: LicitacoesPageProps) {
   const { portalSlug } = await params;
   const resolvedSearchParams = await searchParams;
+  if (await cidadeSemProvedorMunicipal(portalSlug)) {
+    const dadosTce = await loadContratosTceData(
+      portalSlug,
+      resolvedSearchParams,
+    );
+    // Falha da consulta do Tribunal de Contas: página neutra, sem 404.
+    if (!dadosTce.tce) {
+      return (
+        <SecaoIndisponivel
+          portalSlug={portalSlug}
+          titulo="Licitações e contratos"
+        />
+      );
+    }
+    return (
+      <ContratosTcePage
+        viewModel={buildContratosTceViewModel({
+          ...dadosTce,
+          tce: dadosTce.tce,
+        })}
+      />
+    );
+  }
   const rawData = await loadLicitacoesData(portalSlug, resolvedSearchParams);
   const termoBruto = Array.isArray(resolvedSearchParams.q)
     ? resolvedSearchParams.q[0]

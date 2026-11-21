@@ -12,9 +12,10 @@ import { DecimoTerceiroCard } from "@/components/decimo-terceiro-card";
 import { PageEyebrow } from "@/components/page-eyebrow";
 import { PessoalRegimeSection } from "@/components/pessoal-regime-section";
 import { ProventosDistributionChart } from "@/components/proventos-distribution-chart";
+import { secaoIndisponivelSemProvedor } from "@/components/secao-indisponivel";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
-import { createPortalMetadata } from "@/lib/metadata";
+import { createSecaoMunicipalMetadata } from "@/lib/metadata";
 import { loadPessoalData } from "./loader";
 import { buildPessoalViewModel } from "./view-model";
 
@@ -29,7 +30,7 @@ export async function generateMetadata({
   params,
 }: PessoalPageProps): Promise<Metadata> {
   const { portalSlug } = await params;
-  return createPortalMetadata("Pessoal", portalSlug, {
+  return createSecaoMunicipalMetadata("Pessoal", portalSlug, {
     description:
       "Informações sobre folha de pagamento municipal, despesas com pessoal, remunerações e distribuição por órgãos.",
     path: "/pessoal",
@@ -49,6 +50,11 @@ export default async function PessoalPage({
 }: PessoalPageProps) {
   const { portalSlug } = await params;
   const resolvedSearchParams = await searchParams;
+  const secaoIndisponivel = await secaoIndisponivelSemProvedor(
+    portalSlug,
+    "Pessoal",
+  );
+  if (secaoIndisponivel) return secaoIndisponivel;
   const rawData = await loadPessoalData(portalSlug, resolvedSearchParams);
   const viewModel = buildPessoalViewModel(rawData);
   const {

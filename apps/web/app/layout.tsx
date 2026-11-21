@@ -3,6 +3,7 @@ import {
   getEntidades,
   getPortalConfig,
   getRadarAnomaliasCountByYear,
+  portalSemProvedorMunicipal,
 } from "@transparencia/db";
 import type { MultiSelectOption, PortalOption } from "@transparencia/ui";
 import { Analytics } from "@vercel/analytics/next";
@@ -193,6 +194,7 @@ export default async function RootLayout({
     anoInicial: p.anoInicial,
     dataExtracao: p.dataExtracao,
     previdencia: p.previdencia,
+    semProvedorMunicipal: portalSemProvedorMunicipal(p),
   }));
 
   const governmentOrganizationSchema = generateGovernmentOrganizationSchema({

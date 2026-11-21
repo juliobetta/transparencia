@@ -8,6 +8,7 @@ import {
   getSiconfiEvolucaoMensal,
   getSiconfiPosicaoFinanceira,
 } from "@transparencia/db";
+import { notFound } from "next/navigation";
 import { createCachedDataLoader } from "@/lib/cache";
 
 function summarizeExecucao(
@@ -83,14 +84,10 @@ async function resolveEmpresaIds(
   return entidades.map((entidade) => entidade.id).filter(Boolean);
 }
 
-function requireEmpresaIdsForMetrics(
-  portalSlug: string,
-  empresaIds: string[],
-): string[] {
+function requireEmpresaIdsForMetrics(empresaIds: string[]): string[] {
+  // Portal sem entidades não tem provedor municipal: esta página não existe para ele.
   if (empresaIds.length === 0) {
-    throw new Error(
-      `Nenhuma entidade encontrada para o portal ${portalSlug}; chamada de métricas abortada.`,
-    );
+    notFound();
   }
   return empresaIds;
 }
@@ -132,7 +129,6 @@ async function fetchRawOrcamentoData(
   const { selectedYear, entidadesIds } = context;
 
   const empresaIds = requireEmpresaIdsForMetrics(
-    tenantSlug,
     await resolveEmpresaIds(tenantSlug, entidadesIds),
   );
 
