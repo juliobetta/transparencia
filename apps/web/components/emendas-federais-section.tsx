@@ -50,6 +50,12 @@ export function EmendasFederaisSection({
       description={`${emendas.notaConciliacao}`}
     >
       <div className="space-y-6">
+        {periodo && (
+          <p className="caption">
+            O período é o do pagamento; a coluna Ano da emenda mostra quando a
+            emenda foi criada.
+          </p>
+        )}
         <IndicatorPanel>
           <Indicator
             label={rotulos.recebidoFavorecido}
@@ -71,9 +77,10 @@ export function EmendasFederaisSection({
 
         <p className="caption">
           O recebido soma os pagamentos feitos a quem recebeu na cidade, no mês
-          em que o dinheiro foi pago. O pago vem do registro de cada emenda e é
-          só do ano em questão; em emenda de vários municípios ele não aparece.
-          Por isso os dois números não batem e não se somam.
+          em que o dinheiro foi pago, mesmo anos depois da emenda. O pago vem do
+          registro da emenda na União, que usa outro critério: pode ser R$ 0,00
+          mesmo quando a cidade já recebeu, e em emenda de vários municípios ele
+          não aparece. Por isso os dois números não batem e não se somam.
         </p>
 
         {emendas.avisoConferencia && (
@@ -116,7 +123,7 @@ export function EmendasFederaisSection({
             {rotulos.recebidoOutrosFavorecidos}:{" "}
             {fmtCurrency(totais.recebidoOutrosFavorecidos)}
             {favorecidos
-              ? ` em ${favorecidos.totais.quantidadeFornecedores} ${favorecidos.totais.quantidadeFornecedores === 1 ? "pagamento" : "pagamentos"} a empresas e entidades. Clique no número da emenda na lista para ver quem recebeu.`
+              ? ` em ${favorecidos.totais.quantidadeFornecedores} ${favorecidos.totais.quantidadeFornecedores === 1 ? "repasse" : "repasses"} a empresas e entidades. Clique no número da emenda na lista para ver quem recebeu.`
               : ". A lista de empresas e entidades não pôde ser carregada agora."}
           </p>
         </DetalhesRecolhiveis>
