@@ -10,6 +10,7 @@ import {
 import { ChevronDown, ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import { ContratosServicosVigentesSection } from "@/components/contratos-servicos-vigentes-section";
+import { HeroDoisValores } from "@/components/hero-dois-valores";
 import { LicitacoesEmAndamentoSection } from "@/components/licitacoes-em-andamento-section";
 import { LicitacoesSearchBar } from "@/components/licitacoes-search-bar";
 import { LicitacoesTable } from "@/components/licitacoes-table";
@@ -145,50 +146,36 @@ export default async function LicitacoesPage({
       />
 
       <section className="space-y-6" data-testid="licitacoes-destaque">
-        <div className="grid gap-6 sm:grid-cols-2">
-          <div className="space-y-2" data-testid="licitacoes-destaque-ativas">
-            <p className="eyebrow">
-              {isCurrentYear
-                ? "Quantas licitações estão ativas agora?"
-                : `Quantas licitações estiveram ativas em ${selectedYear}?`}
-            </p>
-            <p className="stat-value-lg text-brand-text">
-              {fmtNumber(quantidadeLicitacoesAtivas)}
-            </p>
-            <p className="caption">
-              {quantidadeLicitacoesAtivas > 0
-                ? "licitações ativas, abertas ou em andamento"
-                : isCurrentYear
-                  ? "nenhuma licitação ativa no momento"
-                  : `nenhuma licitação ativa em ${selectedYear}`}
-            </p>
-          </div>
-          <div
-            className="space-y-2"
-            data-testid="licitacoes-destaque-empenhado"
-          >
-            <p className="eyebrow">
-              {isCurrentYear
-                ? "Quanto já foi reservado"
-                : "Quanto foi reservado"}{" "}
-              para pagar contratos vigentes em {selectedYear}?
-            </p>
-            {quantidadeContratosVigentes > 0 ? (
-              <>
-                <p className="stat-value-lg text-brand-text">
-                  {fmtCompact(totalEmpenhadoContratosVigentes)}
-                </p>
-                <p className="caption">
-                  reservado (empenhado) em contratos vigentes em {selectedYear}
-                </p>
-              </>
-            ) : (
-              <p className="caption">
-                sem contratos vigentes em {selectedYear}
-              </p>
-            )}
-          </div>
-        </div>
+        <HeroDoisValores
+          primeiro={{
+            testId: "licitacoes-destaque-ativas",
+            pergunta: isCurrentYear
+              ? "Quantas licitações estão ativas agora?"
+              : `Quantas licitações estiveram ativas em ${selectedYear}?`,
+            valor: fmtNumber(quantidadeLicitacoesAtivas),
+            legenda: (() => {
+              if (quantidadeLicitacoesAtivas > 0)
+                return "licitações ativas, abertas ou em andamento";
+              return isCurrentYear
+                ? "nenhuma licitação ativa no momento"
+                : `nenhuma licitação ativa em ${selectedYear}`;
+            })(),
+          }}
+          segundo={{
+            testId: "licitacoes-destaque-empenhado",
+            pergunta: `${
+              isCurrentYear ? "Quanto já foi reservado" : "Quanto foi reservado"
+            } para pagar contratos vigentes em ${selectedYear}?`,
+            valor:
+              quantidadeContratosVigentes > 0
+                ? fmtCompact(totalEmpenhadoContratosVigentes)
+                : undefined,
+            legenda:
+              quantidadeContratosVigentes > 0
+                ? `reservado (empenhado) em contratos vigentes em ${selectedYear}`
+                : `sem contratos vigentes em ${selectedYear}`,
+          }}
+        />
 
         <IndicatorPanel>
           <Indicator
