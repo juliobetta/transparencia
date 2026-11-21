@@ -8,6 +8,10 @@ import {
 /** Sem portal municipal não há como conferir o que a União informa com o que a Prefeitura publica. */
 export type ConferenciaMunicipal = "disponivel" | "nao_disponivel";
 
+/** Funções orçamentárias da União (Portaria MOG 42/1999) usadas para separar as emendas por área. */
+export const CODIGO_FUNCAO_SAUDE = "10";
+export const CODIGO_FUNCAO_EDUCACAO = "12";
+
 export type TipoEmendaFederal =
   | "individual_finalidade_definida"
   | "transferencia_especial"

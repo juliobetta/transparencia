@@ -1,4 +1,5 @@
 import {
+  CODIGO_FUNCAO_EDUCACAO,
   type EducacaoContratoDTO,
   type EducacaoExecucaoAnualDTO,
   type EducacaoMatriculasDTO,
@@ -24,9 +25,14 @@ import {
   getPortalConfig,
   getResumoEducacao,
   getTopFornecedoresEducacaoMetrics,
+  portalSemProvedorMunicipal,
   type ResumoEducacaoDTO,
 } from "@transparencia/db";
 import { createCachedDataLoader } from "@/lib/cache";
+import {
+  carregarFiscalizacaoFederal,
+  type FiscalizacaoFederalDados,
+} from "@/lib/fiscalizacao-federal";
 
 export interface EducacaoSearchParams {
   ano?: string;
@@ -89,6 +95,10 @@ export interface RawEducacaoData {
   topFornecedores: FornecedorExecucaoItemDTO[];
   rankingAnosIniciais: EducacaoRankingEstadualDTO | null;
   rankingAnosFinais: EducacaoRankingEstadualDTO | null;
+  /** Cidade sem os dados do portal municipal: a página omite o que depende deles. */
+  semPortalMunicipal: boolean;
+  /** Licitações do Tribunal de Contas e emendas federais da educação; nulo com portal municipal. */
+  fiscalizacaoFederal: FiscalizacaoFederalDados | null;
 }
 
 export async function fetchRawEducacaoCoreData(
@@ -150,8 +160,21 @@ export async function fetchRawEducacaoCoreData(
     ),
   );
 
+  const semPortalMunicipal =
+    portalConfig !== null && portalSemProvedorMunicipal(portalConfig);
+  const fiscalizacaoFederal = semPortalMunicipal
+    ? await carregarFiscalizacaoFederal({
+        portalSlug: tenantSlug,
+        ano: targetAno ?? new Date().getFullYear(),
+        area: "educacao",
+        codigoFuncao: CODIGO_FUNCAO_EDUCACAO,
+      })
+    : null;
+
   return {
     portalSlug: tenantSlug,
+    semPortalMunicipal,
+    fiscalizacaoFederal,
     portalConfig,
     allMetrics,
     resumo,

@@ -7,6 +7,8 @@ import {
 } from "./loader";
 
 vi.mock("@transparencia/db", () => ({
+  CODIGO_FUNCAO_EDUCACAO: "12",
+  portalSemProvedorMunicipal: vi.fn(() => false),
   getPortalConfig: vi.fn(),
   getEducacaoMetrics: vi.fn(),
   getResumoEducacao: vi.fn(),

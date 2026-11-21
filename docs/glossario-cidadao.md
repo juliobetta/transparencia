@@ -95,6 +95,7 @@ Tradução de termos da administração pública para o texto exibido no portal.
 | Recebido (emendas federais) | Soma dos pagamentos feitos a quem recebeu na cidade, no mês em que o dinheiro foi pago, mesmo anos depois da emenda | "Gasto", "total da emenda" |
 | Pago segundo a União (emendas federais) | Soma que a União registra como paga na emenda inteira, de todos os anos; usa outro critério do recebido e não se soma a ele | "Gasto", "total do ano" |
 | Posição no estado (Ideb) | Lugar da cidade na nota do Ideb entre os municípios do estado | "Ranking de qualidade" |
+| Quem recebeu das emendas federais (saúde) | Empresas e entidades que receberam dinheiro de emendas federais da função Saúde, segundo o Portal da Transparência da União. Não é o total que a saúde pagou | "Gasto da saúde", "total pago" |
 | Pago segundo a União | Valor do registro da emenda na União, que usa outro critério; pode ser R$ 0,00 mesmo quando a cidade já recebeu, e não é somado ao recebido | "Gasto", "total da emenda" |
 | Empresário individual | Empresa de uma só pessoa; aparece só pelo rótulo e pelo CNPJ, porque o nome costuma ser o da pessoa | Nome ou CPF da pessoa |
 | Quem recebeu (nome não exibido) | Favorecido cujo nome o portal não exibe por poder conter dado pessoal; o CNPJ continua visível | "Oculto", "suspeito" |
