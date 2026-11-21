@@ -18,7 +18,7 @@ const CATEGORIA_FAVORECIDO: Record<CategoriaFavorecidoEmenda, string> = {
   fornecedor: "Empresa ou entidade",
 };
 
-export const ROTULO_FAVORECIDO_SEM_NOME = "Favorecido (nome não exibido)";
+export const ROTULO_FAVORECIDO_SEM_NOME = "Quem recebeu (nome não exibido)";
 
 export const rotuloTipoEmendaFederal = (tipo: TipoEmendaFederal): string =>
   TIPO_EMENDA[tipo] ?? TIPO_EMENDA.nao_informado;

@@ -10,6 +10,7 @@ import {
 import { useState } from "react";
 import type { ContratoTceLinha } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import { AcaoVerDetalhes } from "./acao-ver-detalhes";
+import { CelulaAbreDetalhes } from "./celula-abre-detalhes";
 import { ContratoDetalhesModal } from "./contrato-detalhes-modal";
 
 export interface ContratosTceTableProps {
@@ -18,7 +19,9 @@ export interface ContratosTceTableProps {
 
 const SEM_VALOR = "—";
 
-const colunas: Column<ContratoTceLinha>[] = [
+const criarColunas = (
+  aoAbrirDetalhes: (row: ContratoTceLinha) => void,
+): Column<ContratoTceLinha>[] => [
   {
     header: "Fornecedor",
     accessorKey: "fornecedorExibicao",
@@ -26,7 +29,9 @@ const colunas: Column<ContratoTceLinha>[] = [
     className: "min-w-[180px] max-w-[240px]",
     renderCell: (row) => (
       <span>
-        {row.fornecedorExibicao}
+        <CelulaAbreDetalhes onClick={() => aoAbrirDetalhes(row)}>
+          {row.fornecedorExibicao}
+        </CelulaAbreDetalhes>
         {row.fornecedorDocumento && (
           <span className="caption numeric block">
             {row.fornecedorDocumento}
@@ -76,6 +81,7 @@ const colunas: Column<ContratoTceLinha>[] = [
 /** Contratos declarados ao Tribunal de Contas do Estado: busca, ordenação e CSV como nas demais listas. */
 export function ContratosTceTable({ contratos }: ContratosTceTableProps) {
   const [selecionado, setSelecionado] = useState<ContratoTceLinha | null>(null);
+  const colunas = criarColunas(setSelecionado);
 
   return (
     <>
@@ -108,6 +114,8 @@ export function ContratosTceTable({ contratos }: ContratosTceTableProps) {
             <AcaoVerDetalhes onClick={() => setSelecionado(row)} />
           </div>
         )}
+        defaultSortKey="valorContrato"
+        defaultSortDir="desc"
         pageSize={10}
         sortable
         enableExportCsv

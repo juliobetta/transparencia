@@ -59,7 +59,7 @@ export function EmendasFederaisSection({
             note={
               semRecebido
                 ? "Nenhuma emenda aparece como recebida pela Prefeitura ou por um fundo municipal."
-                : `Em ${totais.quantidadeChegou} emenda(s). Receber não é o mesmo que gastar.`
+                : `Em ${totais.quantidadeChegou} ${totais.quantidadeChegou === 1 ? "emenda" : "emendas"}. Receber não é o mesmo que gastar.`
             }
           />
           <Indicator
@@ -70,9 +70,10 @@ export function EmendasFederaisSection({
         </IndicatorPanel>
 
         <p className="caption">
-          O valor recebido vem da lista de quem recebeu o dinheiro; o valor pago
-          vem do registro da emenda. São recortes diferentes da mesma fonte, por
-          isso os números não batem e não devem ser somados.
+          O recebido soma os pagamentos feitos a quem recebeu na cidade, no mês
+          em que o dinheiro foi pago. O pago vem do registro de cada emenda e é
+          só do ano em questão; em emenda de vários municípios ele não aparece.
+          Por isso os dois números não batem e não se somam.
         </p>
 
         {emendas.avisoConferencia && (
@@ -115,7 +116,7 @@ export function EmendasFederaisSection({
             {rotulos.recebidoOutrosFavorecidos}:{" "}
             {fmtCurrency(totais.recebidoOutrosFavorecidos)}
             {favorecidos
-              ? ` em ${favorecidos.totais.quantidadeFornecedores} pagamento(s) a empresas e entidades. Abra a emenda na lista para ver cada um.`
+              ? ` em ${favorecidos.totais.quantidadeFornecedores} ${favorecidos.totais.quantidadeFornecedores === 1 ? "pagamento" : "pagamentos"} a empresas e entidades. Clique no número da emenda na lista para ver quem recebeu.`
               : ". A lista de empresas e entidades não pôde ser carregada agora."}
           </p>
         </DetalhesRecolhiveis>

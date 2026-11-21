@@ -47,7 +47,7 @@ describe("EmendasPage", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/gasto com emendas/i)).toBeNull();
     expect(
-      screen.getByText(/os números não batem e não devem ser somados/),
+      screen.getByText(/os dois números não batem e não se somam/),
     ).toBeVisible();
   });
 

@@ -12,6 +12,7 @@ import {
 import { useState } from "react";
 import type { CompraPncpLinha } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import { AcaoVerDetalhes } from "./acao-ver-detalhes";
+import { CelulaAbreDetalhes } from "./celula-abre-detalhes";
 
 export interface ComprasPncpTableProps {
   compras: CompraPncpLinha[];
@@ -22,12 +23,19 @@ const SEM_VALOR = "—";
 const moeda = (valor: number | null): string =>
   valor === null ? SEM_VALOR : fmtCurrency(valor);
 
-const colunas: Column<CompraPncpLinha>[] = [
+const criarColunas = (
+  aoAbrirDetalhes: (row: CompraPncpLinha) => void,
+): Column<CompraPncpLinha>[] => [
   {
     header: "Compra",
     accessorKey: "numeroExibicao",
     sortable: true,
     className: "min-w-[120px]",
+    renderCell: (row) => (
+      <CelulaAbreDetalhes onClick={() => aoAbrirDetalhes(row)}>
+        {row.numeroExibicao}
+      </CelulaAbreDetalhes>
+    ),
   },
   {
     header: "Objeto",
@@ -69,6 +77,7 @@ const colunas: Column<CompraPncpLinha>[] = [
 /** Compras do PNCP: lista própria, com a mesma busca, ordenação e CSV das demais listas. */
 export function ComprasPncpTable({ compras }: ComprasPncpTableProps) {
   const [selecionada, setSelecionada] = useState<CompraPncpLinha | null>(null);
+  const colunas = criarColunas(setSelecionada);
 
   return (
     <>
@@ -102,6 +111,8 @@ export function ComprasPncpTable({ compras }: ComprasPncpTableProps) {
             <AcaoVerDetalhes onClick={() => setSelecionada(row)} />
           </div>
         )}
+        defaultSortKey="valorEstimado"
+        defaultSortDir="desc"
         pageSize={10}
         sortable
         enableExportCsv

@@ -1,6 +1,6 @@
 /** Texto no lugar do objeto quando ele pode identificar uma pessoa. */
 export const TEXTO_OBJETO_NAO_EXIBIDO =
-  "Objeto não exibido por conter dado pessoal";
+  "Descrição não exibida para proteger dados pessoais";
 
 const PALAVRAS_APOS_PACIENTE =
   "(?:a|ao|aos|as|com|da|das|de|do|dos|e|em|na|nas|no|nos|o|os|para|por|que|se|sob|seu|sua|atendid\\w*|internad\\w*|usuari\\w*|cadastrad\\w*|acamad\\w*|portador\\w*|cronic\\w*|ambulatori\\w*|hospitalizad\\w*|assistid\\w*|adult\\w*|pediatric\\w*|oncologic\\w*|renais?|psiquiatric\\w*)";

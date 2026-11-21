@@ -12,6 +12,7 @@ import {
 import { useState } from "react";
 import type { LicitacaoTceLinha } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import { AcaoVerDetalhes } from "./acao-ver-detalhes";
+import { CelulaAbreDetalhes } from "./celula-abre-detalhes";
 
 export interface LicitacoesTceTableProps {
   licitacoes: LicitacaoTceLinha[];
@@ -28,12 +29,19 @@ const valorExibicao = (row: LicitacaoTceLinha): string => {
     : fmtCurrency(row.valorEstimado);
 };
 
-const colunas: Column<LicitacaoTceLinha>[] = [
+const criarColunas = (
+  aoAbrirDetalhes: (row: LicitacaoTceLinha) => void,
+): Column<LicitacaoTceLinha>[] => [
   {
     header: "Processo",
     accessorKey: "processoExibicao",
     sortable: true,
     className: "min-w-[140px]",
+    renderCell: (row) => (
+      <CelulaAbreDetalhes onClick={() => aoAbrirDetalhes(row)}>
+        {row.processoExibicao}
+      </CelulaAbreDetalhes>
+    ),
   },
   {
     header: "Objeto",
@@ -68,6 +76,7 @@ export function LicitacoesTceTable({ licitacoes }: LicitacoesTceTableProps) {
   const [selecionada, setSelecionada] = useState<LicitacaoTceLinha | null>(
     null,
   );
+  const colunas = criarColunas(setSelecionada);
 
   return (
     <>
@@ -98,6 +107,8 @@ export function LicitacoesTceTable({ licitacoes }: LicitacoesTceTableProps) {
             <AcaoVerDetalhes onClick={() => setSelecionada(row)} />
           </div>
         )}
+        defaultSortKey="valorEstimado"
+        defaultSortDir="desc"
         pageSize={10}
         sortable
         enableExportCsv

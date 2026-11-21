@@ -64,6 +64,13 @@ describe("getEmendasFederais", () => {
           outros: 100,
         }),
         emenda({ codigo: "203100000003", empenhado: null, recebido: 396000 }),
+        emenda({
+          codigo: "203000000004",
+          ano: 2030,
+          empenhado: 10,
+          liquidado: 10,
+          pago: 700,
+        }),
       ])
       .execute();
   });
@@ -194,7 +201,7 @@ describe("getEmendasFederais: objeto do plano", () => {
       emendas.map((e) => [e.codigoEmenda, e.objetoPlano]),
     );
     expect(objetos).toEqual({
-      "203100000005": "Objeto não exibido por conter dado pessoal",
+      "203100000005": "Descrição não exibida para proteger dados pessoais",
       "203100000006": "Aquisição de medicamentos para a farmácia judicial",
     });
   });

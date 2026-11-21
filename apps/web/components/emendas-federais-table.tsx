@@ -49,7 +49,12 @@ export function EmendasFederaisTable({
         </button>
       ),
     },
-    { header: "Ano", accessorKey: "ano", sortable: true, className: "numeric" },
+    {
+      header: "Ano da emenda",
+      accessorKey: "ano",
+      sortable: true,
+      className: "numeric",
+    },
     { header: "Tipo", accessorKey: "tipoRotulo", sortable: true },
     {
       header: rotuloRecebido,
