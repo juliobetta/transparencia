@@ -13,8 +13,9 @@ Abrir o portal para uma cidade nova sem esperar o código do portal municipal: o
 - Story 28.3: Fontes federais para o piloto
 - Story 28.4: Contratos e licitações do TCE-RJ
 - Story 28.5: Emendas federais para o piloto
-- Story 28.6: Tela de cidade só com dados federais e estaduais
+- Story 28.6 (a, b, c): Tela de cidade só com dados federais e estaduais; contratos e licitações do TCE; emendas federais
 - Story 28.7 (opcional): Carga do portal Cidade360
+- Story 28.8: Ajustes da revisão da epic (padrão visual das cidades com dados, emendas na home, saúde/educação sem portal municipal)
 
 ## Requirements & Constraints
 
