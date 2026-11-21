@@ -265,7 +265,7 @@ def test_emenda_carries_the_author_name_from_the_main_file_only(conn, raw):
     assert _author(conn, PORTAL_A, "202511110002") is None
 
 
-def test_missing_or_ambiguous_author_stays_null_and_never_becomes_a_name(conn, raw):
+def test_missing_author_stays_null_and_several_authors_are_all_kept(conn, raw):
     raw(
         "principal",
         PORTAL_A,
@@ -278,5 +278,5 @@ def test_missing_or_ambiguous_author_stays_null_and_never_becomes_a_name(conn, r
     )
 
     assert _author(conn, PORTAL_A, "202511110001") is None
-    assert _author(conn, PORTAL_A, "202511110003") is None
+    assert _author(conn, PORTAL_A, "202511110003") == "AUTOR DOIS; AUTOR UM"
     assert _author(conn, PORTAL_A, "202511110004") == "BANCADA DO ESTADO"

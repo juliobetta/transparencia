@@ -26,7 +26,7 @@ export interface EmendaFederalDTO {
   origem: "federal";
   tipoEmenda: TipoEmendaFederal;
   /** Função orçamentária da emenda (ex.: "10" Saúde); nula em emenda de vários municípios ou com mais de uma função. */
-  /** Autor da emenda: parlamentar, bancada ou comissão que a indicou (não é quem recebeu o dinheiro); nulo quando a fonte não informa. */
+  /** Autor da emenda: parlamentar, bancada ou comissão que a indicou (não é quem recebeu o dinheiro); com mais de um autor, os nomes vêm separados por "; "; nulo quando a fonte não informa. */
   nomeAutorEmenda: string | null;
   codigoFuncao: string | null;
   nomeFuncao: string | null;
