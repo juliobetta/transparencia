@@ -71,7 +71,7 @@ const base = (
 
 const card = (
   parametros: BuildSituacaoCidadeParams,
-  area: "saude" | "obras" | "educacao" | "emendas",
+  area: "saude" | "obras" | "educacao" | "lrf" | "emendas",
 ) => buildSituacaoCidadeCards(parametros).find((c) => c.area === area);
 
 describe("buildSituacaoCidadeCards", () => {
@@ -283,6 +283,99 @@ describe("buildSituacaoCidadeCards", () => {
       "saude",
     );
     expect(saude?.notaPeriodo).toBeNull();
+  });
+});
+
+describe("buildSituacaoCidadeCards - limite de gasto com pessoal (LRF)", () => {
+  const lrfPessoal = {
+    ano: 2031,
+    periodo: 3,
+    periodicidade: "quadrimestral" as const,
+    percentualDespesaPessoal: 48.5,
+    despesaPessoal12Meses: 123_000_000,
+    receitaCorrenteLiquidaAjustada: 250_000_000,
+    statusLrf: "normal" as
+      | "normal"
+      | "alerta"
+      | "prudencial"
+      | "excedido"
+      | null,
+    limites: { maximo: 54, prudencial: 51.3, alerta: 48.6 } as {
+      maximo: number;
+      prudencial: number;
+      alerta: number;
+    } | null,
+  };
+  const comLrf = (parcial: Partial<typeof lrfPessoal> = {}) =>
+    base({
+      lrfPessoal: { ...lrfPessoal, ...parcial },
+      lrfDetailUrl: "/p/pessoal",
+      emendasResumo: {
+        ano: 2031,
+        recebidoFavorecido: 1,
+        pagoEmenda: 1,
+        quantidadeEmendas: 1,
+        quantidadeChegou: 1,
+      },
+      emendasDetailUrl: "/p/emendas",
+    });
+
+  it("sem RGF ou sem link de detalhe, o card não existe", () => {
+    expect(card(base(), "lrf")).toBeUndefined();
+    expect(card(base({ lrfPessoal }), "lrf")).toBeUndefined();
+  });
+
+  it("fica depois de Educação e antes de Emendas, com o número oficial do RGF e a fonte", () => {
+    const areas = buildSituacaoCidadeCards(comLrf()).map((c) => c.area);
+    expect(areas.indexOf("lrf")).toBe(areas.indexOf("emendas") - 1);
+    const lrf = card(comLrf(), "lrf");
+    expect(lrf?.pergunta).toBe(
+      "A Prefeitura respeita o limite de gasto com pessoal?",
+    );
+    expect(lrf?.manchete).toMatch(/48,5/);
+    expect(lrf?.notaOrigem).toMatch(
+      /3º quadrimestre de 2031.*não é calculado por nós/,
+    );
+    expect(lrf?.fontes).toEqual([FONTES_OFICIAIS.siconfi]);
+    expect(lrf?.detailUrl).toBe("/p/pessoal");
+    expect(lrf?.linhaComplementar).toMatch(/Dentro do limite legal de 54/);
+  });
+
+  it("a barra traz o par aplicado / limite legal, a base legal e os valores em reais do RGF", () => {
+    const medidor = card(comLrf(), "lrf")?.medidorLimite;
+    expect(medidor?.aplicadoTexto).toMatch(/48,50/);
+    expect(medidor?.limiteTexto).toMatch(/54,00/);
+    expect(medidor?.barraPercentual).toBe(48.5);
+    expect(medidor?.tracoLimitePercentual).toBe(54);
+    expect(medidor?.acimaDoLimite).toBe(false);
+    expect(medidor?.urlBaseLegal).toMatch(/lcp101\.htm#art20$/);
+    expect(medidor?.valoresTexto).toMatch(
+      /123.*em gasto com pessoal nos 12 meses até o fim do 3º quadrimestre de 2031, para uma receita corrente líquida de R\$ 250.*oficiais do RGF/,
+    );
+  });
+
+  it("acima do limite a barra sinaliza, e sem limite do ano não há barra", () => {
+    expect(
+      card(comLrf({ percentualDespesaPessoal: 55 }), "lrf")?.medidorLimite
+        ?.acimaDoLimite,
+    ).toBe(true);
+    expect(
+      card(comLrf({ limites: null, statusLrf: null }), "lrf")?.medidorLimite,
+    ).toBeNull();
+  });
+
+  it("acima do limite diz qual faixa, sem acusar; sem limite do ano não afirma nada", () => {
+    expect(
+      card(comLrf({ statusLrf: "prudencial" }), "lrf")?.linhaComplementar,
+    ).toMatch(/Acima do limite prudencial/);
+    expect(
+      card(comLrf({ statusLrf: null, limites: null }), "lrf")
+        ?.linhaComplementar,
+    ).toBeNull();
+    // Limites preenchidos com status nulo não podem virar "Dentro do limite".
+    expect(
+      card(comLrf({ statusLrf: null }), "lrf")?.linhaComplementar,
+    ).toBeNull();
   });
 });
 

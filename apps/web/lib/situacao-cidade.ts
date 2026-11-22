@@ -10,9 +10,10 @@ import {
   FONTES_OFICIAIS,
   type FonteOficial,
 } from "@/lib/constants/fontes-oficiais";
+import { urlLegislacao } from "@/lib/constants/legislacao";
 import { temEducacaoDestaque } from "@/lib/educacao-destaque";
 
-export type AreaSituacao = "saude" | "obras" | "educacao" | "emendas";
+export type AreaSituacao = "saude" | "obras" | "educacao" | "lrf" | "emendas";
 export type StatusFarmaciaCard = "conforme" | "apagao" | "indisponivel";
 export type TomCardSituacao = "neutro" | "atencao";
 export type EstadoApoioMinimo = "normal" | "parcial" | "abaixo";
@@ -52,6 +53,36 @@ export interface EmendasResumoEntrada {
   dataArquivo?: string | null;
 }
 
+/** Último RGF de despesa com pessoal do ano, como o `@transparencia/db` entrega; o card só escolhe o que mostrar. */
+export interface LrfPessoalEntrada {
+  periodo: number;
+  periodicidade: "quadrimestral" | "semestral";
+  ano: number;
+  percentualDespesaPessoal: number;
+  /** Despesa com pessoal dos 12 meses até o fim do período, em reais, como no RGF. */
+  despesaPessoal12Meses: number;
+  /** Receita corrente líquida ajustada do RGF, em reais. */
+  receitaCorrenteLiquidaAjustada: number;
+  statusLrf: "normal" | "alerta" | "prudencial" | "excedido" | null;
+  limites: { maximo: number; prudencial: number; alerta: number } | null;
+}
+
+/** Barra do limite máximo (ex.: gasto com pessoal): o par "Aplicado / Limite legal" e os valores em reais que a sustentam. */
+export interface MedidorLimiteModel {
+  pergunta: string;
+  texto: string;
+  aplicadoTexto: string;
+  limiteTexto: string;
+  barraPercentual: number;
+  tracoLimitePercentual: number;
+  /** Acima do limite legal a barra muda de tom; abaixo, segue neutra. */
+  acimaDoLimite: boolean;
+  /** Valores em reais do mesmo RGF, em uma frase; `null` quando não há. */
+  valoresTexto: string | null;
+  baseLegal: string;
+  urlBaseLegal: string;
+}
+
 export interface SituacaoCidadeCardModel {
   area: AreaSituacao;
   eyebrow: string;
@@ -70,6 +101,8 @@ export interface SituacaoCidadeCardModel {
   /** Aviso de que a manchete não é do ano escolhido; `null` quando é. */
   notaPeriodo: string | null;
   apoio: ApoioMinimoModel | null;
+  /** Barra do limite legal máximo à direita do card; `null` quando não há. */
+  medidorLimite: MedidorLimiteModel | null;
   /** Motivo escrito da etiqueta "Merece atenção"; `null` = sem etiqueta. */
   motivoAtencao: string | null;
   tom: TomCardSituacao;
@@ -92,6 +125,9 @@ export interface BuildSituacaoCidadeParams {
   saudeDetailUrl: string;
   obrasDetailUrl: string;
   educacaoDetailUrl: string;
+  /** Sem RGF no ano, o card da LRF não existe. */
+  lrfPessoal?: LrfPessoalEntrada | null;
+  lrfDetailUrl?: string;
   /** Sem emendas federais para a cidade (ou consulta que falhou), o card não existe. */
   emendasResumo?: EmendasResumoEntrada | null;
   emendasDetailUrl?: string;
@@ -164,6 +200,7 @@ const FONTES_SAUDE: FonteOficial[] = [
   FONTES_OFICIAIS.bnafar,
   FONTES_OFICIAIS.siops,
 ];
+const FONTES_LRF: FonteOficial[] = [FONTES_OFICIAIS.siconfi];
 const FONTES_EMENDAS: FonteOficial[] = [FONTES_OFICIAIS.cguEmendas];
 const FONTES_OBRAS: FonteOficial[] = [FONTES_OFICIAIS.obrasgov];
 const FONTES_EDUCACAO: FonteOficial[] = [
@@ -174,6 +211,7 @@ const FONTES_EDUCACAO: FonteOficial[] = [
 const PERGUNTA_SAUDE = "Tem remédio no posto de saúde?";
 const PERGUNTA_OBRAS = "As obras da cidade estão andando?";
 const PERGUNTA_EDUCACAO = "A educação da cidade está melhorando?";
+const PERGUNTA_LRF = "A Prefeitura respeita o limite de gasto com pessoal?";
 const PERGUNTA_EMENDAS = "Quanto dinheiro de emendas federais chegou à cidade?";
 
 const mancheteSaude = (
@@ -226,6 +264,7 @@ const montarCardSaude = (
         ? `Situação atual, não de ${params.ano}.`
         : null,
     apoio,
+    medidorLimite: null,
     motivoAtencao,
     tom:
       farmaciaStatus === "apagao" ? "neutro" : tomDoCard(motivoAtencao, apoio),
@@ -301,6 +340,7 @@ const montarCardObras = (
     linhaComplementar: null,
     notaPeriodo: null,
     apoio: null,
+    medidorLimite: null,
     motivoAtencao,
     tom: tomDoCard(motivoAtencao, null),
     detailUrl: obrasDetailUrl,
@@ -358,10 +398,76 @@ const montarCardEducacao = (
     linhaComplementar: educacaoResumo.rankingFraseEstado ?? null,
     notaPeriodo: null,
     apoio,
+    medidorLimite: null,
     motivoAtencao,
     tom: tomDoCard(motivoAtencao, apoio),
     detailUrl: educacaoDetailUrl,
     ancora: null,
+  };
+};
+
+const textoSituacaoLrf = (lrf: LrfPessoalEntrada): string | null => {
+  const { limites, statusLrf } = lrf;
+  if (!limites) return null;
+  const maximo = fmtPercent(limites.maximo);
+  if (statusLrf === "excedido") return `Acima do limite legal de ${maximo}.`;
+  if (statusLrf === "prudencial")
+    return `Acima do limite prudencial (${fmtPercent(limites.prudencial)}); o limite legal é ${maximo}.`;
+  if (statusLrf === "alerta")
+    return `Acima do limite de alerta (${fmtPercent(limites.alerta)}); o limite legal é ${maximo}.`;
+  if (statusLrf === "normal") return `Dentro do limite legal de ${maximo}.`;
+  return null;
+};
+
+const periodoLrf = (lrf: LrfPessoalEntrada): string =>
+  `${lrf.periodo}º ${lrf.periodicidade === "semestral" ? "semestre" : "quadrimestre"} de ${lrf.ano}`;
+
+/** Barra do limite legal com os valores do RGF; sem limite do ano cadastrado, não há régua e a barra some. */
+const montarMedidorLimiteLrf = (
+  lrf: LrfPessoalEntrada,
+): MedidorLimiteModel | null => {
+  const { limites, percentualDespesaPessoal } = lrf;
+  if (!limites) return null;
+  const aplicadoTexto = fmtPercent(percentualDespesaPessoal, 2);
+  const limiteTexto = fmtPercent(limites.maximo, 2);
+  return {
+    pergunta: PERGUNTA_LRF,
+    texto: `${aplicadoTexto} da receita em gasto com pessoal; limite legal de ${limiteTexto}.`,
+    aplicadoTexto,
+    limiteTexto,
+    barraPercentual: Math.min(Math.max(percentualDespesaPessoal, 0), 100),
+    tracoLimitePercentual: Math.min(Math.max(limites.maximo, 0), 100),
+    acimaDoLimite: percentualDespesaPessoal > limites.maximo,
+    valoresTexto: `${fmtCompact(lrf.despesaPessoal12Meses)} em gasto com pessoal nos 12 meses até o fim do ${periodoLrf(lrf)}, para uma receita corrente líquida de ${fmtCompact(lrf.receitaCorrenteLiquidaAjustada)}. Valores oficiais do RGF.`,
+    baseLegal: "Lei de Responsabilidade Fiscal, art. 20",
+    urlBaseLegal: urlLegislacao("lrf", "art20"),
+  };
+};
+
+/** Card da LRF: o percentual oficial do RGF (Siconfi), nunca recalculado aqui. */
+const montarCardLrf = (
+  params: BuildSituacaoCidadeParams,
+): SituacaoCidadeCardModel | null => {
+  const { lrfPessoal, lrfDetailUrl } = params;
+  if (!lrfPessoal || !lrfDetailUrl) return null;
+  const periodo = periodoLrf(lrfPessoal);
+  return {
+    area: "lrf",
+    eyebrow: "Gasto com pessoal",
+    pergunta: PERGUNTA_LRF,
+    manchete: fmtPercent(lrfPessoal.percentualDespesaPessoal),
+    complemento: "da receita",
+    sentidoComplemento: null,
+    fontes: FONTES_LRF,
+    notaOrigem: `Número oficial do RGF (${periodo}), enviado pela Prefeitura ao Tesouro; não é calculado por nós.`,
+    linhaComplementar: textoSituacaoLrf(lrfPessoal),
+    notaPeriodo: null,
+    apoio: null,
+    medidorLimite: montarMedidorLimiteLrf(lrfPessoal),
+    motivoAtencao: null,
+    tom: "neutro",
+    detailUrl: lrfDetailUrl,
+    ancora: "limite-pessoal",
   };
 };
 
@@ -400,6 +506,7 @@ const montarCardEmendas = (
       : `Recebido pela Prefeitura e pelos fundos municipais. Segundo a União, o pago nas emendas é de ${fmtCompact(pagoEmenda)}, por outro critério: os dois não se somam.`,
     notaPeriodo: null,
     apoio: null,
+    medidorLimite: null,
     motivoAtencao: null,
     tom: "neutro",
     detailUrl: emendasDetailUrl,
@@ -407,7 +514,7 @@ const montarCardEmendas = (
   };
 };
 
-/** Cards na ordem fixa Saúde, Obras, Educação, Emendas; área sem dado não gera card. */
+/** Cards na ordem fixa Saúde, Obras, Educação, LRF, Emendas; área sem dado não gera card. */
 export function buildSituacaoCidadeCards(
   params: BuildSituacaoCidadeParams,
 ): SituacaoCidadeCardModel[] {
@@ -415,6 +522,7 @@ export function buildSituacaoCidadeCards(
     montarCardSaude(params),
     montarCardObras(params),
     montarCardEducacao(params),
+    montarCardLrf(params),
     montarCardEmendas(params),
   ].filter((card): card is SituacaoCidadeCardModel => card !== null);
 }

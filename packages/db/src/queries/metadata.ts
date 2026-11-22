@@ -99,7 +99,9 @@ const FALLBACK_PORCIUNCULA: PortalConfig = {
   ],
 };
 
-function parseRowToPortalConfig(row: Record<string, unknown>): PortalConfig {
+export function parseRowToPortalConfig(
+  row: Record<string, unknown>,
+): PortalConfig {
   let dataExtracaoStr = "";
 
   const dataExtracaoDate: Date | null = (() => {
@@ -137,8 +139,12 @@ function parseRowToPortalConfig(row: Record<string, unknown>): PortalConfig {
     dataExtracaoStr = String(row.data_extracao).split("T")[0];
   }
 
+  // Sem provedor municipal o cadastro não informa o RPPS (a flag fica falsa por falta de portal,
+  // não por inexistência do fundo); quem diz se há RPPS é o SICONFI.
+  const semProvedorMunicipal = String(row.base_host || "").trim() === "";
   const previdenciaHabilitado = Boolean(
-    row.previdencia_habilitado === true ||
+    semProvedorMunicipal ||
+      row.previdencia_habilitado === true ||
       row.previdencia_habilitado === "true" ||
       row.previdencia_habilitado === 1,
   );

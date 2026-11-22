@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { AberturaHome } from "@/components/abertura-home";
-import { BlocoCobertura } from "@/components/bloco-cobertura";
 import { DinheiroPublicoSection } from "@/components/dinheiro-publico-section";
 import { DinheiroQueEntraSection } from "@/components/dinheiro-que-entra-section";
 import { FaixaCobertura } from "@/components/faixa-cobertura";
@@ -57,9 +56,7 @@ export default async function VisaoGeralPage({
           periodLabel={viewModel.periodLabel}
         />
 
-        {viewModel.somenteFederalEstadual ? (
-          <FaixaCobertura linksToCoverage={viewModel.coverageGaps.length > 0} />
-        ) : null}
+        {viewModel.somenteFederalEstadual ? <FaixaCobertura /> : null}
 
         <SituacaoCidadeSection
           title={viewModel.situacaoTitle}
@@ -75,6 +72,8 @@ export default async function VisaoGeralPage({
           saudeDetailUrl={viewModel.saudeDetailUrl}
           obrasDetailUrl={viewModel.obrasDetailUrl}
           educacaoDetailUrl={viewModel.educacaoDetailUrl}
+          lrfPessoal={viewModel.lrfPessoal}
+          lrfDetailUrl={viewModel.lrfDetailUrl}
           emendasResumo={viewModel.emendasResumo}
           emendasDetailUrl={viewModel.emendasDetailUrl}
           farmaciaDetailUrl={viewModel.farmaciaDetailUrl}
@@ -127,16 +126,15 @@ export default async function VisaoGeralPage({
         </SectionWithHeader>
       ) : null}
 
-      {viewModel.somenteFederalEstadual && viewModel.coverageGaps.length > 0 ? (
-        <BlocoCobertura
-          lacunas={viewModel.coverageGaps}
-          hrefContratosLicitacoes={`/${portalSlug}/licitacoes`}
-          hrefEmendas={`/${portalSlug}/emendas`}
-        />
-      ) : null}
-
       {viewModel.detailShortcuts.length > 0 ? (
-        <MaisDetalhesSection shortcuts={viewModel.detailShortcuts} />
+        <MaisDetalhesSection
+          shortcuts={viewModel.detailShortcuts}
+          avisoPortalMunicipalHref={
+            viewModel.somenteFederalEstadual
+              ? `/${portalSlug}/receitas`
+              : undefined
+          }
+        />
       ) : null}
     </div>
   );

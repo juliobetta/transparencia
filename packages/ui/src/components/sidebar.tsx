@@ -3,7 +3,7 @@
 import {
   ChevronDown,
   FileText,
-  Landmark,
+  HandCoins,
   LayoutDashboard,
   PanelLeftClose,
   PanelLeftOpen,
@@ -41,6 +41,8 @@ export interface NavGroup {
       className?: string;
       strokeWidth?: number | string;
     }>;
+    /** Seção cujo dado só vem do portal da Prefeitura, ainda não incluído neste site. */
+    emBreve?: boolean;
   }[];
 }
 
@@ -451,13 +453,23 @@ export function Sidebar({
     {
       label: "Administrativo",
       items: [
-        { name: "Receitas", href: "/receitas", icon: TrendingUp },
+        {
+          name: "Receitas",
+          href: "/receitas",
+          icon: TrendingUp,
+          emBreve: semProvedorMunicipal,
+        },
         { name: "Execução Orçamentária", href: "/orcamento", icon: PieChart },
-        { name: "Despesas Detalhadas", href: "/despesas", icon: Receipt },
+        {
+          name: "Despesas Detalhadas",
+          href: "/despesas",
+          icon: Receipt,
+          emBreve: semProvedorMunicipal,
+        },
         { name: "Licitações e Contratos", href: "/licitacoes", icon: FileText },
         { name: "Pessoal", href: "/pessoal", icon: Users },
         ...(semProvedorMunicipal
-          ? [{ name: "Emendas", href: "/emendas", icon: Landmark }]
+          ? [{ name: "Emendas", href: "/emendas", icon: HandCoins }]
           : []),
       ],
     },
@@ -797,8 +809,18 @@ export function Sidebar({
                             isActive ? "text-ink" : "text-mute2",
                           )}
                         />
-                        <span className={cn("truncate", hideWhenCollapsed)}>
-                          {item.name}
+                        <span
+                          className={cn(
+                            "flex min-w-0 flex-col",
+                            hideWhenCollapsed,
+                          )}
+                        >
+                          <span className="truncate">{item.name}</span>
+                          {item.emBreve ? (
+                            <span className="caption font-normal">
+                              em breve
+                            </span>
+                          ) : null}
                         </span>
                       </div>
                     </Link>

@@ -268,11 +268,19 @@ seeds:
         esfera_fonte: text
         resposta_vazia_e_suspeita: boolean
         defasagem_publicacao_dias: integer
+        aplica_a: text
     columns:
       - name: fonte
         tests:
           - not_null
           - unique
+      - name: aplica_a
+        description: "Escopo da fonte: `todos` os portais ou `portal_com_provedor_municipal` (a fonte é o portal da própria Prefeitura e não existe em cidade sem provedor municipal)."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [todos, portal_com_provedor_municipal]
       - name: defasagem_publicacao_dias
         description: "Dias entre o fim do período e a publicação da fonte considerados normais. ESTIMATIVA, NÃO VERIFICADO com as fontes; vazio nas fontes que não trazem período."
       - name: resposta_vazia_e_suspeita

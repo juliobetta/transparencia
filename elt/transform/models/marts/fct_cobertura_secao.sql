@@ -5,6 +5,7 @@
 -- Fonte nao cadastrada (fontes_nao_configuradas) e fonte sem registro de coleta por desenho (fontes_sem_monitoramento)
 -- ficam fora da conta, nunca presumidas entregues nem ausentes; a tela as lista a parte.
 -- Fonte com aplica_a = portal_sem_provedor_municipal nao entra na secao de portal com provedor municipal (base_host preenchido).
+-- A fonte portal_municipal fica em receitas e despesas de todo portal: sem provedor ela nao tem coleta e a secao sai fonte_nao_configurada (lacuna da home).
 -- Em contratos_licitacoes a secao tambem fica parcial quando os contratos do TCE vem de menos unidades gestoras que as
 -- licitacoes em algum ano (fct_tcerj_completude): estimativa derivada, nao medida.
 -- fonte_nao_configurada so aparece quando nada da secao pode ser avaliado ou nenhuma fonte avaliada chegou a coletar;

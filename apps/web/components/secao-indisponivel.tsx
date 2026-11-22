@@ -1,5 +1,11 @@
-import { getPortalConfig, portalSemProvedorMunicipal } from "@transparencia/db";
+import {
+  type CoberturaSecaoDTO,
+  getCoberturaPorSecao,
+  getPortalConfig,
+  portalSemProvedorMunicipal,
+} from "@transparencia/db";
 import Link from "next/link";
+import { AvisoDadosCidadeForm } from "./aviso-dados-cidade-form";
 import { PageEyebrow } from "./page-eyebrow";
 
 export interface SecaoIndisponivelProps {
@@ -25,6 +31,80 @@ export function SecaoIndisponivel({
   );
 }
 
+export interface AvisoDadosCidadeProps {
+  portalSlug: string;
+  titulo: string;
+  /** O que a página mostraria, em linguagem comum (ex.: "o dinheiro que entra nos cofres da Prefeitura"). */
+  oQueMostra: string;
+  /** Páginas da cidade que têm dado de verdade; vazio não mostra a linha, para nunca prometer o que não existe. */
+  paginasComDado?: PaginaComDado[];
+}
+
+export interface PaginaComDado {
+  nome: string;
+  caminho: string;
+}
+
+const PAGINAS_POR_SECAO: Record<string, PaginaComDado> = {
+  saude: { nome: "Saúde", caminho: "saude" },
+  educacao: { nome: "Educação", caminho: "educacao" },
+  emendas: { nome: "Emendas", caminho: "emendas" },
+  contratos_licitacoes: { nome: "Licitações", caminho: "licitacoes" },
+};
+
+const NIVEIS_COM_DADO: readonly CoberturaSecaoDTO["nivel"][] = [
+  "completa",
+  "parcial",
+  "defasada",
+];
+
+/** Páginas cuja seção de cobertura entrega dado (ao menos parte dele). */
+export const paginasComDadoDaCobertura = (
+  cobertura: CoberturaSecaoDTO[],
+): PaginaComDado[] =>
+  cobertura
+    .filter((secao) => NIVEIS_COM_DADO.includes(secao.nivel))
+    .flatMap((secao) => PAGINAS_POR_SECAO[secao.secao] ?? []);
+
+/** Seção cujo dado só vem do portal da Prefeitura: avisa que estamos trabalhando e oferece ser avisado. */
+export function AvisoDadosCidade({
+  portalSlug,
+  titulo,
+  oQueMostra,
+  paginasComDado = [],
+}: AvisoDadosCidadeProps) {
+  return (
+    <div className="space-y-6 pb-10">
+      <div className="space-y-2">
+        <PageEyebrow>Dados desta cidade</PageEyebrow>
+        <h1>{titulo}</h1>
+        <p>
+          Estamos trabalhando para trazer {oQueMostra} desta cidade. Esses dados
+          vêm do portal da Prefeitura, que ainda não está neste site.
+        </p>
+      </div>
+      <section className="space-y-3">
+        <h2>Quer ser avisado quando chegar?</h2>
+        <AvisoDadosCidadeForm portalSlug={portalSlug} />
+      </section>
+      {paginasComDado.length > 0 ? (
+        <p>
+          O que já há desta cidade:{" "}
+          {paginasComDado.map((pagina, indice) => (
+            <span key={pagina.caminho}>
+              {indice > 0 ? ", " : ""}
+              <Link href={`/${portalSlug}/${pagina.caminho}`}>
+                {pagina.nome}
+              </Link>
+            </span>
+          ))}
+          .
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 /** Cidade cadastrada sem provedor municipal; slug desconhecido não conta (segue para o 404 do loader). */
 export async function cidadeSemProvedorMunicipal(
   portalSlug: string,
@@ -41,7 +121,18 @@ export async function cidadeSemProvedorMunicipal(
 export async function secaoIndisponivelSemProvedor(
   portalSlug: string,
   titulo: string,
+  oQueMostra: string,
 ) {
   if (!(await cidadeSemProvedorMunicipal(portalSlug))) return null;
-  return <SecaoIndisponivel portalSlug={portalSlug} titulo={titulo} />;
+  const cobertura = await getCoberturaPorSecao(portalSlug.trim()).catch(
+    (): CoberturaSecaoDTO[] => [],
+  );
+  return (
+    <AvisoDadosCidade
+      portalSlug={portalSlug}
+      titulo={titulo}
+      oQueMostra={oQueMostra}
+      paginasComDado={paginasComDadoDaCobertura(cobertura)}
+    />
+  );
 }

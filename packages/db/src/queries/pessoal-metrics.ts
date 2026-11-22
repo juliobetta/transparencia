@@ -153,61 +153,32 @@ async function getLimitesLrfPessoalPorAno(
   );
 }
 
+export interface RgfPessoalAnoDTO {
+  ano: number;
+  rgf: PessoalRgfDTO | null;
+  rgfAnoAnteriorMesmoPeriodo: PessoalRgfDTO | null;
+  limitesLrf: LimitesLrfPessoal | null;
+}
+
 /**
- * Retorna folha vs serviços (comprometimento da LRF) a partir do mart atômico `fct_pessoal_folha_metricas`.
+ * Retorna, por ano, o último RGF de despesa com pessoal e o do mesmo período do ano anterior,
+ * a partir do mart `fct_pessoal_rgf_metricas`. Não depende de folha nem de portal municipal.
  */
-export async function getFolhaVsServicosMetrics({
+export async function getRgfPessoalPorAno({
   years,
-  empresaIds,
   portalSlug,
 }: {
   years: number[];
-  empresaIds?: string[] | null;
   portalSlug: string;
-}): Promise<FolhaVsServicosMetricsDTO[]> {
-  if (!portalSlug || !years || years.length === 0) return [];
-  if (Array.isArray(empresaIds) && empresaIds.length === 0) return [];
-
+}): Promise<Map<number, RgfPessoalAnoDTO>> {
   const validYears = years.filter(
     (y) => typeof y === "number" && !Number.isNaN(y) && y > 1900,
   );
-  if (validYears.length === 0) return [];
-
-  let query = db
-    .selectFrom("fct_pessoal_folha_metricas")
-    .select([
-      "ano",
-      (eb) => eb.fn.sum<string>("total_folha").as("total_folha"),
-      (eb) =>
-        eb.fn
-          .sum<string>("despesa_total_pessoal_lrf")
-          .as("despesa_total_pessoal_lrf"),
-      (eb) => eb.fn.sum<string>("total_pago").as("total_pago"),
-    ])
-    .where("portal_slug", "=", portalSlug)
-    .where("ano", "in", validYears);
-
-  if (empresaIds && empresaIds.length > 0) {
-    query = query.where("empresa_id", "in", empresaIds);
-  }
+  if (!portalSlug || validYears.length === 0) return new Map();
 
   const anosRgf = [...new Set(validYears.flatMap((y) => [y, y - 1]))];
 
-  const [rows, rclRows, limitesPorAno, rgfRows] = await Promise.all([
-    query.groupBy("ano").execute(),
-    db
-      .selectFrom("fct_fontes_receita_metricas")
-      .select([
-        "ano",
-        (eb) =>
-          eb.fn
-            .sum<string>("receita_corrente_liquida")
-            .as("receita_corrente_liquida"),
-      ])
-      .where("portal_slug", "=", portalSlug)
-      .where("ano", "in", validYears)
-      .groupBy("ano")
-      .execute(),
+  const [limitesPorAno, rgfRows] = await Promise.all([
     getLimitesLrfPessoalPorAno(anosRgf),
     db
       .selectFrom("fct_pessoal_rgf_metricas")
@@ -223,24 +194,6 @@ export async function getFolhaVsServicosMetrics({
       .where("ano", "in", anosRgf)
       .execute(),
   ]);
-
-  const folhaMap = new Map(
-    rows.map((r) => [
-      Number(r.ano),
-      {
-        totalFolha: parseFloat(r.total_folha ?? "0") || 0,
-        despesaPessoalLrf: parseFloat(r.despesa_total_pessoal_lrf ?? "0") || 0,
-        totalPago: parseFloat(r.total_pago ?? "0") || 0,
-      },
-    ]),
-  );
-
-  const rclMap = new Map(
-    rclRows.map((r) => [
-      Number(r.ano),
-      parseFloat(r.receita_corrente_liquida ?? "0") || 0,
-    ]),
-  );
 
   const periodosPorPeriodicidade = { quadrimestral: 3, semestral: 2 } as const;
   const andamentoDoAno = (r: {
@@ -281,6 +234,107 @@ export async function getFolhaVsServicosMetrics({
         null,
       );
 
+  return new Map(
+    validYears.map((year) => {
+      const limites = limitesPorAno.get(year) ?? null;
+      const rgfDoAno = ultimoRgfDoAno(year);
+      const rgfAnterior = rgfDoAno
+        ? rgfRows.find(
+            (r) =>
+              Number(r.ano) === year - 1 &&
+              r.periodicidade === rgfDoAno.periodicidade &&
+              Number(r.periodo) === Number(rgfDoAno.periodo),
+          )
+        : undefined;
+      return [
+        year,
+        {
+          ano: year,
+          rgf: rgfDoAno ? paraRgfDto(rgfDoAno, limites) : null,
+          rgfAnoAnteriorMesmoPeriodo: rgfAnterior
+            ? paraRgfDto(rgfAnterior, limitesPorAno.get(year - 1) ?? null)
+            : null,
+          limitesLrf: limites,
+        },
+      ] as const;
+    }),
+  );
+}
+
+/**
+ * Retorna folha vs serviços (comprometimento da LRF) a partir do mart atômico `fct_pessoal_folha_metricas`.
+ */
+export async function getFolhaVsServicosMetrics({
+  years,
+  empresaIds,
+  portalSlug,
+}: {
+  years: number[];
+  empresaIds?: string[] | null;
+  portalSlug: string;
+}): Promise<FolhaVsServicosMetricsDTO[]> {
+  if (!portalSlug || !years || years.length === 0) return [];
+  if (Array.isArray(empresaIds) && empresaIds.length === 0) return [];
+
+  const validYears = years.filter(
+    (y) => typeof y === "number" && !Number.isNaN(y) && y > 1900,
+  );
+  if (validYears.length === 0) return [];
+
+  let query = db
+    .selectFrom("fct_pessoal_folha_metricas")
+    .select([
+      "ano",
+      (eb) => eb.fn.sum<string>("total_folha").as("total_folha"),
+      (eb) =>
+        eb.fn
+          .sum<string>("despesa_total_pessoal_lrf")
+          .as("despesa_total_pessoal_lrf"),
+      (eb) => eb.fn.sum<string>("total_pago").as("total_pago"),
+    ])
+    .where("portal_slug", "=", portalSlug)
+    .where("ano", "in", validYears);
+
+  if (empresaIds && empresaIds.length > 0) {
+    query = query.where("empresa_id", "in", empresaIds);
+  }
+
+  const [rows, rclRows, rgfPorAno] = await Promise.all([
+    query.groupBy("ano").execute(),
+    db
+      .selectFrom("fct_fontes_receita_metricas")
+      .select([
+        "ano",
+        (eb) =>
+          eb.fn
+            .sum<string>("receita_corrente_liquida")
+            .as("receita_corrente_liquida"),
+      ])
+      .where("portal_slug", "=", portalSlug)
+      .where("ano", "in", validYears)
+      .groupBy("ano")
+      .execute(),
+    getRgfPessoalPorAno({ years: validYears, portalSlug }),
+  ]);
+
+  const folhaMap = new Map(
+    rows.map((r) => [
+      Number(r.ano),
+      {
+        totalFolha: parseFloat(r.total_folha ?? "0") || 0,
+        despesaPessoalLrf: parseFloat(r.despesa_total_pessoal_lrf ?? "0") || 0,
+        totalPago: parseFloat(r.total_pago ?? "0") || 0,
+      },
+    ]),
+  );
+
+  const rclMap = new Map(
+    rclRows.map((r) => [
+      Number(r.ano),
+      parseFloat(r.receita_corrente_liquida ?? "0") || 0,
+    ]),
+  );
+
   return validYears.map((year) => {
     const data = folhaMap.get(year) ?? {
       totalFolha: 0,
@@ -297,16 +351,7 @@ export async function getFolhaVsServicosMetrics({
           )
         : 0;
 
-    const limites = limitesPorAno.get(year) ?? null;
-    const rgfDoAno = ultimoRgfDoAno(year);
-    const rgfAnterior = rgfDoAno
-      ? rgfRows.find(
-          (r) =>
-            Number(r.ano) === year - 1 &&
-            r.periodicidade === rgfDoAno.periodicidade &&
-            Number(r.periodo) === Number(rgfDoAno.periodo),
-        )
-      : undefined;
+    const rgfDoAno = rgfPorAno.get(year);
 
     return {
       ano: year,
@@ -315,11 +360,9 @@ export async function getFolhaVsServicosMetrics({
       despesaPessoalLrf: data.despesaPessoalLrf,
       receitaCorrenteLiquida,
       percentualFolha,
-      rgf: rgfDoAno ? paraRgfDto(rgfDoAno, limites) : null,
-      rgfAnoAnteriorMesmoPeriodo: rgfAnterior
-        ? paraRgfDto(rgfAnterior, limitesPorAno.get(year - 1) ?? null)
-        : null,
-      limitesLrf: limites,
+      rgf: rgfDoAno?.rgf ?? null,
+      rgfAnoAnteriorMesmoPeriodo: rgfDoAno?.rgfAnoAnteriorMesmoPeriodo ?? null,
+      limitesLrf: rgfDoAno?.limitesLrf ?? null,
     };
   });
 }

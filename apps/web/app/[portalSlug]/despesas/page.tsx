@@ -57,6 +57,7 @@ export default async function DespesasPage({
   const secaoIndisponivel = await secaoIndisponivelSemProvedor(
     portalSlug,
     "Despesas",
+    "como a Prefeitura gasta o dinheiro público",
   );
   if (secaoIndisponivel) return secaoIndisponivel;
   const rawData = await loadDespesasData(portalSlug, resolvedSearchParams);

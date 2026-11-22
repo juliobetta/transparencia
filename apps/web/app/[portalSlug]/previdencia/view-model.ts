@@ -111,68 +111,30 @@ export function resolveDestinoColor(rawDestino: string, label: string): string {
   return corDoGrafico("brand");
 }
 
-export function buildPrevidenciaViewModel(raw: PrevidenciaRawData) {
-  const previdenciaSigla =
-    raw.portalConfig?.previdencia?.sigla?.trim() || "RPPS";
-  const previdenciaNome =
-    raw.portalConfig?.previdencia?.nome?.trim() ||
-    "Regime Próprio de Previdência";
+export interface PatrimonioHistoricoEntrada {
+  ano: number;
+  patrimonioFinanceiroTotal?: number | null;
+  inconsistenciaDeclaracaoFlag?: boolean;
+  variacaoPatrimonioAbs?: number | null;
+  variacaoPatrimonioPct?: number | null;
+}
 
-  const previdenciaData = raw.previdencia ?? raw.caprem;
+export type PrevidenciaPatrimonioHistoricoBase = Omit<
+  PrevidenciaPatrimonioHistoricoResumo,
+  "diagnostico"
+>;
 
-  const naturezaFormatada = previdenciaData.natureza.map((n) => ({
-    ...n,
-    destino: formatDestinoLabel(n.destino, previdenciaSigla),
-  }));
+/** Com portal municipal traz o diagnóstico (aporte, adimplência, repasses); sem provedor ele fica ausente, nunca zerado. */
+export type PrevidenciaPatrimonioHistoricoExibicao =
+  PrevidenciaPatrimonioHistoricoBase &
+    Partial<Pick<PrevidenciaPatrimonioHistoricoResumo, "diagnostico">>;
 
-  const destinoMap = new Map<string, { total: number; rawDestino: string }>();
-  for (const n of previdenciaData.natureza) {
-    const formattedDestino = formatDestinoLabel(n.destino, previdenciaSigla);
-    const existing = destinoMap.get(formattedDestino);
-    destinoMap.set(formattedDestino, {
-      total: (existing?.total || 0) + n.pago,
-      rawDestino: n.destino,
-    });
-  }
-
-  const naturezaChartData = Array.from(destinoMap.entries())
-    .map(([dest, info]) => ({
-      label: dest,
-      value: info.total,
-      barColor: resolveDestinoColor(info.rawDestino, dest),
-    }))
-    .sort((a, b) => b.value - a.value);
-
-  const naturezaCols = [
-    {
-      header: "Data",
-      accessorKey: "dataEmpenho" as const,
-      format: "date" as const,
-    },
-    { header: "Destino", accessorKey: "destino" as const },
-    {
-      header: "Elemento / Descrição",
-      accessorKey: "descricao" as const,
-      className: "max-w-xs truncate",
-    },
-    {
-      header: "Empenhado",
-      accessorKey: "empenhado" as const,
-      align: "right" as const,
-      format: "currency" as const,
-    },
-    {
-      header: "Pago",
-      accessorKey: "pago" as const,
-      align: "right" as const,
-      format: "currency" as const,
-    },
-  ];
-
-  // Cálculo de Patrimônio Histórico e Diagnóstico Estrutural
-  const sortedTrend = [...(previdenciaData.actuarialTrend || [])].sort(
-    (a, b) => a.ano - b.ano,
-  );
+/** Série, pico, atual e queima média do patrimônio financeiro (SICONFI), sem nada que dependa do portal municipal. */
+export function buildPatrimonioHistoricoBase(
+  trend: PatrimonioHistoricoEntrada[],
+  selectedYear: number,
+): PrevidenciaPatrimonioHistoricoBase {
+  const sortedTrend = [...trend].sort((a, b) => a.ano - b.ano);
 
   const serie: PrevidenciaPatrimonioHistoricoPonto[] = sortedTrend.map(
     (t, index) => {
@@ -237,7 +199,7 @@ export function buildPrevidenciaViewModel(raw: PrevidenciaRawData) {
   })();
 
   const patrimonioAtual = itemAtual?.patrimonioFinanceiroTotal ?? 0;
-  const anoAtual = itemAtual?.ano ?? raw.context.selectedYear;
+  const anoAtual = itemAtual?.ano ?? selectedYear;
 
   const variacaoPicoAbs =
     patrimonioPico > 0 ? patrimonioAtual - patrimonioPico : null;
@@ -252,6 +214,81 @@ export function buildPrevidenciaViewModel(raw: PrevidenciaRawData) {
     if (patrimonioPico <= patrimonioAtual) return 0;
     return (patrimonioPico - patrimonioAtual) / anosTranscorridos;
   })();
+
+  return {
+    patrimonioPico,
+    anoPico,
+    patrimonioAtual,
+    anoAtual,
+    variacaoPicoAbs,
+    variacaoPicoPct,
+    queimaMediaAnual,
+    serie,
+  };
+}
+
+export function buildPrevidenciaViewModel(raw: PrevidenciaRawData) {
+  const previdenciaSigla =
+    raw.portalConfig?.previdencia?.sigla?.trim() || "RPPS";
+  const previdenciaNome =
+    raw.portalConfig?.previdencia?.nome?.trim() ||
+    "Regime Próprio de Previdência";
+
+  const previdenciaData = raw.previdencia ?? raw.caprem;
+
+  const naturezaFormatada = previdenciaData.natureza.map((n) => ({
+    ...n,
+    destino: formatDestinoLabel(n.destino, previdenciaSigla),
+  }));
+
+  const destinoMap = new Map<string, { total: number; rawDestino: string }>();
+  for (const n of previdenciaData.natureza) {
+    const formattedDestino = formatDestinoLabel(n.destino, previdenciaSigla);
+    const existing = destinoMap.get(formattedDestino);
+    destinoMap.set(formattedDestino, {
+      total: (existing?.total || 0) + n.pago,
+      rawDestino: n.destino,
+    });
+  }
+
+  const naturezaChartData = Array.from(destinoMap.entries())
+    .map(([dest, info]) => ({
+      label: dest,
+      value: info.total,
+      barColor: resolveDestinoColor(info.rawDestino, dest),
+    }))
+    .sort((a, b) => b.value - a.value);
+
+  const naturezaCols = [
+    {
+      header: "Data",
+      accessorKey: "dataEmpenho" as const,
+      format: "date" as const,
+    },
+    { header: "Destino", accessorKey: "destino" as const },
+    {
+      header: "Elemento / Descrição",
+      accessorKey: "descricao" as const,
+      className: "max-w-xs truncate",
+    },
+    {
+      header: "Empenhado",
+      accessorKey: "empenhado" as const,
+      align: "right" as const,
+      format: "currency" as const,
+    },
+    {
+      header: "Pago",
+      accessorKey: "pago" as const,
+      align: "right" as const,
+      format: "currency" as const,
+    },
+  ];
+
+  const patrimonioBase = buildPatrimonioHistoricoBase(
+    previdenciaData.actuarialTrend || [],
+    raw.context.selectedYear,
+  );
 
   const risk = previdenciaData.actuarialRisk;
   const totalAporteExigido = risk?.totalAporteExigido ?? 0;
@@ -293,14 +330,7 @@ export function buildPrevidenciaViewModel(raw: PrevidenciaRawData) {
   })();
 
   const patrimonioHistoricoResumo: PrevidenciaPatrimonioHistoricoResumo = {
-    patrimonioPico,
-    anoPico,
-    patrimonioAtual,
-    anoAtual,
-    variacaoPicoAbs,
-    variacaoPicoPct,
-    queimaMediaAnual,
-    serie,
+    ...patrimonioBase,
     diagnostico: {
       totalAporteExigido,
       totalAporteQuitado,

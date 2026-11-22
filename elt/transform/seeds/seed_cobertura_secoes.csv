@@ -10,7 +10,5 @@ contratos_licitacoes,pncp,"as compras, os contratos e as licitações da Prefeit
 contratos_licitacoes,tce_estadual,"as compras, os contratos e as licitações da Prefeitura",ativa,portal_sem_provedor_municipal
 emendas,emendas_estaduais,o dinheiro enviado ao município por emendas de parlamentares (deputados e senadores),ativa,todos
 emendas,emendas_federais,o dinheiro enviado ao município por emendas de parlamentares (deputados e senadores),ativa,todos
-receitas,siconfi_msc,o dinheiro que entra nos cofres da Prefeitura,ativa,todos
 receitas,portal_municipal,o dinheiro que entra nos cofres da Prefeitura,ativa,todos
-despesas,siconfi_msc,como a Prefeitura gasta o dinheiro público,ativa,todos
 despesas,portal_municipal,como a Prefeitura gasta o dinheiro público,ativa,todos

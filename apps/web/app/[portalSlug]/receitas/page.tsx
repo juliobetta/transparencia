@@ -52,6 +52,7 @@ export default async function ReceitasPage({
   const secaoIndisponivel = await secaoIndisponivelSemProvedor(
     portalSlug,
     "Receitas",
+    "o dinheiro que entra nos cofres da Prefeitura",
   );
   if (secaoIndisponivel) return secaoIndisponivel;
   const rawData = await loadReceitasData(portalSlug, resolvedSearchParams);

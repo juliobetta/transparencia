@@ -102,6 +102,9 @@ Tradução de termos da administração pública para o texto exibido no portal.
 | Pago segundo a União | Valor do registro da emenda na União, que usa outro critério; pode ser R$ 0,00 mesmo quando a cidade já recebeu, e não é somado ao recebido | "Gasto", "total da emenda" |
 | Empresário individual | Empresa de uma só pessoa; aparece só pelo rótulo e pelo CNPJ, porque o nome costuma ser o da pessoa | Nome ou CPF da pessoa |
 | Quem recebeu (nome não exibido) | Favorecido cujo nome o portal não exibe por poder conter dado pessoal; o CNPJ continua visível | "Oculto", "suspeito" |
+| Limite de gasto com pessoal (RGF) | Quanto da receita a Prefeitura gastou com pessoal nos últimos 12 meses, segundo o relatório que ela mesma enviou ao Tesouro; é o número oficial, não calculado pelo portal | "Folha", "Estourou" sem o limite ao lado |
+| Em breve (menu) | Seção cujo dado só vem do portal da Prefeitura, que ainda não está neste site | "Indisponível", "Sem dados" |
+| Coletado, sem período | A fonte foi buscada, mas não diz até que mês vão os dados | "Ainda não disponível" |
 
 ## Como acrescentar um termo
 1. Definir o texto ao cidadão em até uma frase, sem sigla não explicada.

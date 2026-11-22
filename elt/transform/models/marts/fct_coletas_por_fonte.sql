@@ -2,8 +2,9 @@
 -- ultima_coleta_total_linhas: linhas da ultima carga (0 = a fonte respondeu sem registros; nulo = sem registro).
 -- ultima_falha_em / ultimo_erro_codigo: ultima tentativa com falha; nunca sobrescreve a ultima coleta com sucesso.
 -- periodo_mais_recente_fim / granularidade_periodo: fim do periodo mais recente que o proprio mart da fonte publicou
--- (siconfi_msc, siconfi_rgf, farmacia_sus); nulo nas demais fontes, nunca presumido.
--- Toda fonte do catalogo aparece para todo portal: sem registro de coleta, nunca e presumida atualizada.
+-- (siconfi_msc, siconfi_rgf, farmacia_sus, siops, siope, saude_rede, saude_producao, emendas_federais, pncp, tce_estadual);
+-- nulo nas demais fontes (ex.: obrasgov, sem data de referencia propria), nunca presumido.
+-- Toda fonte do catalogo aparece para todo portal onde se aplica (aplica_a; a fonte municipal nao existe em portal sem provedor): sem registro de coleta, nunca e presumida atualizada.
 {{ config(
     materialized = 'view' if var('test_mode', false) else 'table'
 ) }}
@@ -79,6 +80,82 @@ periodos_candidatos as (
         'dia' as granularidade_periodo
     from {{ ref('fct_farmacia_estoque') }}
     where data_posicao_mais_recente is not null
+
+    union all
+
+    select
+        portal_slug,
+        'siops' as fonte,
+        (make_date(ano, periodo * 2, 1) + interval '1 month - 1 day')::date as periodo_fim,
+        'bimestre' as granularidade_periodo
+    from {{ ref('stg_siops__indicadores') }}
+    where periodo between 1 and 6
+
+    union all
+
+    select
+        portal_slug,
+        'siope' as fonte,
+        (make_date(ano, periodo * 2, 1) + interval '1 month - 1 day')::date as periodo_fim,
+        'bimestre' as granularidade_periodo
+    from {{ ref('fct_educacao_siope_metricas') }}
+    where periodo between 1 and 6
+
+    union all
+
+    select
+        portal_slug,
+        'saude_rede' as fonte,
+        (make_date(competencia / 100, competencia % 100, 1) + interval '1 month - 1 day')::date as periodo_fim,
+        'mes' as granularidade_periodo
+    from (
+        select portal_slug, least(competencia_leitos, competencia_profissionais) as competencia
+        from {{ ref('fct_saude_rede_por_mil_moradores_metricas') }}
+    ) competencias_rede
+    where competencia % 100 between 1 and 12
+
+    union all
+
+    select
+        portal_slug,
+        'saude_producao' as fonte,
+        (make_date(competencia / 100, competencia % 100, 1) + interval '1 month - 1 day')::date as periodo_fim,
+        'mes' as granularidade_periodo
+    from (
+        select portal_slug, least(ultima_competencia_ambulatorial, ultima_competencia_internacoes) as competencia
+        from {{ ref('fct_saude_producao_sus_metricas') }}
+    ) competencias_producao
+    where competencia % 100 between 1 and 12
+
+    union all
+
+    select
+        portal_slug,
+        'emendas_federais' as fonte,
+        data_arquivo as periodo_fim,
+        'dia' as granularidade_periodo
+    from {{ ref('fct_emendas_federais') }}
+    where data_arquivo is not null
+
+    union all
+
+    select
+        portal_slug,
+        'pncp' as fonte,
+        data_publicacao_pncp as periodo_fim,
+        'dia' as granularidade_periodo
+    from {{ ref('fct_pncp_compras') }}
+    where data_publicacao_pncp is not null
+
+    union all
+
+    select
+        portal_slug,
+        'tce_estadual' as fonte,
+        (make_date(ano, mes, 1) + interval '1 month - 1 day')::date as periodo_fim,
+        'mes' as granularidade_periodo
+    from {{ ref('fct_tcerj_licitacoes') }}
+    where mes between 1 and 12
 ),
 
 periodos_publicados as (
@@ -134,3 +211,5 @@ left join ultimas_falhas u
 left join periodos_publicados d
     on d.portal_slug = p.portal_slug
     and d.fonte = f.fonte
+where f.aplica_a = 'todos'
+    or (f.aplica_a = 'portal_com_provedor_municipal' and nullif(trim(p.base_host), '') is not null)

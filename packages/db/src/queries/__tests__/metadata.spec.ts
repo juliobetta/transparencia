@@ -5,6 +5,7 @@ import {
   getEntidades,
   getPortalConfig,
   getPortalSlugs,
+  parseRowToPortalConfig,
   resolvePortalSlug,
 } from "../metadata";
 
@@ -118,5 +119,35 @@ describe("metadata", () => {
     expect(Array.isArray(slugs)).toBe(true);
     expect(slugs).toContain(PORTAL_SLUG);
     expect(slugs).toContain("natividade_prefeitura");
+  });
+});
+
+describe("parseRowToPortalConfig: previdencia.habilitado", () => {
+  const cadastro = (campos: Record<string, unknown>) =>
+    parseRowToPortalConfig({
+      portal_slug: "cidade_teste",
+      display_name: "Prefeitura de Cidade Teste",
+      ...campos,
+    });
+
+  it("sem provedor municipal a flag fica verdadeira: quem diz se há RPPS é o SICONFI", () => {
+    const config = cadastro({ base_host: "", previdencia_habilitado: false });
+    expect(config.previdencia.habilitado).toBe(true);
+  });
+
+  it("com provedor e RPPS habilitado no cadastro, segue verdadeira", () => {
+    const config = cadastro({
+      base_host: "https://portal.exemplo.gov.br",
+      previdencia_habilitado: true,
+    });
+    expect(config.previdencia.habilitado).toBe(true);
+  });
+
+  it("com provedor e sem RPPS no cadastro, segue falsa", () => {
+    const config = cadastro({
+      base_host: "https://portal.exemplo.gov.br",
+      previdencia_habilitado: false,
+    });
+    expect(config.previdencia.habilitado).toBe(false);
   });
 });

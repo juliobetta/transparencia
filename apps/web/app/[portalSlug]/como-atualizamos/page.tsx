@@ -113,7 +113,7 @@ export default async function ComoAtualizamosPage({
                     </div>
                     <div>
                       <dt>Dados até</dt>
-                      <dd>{fonte.dadosAte ?? "Ainda não disponível"}</dd>
+                      <dd>{fonte.dadosAteTexto}</dd>
                     </div>
                   </dl>
                   {fonte.avisoDado && (
@@ -123,6 +123,10 @@ export default async function ComoAtualizamosPage({
               </li>
             ))}
           </ul>
+          <p className="caption">
+            Algumas fontes não dizem até que data vão os dados. Mostramos quando
+            a nossa coleta rodou.
+          </p>
         </section>
       )}
 

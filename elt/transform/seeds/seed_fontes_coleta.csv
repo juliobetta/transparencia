@@ -1,19 +1,19 @@
-fonte,frequencia_esperada,monitoramento,descricao_dados,tolerancia_dias,nome_fonte,url_fonte,esfera_fonte,resposta_vazia_e_suspeita,defasagem_publicacao_dias
-portal_municipal,diaria,monitorado,os dados do portal de transparência da Prefeitura,4,,,municipal,true,
-farmacia_sus,diaria,monitorado,os remédios disponíveis na farmácia do SUS,4,BNAFAR/Hórus,https://opendatasus.saude.gov.br/dataset/bnafar-posicao-de-estoque,nacional,true,15
-farmacia_sus_uf,sob_demanda,nao_monitorado,os sistemas de estoque da farmácia do SUS usados pelos municípios do estado,,BNAFAR/Hórus,https://opendatasus.saude.gov.br/dataset/bnafar-posicao-de-estoque,nacional,false,
-pncp,semanal,monitorado,as compras e contratos publicados no portal nacional de contratações,10,PNCP,https://pncp.gov.br,nacional,false,
-obrasgov,semanal,monitorado,as obras feitas com dinheiro federal,10,ObrasGov.br,https://dd-publico.serpro.gov.br/extensions/painel/ObrasgovbrIntervencao.html,nacional,false,
-tce_estadual,semanal,monitorado,as compras e contratos que a Prefeitura declara ao Tribunal de Contas do Estado,10,TCE-RJ (dados abertos),https://dados.tcerj.tc.br/,estadual,false,
-siconfi_msc,mensal,monitorado,as contas da Prefeitura enviadas todo mês ao Tesouro Nacional,40,Siconfi,https://siconfi.tesouro.gov.br/,nacional,false,60
-siconfi_rgf,mensal,monitorado,"os limites da Lei de Responsabilidade Fiscal, como gasto com pessoal e dívida",40,Siconfi,https://siconfi.tesouro.gov.br/,nacional,false,45
-siope,mensal,monitorado,quanto a Prefeitura aplica em educação,40,SIOPE,https://www.fnde.gov.br/siope/,nacional,true,
-siops,mensal,monitorado,quanto a Prefeitura aplica em saúde,40,SIOPS,https://siops.saude.gov.br/,nacional,true,
-saude_rede,mensal,monitorado,"os leitos, os profissionais e a população usados nos indicadores de saúde",40,Ministério da Saúde (dados abertos e DATASUS),https://datasus.saude.gov.br/,nacional,false,
-saude_producao,mensal,monitorado,os atendimentos e as internações do SUS no município,40,Ministério da Saúde (DATASUS),https://datasus.saude.gov.br/,nacional,false,
-inep_censo,anual,nao_monitorado,"escolas, turmas e alunos da rede municipal",400,Censo Escolar (INEP),https://www.gov.br/inep/pt-br/areas-de-atuacao/pesquisas-estatisticas-e-indicadores/censo-escolar,nacional,false,
-inep_ideb,anual,nao_monitorado,a nota de qualidade do ensino em cada município (Ideb),400,INEP,https://www.gov.br/inep/pt-br/areas-de-atuacao/pesquisas-estatisticas-e-indicadores/ideb/resultados,nacional,false,
-inep_ideb_estados,anual,nao_monitorado,a nota de qualidade do ensino em cada estado (Ideb),400,INEP,https://www.gov.br/inep/pt-br/areas-de-atuacao/pesquisas-estatisticas-e-indicadores/ideb/resultados,nacional,false,
-inep_ideb_brasil,anual,nao_monitorado,a nota de qualidade do ensino no Brasil (Ideb),400,INEP (divulgado pelo IBGE),https://www.ibge.gov.br/,nacional,false,
-emendas_estaduais,sob_demanda,nao_monitorado,o dinheiro enviado ao município por emendas de deputados estaduais,,,,estadual,false,
-emendas_federais,semanal,monitorado,o dinheiro enviado ao município por emendas de deputados e senadores federais,10,Portal da Transparência (CGU),https://portaldatransparencia.gov.br/emendas,federal,false,
+fonte,frequencia_esperada,monitoramento,descricao_dados,tolerancia_dias,nome_fonte,url_fonte,esfera_fonte,resposta_vazia_e_suspeita,defasagem_publicacao_dias,aplica_a
+portal_municipal,diaria,monitorado,os dados do portal de transparência da Prefeitura,4,,,municipal,true,,portal_com_provedor_municipal
+farmacia_sus,diaria,monitorado,os remédios disponíveis na farmácia do SUS,4,BNAFAR/Hórus,https://opendatasus.saude.gov.br/dataset/bnafar-posicao-de-estoque,nacional,true,15,todos
+farmacia_sus_uf,sob_demanda,nao_monitorado,os sistemas de estoque da farmácia do SUS usados pelos municípios do estado,,BNAFAR/Hórus,https://opendatasus.saude.gov.br/dataset/bnafar-posicao-de-estoque,nacional,false,,todos
+pncp,semanal,monitorado,as compras e contratos publicados no portal nacional de contratações,10,PNCP,https://pncp.gov.br,nacional,false,,todos
+obrasgov,semanal,monitorado,as obras feitas com dinheiro federal,10,ObrasGov.br,https://dd-publico.serpro.gov.br/extensions/painel/ObrasgovbrIntervencao.html,nacional,false,,todos
+tce_estadual,semanal,monitorado,as compras e contratos que a Prefeitura declara ao Tribunal de Contas do Estado,10,TCE-RJ (dados abertos),https://dados.tcerj.tc.br/,estadual,false,,todos
+siconfi_msc,mensal,monitorado,as contas da Prefeitura enviadas todo mês ao Tesouro Nacional,40,Siconfi,https://siconfi.tesouro.gov.br/,nacional,false,60,todos
+siconfi_rgf,mensal,monitorado,o limite de gasto com pessoal da Lei de Responsabilidade Fiscal,40,Siconfi,https://siconfi.tesouro.gov.br/,nacional,false,45,todos
+siope,mensal,monitorado,quanto a Prefeitura aplica em educação,40,SIOPE,https://www.fnde.gov.br/siope/,nacional,true,,todos
+siops,mensal,monitorado,quanto a Prefeitura aplica em saúde,40,SIOPS,https://siops.saude.gov.br/,nacional,true,,todos
+saude_rede,mensal,monitorado,"os leitos, os profissionais e a população usados nos indicadores de saúde",40,Ministério da Saúde (dados abertos e DATASUS),https://datasus.saude.gov.br/,nacional,false,,todos
+saude_producao,mensal,monitorado,os atendimentos e as internações do SUS no município,40,Ministério da Saúde (DATASUS),https://datasus.saude.gov.br/,nacional,false,,todos
+inep_censo,anual,nao_monitorado,"escolas, turmas e alunos da rede municipal",400,Censo Escolar (INEP),https://www.gov.br/inep/pt-br/areas-de-atuacao/pesquisas-estatisticas-e-indicadores/censo-escolar,nacional,false,,todos
+inep_ideb,anual,nao_monitorado,a nota de qualidade do ensino em cada município (Ideb),400,INEP,https://www.gov.br/inep/pt-br/areas-de-atuacao/pesquisas-estatisticas-e-indicadores/ideb/resultados,nacional,false,,todos
+inep_ideb_estados,anual,nao_monitorado,a nota de qualidade do ensino em cada estado (Ideb),400,INEP,https://www.gov.br/inep/pt-br/areas-de-atuacao/pesquisas-estatisticas-e-indicadores/ideb/resultados,nacional,false,,todos
+inep_ideb_brasil,anual,nao_monitorado,a nota de qualidade do ensino no Brasil (Ideb),400,INEP (divulgado pelo IBGE),https://www.ibge.gov.br/,nacional,false,,todos
+emendas_estaduais,sob_demanda,nao_monitorado,o dinheiro enviado ao município por emendas de deputados estaduais,,,,estadual,false,,todos
+emendas_federais,semanal,monitorado,o dinheiro enviado ao município por emendas de deputados e senadores federais,10,Portal da Transparência (CGU),https://portaldatransparencia.gov.br/emendas,federal,false,,todos

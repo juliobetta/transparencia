@@ -3,6 +3,35 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Sidebar } from "../sidebar";
 
 describe("Sidebar Component", () => {
+  it("cidade sem provedor municipal marca Receitas e Despesas com 'em breve'", () => {
+    render(
+      <Sidebar
+        portalSlug="cidade_sem_provedor"
+        currentPathname="/cidade_sem_provedor"
+        semProvedorMunicipal
+      />,
+    );
+    expect(screen.getByRole("link", { name: /Receitas/ })).toHaveTextContent(
+      "em breve",
+    );
+    expect(
+      screen.getByRole("link", { name: /Despesas Detalhadas/ }),
+    ).toHaveTextContent("em breve");
+    expect(
+      screen.getByRole("link", { name: /Execução Orçamentária/ }),
+    ).not.toHaveTextContent("em breve");
+  });
+
+  it("cidade com provedor municipal não mostra 'em breve'", () => {
+    render(
+      <Sidebar
+        portalSlug="porciuncula_prefeitura"
+        currentPathname="/porciuncula_prefeitura"
+      />,
+    );
+    expect(screen.queryByText("em breve")).toBeNull();
+  });
+
   it("renderiza itens de navegacao como <a href> por padrao", () => {
     render(
       <Sidebar

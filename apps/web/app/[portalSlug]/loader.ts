@@ -4,7 +4,6 @@ import type {
 } from "@transparencia/db";
 import {
   calcularSituacaoHome,
-  getCoberturaPorSecao,
   getContratosServicosVigentes,
   getDecimoTerceiroHome,
   getDistribucaoModalidadesMetrics,
@@ -28,14 +27,13 @@ import {
   getResumoEducacao,
   getResumoFarmaciaSus,
   getResumoObrasPorPortal,
+  getRgfPessoalPorAno,
   getSaudeMinimoConstitucional,
   getSiconfiPosicaoFinanceira,
-  montarPerfilCidade,
   portalSemProvedorMunicipal,
 } from "@transparencia/db";
 import { notFound } from "next/navigation";
 import { createCachedDataLoader } from "@/lib/cache";
-import { getPostHogServer } from "@/posthog-server";
 import { loadEmendasFederaisData } from "./emendas/loader";
 
 const RESUMO_FARMACIA_INDISPONIVEL: ResumoFarmaciaSusDTO = {
@@ -430,12 +428,6 @@ const loadVisaoGeralDataCached = createCachedDataLoader(
   "visao-geral",
 );
 
-// Cache próprio: a falha da cobertura é lançada (não é cacheada) e tratada fora do cache da home.
-const loadCoberturaPorSecaoCached = createCachedDataLoader(
-  getCoberturaPorSecao,
-  "cobertura-secao",
-);
-
 /** Emendas do ano; sem nenhuma, vê se a cidade tem emendas em outros anos para a home dizer "nenhuma paga neste ano". */
 async function carregarEmendasDaHome(portalSlug: string, ano: number) {
   const doAno = await loadEmendasFederaisData(portalSlug, ano);
@@ -455,24 +447,19 @@ export async function loadVisaoGeralData(
   searchParams: PortalRouteSearchParams,
 ) {
   const { selectedYear } = parsePortalRouteContext(searchParams);
-  const [dados, cobertura, emendasFederais] = await Promise.all([
+  const [dados, emendasFederais, lrfPessoal] = await Promise.all([
     loadVisaoGeralDataCached(portalSlug, searchParams),
-    // Sem cobertura a home segue sem o bloco de lacunas; o erro vai ao PostHog.
-    loadCoberturaPorSecaoCached(requirePortalSlug(portalSlug)).catch(
-      (erro: unknown) => {
-        getPostHogServer()?.captureException(erro as Error, undefined, {
-          route: "visao-geral:cobertura",
-        });
-        return null;
-      },
-    ),
     // Emendas federais no fim da home, de qualquer cidade: sem linha no mart ou com falha, a seção some.
     carregarEmendasDaHome(requirePortalSlug(portalSlug), selectedYear).catch(
       () => null,
     ),
+    // RGF de pessoal (Siconfi) para o card da LRF, de qualquer cidade; sem RGF ou com falha, o card some.
+    getRgfPessoalPorAno({
+      years: [selectedYear],
+      portalSlug: requirePortalSlug(portalSlug),
+    })
+      .then((porAno) => porAno.get(selectedYear) ?? null)
+      .catch(() => null),
   ]);
-  const perfilCidade = cobertura
-    ? montarPerfilCidade({ cobertura, situacaoHome: dados.situacaoHome })
-    : null;
-  return { ...dados, perfilCidade, emendasFederais };
+  return { ...dados, emendasFederais, lrfPessoal };
 }
