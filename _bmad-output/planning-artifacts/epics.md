@@ -4755,7 +4755,7 @@ So that the extraction and the pages are proven beyond a single pilot city.
 **Origem:** decisão do Julio (2026-11-22), no lugar da antiga 28.7 (carga do portal Cidade360 de Itaperuna, que passou para uma epic futura, junto do extrator do Cidade360/Pronim). Validar a extração e a UI de páginas com só dados de portais federais e estaduais em mais cidades do estado do RJ antes de ampliar a região.
 
 **Escopo inicial (a detalhar no planning):**
-- **Lista de cidades:** a definir pelo Julio no planning (quantidade e municípios; sugestão a avaliar: vizinhas de Itaperuna no noroeste fluminense). Cada uma entra pelo fluxo da 28.1 (slug `nome-uf` derivado do cadastro, brasão pelo Wikidata, sem provedor municipal).
+- **Lista de cidades:** todos os municípios do noroeste fluminense (decisão do Julio em 2026-11-22); a lista exata vem do cadastro de municípios e do recorte da região, a confirmar no planning (conferir o recorte oficial, sem presumir). Itaperuna e as duas já migradas ficam como estão. Cada uma entra pelo fluxo da 28.1 (slug `nome-uf` derivado do cadastro, brasão pelo Wikidata, sem provedor municipal).
 - Rodar as fontes federais e estaduais da 28.3 a 28.6 e a LRF para cada cidade nova, **sem código por cidade** (Regra 23). Qualquer ajuste que a cidade exija vira correção genérica.
 - Conferir por cidade o que carrega e o que não carrega (SIOPS, SIOPE, CNES, Siconfi, obras, emendas, farmácia, TCE-RJ), registrando lacunas e defasagens num relatório curto de viabilidade.
 - Validar a UI nas páginas da 28.9 e da home com cidades de perfis diferentes (com e sem farmácia na base federal, com poucas emendas ou obras, sem previdência própria), corrigindo buracos de layout e textos que presumam dado presente.
