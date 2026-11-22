@@ -3,7 +3,7 @@
 import {
   ChevronDown,
   FileText,
-  Landmark,
+  HandCoins,
   LayoutDashboard,
   PanelLeftClose,
   PanelLeftOpen,
@@ -469,7 +469,7 @@ export function Sidebar({
         { name: "Licitações e Contratos", href: "/licitacoes", icon: FileText },
         { name: "Pessoal", href: "/pessoal", icon: Users },
         ...(semProvedorMunicipal
-          ? [{ name: "Emendas", href: "/emendas", icon: Landmark }]
+          ? [{ name: "Emendas", href: "/emendas", icon: HandCoins }]
           : []),
       ],
     },
