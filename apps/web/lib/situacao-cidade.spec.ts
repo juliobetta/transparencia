@@ -332,7 +332,8 @@ describe("buildSituacaoCidadeCards - limite de gasto com pessoal (LRF)", () => {
     expect(lrf?.pergunta).toBe(
       "A Prefeitura respeita o limite de gasto com pessoal?",
     );
-    expect(lrf?.manchete).toMatch(/48,5/);
+    // Manchete e barra usam a mesma precisão (2 casas).
+    expect(lrf?.manchete).toBe("48,50%");
     expect(lrf?.notaOrigem).toMatch(
       /3º quadrimestre de 2031.*não é calculado por nós/,
     );
@@ -343,7 +344,7 @@ describe("buildSituacaoCidadeCards - limite de gasto com pessoal (LRF)", () => {
 
   it("a barra traz o par aplicado / limite legal, a base legal e os valores em reais do RGF", () => {
     const medidor = card(comLrf(), "lrf")?.medidorLimite;
-    expect(medidor?.aplicadoTexto).toMatch(/48,50/);
+    expect(medidor?.aplicadoTexto).toBe("48,50%");
     expect(medidor?.limiteTexto).toMatch(/54,00/);
     expect(medidor?.barraPercentual).toBe(48.5);
     expect(medidor?.tracoLimitePercentual).toBe(54);

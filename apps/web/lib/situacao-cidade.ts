@@ -455,7 +455,7 @@ const montarCardLrf = (
     area: "lrf",
     eyebrow: "Gasto com pessoal",
     pergunta: PERGUNTA_LRF,
-    manchete: fmtPercent(lrfPessoal.percentualDespesaPessoal),
+    manchete: fmtPercent(lrfPessoal.percentualDespesaPessoal, 2),
     complemento: "da receita",
     sentidoComplemento: null,
     fontes: FONTES_LRF,

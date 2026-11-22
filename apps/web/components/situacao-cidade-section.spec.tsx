@@ -157,6 +157,54 @@ describe("SituacaoCidadeSection educação e saúde", () => {
     expect(screen.queryByText("Posição no estado")).toBeNull();
   });
 
+  const gradeDoCard = (nome: string) =>
+    screen.getByRole("article", { name: nome }).firstElementChild;
+
+  it("educação sem mínimo constitucional não tem o que mostrar à direita e vira coluna única", () => {
+    render(
+      <SituacaoCidadeSection
+        {...propsBase}
+        educacaoResumo={
+          educacaoResumo as unknown as React.ComponentProps<
+            typeof SituacaoCidadeSection
+          >["educacaoResumo"]
+        }
+      />,
+    );
+    expect(gradeDoCard("Educação")?.className).not.toContain("md:grid-cols-2");
+  });
+
+  it("educação com mínimo constitucional preenche a direita e segue em duas colunas", () => {
+    render(
+      <SituacaoCidadeSection
+        {...propsBase}
+        educacaoResumo={
+          educacaoResumo as unknown as React.ComponentProps<
+            typeof SituacaoCidadeSection
+          >["educacaoResumo"]
+        }
+        minimoEducacao={{
+          limite: 25,
+          percentualAplicado: 27.3,
+          baseLegal: "CF/88, art. 212",
+          urlBaseLegal: "https://www.planalto.gov.br/x",
+        }}
+      />,
+    );
+    expect(gradeDoCard("Educação")?.className).toContain("md:grid-cols-2");
+  });
+
+  it("saúde sem farmácia e sem mínimo constitucional não gera card: nunca existe saúde sem detalhe", () => {
+    render(
+      <SituacaoCidadeSection
+        {...propsBase}
+        farmaciaStatus="indisponivel"
+        minimoSaude={null}
+      />,
+    );
+    expect(screen.queryByRole("article", { name: "Saúde" })).toBeNull();
+  });
+
   it("saúde sem farmácia: barra Aplicado / Exigido por lei e só o SIOPS como fonte", () => {
     render(
       <SituacaoCidadeSection
