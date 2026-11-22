@@ -347,6 +347,10 @@ describe("buildSituacaoCidadeCards - limite de gasto com pessoal (LRF)", () => {
       card(comLrf({ statusLrf: null, limites: null }), "lrf")
         ?.linhaComplementar,
     ).toBeNull();
+    // Limites preenchidos com status nulo não podem virar "Dentro do limite".
+    expect(
+      card(comLrf({ statusLrf: null }), "lrf")?.linhaComplementar,
+    ).toBeNull();
   });
 });
 

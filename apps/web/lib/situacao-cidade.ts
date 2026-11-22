@@ -389,7 +389,8 @@ const textoSituacaoLrf = (lrf: LrfPessoalEntrada): string | null => {
     return `Acima do limite prudencial (${fmtPercent(limites.prudencial)}); o limite legal é ${maximo}.`;
   if (statusLrf === "alerta")
     return `Acima do limite de alerta (${fmtPercent(limites.alerta)}); o limite legal é ${maximo}.`;
-  return `Dentro do limite legal de ${maximo}.`;
+  if (statusLrf === "normal") return `Dentro do limite legal de ${maximo}.`;
+  return null;
 };
 
 /** Card da LRF: o percentual oficial do RGF (Siconfi), nunca recalculado aqui. */
