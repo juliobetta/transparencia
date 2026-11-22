@@ -182,7 +182,12 @@ select
     p.portal_slug,
     f.fonte,
     f.frequencia_esperada,
-    f.descricao_dados,
+    -- A dívida só entra na descrição quando o portal tem dívida publicada (nunca promete o que a tela não mostra).
+    case
+        when exists (select 1 from {{ ref('fct_divida_rgf_metricas') }} divida where divida.portal_slug = p.portal_slug)
+            then coalesce(f.descricao_dados_com_divida, f.descricao_dados)
+        else f.descricao_dados
+    end as descricao_dados,
     f.tolerancia_dias,
     f.nome_fonte,
     f.url_fonte,

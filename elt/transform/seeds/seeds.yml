@@ -262,6 +262,7 @@ seeds:
         frequencia_esperada: text
         monitoramento: text
         descricao_dados: text
+        descricao_dados_com_divida: text
         tolerancia_dias: integer
         nome_fonte: text
         url_fonte: text
@@ -290,6 +291,8 @@ seeds:
       - name: descricao_dados
         tests:
           - not_null
+      - name: descricao_dados_com_divida
+        description: "Descrição usada no lugar de descricao_dados quando o portal tem dívida publicada em fct_divida_rgf_metricas; vazio nas fontes sem esse complemento."
       - name: frequencia_esperada
         tests:
           - accepted_values:

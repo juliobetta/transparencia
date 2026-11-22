@@ -1,5 +1,3 @@
-{{ config(materialized='table') }}
-
 with rgf as (
     select * from {{ ref('stg_siconfi__rgf') }}
 ),
@@ -23,6 +21,24 @@ por_periodo as (
         on p.portal_slug = r.portal_slug
         and p.cod_ibge = r.cod_ibge
     group by r.portal_slug, r.ano, r.periodicidade, r.periodo
+),
+
+publicada as (
+    select * from por_periodo
+    where despesa_pessoal_12_meses is not null
+        and receita_corrente_liquida_ajustada is not null
+        and percentual_despesa_pessoal is not null
+),
+
+com_parametros as (
+    select
+        p.*,
+        variacao.valor_num as variacao_maxima_receita_percentual
+    from publicada p
+    left join {{ ref('seed_constantes_fiscais') }} variacao
+        on variacao.dominio = 'qualidade_dado'
+        and variacao.chave = 'variacao_maxima_receita_vizinhos_percentual'
+        and p.ano between coalesce(variacao.ano_inicio, p.ano) and variacao.ano_fim
 )
 
 select
@@ -33,8 +49,10 @@ select
     periodo,
     despesa_pessoal_12_meses,
     receita_corrente_liquida_ajustada,
-    percentual_despesa_pessoal
-from por_periodo
-where despesa_pessoal_12_meses is not null
-    and receita_corrente_liquida_ajustada is not null
-    and percentual_despesa_pessoal is not null
+    percentual_despesa_pessoal,
+    -- A receita que foge dos dois períodos vizinhos é erro do ente na fonte: o percentual sai oficial, mas sem veredito.
+    case
+        when {{ receita_destoa_dos_vizinhos('receita_corrente_liquida_ajustada', 'variacao_maxima_receita_percentual') }} then 'dado_a_conferir'
+        else 'consistente'
+    end as qualidade_dado
+from com_parametros

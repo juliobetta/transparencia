@@ -1,0 +1,215 @@
+"""Integration tests for fct_divida_rgf_metricas and the qualidade_dado flag of fct_pessoal_rgf_metricas."""
+
+import pytest
+from sqlalchemy import text
+
+from elt.load.siconfi import ensure_siconfi_rgf_table
+
+_PERIODS = [
+    # (ano, periodo, dcl, rcl)
+    (2022, 3, 100.0, 465.0),
+    (2023, 1, -50.0, 472.0),
+    (2023, 2, 900.0, 149.0),
+    (2023, 3, 100.0, 327.0),
+    (2024, 1, 800.0, 505.0),
+    (2024, 2, 640.0, 568.0),
+]
+
+
+@pytest.fixture
+def portais(conn):
+    rows = conn.execute(
+        text(
+            "SELECT portal_slug, cod_ibge FROM analytics.dim_portais WHERE cod_ibge IS NOT NULL ORDER BY portal_slug LIMIT 2"
+        )
+    ).fetchall()
+    assert len(rows) == 2
+    ensure_siconfi_rgf_table(conn)
+    conn.execute(text("DELETE FROM raw_siconfi.siconfi_rgf"))
+    return rows
+
+
+def _insert(conn, portal, anexo, ano, periodicidade, periodo, cod_conta, coluna, valor):
+    slug, cod_ibge = portal
+    conn.execute(
+        text(
+            "INSERT INTO raw_siconfi.siconfi_rgf "
+            "(portal_slug, ano, cod_ibge, periodicidade, periodo, anexo, cod_conta, conta, coluna, rotulo, valor, data_extracao) "
+            "VALUES (:slug, :ano, :ibge, :pd, :p, :anexo, :conta, :conta, :coluna, 'Padrão', :valor, '2026-11-22')"
+        ),
+        {
+            "slug": slug,
+            "ano": ano,
+            "ibge": cod_ibge,
+            "pd": periodicidade,
+            "p": periodo,
+            "anexo": anexo,
+            "conta": cod_conta,
+            "coluna": coluna,
+            "valor": valor,
+        },
+    )
+
+
+def _quarterly_anexo_02(conn, portal, ano, periodo, dcl, rcl, limite):
+    coluna = f"Até o {periodo}º Quadrimestre"
+    for cod_conta, valor in (
+        ("DividaConsolidadaLiquida", dcl),
+        ("ReceitaCorrenteLiquidaAjustadaParaCalculoDosLimitesDeEndividamento", rcl),
+        ("LimiteDefinidoPorResolucaoDoSenadoFederal", limite),
+        ("PercentualDaDCLSobreARCL", dcl / rcl * 100),
+    ):
+        _insert(conn, portal, "RGF-Anexo 02", ano, "Q", periodo, cod_conta, coluna, valor)
+    # O saldo do exercício anterior não pode virar o valor do período.
+    _insert(
+        conn,
+        portal,
+        "RGF-Anexo 02",
+        ano,
+        "Q",
+        periodo,
+        "DividaConsolidadaLiquida",
+        "SALDO DO EXERCÍCIO ANTERIOR",
+        999999999.0,
+    )
+
+
+def _status_por_periodo(conn, slug):
+    rows = conn.execute(
+        text(
+            "SELECT ano, periodo, status_divida, motivo_dado_a_conferir, percentual_do_limite, origem_anexo "
+            "FROM analytics.fct_divida_rgf_metricas WHERE portal_slug = :slug ORDER BY ano, periodo"
+        ),
+        {"slug": slug},
+    ).fetchall()
+    return {(r[0], r[1]): r for r in rows}
+
+
+def test_divida_usa_a_coluna_do_periodo_e_o_limite_do_seed(conn, portais):
+    for ano, periodo, dcl, rcl in _PERIODS:
+        _quarterly_anexo_02(conn, portais[0], ano, periodo, dcl, rcl, rcl * 1.2)
+
+    status = _status_por_periodo(conn, portais[0][0])
+
+    assert {key: row[2] for key, row in status.items()} == {
+        (2022, 3): "abaixo_do_alerta",
+        (2023, 1): "divida_liquida_negativa",
+        (2023, 2): "dado_a_conferir",
+        (2023, 3): "dado_a_conferir",
+        (2024, 1): "acima_do_limite",
+        (2024, 2): "perto_do_limite",
+    }
+    assert status[(2023, 2)][3] == "receita_destoa_dos_vizinhos"
+    assert status[(2023, 1)][4] is None
+    assert float(status[(2024, 2)][4]) == pytest.approx(640 / (568 * 1.2) * 100)
+    assert {row[5] for row in status.values()} == {"divida_consolidada"}
+
+
+def test_limite_do_siconfi_fora_da_tolerancia_vira_dado_a_conferir(conn, portais):
+    _quarterly_anexo_02(conn, portais[0], 2024, 1, 800.0, 505.0, 505.0 * 2.4)
+    _quarterly_anexo_02(conn, portais[0], 2024, 2, 800.0, 505.0, 0.0)
+    _quarterly_anexo_02(conn, portais[0], 2024, 3, 800.0, 505.0, 505.0 * 1.196)
+
+    status = _status_por_periodo(conn, portais[0][0])
+
+    assert status[(2024, 1)][2:4] == ("dado_a_conferir", "limite_siconfi_destoa")
+    assert status[(2024, 2)][2:4] == ("dado_a_conferir", "limite_siconfi_destoa")
+    assert status[(2024, 3)][2] == "acima_do_limite"
+
+
+def test_demonstrativo_simplificado_normaliza_colunas_e_nao_cruza_portais(conn, portais):
+    semestral, quadrimestral = portais
+    conta_divida = "DividaConsolidadaLiquidaDemonstrativoSimplificado"
+    conta_limite = "LimiteDefinidoPorResolucaoDoSenadoFederalDividaConsolidadaDemonstrativoSimplificado"
+    conta_receita = "ReceitaCorrenteLiquidaAjustadaParaCalculoDosLimitesDeEndividamentoDemonstrativoSimplificado"
+    _insert(conn, semestral, "RGF-Anexo 06", 2024, "S", 2, conta_divida, "VALOR ATÉ O SEMESTRE DE REFERÊNCIA", 30.0)
+    _insert(conn, semestral, "RGF-Anexo 06", 2024, "S", 2, conta_divida, "% sobre a RCL Ajustada", 15.0)
+    _insert(conn, semestral, "RGF-Anexo 06", 2024, "S", 2, conta_limite, "VALOR ATÉ O SEMESTRE DE REFERÊNCIA", 240.0)
+    _insert(conn, semestral, "RGF-Anexo 06", 2024, "S", 2, conta_receita, "Valor Até o Semestre", 200.0)
+    # Mesma chave em outro portal, com valores diferentes: um não pode contaminar o outro.
+    _insert(conn, quadrimestral, "RGF-Anexo 06", 2024, "Q", 2, conta_divida, "Valor", 500.0)
+    _insert(conn, quadrimestral, "RGF-Anexo 06", 2024, "Q", 2, conta_receita, "Valor Até o Quadrimestre", 100.0)
+
+    do_semestral = _status_por_periodo(conn, semestral[0])
+    do_quadrimestral = _status_por_periodo(conn, quadrimestral[0])
+
+    assert list(do_semestral) == [(2024, 2)]
+    assert do_semestral[(2024, 2)][2] == "abaixo_do_alerta"
+    assert do_semestral[(2024, 2)][5] == "simplificado"
+    assert float(do_semestral[(2024, 2)][4]) == pytest.approx(30 / 240 * 100)
+    assert do_quadrimestral[(2024, 2)][2] == "acima_do_limite"
+
+
+def test_anexo_02_vence_o_anexo_06_no_mesmo_periodo(conn, portais):
+    _quarterly_anexo_02(conn, portais[0], 2024, 2, 40.0, 100.0, 120.0)
+    _insert(
+        conn,
+        portais[0],
+        "RGF-Anexo 06",
+        2024,
+        "Q",
+        2,
+        "DividaConsolidadaLiquidaDemonstrativoSimplificado",
+        "Valor",
+        45.0,
+    )
+
+    valor = conn.execute(
+        text("SELECT divida_consolidada_liquida FROM analytics.fct_divida_rgf_metricas WHERE portal_slug = :slug"),
+        {"slug": portais[0][0]},
+    ).scalar_one()
+
+    assert float(valor) == 40.0
+
+
+def test_pessoal_marca_a_receita_que_foge_dos_vizinhos(conn, portais):
+    for ano, periodo, _, rcl in _PERIODS:
+        _insert(conn, portais[0], "RGF-Anexo 01", ano, "Q", periodo, "DespesaComPessoalTotal", "Valor", 225.0)
+        _insert(
+            conn,
+            portais[0],
+            "RGF-Anexo 01",
+            ano,
+            "Q",
+            periodo,
+            "DespesaComPessoalTotal",
+            "% sobre a RCL Ajustada",
+            225.0 / rcl * 100,
+        )
+        _insert(conn, portais[0], "RGF-Anexo 01", ano, "Q", periodo, "ReceitaCorrenteLiquidaAjustada", "Valor", rcl)
+
+    rows = conn.execute(
+        text(
+            "SELECT ano, periodo, qualidade_dado FROM analytics.fct_pessoal_rgf_metricas "
+            "WHERE portal_slug = :slug ORDER BY ano, periodo"
+        ),
+        {"slug": portais[0][0]},
+    ).fetchall()
+
+    assert {(ano, periodo): qualidade for ano, periodo, qualidade in rows} == {
+        (2022, 3): "consistente",
+        (2023, 1): "consistente",
+        (2023, 2): "dado_a_conferir",
+        (2023, 3): "dado_a_conferir",
+        (2024, 1): "consistente",
+        (2024, 2): "consistente",
+    }
+
+
+def _descricao_rgf(conn, slug):
+    return conn.execute(
+        text(
+            "SELECT descricao_dados FROM analytics.fct_coletas_por_fonte WHERE portal_slug = :slug AND fonte = 'siconfi_rgf'"
+        ),
+        {"slug": slug},
+    ).scalar_one()
+
+
+def test_como_atualizamos_so_cita_a_divida_quando_o_portal_tem_divida_publicada(conn, portais):
+    sem_divida = _descricao_rgf(conn, portais[0][0])
+    assert "dívida" not in sem_divida
+
+    _quarterly_anexo_02(conn, portais[0], 2024, 1, 60.0, 100.0, 120.0)
+
+    assert "dívida" in _descricao_rgf(conn, portais[0][0])
+    assert _descricao_rgf(conn, portais[1][0]) == sem_divida
