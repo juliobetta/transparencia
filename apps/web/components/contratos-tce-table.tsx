@@ -44,7 +44,7 @@ const criarColunas = (
           {row.fornecedorExibicao}
         </CelulaAbreDetalhes>
         {row.fornecedorDocumento && (
-          <span className="caption numeric block">
+          <span className="caption block">
             {fmtCpfCnpj(row.fornecedorDocumento)}
           </span>
         )}
