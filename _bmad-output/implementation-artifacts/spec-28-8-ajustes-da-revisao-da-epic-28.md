@@ -118,3 +118,11 @@ Divisão sugerida (um commit por etapa, validação própria): 1 compartilhados 
 
 **Manual checks (if no CLI):**
 - App local na porta 3001: `itaperuna-rj` (home, Radar, `/saude`, `/educacao`, `/licitacoes`, `/emendas`) e uma cidade com provedor (redirect de `/emendas`, home com emendas).
+
+## Riscos aceitos
+
+1. Nome do parlamentar exibido: decisão do Julio em 2026-11-21, sem parecer humano.
+2. O filtro de CPF do convenente depende do formato da fonte (CPF completo ou mascarado `***.123.456-**`).
+3. Objeto de convênio e parceria é texto livre protegido por regex, não por parecer.
+4. A finalidade é o registro orçamentário da União e não prova o gasto.
+5. Pendência de ambiente: o banco de teste do db precisa de reconstrução de schema (`make db/test/build`, rodado pelo Julio) antes de `pnpm test` em `packages/db`.

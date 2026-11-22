@@ -41,7 +41,6 @@ export interface EmendaFederalDTO {
   ano: number;
   origem: "federal";
   tipoEmenda: TipoEmendaFederal;
-  /** Função orçamentária da emenda (ex.: "10" Saúde); nula em emenda de vários municípios ou com mais de uma função. */
   /** Autor da emenda: parlamentar, bancada ou comissão que a indicou (não é quem recebeu o dinheiro); com mais de um autor, os nomes vêm separados por "; "; nulo quando a fonte não informa. */
   nomeAutorEmenda: string | null;
   /** Finalidade que a União registra para a emenda (ação, programa e subfunção orçamentários); não prova o gasto. */
@@ -50,6 +49,7 @@ export interface EmendaFederalDTO {
   nomeSubfuncao: string | null;
   /** Convênios e parcerias da emenda (objeto do repasse), do mais antigo ao mais recente. */
   instrumentos: InstrumentoEmendaDTO[];
+  /** Função orçamentária da emenda (ex.: "10" Saúde); nula em emenda de vários municípios ou com mais de uma função. */
   codigoFuncao: string | null;
   nomeFuncao: string | null;
   /** Falso em emenda de vários municípios: o arquivo da União traz o total, então empenhado e liquidado ficam nulos. */

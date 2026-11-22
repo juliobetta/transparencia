@@ -12,7 +12,7 @@ select
     nullif(trim(numero_convenio), '') as numero_convenio,
     -- Nome com CPF é pessoa física: nunca sai do banco.
     case
-        when trim(convenente) ~ '[0-9]{3}\.?[0-9]{3}\.?[0-9]{3}-?[0-9]{2}' then null
+        when trim(convenente) ~ '([0-9]{3}\.?[0-9]{3}\.?[0-9]{3}-?[0-9]{2}|\*{3}\.?[0-9]{3}\.?[0-9]{3}-?\*{2})' then null
         else nullif(trim(convenente), '')
     end as convenente,
     nullif(trim(objeto), '') as objeto_convenio,

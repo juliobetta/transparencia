@@ -107,6 +107,12 @@ def test_a_convenente_with_a_cpf_in_the_name_is_never_exposed(conn, raw):
     assert _rows(conn, PORTAL_A)[("convenio", "123456")].beneficiario is None
 
 
+def test_a_convenente_with_a_masked_cpf_is_never_exposed(conn, raw):
+    raw("convenios", PORTAL_A, [_agreement("202511110001", convenente="JOAO DA SILVA ***.123.456-**")])
+
+    assert _rows(conn, PORTAL_A)[("convenio", "123456")].beneficiario is None
+
+
 def test_rows_without_an_amendment_code_stay_out_and_portals_are_not_mixed(conn, raw):
     raw("convenios", PORTAL_A, [_agreement("Sem informação"), _agreement("202511110001", number="1")])
     raw("convenios", PORTAL_B, [_agreement("202511110001", number="2")])

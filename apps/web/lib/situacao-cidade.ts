@@ -48,7 +48,7 @@ export interface EmendasResumoEntrada {
   pagoEmenda: number;
   quantidadeEmendas: number;
   quantidadeChegou: number;
-  /** Data (aaaa-mm-dd) do arquivo da CGU de onde vêm os valores; nulo se a fonte não informa. */
+  /** Data (aaaa-mm-dd) do Portal da Transparência da União de onde vêm os valores; nulo se a fonte não informa. */
   dataArquivo?: string | null;
 }
 

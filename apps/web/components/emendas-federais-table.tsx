@@ -255,7 +255,10 @@ function QuemRecebeu({
 
 const periodoDoInstrumento = (instrumento: InstrumentoEmendaLinha): string => {
   if (!instrumento.dataInicio) return SEM_VALOR;
-  if (!instrumento.dataFim) return fmtDate(instrumento.dataInicio);
+  if (!instrumento.dataFim) {
+    const data = fmtDate(instrumento.dataInicio);
+    return instrumento.tipo === "convenio" ? `Publicado em ${data}` : data;
+  }
   return `${fmtDate(instrumento.dataInicio)} a ${fmtDate(instrumento.dataFim)}`;
 };
 
@@ -268,7 +271,7 @@ function Instrumentos({
   if (instrumentos.length === 0) return null;
   return (
     <div className="space-y-2">
-      <p className="eyebrow">Convênios e parcerias desta emenda</p>
+      <p className="eyebrow">Para que o repasse foi pedido?</p>
       <DenseTable
         data={instrumentos}
         rowKey="codigo"

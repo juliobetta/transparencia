@@ -178,7 +178,7 @@ describe("EmendasFederaisTable convênios e parcerias", () => {
     );
     fireEvent.click(screen.getAllByText(/\d{12}/)[0] as HTMLElement);
     expect(
-      screen.getAllByText("Convênios e parcerias desta emenda").length,
+      screen.getAllByText("Para que o repasse foi pedido?").length,
     ).toBeGreaterThan(0);
     expect(
       screen.getAllByText("Incremento da media e alta complexidade (mac)")
@@ -199,6 +199,6 @@ describe("EmendasFederaisTable convênios e parcerias", () => {
   it("emenda sem convênio nem parceria não mostra o bloco", () => {
     render(<EmendasFederaisTable emendas={[linha({})]} {...props} />);
     fireEvent.click(screen.getAllByText(/\d{12}/)[0] as HTMLElement);
-    expect(screen.queryByText("Convênios e parcerias desta emenda")).toBeNull();
+    expect(screen.queryByText("Para que o repasse foi pedido?")).toBeNull();
   });
 });

@@ -94,4 +94,20 @@ describe("finalidade da emenda", () => {
     expect(vm.linhas[0].subfuncaoExibicao).toBeNull();
     expect(vm.linhas[1].finalidadeExibicao).toBeNull();
   });
+
+  it("mantém em maiúsculas as siglas entre parênteses", () => {
+    const vm = buildEmendasFederaisViewModel({
+      portalSlug: "cidade",
+      emendas: makeEmendas([
+        {
+          ...emendaMultipla,
+          nomeAcao: "ATENCAO BASICA (SUS) E PROTECAO SOCIAL (SUAS)",
+        },
+      ]),
+      favorecidos: null,
+    });
+    expect(vm.linhas[0].finalidadeExibicao).toBe(
+      "Atencao basica (SUS) e protecao social (SUAS)",
+    );
+  });
 });

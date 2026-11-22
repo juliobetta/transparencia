@@ -23,7 +23,6 @@ export interface EnteMunicipalLinha extends EnteMunicipalEmendaDTO {
   nomeExibicao: string;
 }
 
-/** Linha da lista de emendas: só rótulos e agrupamentos de exibição; nenhuma conta nova. */
 /** Convênio ou parceria da emenda com os textos como a tela mostra. */
 export interface InstrumentoEmendaLinha extends InstrumentoEmendaDTO {
   tipoRotulo: string;
@@ -32,6 +31,7 @@ export interface InstrumentoEmendaLinha extends InstrumentoEmendaDTO {
   dataInicio: string | null;
 }
 
+/** Linha da lista de emendas: só rótulos e agrupamentos de exibição; nenhuma conta nova. */
 export interface EmendaFederalLinha extends EmendaFederalDTO {
   instrumentos: InstrumentoEmendaLinha[];
   tipoRotulo: string;
@@ -71,7 +71,11 @@ const autorDaEmenda = (nome: string | null): string | null => {
 const textoLegivel = (texto: string | null): string | null => {
   if (!texto) return null;
   if (texto !== texto.toUpperCase()) return texto;
-  return texto.charAt(0) + texto.slice(1).toLowerCase();
+  // Siglas entre parênteses, como "(SUS)", ficam em maiúsculas.
+  const minusculo = texto.replace(/\([^)]*\)|[^(]+/g, (parte) =>
+    parte.startsWith("(") ? parte : parte.toLowerCase(),
+  );
+  return minusculo.charAt(0).toUpperCase() + minusculo.slice(1);
 };
 
 const ROTULO_INSTRUMENTO: Record<InstrumentoEmendaDTO["tipo"], string> = {
