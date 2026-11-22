@@ -67,9 +67,16 @@ describe("EmendasPage", () => {
       favorecidos: null,
     });
     const { container } = render(await EmendasPage(props));
-    expect(container.textContent).toMatch(
-      /Dados da Controladoria-Geral da União \(CGU\) de 01\/04\/2031/,
+    expect(container.textContent).toMatch(/Dados de 01\/04\/2031/);
+    // A fonte tem link oficial (abre em nova aba).
+    const fonte = screen.getAllByRole("link", {
+      name: /Portal da Transparência da União/,
+    })[0];
+    expect(fonte).toHaveAttribute(
+      "href",
+      expect.stringContaining("portaldatransparencia.gov.br"),
     );
+    expect(fonte).toHaveAttribute("target", "_blank");
     expect(container.textContent).not.toMatch(/\d{4}-\d{2}-\d{2}/);
   });
 

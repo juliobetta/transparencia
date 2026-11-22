@@ -6,9 +6,11 @@ import {
   fmtDate,
 } from "@transparencia/ui";
 import type { EmendasFederaisViewModel } from "@/app/[portalSlug]/emendas/view-model";
+import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { DetalhesRecolhiveis } from "./detalhes-recolhiveis";
 import { EmendasFederaisTable } from "./emendas-federais-table";
 import { HeroDoisValores } from "./hero-dois-valores";
+import { LeiLink, LinhaLeiEFonte } from "./lei-e-fonte";
 import { SectionWithHeader } from "./section-with-header";
 
 export interface EmendasFederaisSectionProps {
@@ -84,17 +86,28 @@ export function EmendasFederaisSection({
             valor: fmtCompact(totais.pagoEmenda),
             legenda:
               selectedYear === undefined
-                ? "Soma do que a União diz ter pago em cada emenda."
-                : `Soma do que a União diz ter pago nessa emenda, não só em ${selectedYear}.`,
+                ? "Valor que a União registra como pago nas emendas da lista, somando todos os anos de cada uma."
+                : `Valor que a União registra como pago nas emendas da lista, somando todos os anos de cada uma, e não só ${selectedYear}.`,
           }}
         />
 
         <p className="caption">
-          {emendas.dataArquivo
-            ? `Dados da Controladoria-Geral da União (CGU) de ${fmtDate(emendas.dataArquivo)}. `
-            : ""}
           Recebido e pago usam critérios diferentes e não se somam.
         </p>
+
+        <LinhaLeiEFonte
+          source={
+            <LeiLink
+              label={FONTES_OFICIAIS.cguEmendas.nome}
+              url={FONTES_OFICIAIS.cguEmendas.url}
+            />
+          }
+          extra={
+            emendas.dataArquivo
+              ? `Dados de ${fmtDate(emendas.dataArquivo)}`
+              : undefined
+          }
+        />
 
         {emendas.avisoConferencia && (
           <AlertBox type="info" title="Valores não conferidos com a Prefeitura">

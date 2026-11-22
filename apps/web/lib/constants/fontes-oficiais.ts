@@ -6,7 +6,7 @@ export interface FonteOficial {
 /** Fontes oficiais citadas na interface. Fonte única para evitar URLs duplicadas. */
 export const FONTES_OFICIAIS = {
   cguEmendas: {
-    nome: "Portal da Transparência (CGU)",
+    nome: "Portal da Transparência da União",
     url: "https://portaldatransparencia.gov.br/download-de-dados/emendas-parlamentares",
   },
   ideb: {

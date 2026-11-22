@@ -113,7 +113,7 @@ export interface GetEmendasFederaisParams {
 }
 
 const NOTA_CONCILIACAO =
-  "Os valores vêm do arquivo de emendas da União (Portal da Transparência, CGU). Receber o dinheiro não é o mesmo que " +
+  "Os valores vêm do arquivo de emendas da União. Receber o dinheiro não é o mesmo que " +
   "gastá-lo: mostramos o que entrou, não como foi aplicado. Quando a emenda atende vários municípios, o total dela " +
   "não é do município: o que chegou aqui é o que aparece como recebido por cada favorecido da cidade, no mês do pagamento.";
 
@@ -125,12 +125,9 @@ const ROTULOS: RotulosEmendasFederaisDTO = {
     "Não informado por município: a União não separa quanto cabe a cada cidade",
 };
 
-/** Data ISO (aaaa-mm-dd) como o cidadão lê: dd/mm/aaaa. */
-const dataLegivel = (dataIso: string | null): string | null =>
-  dataIso ? dataIso.slice(0, 10).split("-").reverse().join("/") : null;
-
-const avisoConferencia = (dataArquivo: string | null): string =>
-  `O portal não conseguiu comparar estes valores com os da Prefeitura. Fonte: Portal da Transparência (CGU), arquivo de ${dataLegivel(dataArquivo) ?? "data não informada"}.`;
+/** A fonte e a data do arquivo aparecem na linha de fonte da tela, com link; o aviso só diz o que o portal não conseguiu fazer. */
+const AVISO_CONFERENCIA =
+  "O portal não conseguiu comparar estes valores com os da Prefeitura.";
 
 type NumericValue = string | number | null;
 
@@ -146,7 +143,7 @@ const emptyResult: EmendasFederaisDTO = {
   conferenciaMunicipal: "nao_disponivel",
   dataArquivo: null,
   periodo: null,
-  avisoConferencia: avisoConferencia(null),
+  avisoConferencia: AVISO_CONFERENCIA,
   rotulos: ROTULOS,
   emendas: [],
   totais: {
@@ -356,9 +353,7 @@ export async function getEmendasFederais({
     conferenciaMunicipal,
     dataArquivo,
     avisoConferencia:
-      conferenciaMunicipal === "nao_disponivel"
-        ? avisoConferencia(dataArquivo)
-        : null,
+      conferenciaMunicipal === "nao_disponivel" ? AVISO_CONFERENCIA : null,
     rotulos: ROTULOS,
     periodo:
       anos.length > 0

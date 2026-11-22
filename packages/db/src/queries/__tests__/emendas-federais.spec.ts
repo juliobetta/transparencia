@@ -158,7 +158,7 @@ describe("getEmendasFederais", () => {
 });
 
 describe("getEmendasFederais: textos e período", () => {
-  it("o aviso de conferência traz a fonte e a data do arquivo, sem tom de acusação", async () => {
+  it("o aviso de conferência não acusa ninguém e a fonte e a data ficam na linha de fonte da tela", async () => {
     await db
       .insertInto("fct_emendas_federais")
       .values(emenda({ codigo: "203100000009", empenhado: 1 }))
@@ -166,7 +166,7 @@ describe("getEmendasFederais: textos e período", () => {
     try {
       const resultado = await getEmendasFederais({ portalSlug: PORTAL_TESTE });
       expect(resultado.avisoConferencia).toBe(
-        "O portal não conseguiu comparar estes valores com os da Prefeitura. Fonte: Portal da Transparência (CGU), arquivo de 01/04/2031.",
+        "O portal não conseguiu comparar estes valores com os da Prefeitura.",
       );
       expect(resultado.rotulos.pagoEmenda).toBe("Pago segundo a União");
       expect(resultado.rotulos.recebidoFavorecido).not.toMatch(/gast/i);

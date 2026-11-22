@@ -7,7 +7,9 @@ import {
 } from "@transparencia/ui";
 import type { EmendasFederaisViewModel } from "@/app/[portalSlug]/emendas/view-model";
 import type { LicitacaoTceLinha } from "@/app/[portalSlug]/licitacoes/view-model-tce";
+import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { EmendasFederaisTable } from "./emendas-federais-table";
+import { LeiLink, LinhaLeiEFonte } from "./lei-e-fonte";
 import { LicitacoesTceTable } from "./licitacoes-tce-table";
 import { SectionWithHeader } from "./section-with-header";
 
@@ -99,10 +101,20 @@ export function FiscalizacaoFederalArea({
               emendasDaArea.emendas.rotulos.naoInformadoPorMunicipio
             }
           />
+          <LinhaLeiEFonte
+            source={
+              <LeiLink
+                label={FONTES_OFICIAIS.cguEmendas.nome}
+                url={FONTES_OFICIAIS.cguEmendas.url}
+              />
+            }
+            extra={
+              emendasDaArea.emendas.dataArquivo
+                ? `Dados de ${fmtDate(emendasDaArea.emendas.dataArquivo)}`
+                : undefined
+            }
+          />
           <p className="caption">
-            {emendasDaArea.emendas.dataArquivo
-              ? `Dados da Controladoria-Geral da União (CGU) de ${fmtDate(emendasDaArea.emendas.dataArquivo)}. `
-              : ""}
             Emendas que atendem vários municípios não entram aqui: a União não
             informa a área de cada cidade.
           </p>
