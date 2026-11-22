@@ -563,6 +563,7 @@ export interface PessoalRgfRow {
   despesaPessoal12Meses: number;
   receitaCorrenteLiquidaAjustada: number;
   percentualDespesaPessoal: number;
+  qualidadeDado?: "consistente" | "dado_a_conferir";
 }
 
 export async function seedPessoalRgf(row: PessoalRgfRow): Promise<void> {
@@ -577,6 +578,50 @@ export async function seedPessoalRgf(row: PessoalRgfRow): Promise<void> {
       despesa_pessoal_12_meses: row.despesaPessoal12Meses,
       receita_corrente_liquida_ajustada: row.receitaCorrenteLiquidaAjustada,
       percentual_despesa_pessoal: row.percentualDespesaPessoal,
+      qualidade_dado: row.qualidadeDado ?? "consistente",
+    })
+    .execute();
+}
+
+export interface DividaRgfRow {
+  portalSlug: string;
+  ano: number;
+  periodicidade?: "quadrimestral" | "semestral";
+  periodo: number;
+  origemAnexo?: "divida_consolidada" | "simplificado";
+  dividaConsolidada?: number | null;
+  deducoesDividaConsolidada?: number | null;
+  dividaConsolidadaLiquida: number;
+  receitaCorrenteLiquidaAjustada?: number | null;
+  limitePercentualReceita?: number | null;
+  alertaPercentualDoLimite?: number | null;
+  limiteDividaReais?: number | null;
+  percentualDoLimite?: number | null;
+  motivoDadoAConferir?: string | null;
+  statusDivida: string;
+}
+
+export async function seedDividaRgf(row: DividaRgfRow): Promise<void> {
+  await db
+    .insertInto("fct_divida_rgf_metricas")
+    .values({
+      divida_rgf_metricas_id: nextId("drgf"),
+      portal_slug: row.portalSlug,
+      ano: row.ano,
+      periodicidade: row.periodicidade ?? "quadrimestral",
+      periodo: row.periodo,
+      origem_anexo: row.origemAnexo ?? "divida_consolidada",
+      divida_consolidada: row.dividaConsolidada ?? null,
+      deducoes_divida_consolidada: row.deducoesDividaConsolidada ?? null,
+      divida_consolidada_liquida: row.dividaConsolidadaLiquida,
+      receita_corrente_liquida_ajustada:
+        row.receitaCorrenteLiquidaAjustada ?? null,
+      limite_percentual_receita: row.limitePercentualReceita ?? null,
+      alerta_percentual_do_limite: row.alertaPercentualDoLimite ?? null,
+      limite_divida_reais: row.limiteDividaReais ?? null,
+      percentual_do_limite: row.percentualDoLimite ?? null,
+      motivo_dado_a_conferir: row.motivoDadoAConferir ?? null,
+      status_divida: row.statusDivida,
     })
     .execute();
 }
@@ -1965,6 +2010,10 @@ export async function cleanupFixtures(portalSlug: string): Promise<void> {
     .execute();
   await db
     .deleteFrom("fct_pessoal_rgf_metricas")
+    .where("portal_slug", "=", portalSlug)
+    .execute();
+  await db
+    .deleteFrom("fct_divida_rgf_metricas")
     .where("portal_slug", "=", portalSlug)
     .execute();
   await db
