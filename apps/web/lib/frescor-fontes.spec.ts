@@ -191,3 +191,34 @@ describe("loadSourceFreshnessOrEmpty", () => {
     await expect(loadSourceFreshnessOrEmpty("portal_x")).resolves.toEqual([]);
   });
 });
+
+describe("dadosAteTexto", () => {
+  const coletada = "2026-11-12T10:00:00Z";
+
+  it("nunca coletada continua como ainda não disponível", () => {
+    const [linhaNunca] = buildSourceRows([
+      linha({ ultimaColetaEm: null, periodoMaisRecente: null }),
+    ]);
+    expect(linhaNunca.dadosAteTexto).toBe("Ainda não disponível");
+  });
+
+  it("coletada sem período diz a data da coleta e que a fonte não informa o período", () => {
+    const [linhaSemPeriodo] = buildSourceRows([
+      linha({ ultimaColetaEm: coletada, periodoMaisRecente: null }),
+    ]);
+    expect(linhaSemPeriodo.dadosAteTexto).toBe(
+      "Coletado em 12/11/2026; a fonte não informa até que mês vão os dados",
+    );
+  });
+
+  it("com período mostra o período, inclusive em bimestre", () => {
+    const [linhaComPeriodo] = buildSourceRows([
+      linha({
+        ultimaColetaEm: coletada,
+        periodoMaisRecente: "2026-08-31",
+        granularidadePeriodo: "bimestre",
+      }),
+    ]);
+    expect(linhaComPeriodo.dadosAteTexto).toBe("4º bimestre de 2026");
+  });
+});

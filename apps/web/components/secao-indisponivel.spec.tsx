@@ -13,9 +13,8 @@ vi.mock("@transparencia/db", () => ({
   portalSemProvedorMunicipal: portalSemProvedorMunicipalMock,
 }));
 
-const { SecaoIndisponivel, secaoIndisponivelSemProvedor } = await import(
-  "./secao-indisponivel"
-);
+const { AvisoDadosCidade, SecaoIndisponivel, secaoIndisponivelSemProvedor } =
+  await import("./secao-indisponivel");
 
 describe("SecaoIndisponivel", () => {
   it("mostra o título, o texto neutro e o link para a home da cidade", () => {
@@ -42,6 +41,31 @@ describe("SecaoIndisponivel", () => {
   });
 });
 
+describe("AvisoDadosCidade", () => {
+  it("diz que estamos trabalhando, oferece o aviso e liga às páginas com dado", () => {
+    render(
+      <AvisoDadosCidade
+        portalSlug="cidade-rj"
+        titulo="Receitas"
+        oQueMostra="o dinheiro que entra nos cofres da Prefeitura"
+      />,
+    );
+
+    expect(
+      screen.getByText(/Estamos trabalhando para trazer o dinheiro que entra/),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "Quer ser avisado quando chegar?" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Avise-me quando chegar" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Saúde" }).getAttribute("href"),
+    ).toBe("/cidade-rj/saude");
+  });
+});
+
 describe("secaoIndisponivelSemProvedor", () => {
   beforeEach(() => {
     getPortalConfigMock.mockReset();
@@ -52,26 +76,26 @@ describe("secaoIndisponivelSemProvedor", () => {
     getPortalConfigMock.mockResolvedValue({ baseHost: "" });
     portalSemProvedorMunicipalMock.mockReturnValue(true);
 
-    expect(await secaoIndisponivelSemProvedor("cidade-rj", "Pessoal")).not.toBe(
-      null,
-    );
+    expect(
+      await secaoIndisponivelSemProvedor("cidade-rj", "Pessoal", "o gasto"),
+    ).not.toBe(null);
   });
 
   it("cadastro com provedor: segue para o loader", async () => {
     getPortalConfigMock.mockResolvedValue({ baseHost: "portal.gov.br" });
     portalSemProvedorMunicipalMock.mockReturnValue(false);
 
-    expect(await secaoIndisponivelSemProvedor("cidade-rj", "Pessoal")).toBe(
-      null,
-    );
+    expect(
+      await secaoIndisponivelSemProvedor("cidade-rj", "Pessoal", "o gasto"),
+    ).toBe(null);
   });
 
   it("slug inexistente: segue para o loader, que dá 404", async () => {
     getPortalConfigMock.mockResolvedValue(null);
 
-    expect(await secaoIndisponivelSemProvedor("wp-admin", "Pessoal")).toBe(
-      null,
-    );
+    expect(
+      await secaoIndisponivelSemProvedor("wp-admin", "Pessoal", "o gasto"),
+    ).toBe(null);
     expect(portalSemProvedorMunicipalMock).not.toHaveBeenCalled();
   });
 });

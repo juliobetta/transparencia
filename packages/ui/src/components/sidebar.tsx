@@ -41,6 +41,8 @@ export interface NavGroup {
       className?: string;
       strokeWidth?: number | string;
     }>;
+    /** Seção cujo dado só vem do portal da Prefeitura, ainda não incluído neste site. */
+    emBreve?: boolean;
   }[];
 }
 
@@ -451,9 +453,19 @@ export function Sidebar({
     {
       label: "Administrativo",
       items: [
-        { name: "Receitas", href: "/receitas", icon: TrendingUp },
+        {
+          name: "Receitas",
+          href: "/receitas",
+          icon: TrendingUp,
+          emBreve: semProvedorMunicipal,
+        },
         { name: "Execução Orçamentária", href: "/orcamento", icon: PieChart },
-        { name: "Despesas Detalhadas", href: "/despesas", icon: Receipt },
+        {
+          name: "Despesas Detalhadas",
+          href: "/despesas",
+          icon: Receipt,
+          emBreve: semProvedorMunicipal,
+        },
         { name: "Licitações e Contratos", href: "/licitacoes", icon: FileText },
         { name: "Pessoal", href: "/pessoal", icon: Users },
         ...(semProvedorMunicipal
@@ -801,6 +813,16 @@ export function Sidebar({
                           {item.name}
                         </span>
                       </div>
+                      {item.emBreve ? (
+                        <span
+                          className={cn(
+                            "caption shrink-0 whitespace-nowrap",
+                            hideWhenCollapsed,
+                          )}
+                        >
+                          em breve
+                        </span>
+                      ) : null}
                     </Link>
                   );
                 })}
