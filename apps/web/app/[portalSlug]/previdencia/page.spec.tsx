@@ -19,6 +19,22 @@ vi.mock("./loader", () => ({
 vi.mock("@transparencia/db", () => ({
   portalSemProvedorMunicipal: (config: { baseHost: string }) =>
     config.baseHost.trim() === "",
+  getPrevidenciaPatrimonioHistoricoMetrics: vi.fn().mockResolvedValue([
+    {
+      ano: 2030,
+      patrimonioTotal: 40_000_000,
+      inconsistenciaDeclaracaoFlag: false,
+      variacaoAbs: null,
+      variacaoPct: null,
+    },
+    {
+      ano: 2031,
+      patrimonioTotal: 50_000_000,
+      inconsistenciaDeclaracaoFlag: false,
+      variacaoAbs: 10_000_000,
+      variacaoPct: 25,
+    },
+  ]),
   getSiconfiPosicaoFinanceira: vi.fn().mockResolvedValue({
     previdencia: [
       {
@@ -534,5 +550,19 @@ describe("generateMetadata", () => {
     );
     expect(screen.queryByText(/não tem fundo próprio/i)).toBeNull();
     expect(loadPrevidenciaDataMock).not.toHaveBeenCalled();
+
+    // Evolução do patrimônio (Siconfi) com o intervalo dos anos da série, sem literal de ano.
+    expect(
+      screen.getByText(
+        "Evolução do Patrimônio Financeiro da Previdência (2030–2031)",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/contas que a Prefeitura enviou ao Tesouro/),
+    ).toBeTruthy();
+    // Sem portal municipal não há aporte, adimplência nem dívida: nada disso pode aparecer como fato.
+    expect(screen.queryByText(/adimplência/i)).toBeNull();
+    expect(screen.queryByText(/Diagnóstico de Sustentabilidade/)).toBeNull();
+    expect(screen.queryByText(/100%/)).toBeNull();
   });
 });

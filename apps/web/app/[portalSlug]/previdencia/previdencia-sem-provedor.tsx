@@ -1,8 +1,13 @@
-import { getSiconfiPosicaoFinanceira } from "@transparencia/db";
+import {
+  getPrevidenciaPatrimonioHistoricoMetrics,
+  getSiconfiPosicaoFinanceira,
+} from "@transparencia/db";
 import { PageEyebrow } from "@/components/page-eyebrow";
+import { PrevidenciaPatrimonioHistoricoSection } from "@/components/previdencia-patrimonio-historico-section";
 import { PrevidenciaSaldoCaixaCard } from "@/components/previdencia-saldo-caixa-card";
 import { SecaoIndisponivel } from "@/components/secao-indisponivel";
 import { parsePrevidenciaContext } from "./loader";
+import { buildPatrimonioHistoricoBase } from "./view-model";
 
 export interface PrevidenciaSemProvedorProps {
   portalSlug: string;
@@ -15,10 +20,10 @@ export async function PrevidenciaSemProvedor({
   searchParams,
 }: PrevidenciaSemProvedorProps) {
   const { selectedYear, isCurrentYear } = parsePrevidenciaContext(searchParams);
-  const posicaoFinanceira = await getSiconfiPosicaoFinanceira(
-    portalSlug,
-    selectedYear,
-  ).catch(() => null);
+  const [posicaoFinanceira, patrimonioHistorico] = await Promise.all([
+    getSiconfiPosicaoFinanceira(portalSlug, selectedYear).catch(() => null),
+    getPrevidenciaPatrimonioHistoricoMetrics(portalSlug).catch(() => []),
+  ]);
 
   if (!posicaoFinanceira || posicaoFinanceira.previdencia.length === 0) {
     return <SecaoIndisponivel portalSlug={portalSlug} titulo="Previdência" />;
@@ -39,6 +44,21 @@ export async function PrevidenciaSemProvedor({
         isCurrentYear={isCurrentYear}
         portalSlug={portalSlug}
       />
+      {patrimonioHistorico.length > 0 ? (
+        <PrevidenciaPatrimonioHistoricoSection
+          resumo={buildPatrimonioHistoricoBase(
+            patrimonioHistorico.map((ponto) => ({
+              ano: ponto.ano,
+              patrimonioFinanceiroTotal: ponto.patrimonioTotal,
+              inconsistenciaDeclaracaoFlag: ponto.inconsistenciaDeclaracaoFlag,
+              variacaoPatrimonioAbs: ponto.variacaoAbs,
+              variacaoPatrimonioPct: ponto.variacaoPct,
+            })),
+            selectedYear,
+          )}
+          selectedYear={selectedYear}
+        />
+      ) : null}
       <p className="caption">
         Os dados atuariais do instituto vêm do portal da cidade e ainda não
         estão aqui.
