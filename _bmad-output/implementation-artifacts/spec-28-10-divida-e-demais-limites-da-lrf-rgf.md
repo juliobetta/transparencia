@@ -83,6 +83,28 @@ Observações que mudam o desenho:
 
 **Passo 0 da implementação:** estender o extrator ao Anexo 02 (e 06); rodada local nos 3 tenants (itaperuna-rj Q, porciuncula Q, natividade S) pelo Julio; só então o contador-publico confere a coluna e o mart.
 
+## Decisões após a rodada local e a conferência do contador-publico (2026-11-22)
+
+A rodada local (3 tenants, 2021-2026, anexos 02 e 06 em `raw_siconfi.siconfi_rgf`) foi conferida pelo contador-publico. Estas decisões **substituem a decisão 6** e corrigem a nota da fonte.
+
+1. **Coluna por período:** vale a coluna do próprio período ("Até o Nº Quadrimestre" ou "Até o Nº Semestre", N = `periodo`). "SALDO DO EXERCÍCIO ANTERIOR" é o fechamento do exercício anterior e não entra no mart. Dívida consolidada líquida = `DividaConsolidada` − `DeducoesDaDividaConsolidada` confere em 45 de 45 períodos.
+2. **O Anexo 02 traz o percentual oficial** (`PercentualDaDCLSobreARCL` = dívida líquida ÷ `ReceitaCorrenteLiquidaAjustadaParaCalculoDosLimitesDeEndividamento`). A nota "não há coluna de percentual no Anexo 02" da seção "O que a fonte diz" está errada.
+3. **Muda a decisão 6:** o limite em reais do Siconfi é pouco confiável (2,4 vezes a RCL em um tenant em 2021; zero em outro em 2022; 1,196 e 1,211 vezes em outros). O "x% do limite" passa a ser calculado com o **limite do seed** (120% da RCL ajustada para endividamento): `limite em reais = RCL × 120%`, `percentual do limite = dívida líquida ÷ limite em reais`. Alerta: acima de 90% do limite (LRF art. 59 §1º III, comparador `>`). Estouro: dívida líquida estritamente maior que o limite (LRF art. 31, "ultrapassar"). O percentual oficial e o limite em reais do Siconfi **só conferem**; divergência vira `dado_a_conferir`, nunca troca silenciosa.
+4. **Regra de sanidade (mart e query, parâmetros no seed `qualidade_dado`):** o período vira `dado_a_conferir` quando a RCL ajustada foge, além da variação máxima, dos **dois** períodos vizinhos da mesma série (por tenant e periodicidade; nas pontas vale o único vizinho), ou quando o limite do Siconfi destoa do limite legal sobre a mesma RCL (zero ou fora da tolerância). Nesse caso a tela mostra os valores oficiais, **sem barra e sem "acima do limite"**, com a nota de que o valor informado parece inconsistente. A variação máxima ficou em **30%**, não 40%: com 40% o período que fecha em 327,1 mi (entre 149,2 e 505,7 mi) não seria marcado e continuaria exibindo 70,18% de gasto com pessoal. Os 30% marcam exatamente os três períodos citados e nenhum outro nos 3 tenants (conferido na série real).
+5. **Mesma regra no gasto com pessoal** (mart `fct_pessoal_rgf_metricas`, coluna `qualidade_dado`): o erro de RCL está na fonte do Anexo 01 também. O percentual segue oficial, mas sem veredito nem barra.
+6. **Anexo 06 (simplificado):** `DividaConsolidadaLiquidaDemonstrativoSimplificado`, `LimiteDefinidoPorResolucaoDoSenadoFederalDividaConsolidadaDemonstrativoSimplificado` e `ReceitaCorrenteLiquidaAjustadaParaCalculoDosLimitesDeEndividamentoDemonstrativoSimplificado`, com colunas "Valor", "VALOR ATÉ O QUADRIMESTRE/SEMESTRE DE REFERÊNCIA" e "Valor Até o Quadrimestre/Semestre" normalizadas no staging. Os 3 tenants têm Anexo 02 e Anexo 06 em todos os períodos; o Anexo 02 vence e o 06 só preenche conta que faltar. Só dívida líquida e limite, sem composição.
+7. **Texto da dívida líquida negativa:** vale a versão do editor-cidadao (parecer "a"), que corrige a frase proposta na decisão 5 (ver Pareceres).
+
+## Pareceres atualizados (2026-11-22, depois da leitura da Res. SF 40/2001; apoio, não substitui advogado)
+
+Fontes lidas: Res. SF 40/2001 (texto atualizado da Câmara, `https://www2.camara.leg.br/legin/fed/ressen/2001/resolucao-40-20-dezembro-2001-429320-normaatualizada-pl.html`) e LRF (`https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp101.htm`).
+
+- **Limite:** 120% da RCL para dívida consolidada líquida de município, Res. SF 40/2001 art. 3º II. Vigência do seed: `ano_inicio` = **2016** (o limite de 120% vale ao final do 15º exercício contado de 2001; o estudo TD-34 do Senado diz "de 2016 em diante"). "15º exercício" é leitura do texto, apoiada no TD-34. Não usar 2000.
+- **Definição de dívida consolidada líquida:** Res. SF 40/2001 art. 1º §1º V (dívida consolidada menos disponibilidades de caixa, aplicações financeiras e demais haveres financeiros). **Corrige o parecer anterior: o art. 29 V da LRF trata de refinanciamento da dívida mobiliária e não define a dívida líquida.** Não citar o art. 29 V como definição em spec, seed ou tela.
+- **Restos a pagar processados:** o texto lido não os trata como dedução legal. A tela não afirma isso.
+- **Alerta e estouro confirmados:** alerta acima de 90% (LRF art. 59 §1º III); estouro é "ultrapassar" ao final de cada quadrimestre (art. 31), logo `>`.
+- **Link oficial da Res. 40** passa a poder aparecer na tela (regra web §20), junto do link da LRF.
+
 ## Plano de implementação (para depois das decisões)
 
 1. Extrator: lista de anexos por demonstrativo, normalização de coluna, testes com respostas gravadas.
@@ -114,8 +136,8 @@ Fonte consultada ao vivo: texto da LC 101/2000 em `https://www.planalto.gov.br/c
 | Percentual como "dívida líquida ÷ limite em reais" | Não é a regra da norma: a LRF e a Resolução medem a dívida sobre a **RCL** (limite = % da RCL). Dividir pelo limite em reais é **parâmetro metodológico do portal** e dá o mesmo resultado se o limite for exatamente 120% da mesma RCL; o texto deve dizer "do limite" e não "da RCL". Percentual sobre a RCL, que é o da lei, fica em "Ver detalhes" após o contador-publico. | LC 101/2000 art. 2º IV (RCL); Res. 40: NÃO VERIFICADO | metodológico |
 
 **Risco:** baixo se o texto disser "limite fixado pelo Senado para municípios" sem artigo até a Res. 40 ser lida; médio se publicar "120%" fixo no seed sem URL do texto da resolução.
-**Vigência do seed:** `ano_inicio` = 2002 só depois de confirmar a data de produção de efeitos da Res. 40 (publicada 21/12/2001 e alterada depois, inclusive em 2002 e 2003 segundo o cadastro do Senado): NÃO VERIFICADO. Não usar 2000 (LRF) como início do limite de dívida.
-**Pendências NÃO VERIFICADAS:** (1) art. 3º II da Res. 40 e redação vigente; (2) definição de dívida consolidada líquida (LRF art. 29 V e Res. 40 art. 2º, não lidos); (3) manual da STN para RGF Simplificado/Anexo 06; (4) se o município do tenant semestral (Natividade) está abaixo de 50 mil habitantes (dado do IBGE, não consultado); (5) lei local com limite inferior (art. 60).
+**Vigência do seed (SUPERADO pelos Pareceres atualizados: `ano_inicio` = 2016):** `ano_inicio` = 2002 só depois de confirmar a data de produção de efeitos da Res. 40 (publicada 21/12/2001 e alterada depois, inclusive em 2002 e 2003 segundo o cadastro do Senado): NÃO VERIFICADO. Não usar 2000 (LRF) como início do limite de dívida.
+**Pendências NÃO VERIFICADAS:** (1) art. 3º II da Res. 40 e redação vigente; (2) definição de dívida consolidada líquida (a Res. 40 não tinha sido lida; ver Pareceres atualizados abaixo, que corrigem a citação do art. 29 V da LRF); (3) manual da STN para RGF Simplificado/Anexo 06; (4) se o município do tenant semestral (Natividade) está abaixo de 50 mil habitantes (dado do IBGE, não consultado); (5) lei local com limite inferior (art. 60).
 
 ### editor-cidadao (2026-11-22)
 
