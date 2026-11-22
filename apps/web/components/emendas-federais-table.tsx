@@ -138,7 +138,7 @@ export function EmendasFederaisTable({
               )}
               {row.subfuncaoExibicao && (
                 <div>
-                  <dt className="eyebrow">Subfunção</dt>
+                  <dt className="eyebrow">Área detalhada</dt>
                   <dd>{row.subfuncaoExibicao}</dd>
                 </div>
               )}
@@ -183,8 +183,8 @@ export function EmendasFederaisTable({
         emptyMessage="Nenhuma emenda encontrada."
       />
       <p className="caption">
-        Finalidade é a ação que a União registra para a emenda, ou seja, o que o
-        dinheiro deve financiar. Este site não confere se foi gasto nela.
+        Finalidade é o uso previsto para o dinheiro, segundo o registro da
+        União. Este site não confere se foi gasto nisso.
       </p>
     </>
   );
@@ -306,7 +306,7 @@ function Instrumentos({
             renderCell: periodoDoInstrumento,
           },
           {
-            header: "Valor pactuado",
+            header: "Valor combinado",
             accessorKey: "valorInstrumento",
             align: "right",
             renderCell: (instrumento) =>
@@ -317,8 +317,9 @@ function Instrumentos({
         ]}
       />
       <p className="caption">
-        Objeto e valor vêm do convênio ou da parceria registrada na fonte. O
-        valor pactuado não é o que a cidade recebeu e não se soma a ele.
+        Objeto e valor vêm do convênio ou da parceria registrado no Portal da
+        Transparência da União. O valor combinado não é o que a cidade recebeu e
+        não se soma a ele.
       </p>
     </div>
   );

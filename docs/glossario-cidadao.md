@@ -96,8 +96,8 @@ Tradução de termos da administração pública para o texto exibido no portal.
 | Pago segundo a União (emendas federais) | Soma que a União registra como paga na emenda inteira, de todos os anos; usa outro critério do recebido e não se soma a ele | "Gasto", "total do ano" |
 | Posição no estado (Ideb) | Lugar da cidade na nota do Ideb entre os municípios do estado, escrito por extenso ("1º entre 92 municípios do estado no Ideb") | "Ranking de qualidade" |
 | Autor da emenda | Parlamentar, bancada ou comissão que indicou a emenda. Não é quem recebeu o dinheiro | "Beneficiário", "responsável pelo gasto" |
-| Finalidade da emenda | O que a União registra que o dinheiro da emenda deve financiar (a ação orçamentária). Este site mostra o registro e não confere se o dinheiro foi gasto nela | "Desvio", "gasto irregular" |
-| Valor pactuado (convênio ou parceria) | Valor combinado no convênio ou na parceria ligado à emenda. Não é o que a cidade recebeu e não se soma ao recebido | "Valor recebido", "gasto" |
+| Finalidade da emenda | O uso previsto para o dinheiro da emenda, segundo o registro da União (a ação orçamentária). Este site mostra o registro e não confere se o dinheiro foi gasto nela | "Desvio", "gasto irregular" |
+| Valor combinado (convênio ou parceria) | Valor acertado no convênio ou na parceria ligado à emenda (termo técnico: valor pactuado). Não é o que a cidade recebeu e não se soma ao recebido | "Valor recebido", "gasto" |
 | Quem recebeu das emendas federais (saúde) | Empresas e entidades que receberam dinheiro de emendas federais da função Saúde, segundo o Portal da Transparência da União. Não é o total que a saúde pagou | "Gasto da saúde", "total pago" |
 | Pago segundo a União | Valor do registro da emenda na União, que usa outro critério; pode ser R$ 0,00 mesmo quando a cidade já recebeu, e não é somado ao recebido | "Gasto", "total da emenda" |
 | Empresário individual | Empresa de uma só pessoa; aparece só pelo rótulo e pelo CNPJ, porque o nome costuma ser o da pessoa | Nome ou CPF da pessoa |

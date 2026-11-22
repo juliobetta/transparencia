@@ -141,7 +141,7 @@ describe("EmendasFederaisTable finalidade", () => {
     ).toBeGreaterThan(0);
     expect(screen.getByText("Finalidade não informada")).toBeInTheDocument();
     expect(
-      screen.getByText(/Este site não confere se foi gasto nela/),
+      screen.getByText(/Este site não confere se foi gasto nisso/),
     ).toBeInTheDocument();
     fireEvent.click(screen.getAllByText("203100000001")[0] as HTMLElement);
     expect(
