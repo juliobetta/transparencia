@@ -4,8 +4,8 @@
 -- A secao e avaliada so pelas fontes configuradas e monitoradas: completa = tudo que esta ligado entregou, parcial = so parte.
 -- Fonte nao cadastrada (fontes_nao_configuradas) e fonte sem registro de coleta por desenho (fontes_sem_monitoramento)
 -- ficam fora da conta, nunca presumidas entregues nem ausentes; a tela as lista a parte.
--- aplica_a = portal_sem_provedor_municipal: a fonte so entra na secao de portal sem provedor municipal (base_host vazio);
--- aplica_a = portal_com_provedor_municipal: so entra na de portal com provedor (a propria fonte municipal).
+-- Fonte com aplica_a = portal_sem_provedor_municipal nao entra na secao de portal com provedor municipal (base_host preenchido).
+-- A fonte portal_municipal fica em receitas e despesas de todo portal: sem provedor ela nao tem coleta e a secao sai fonte_nao_configurada (lacuna da home).
 -- Em contratos_licitacoes a secao tambem fica parcial quando os contratos do TCE vem de menos unidades gestoras que as
 -- licitacoes em algum ano (fct_tcerj_completude): estimativa derivada, nao medida.
 -- fonte_nao_configurada so aparece quando nada da secao pode ser avaliado ou nenhuma fonte avaliada chegou a coletar;
@@ -68,11 +68,7 @@ fontes_secao as (
         and s.fonte = 'farmacia_sus'
     where p.cod_ibge is not null
         -- Fonte nao aplicavel (portal com provedor municipal tem portal proprio) fica fora da secao, nao conta como ausente.
-        and (
-            s.aplica_a = 'todos'
-            or (s.aplica_a = 'portal_sem_provedor_municipal' and nullif(trim(p.base_host), '') is null)
-            or (s.aplica_a = 'portal_com_provedor_municipal' and nullif(trim(p.base_host), '') is not null)
-        )
+        and (s.aplica_a = 'todos' or nullif(trim(p.base_host), '') is null)
 ),
 
 ultimo_periodo as (

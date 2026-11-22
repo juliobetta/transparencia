@@ -356,12 +356,12 @@ seeds:
               arguments:
                 values: [ativa, nao_configurada]
       - name: aplica_a
-        description: "Escopo da fonte: `todos` os portais, `portal_sem_provedor_municipal` (a fonte não se aplica a portal com provedor municipal, que já tem portal próprio) ou `portal_com_provedor_municipal` (a fonte é o portal da própria Prefeitura; fora da conta da seção em cidade sem provedor)."
+        description: "Escopo da fonte: `todos` os portais ou `portal_sem_provedor_municipal` (a fonte não se aplica a portal com provedor municipal, que já tem portal próprio e fica fora da conta da seção)."
         tests:
           - not_null
           - accepted_values:
               arguments:
-                values: [todos, portal_sem_provedor_municipal, portal_com_provedor_municipal]
+                values: [todos, portal_sem_provedor_municipal]
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
