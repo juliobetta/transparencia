@@ -809,20 +809,20 @@ export function Sidebar({
                             isActive ? "text-ink" : "text-mute2",
                           )}
                         />
-                        <span className={cn("truncate", hideWhenCollapsed)}>
-                          {item.name}
-                        </span>
-                      </div>
-                      {item.emBreve ? (
                         <span
                           className={cn(
-                            "caption shrink-0 whitespace-nowrap",
+                            "flex min-w-0 flex-col",
                             hideWhenCollapsed,
                           )}
                         >
-                          em breve
+                          <span className="truncate">{item.name}</span>
+                          {item.emBreve ? (
+                            <span className="caption font-normal">
+                              em breve
+                            </span>
+                          ) : null}
                         </span>
-                      ) : null}
+                      </div>
                     </Link>
                   );
                 })}
