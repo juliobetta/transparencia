@@ -17,6 +17,7 @@ const linha = (
   finalidadeExibicao: "Apoio a manutencao de unidades de saude",
   programaExibicao: "Fortalecimento do sistema unico de saude (sus)",
   subfuncaoExibicao: null,
+  instrumentos: [],
   fornecedores: [],
   ...parcial,
 });
@@ -151,5 +152,53 @@ describe("EmendasFederaisTable finalidade", () => {
       target: { value: "manutencao" },
     });
     expect(screen.queryByText("Finalidade não informada")).toBeNull();
+  });
+});
+
+describe("EmendasFederaisTable convênios e parcerias", () => {
+  const instrumento = {
+    tipo: "parceria" as const,
+    tipoRotulo: "Parceria",
+    codigo: "202500011573",
+    beneficiario: "FUNDO MUNICIPAL DE SAUDE",
+    cnpjBeneficiario: "39215827000158",
+    objeto: "INCREMENTO DA MEDIA E ALTA COMPLEXIDADE (MAC)",
+    objetoExibicao: "Incremento da media e alta complexidade (mac)",
+    dataInicio: "2025-07-23",
+    dataFim: "2026-07-23",
+    valorInstrumento: 600000,
+  };
+
+  it("o detalhe mostra o objeto, quem recebe e o período em dd/mm/aaaa, e diz que o valor pactuado não é o recebido", () => {
+    render(
+      <EmendasFederaisTable
+        emendas={[linha({ instrumentos: [instrumento] })]}
+        {...props}
+      />,
+    );
+    fireEvent.click(screen.getAllByText(/\d{12}/)[0] as HTMLElement);
+    expect(
+      screen.getAllByText("Convênios e parcerias desta emenda").length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText("Incremento da media e alta complexidade (mac)")
+        .length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText("FUNDO MUNICIPAL DE SAUDE").length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText("23/07/2025 a 23/07/2026").length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(/não é o que a cidade recebeu e não se soma a ele/)
+        .length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("emenda sem convênio nem parceria não mostra o bloco", () => {
+    render(<EmendasFederaisTable emendas={[linha({})]} {...props} />);
+    fireEvent.click(screen.getAllByText(/\d{12}/)[0] as HTMLElement);
+    expect(screen.queryByText("Convênios e parcerias desta emenda")).toBeNull();
   });
 });

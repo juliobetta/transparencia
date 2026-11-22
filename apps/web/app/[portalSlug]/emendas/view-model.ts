@@ -4,6 +4,7 @@ import type {
   EmendasFederaisFavorecidosDTO,
   EnteMunicipalEmendaDTO,
   FavorecidoEmendaDTO,
+  InstrumentoEmendaDTO,
 } from "@transparencia/db";
 import { toTitleCase } from "@transparencia/ui";
 import {
@@ -23,7 +24,16 @@ export interface EnteMunicipalLinha extends EnteMunicipalEmendaDTO {
 }
 
 /** Linha da lista de emendas: só rótulos e agrupamentos de exibição; nenhuma conta nova. */
+/** Convênio ou parceria da emenda com os textos como a tela mostra. */
+export interface InstrumentoEmendaLinha extends InstrumentoEmendaDTO {
+  tipoRotulo: string;
+  objetoExibicao: string | null;
+  /** Período em que o instrumento vale: publicação do convênio, ou início e fim da execução da parceria. */
+  dataInicio: string | null;
+}
+
 export interface EmendaFederalLinha extends EmendaFederalDTO {
+  instrumentos: InstrumentoEmendaLinha[];
   tipoRotulo: string;
   /** Autor da emenda como a tela mostra; nulo quando a fonte não informa (a tela diz "Autor não informado"). */
   autorExibicao: string | null;
@@ -62,6 +72,11 @@ const textoLegivel = (texto: string | null): string | null => {
   if (!texto) return null;
   if (texto !== texto.toUpperCase()) return texto;
   return texto.charAt(0) + texto.slice(1).toLowerCase();
+};
+
+const ROTULO_INSTRUMENTO: Record<InstrumentoEmendaDTO["tipo"], string> = {
+  convenio: "Convênio",
+  parceria: "Parceria",
 };
 
 const linhaFornecedor = (
@@ -103,6 +118,11 @@ export function buildEmendasFederaisViewModel({
       finalidadeExibicao: textoLegivel(emenda.nomeAcao),
       programaExibicao: textoLegivel(emenda.nomePrograma),
       subfuncaoExibicao: textoLegivel(emenda.nomeSubfuncao),
+      instrumentos: emenda.instrumentos.map((instrumento) => ({
+        ...instrumento,
+        tipoRotulo: ROTULO_INSTRUMENTO[instrumento.tipo],
+        objetoExibicao: textoLegivel(instrumento.objeto),
+      })),
       fornecedores: fornecedoresPorEmenda.get(emenda.codigoEmenda) ?? [],
     })),
     entesMunicipais: (favorecidos?.entesMunicipais ?? []).map((ente) => ({

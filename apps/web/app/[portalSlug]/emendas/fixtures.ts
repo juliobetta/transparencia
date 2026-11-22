@@ -13,6 +13,7 @@ export const emendaComRecebido: EmendaFederalDTO = {
   nomeAcao: "APOIO A MANUTENCAO DE UNIDADES DE SAUDE",
   nomePrograma: "FORTALECIMENTO DO SISTEMA UNICO DE SAUDE (SUS)",
   nomeSubfuncao: "Atenção básica",
+  instrumentos: [],
   codigoFuncao: "10",
   nomeFuncao: "Saúde",
   valorInformadoPorMunicipio: true,

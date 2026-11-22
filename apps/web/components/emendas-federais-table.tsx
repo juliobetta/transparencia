@@ -5,10 +5,12 @@ import {
   DenseTable,
   fmtCpfCnpj,
   fmtCurrency,
+  fmtDate,
 } from "@transparencia/ui";
 import type {
   EmendaFederalLinha,
   FornecedorEmendaLinha,
+  InstrumentoEmendaLinha,
 } from "@/app/[portalSlug]/emendas/view-model";
 import { mesEAno } from "@/lib/rotulos-emendas-federais";
 
@@ -166,6 +168,7 @@ export function EmendasFederaisTable({
             {!row.valorInformadoPorMunicipio && (
               <p className="caption">{rotuloNaoInformado}</p>
             )}
+            <Instrumentos instrumentos={row.instrumentos} />
             <QuemRecebeu fornecedores={row.fornecedores} />
           </div>
         )}
@@ -246,6 +249,77 @@ function QuemRecebeu({
           },
         ]}
       />
+    </div>
+  );
+}
+
+const periodoDoInstrumento = (instrumento: InstrumentoEmendaLinha): string => {
+  if (!instrumento.dataInicio) return SEM_VALOR;
+  if (!instrumento.dataFim) return fmtDate(instrumento.dataInicio);
+  return `${fmtDate(instrumento.dataInicio)} a ${fmtDate(instrumento.dataFim)}`;
+};
+
+/** Convênios e parcerias da emenda: para que o repasse foi pedido, segundo a fonte. O valor pactuado não é o recebido. */
+function Instrumentos({
+  instrumentos,
+}: {
+  instrumentos: InstrumentoEmendaLinha[];
+}) {
+  if (instrumentos.length === 0) return null;
+  return (
+    <div className="space-y-2">
+      <p className="eyebrow">Convênios e parcerias desta emenda</p>
+      <DenseTable
+        data={instrumentos}
+        rowKey="codigo"
+        enableExportCsv={false}
+        columns={[
+          { header: "Tipo", accessorKey: "tipoRotulo" },
+          {
+            header: "Quem recebe",
+            accessorKey: "beneficiario",
+            renderCell: (instrumento) => (
+              <span>
+                {instrumento.beneficiario ?? SEM_VALOR}
+                {instrumento.cnpjBeneficiario && (
+                  <span className="caption block">
+                    {fmtCpfCnpj(instrumento.cnpjBeneficiario)}
+                  </span>
+                )}
+              </span>
+            ),
+          },
+          {
+            header: "Objeto",
+            accessorKey: "objetoExibicao",
+            className: "max-w-[320px]",
+            renderCell: (instrumento) => (
+              <p className="line-clamp-2">
+                {instrumento.objetoExibicao ?? SEM_VALOR}
+              </p>
+            ),
+          },
+          {
+            header: "Período",
+            accessorKey: "dataInicio",
+            className: "whitespace-nowrap",
+            renderCell: periodoDoInstrumento,
+          },
+          {
+            header: "Valor pactuado",
+            accessorKey: "valorInstrumento",
+            align: "right",
+            renderCell: (instrumento) =>
+              instrumento.valorInstrumento === null
+                ? SEM_VALOR
+                : fmtCurrency(instrumento.valorInstrumento),
+          },
+        ]}
+      />
+      <p className="caption">
+        Objeto e valor vêm do convênio ou da parceria registrada na fonte. O
+        valor pactuado não é o que a cidade recebeu e não se soma a ele.
+      </p>
     </div>
   );
 }
