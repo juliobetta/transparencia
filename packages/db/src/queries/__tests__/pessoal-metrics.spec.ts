@@ -16,6 +16,7 @@ import {
   getFolhaVsServicosMetrics,
   getLimiteMaximoLrfPessoal,
   getPercentualChefiasEfetivasMetrics,
+  getRgfPessoalPorAno,
 } from "../pessoal-metrics";
 
 const PORTAL = createFixturePortalSlug();
@@ -220,6 +221,26 @@ describe("pessoal-metrics", () => {
     expect(metrics.rgfAnoAnteriorMesmoPeriodo?.periodo).toBe(3);
     // 51,3% igual ao prudencial não passa dele: só alerta
     expect(metrics.rgfAnoAnteriorMesmoPeriodo?.statusLrf).toBe("alerta");
+  });
+
+  it("deve devolver o RGF de pessoal sem folha nem receita do portal municipal", async () => {
+    await seedPessoalRgf({
+      portalSlug: PORTAL,
+      ano: 2024,
+      periodo: 3,
+      despesaPessoal12Meses: 54_000_000,
+      receitaCorrenteLiquidaAjustada: 100_000_000,
+      percentualDespesaPessoal: 54,
+    });
+
+    const porAno = await getRgfPessoalPorAno({
+      years: [2024, 2025],
+      portalSlug: PORTAL,
+    });
+
+    expect(porAno.get(2024)?.rgf?.percentualDespesaPessoal).toBe(54);
+    expect(porAno.get(2024)?.rgf?.statusLrf).toBe("prudencial");
+    expect(porAno.get(2025)?.rgf).toBeNull();
   });
 
   it("deve omitir a comparação anual quando o ano anterior não tem o mesmo período", async () => {
