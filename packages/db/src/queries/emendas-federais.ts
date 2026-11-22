@@ -20,6 +20,22 @@ export type TipoEmendaFederal =
   | "bancada"
   | "nao_informado";
 
+/** Convênio ou parceria ligado à emenda: diz para que o repasse foi pedido. O valor é o pactuado, nunca o recebido, e não se soma a ele. */
+export interface InstrumentoEmendaDTO {
+  tipo: "convenio" | "parceria";
+  codigo: string;
+  /** Convenente ou beneficiário; nulo quando seria pessoa física. */
+  beneficiario: string | null;
+  /** CNPJ só com dígitos (parceria); nulo no convênio, que não traz o documento. */
+  cnpjBeneficiario: string | null;
+  /** Texto livre: dado pessoal vira o texto neutro; nulo quando a fonte não traz. */
+  objeto: string | null;
+  /** Publicação do convênio ou início da execução da parceria (aaaa-mm-dd). */
+  dataInicio: string | null;
+  dataFim: string | null;
+  valorInstrumento: number | null;
+}
+
 export interface EmendaFederalDTO {
   codigoEmenda: string;
   ano: number;
@@ -32,6 +48,8 @@ export interface EmendaFederalDTO {
   nomeAcao: string | null;
   nomePrograma: string | null;
   nomeSubfuncao: string | null;
+  /** Convênios e parcerias da emenda (objeto do repasse), do mais antigo ao mais recente. */
+  instrumentos: InstrumentoEmendaDTO[];
   codigoFuncao: string | null;
   nomeFuncao: string | null;
   /** Falso em emenda de vários municípios: o arquivo da União traz o total, então empenhado e liquidado ficam nulos. */
@@ -151,67 +169,107 @@ export async function getEmendasFederais({
     return emptyResult;
   }
 
-  const [linhasTodas, portal, pagamentosDoAno] = await Promise.all([
-    db
-      .selectFrom("fct_emendas_federais")
-      .select([
-        "codigo_emenda",
-        "ano_emenda",
-        "origem",
-        "tipo_emenda",
-        "nome_autor_emenda",
-        "nome_acao",
-        "nome_programa",
-        "nome_subfuncao",
-        "codigo_funcao",
-        "nome_funcao",
-        "valor_informado_por_municipio",
-        "empenhado_emenda",
-        "liquidado_emenda",
-        "pago_emenda",
-        "recebido_favorecido",
-        "recebido_outros_favorecidos",
-        sql<string | null>`primeiro_mes_recebimento::text`.as(
-          "primeiro_mes_recebimento",
-        ),
-        sql<string | null>`ultimo_mes_recebimento::text`.as(
-          "ultimo_mes_recebimento",
-        ),
-        "quantidade_planos",
-        "objeto_plano",
-        sql<string | null>`data_arquivo::text`.as("data_arquivo"),
-      ])
-      .where("portal_slug", "=", portalSlug)
-      .$if(codigoFuncao !== undefined, (qb) =>
-        qb.where("codigo_funcao", "=", codigoFuncao as string),
-      )
-      .orderBy("ano_emenda", "desc")
-      .orderBy("codigo_emenda")
-      .execute(),
-    db
-      .selectFrom("dim_portais")
-      .select("base_host")
-      .where("portal_slug", "=", portalSlug)
-      .executeTakeFirst(),
-    ano === undefined
-      ? Promise.resolve(null)
-      : db
-          .selectFrom("fct_emendas_federais_favorecido")
-          .select([
-            "codigo_emenda",
-            sql<NumericValue>`sum(recebido_favorecido) filter (where categoria_favorecido = 'ente_municipal')`.as(
-              "recebido_entes",
-            ),
-            sql<NumericValue>`sum(recebido_favorecido) filter (where categoria_favorecido <> 'ente_municipal')`.as(
-              "recebido_outros",
-            ),
-            sql<string | null>`max(mes_pagamento)::text`.as("ultimo_mes"),
-          ])
-          .where("portal_slug", "=", portalSlug)
-          .where("ano_pagamento", "=", ano as number)
-          .groupBy("codigo_emenda")
-          .execute(),
-  ]);
+  const [linhasTodas, portal, pagamentosDoAno, linhasInstrumento] =
+    await Promise.all([
+      db
+        .selectFrom("fct_emendas_federais")
+        .select([
+          "codigo_emenda",
+          "ano_emenda",
+          "origem",
+          "tipo_emenda",
+          "nome_autor_emenda",
+          "nome_acao",
+          "nome_programa",
+          "nome_subfuncao",
+          "codigo_funcao",
+          "nome_funcao",
+          "valor_informado_por_municipio",
+          "empenhado_emenda",
+          "liquidado_emenda",
+          "pago_emenda",
+          "recebido_favorecido",
+          "recebido_outros_favorecidos",
+          sql<string | null>`primeiro_mes_recebimento::text`.as(
+            "primeiro_mes_recebimento",
+          ),
+          sql<string | null>`ultimo_mes_recebimento::text`.as(
+            "ultimo_mes_recebimento",
+          ),
+          "quantidade_planos",
+          "objeto_plano",
+          sql<string | null>`data_arquivo::text`.as("data_arquivo"),
+        ])
+        .where("portal_slug", "=", portalSlug)
+        .$if(codigoFuncao !== undefined, (qb) =>
+          qb.where("codigo_funcao", "=", codigoFuncao as string),
+        )
+        .orderBy("ano_emenda", "desc")
+        .orderBy("codigo_emenda")
+        .execute(),
+      db
+        .selectFrom("dim_portais")
+        .select("base_host")
+        .where("portal_slug", "=", portalSlug)
+        .executeTakeFirst(),
+      ano === undefined
+        ? Promise.resolve(null)
+        : db
+            .selectFrom("fct_emendas_federais_favorecido")
+            .select([
+              "codigo_emenda",
+              sql<NumericValue>`sum(recebido_favorecido) filter (where categoria_favorecido = 'ente_municipal')`.as(
+                "recebido_entes",
+              ),
+              sql<NumericValue>`sum(recebido_favorecido) filter (where categoria_favorecido <> 'ente_municipal')`.as(
+                "recebido_outros",
+              ),
+              sql<string | null>`max(mes_pagamento)::text`.as("ultimo_mes"),
+            ])
+            .where("portal_slug", "=", portalSlug)
+            .where("ano_pagamento", "=", ano as number)
+            .groupBy("codigo_emenda")
+            .execute(),
+      db
+        .selectFrom("fct_emendas_federais_instrumento")
+        .select([
+          "codigo_emenda",
+          "tipo_instrumento",
+          "codigo_instrumento",
+          "beneficiario",
+          "cnpj_beneficiario",
+          "objeto_instrumento",
+          sql<string | null>`data_inicio::text`.as("data_inicio"),
+          sql<string | null>`data_fim::text`.as("data_fim"),
+          "valor_instrumento",
+        ])
+        .where("portal_slug", "=", portalSlug)
+        .orderBy("data_inicio")
+        .orderBy("codigo_instrumento")
+        .execute(),
+    ]);
+
+  const instrumentosPorEmenda = linhasInstrumento.reduce(
+    (grupos, linha) =>
+      grupos.set(linha.codigo_emenda, [
+        ...(grupos.get(linha.codigo_emenda) ?? []),
+        {
+          tipo: linha.tipo_instrumento as InstrumentoEmendaDTO["tipo"],
+          codigo: linha.codigo_instrumento,
+          beneficiario: linha.beneficiario ?? null,
+          cnpjBeneficiario: linha.cnpj_beneficiario ?? null,
+          objeto:
+            linha.objeto_instrumento !== null &&
+            objetoCasaPadraoPessoal(linha.objeto_instrumento)
+              ? TEXTO_OBJETO_NAO_EXIBIDO
+              : (linha.objeto_instrumento ?? null),
+          dataInicio: linha.data_inicio,
+          dataFim: linha.data_fim,
+          valorInstrumento: toNumberOrNull(linha.valor_instrumento),
+        },
+      ]),
+    new Map<string, InstrumentoEmendaDTO[]>(),
+  );
 
   // Com ano, o recebido e o último mês passam a ser os do ano, e só ficam as emendas pagas nele.
   const pagamentosPorEmenda = new Map(
@@ -248,6 +306,7 @@ export async function getEmendasFederais({
       nomeAcao: linha.nome_acao ?? null,
       nomePrograma: linha.nome_programa ?? null,
       nomeSubfuncao: linha.nome_subfuncao ?? null,
+      instrumentos: instrumentosPorEmenda.get(linha.codigo_emenda) ?? [],
       codigoFuncao: linha.codigo_funcao ?? null,
       nomeFuncao: linha.nome_funcao ?? null,
       valorInformadoPorMunicipio: Boolean(linha.valor_informado_por_municipio),

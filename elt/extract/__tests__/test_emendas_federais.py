@@ -54,12 +54,39 @@ def _plan(code, city="CIDADE", state="RJ"):
     return {"Emenda Parlamentar": code, "Beneficiário": city, "UF do Beneficiário": state, "Valor": "10,00"}
 
 
-def build_zip(tmp_path, principal=(), beneficiaries=(), plans=(), drop=None):
+def _agreement(code, location="CIDADE - RJ", published="05/10/2025", convenente="MUNICIPIO DE CIDADE"):
+    return {
+        "Código da Emenda": code,
+        "Localidade do gasto": location,
+        "Data Publicação Convênio": published,
+        "Convenente": convenente,
+        "Objeto Convênio": "Pavimentacao de ruas",
+        "Número Convênio": "123456",
+        "Valor Convênio": "100,00",
+    }
+
+
+def _partnership(code, city="CIDADE", state="RJ", start="23/07/2025"):
+    return {
+        "Emenda Parlamentar": code,
+        "Código da Parceria": "202500011573",
+        "Beneficiário (Ente Recebedor)": "FUNDO MUNICIPAL DE SAUDE",
+        "UF": state,
+        "Município": city,
+        "Objeto": "INCREMENTO DA MEDIA E ALTA COMPLEXIDADE (MAC)",
+        "Início Período Execução": start,
+        "Valor (R$)": "600000,00",
+    }
+
+
+def build_zip(tmp_path, principal=(), beneficiaries=(), plans=(), agreements=(), partnerships=(), drop=None):
     path = tmp_path / "emendas.zip"
     contents = {
         "principal": _csv("principal", principal, drop),
         "por_favorecido": _csv("por_favorecido", beneficiaries),
         "plano_transferencia_especial": _csv("plano_transferencia_especial", plans),
+        "convenios": _csv("convenios", agreements),
+        "parcerias": _csv("parcerias", partnerships),
     }
     with zipfile.ZipFile(path, "w") as archive:
         for dataset, content in contents.items():
@@ -300,3 +327,28 @@ def test_zip_that_never_opens_is_a_format_change(tmp_path, monkeypatch):
         extract_to_directory("RJ", "Cidade", IBGE)
 
     assert classify_error(caught.value) == FORMAT_CHANGED
+
+
+def test_agreements_and_partnerships_are_cut_by_municipality_and_year(tmp_path):
+    path = build_zip(
+        tmp_path,
+        principal=[_principal("202511110001", IBGE)],
+        agreements=[
+            _agreement("202511110001"),
+            _agreement("202511110001", location="OUTRA - RJ"),
+            _agreement("202511110001", location="Nacional"),
+            _agreement("202511110001", published="05/10/2019"),
+        ],
+        partnerships=[
+            _partnership("202511110001"),
+            _partnership("202511110001", city="OUTRA"),
+            _partnership("202511110001", state="SP"),
+            _partnership("202511110001", start="23/07/2019"),
+        ],
+    )
+
+    result = extract(path, "RJ", "Cidade", IBGE)
+
+    assert [row["Localidade do gasto"] for row in result["convenios"]] == ["CIDADE - RJ"]
+    assert [row["Município"] for row in result["parcerias"]] == ["CIDADE"]
+    assert result["convenios"][0]["data_arquivo"] == "2026-11-19"

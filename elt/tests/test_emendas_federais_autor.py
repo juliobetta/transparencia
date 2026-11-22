@@ -17,7 +17,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE_FILE = ROOT / "fontes" / "emendas_federais.yml"
 MODELS = ROOT / "transform" / "models"
 STAGING = MODELS / "staging" / "emendas_federais"
-MARTS = [MODELS / "marts" / "fct_emendas_federais.sql", MODELS / "marts" / "fct_emendas_federais_favorecido.sql"]
+MARTS = [
+    MODELS / "marts" / "fct_emendas_federais.sql",
+    MODELS / "marts" / "fct_emendas_federais_favorecido.sql",
+    MODELS / "marts" / "fct_emendas_federais_instrumento.sql",
+]
 
 AUTHOR_WORDS = re.compile(r"autor|parlamentar|deputad|senador|relator", re.IGNORECASE)
 # "Emenda Parlamentar" is the amendment code column of the work-plan file, not a person.

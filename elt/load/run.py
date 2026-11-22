@@ -185,6 +185,8 @@ _SOURCE_BY_TABLE = {
     "emendas_federais_principal": "emendas_federais",
     "emendas_federais_por_favorecido": "emendas_federais",
     "emendas_federais_plano_transferencia_especial": "emendas_federais",
+    "emendas_federais_convenios": "emendas_federais",
+    "emendas_federais_parcerias": "emendas_federais",
     "farmacia_sus": "farmacia_sus",
     "farmacia_sus_uf": "farmacia_sus_uf",
 }

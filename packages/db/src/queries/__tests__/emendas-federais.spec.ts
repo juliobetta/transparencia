@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "../../client";
 import { getEmendasFederais } from "../emendas-federais";
+import { TEXTO_OBJETO_NAO_EXIBIDO } from "../objeto-dado-pessoal";
 
 const PORTAL_TESTE = "portal_emendas_federais_teste";
 const PORTAL_OBJETO_TESTE = "portal_emendas_federais_objeto_teste";
@@ -387,5 +388,115 @@ describe("getEmendasFederais por função e por ano do pagamento", () => {
       ano: 2029,
     });
     expect(emendas).toEqual([]);
+  });
+});
+
+const PORTAL_INSTRUMENTO = "portal_emendas_federais_instrumento_teste";
+
+describe("getEmendasFederais convênios e parcerias", () => {
+  const instrumento = (dados: {
+    codigo: string;
+    tipo: string;
+    numero: string;
+    objeto: string | null;
+    portalSlug?: string;
+  }) => ({
+    portal_slug: dados.portalSlug ?? PORTAL_INSTRUMENTO,
+    codigo_emenda: dados.codigo,
+    tipo_instrumento: dados.tipo,
+    codigo_instrumento: dados.numero,
+    beneficiario: "FUNDO TESTE",
+    cnpj_beneficiario: null,
+    objeto_instrumento: dados.objeto,
+    data_inicio: "2031-03-01",
+    data_fim: null,
+    valor_instrumento: 500,
+    data_arquivo: "2031-04-01",
+  });
+  const limparInstrumento = async () => {
+    await db
+      .deleteFrom("fct_emendas_federais")
+      .where("portal_slug", "=", PORTAL_INSTRUMENTO)
+      .execute();
+    await db
+      .deleteFrom("fct_emendas_federais_instrumento")
+      .where("portal_slug", "in", [
+        PORTAL_INSTRUMENTO,
+        `${PORTAL_INSTRUMENTO}_outro`,
+      ])
+      .execute();
+  };
+
+  beforeAll(async () => {
+    await limparInstrumento();
+    await db
+      .insertInto("fct_emendas_federais")
+      .values([
+        emenda({
+          codigo: "203100000031",
+          portalSlug: PORTAL_INSTRUMENTO,
+          pago: 1,
+        }),
+        emenda({
+          codigo: "203100000032",
+          portalSlug: PORTAL_INSTRUMENTO,
+          pago: 1,
+        }),
+      ])
+      .execute();
+    await db
+      .insertInto("fct_emendas_federais_instrumento")
+      .values([
+        instrumento({
+          codigo: "203100000031",
+          tipo: "convenio",
+          numero: "1",
+          objeto: "Pavimentacao de ruas",
+        }),
+        instrumento({
+          codigo: "203100000031",
+          tipo: "parceria",
+          numero: "2",
+          objeto:
+            "Beneficiario de programa social JOAO DA SILVA 123.456.789-01",
+        }),
+        instrumento({
+          codigo: "203100000031",
+          tipo: "convenio",
+          numero: "9",
+          objeto: "De outro portal",
+          portalSlug: `${PORTAL_INSTRUMENTO}_outro`,
+        }),
+      ])
+      .execute();
+  });
+
+  afterAll(limparInstrumento);
+
+  it("cada emenda traz só os seus convênios e parcerias, no mesmo portal, e emenda sem nenhum vem vazia", async () => {
+    const { emendas } = await getEmendasFederais({
+      portalSlug: PORTAL_INSTRUMENTO,
+    });
+    const porCodigo = Object.fromEntries(
+      emendas.map((e) => [e.codigoEmenda, e.instrumentos]),
+    );
+    expect(porCodigo["203100000031"].map((i) => i.codigo)).toEqual(["1", "2"]);
+    expect(porCodigo["203100000031"][0]).toMatchObject({
+      tipo: "convenio",
+      objeto: "Pavimentacao de ruas",
+      valorInstrumento: 500,
+      dataInicio: "2031-03-01",
+    });
+    expect(porCodigo["203100000032"]).toEqual([]);
+  });
+
+  it("o objeto com dado pessoal vira o texto neutro, no db", async () => {
+    const { emendas } = await getEmendasFederais({
+      portalSlug: PORTAL_INSTRUMENTO,
+    });
+    const parceria = emendas
+      .find((e) => e.codigoEmenda === "203100000031")
+      ?.instrumentos.find((i) => i.tipo === "parceria");
+    expect(parceria?.objeto).toBe(TEXTO_OBJETO_NAO_EXIBIDO);
   });
 });
