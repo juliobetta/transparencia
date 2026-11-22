@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@transparencia/ui";
+import Link from "next/link";
 import posthog from "posthog-js";
 import { useState } from "react";
 
@@ -9,6 +10,10 @@ export interface AvisoDadosCidadeFormProps {
 }
 
 type Estado = "inicial" | "enviando" | "enviado" | "erro";
+
+const MENSAGEM_FALHA = "Não deu certo agora. Tente de novo em instantes.";
+const MENSAGEM_ENVIADO =
+  "Se este e-mail ainda não estava inscrito, enviamos um pedido de confirmação. Veja a caixa de entrada e o spam.";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -44,8 +49,11 @@ export function AvisoDadosCidadeForm({
       const dados = await resposta.json().catch(() => ({}));
       if (!resposta.ok) {
         setEstado("erro");
+        // Só o limite de tentativas tem texto próprio e seguro; o resto nunca mostra a mensagem crua da rota.
         setMensagemErro(
-          dados.error || "Não deu certo agora. Tente de novo em instantes.",
+          resposta.status === 429 && typeof dados.error === "string"
+            ? dados.error
+            : MENSAGEM_FALHA,
         );
         return;
       }
@@ -59,17 +67,12 @@ export function AvisoDadosCidadeForm({
       }
     } catch {
       setEstado("erro");
-      setMensagemErro("Não deu certo agora. Tente de novo em instantes.");
+      setMensagemErro(MENSAGEM_FALHA);
     }
   };
 
   if (estado === "enviado") {
-    return (
-      <p role="status">
-        Confirme no seu e-mail para receber o aviso. Enviamos um link para{" "}
-        <strong>{email}</strong>.
-      </p>
-    );
+    return <p role="status">{MENSAGEM_ENVIADO}</p>;
   }
 
   return (
@@ -97,7 +100,7 @@ export function AvisoDadosCidadeForm({
           value={email}
           onChange={(evento) => setEmail(evento.target.value)}
           disabled={estado === "enviando"}
-          className="border-line text-ink focus-visible:outline-focus-ring min-h-11 w-full max-w-md rounded-md border px-3 py-2 text-sm focus-visible:outline-2 disabled:opacity-50"
+          className="border-line bg-page text-ink placeholder:text-mute2 focus-visible:outline-focus-ring min-h-11 w-full max-w-md rounded-md border px-3 py-2 text-sm focus-visible:outline-2 disabled:opacity-50"
         />
       </div>
       {estado === "erro" ? (
@@ -110,7 +113,7 @@ export function AvisoDadosCidadeForm({
       </Button>
       <p className="caption">
         Só usamos seu e-mail para este aviso e para o boletim desta cidade.{" "}
-        <a href="/privacidade">Política de privacidade</a>
+        <Link href="/privacidade">Política de privacidade</Link>
       </p>
     </form>
   );
