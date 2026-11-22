@@ -4520,8 +4520,8 @@ Abrir o portal para uma cidade nova **sem esperar o código do portal dela**: o 
 **Pergunta do cidadão (Regra 27):** "O que os órgãos federais e estaduais registram sobre a minha cidade, mesmo sem o portal da prefeitura aqui?"
 
 **Decisões fechadas em 2026-11-18:**
-- **Piloto: Itaperuna** (`3302205`). Usa o portal Cidade360, que vira a fase 2 (Story 28.7, opcional).
-- **Tenant novo com slug `nome-uf`** (`itaperuna-rj`), derivado do nome e da UF no cadastro de municípios. Sem tenant sintético tipo `ibge_3302205`. **A migração dos slugs antigos** (`porciuncula_prefeitura`, `natividade_prefeitura`) para o padrão novo fica **depois do piloto**, em story própria, com redirecionamento 301 dos links antigos (sem isso quebra link compartilhado). Os dois padrões convivem por pouco tempo e essa dívida é documentada.
+- **Piloto: Itaperuna** (`3302205`). O portal dela (Cidade360, cluster Pronim) **não** entra nesta epic: a carga é de uma epic futura, que começa pelo extrator do Cidade360 (ver Epic 16). Decisão do Julio em 2026-11-22.
+- **Tenant novo com slug `nome-uf`** (`itaperuna-rj`), derivado do nome e da UF no cadastro de municípios. Sem tenant sintético tipo `ibge_3302205`. **A migração dos slugs antigos** (`porciuncula_prefeitura`, `natividade_prefeitura`) para o padrão novo acontece **nesta epic** (Story 28.11, decisão do Julio em 2026-11-22), com redirecionamento 301 dos links antigos (sem isso quebra link compartilhado). Até lá os dois padrões convivem.
 - **Mostrar a lacuna primeiro, esconder só se ficar estranho.** Critério de "estranho" (do John): seções vazias **acima da dobra**, não o total da página.
 - **Farmácia sai da dobra para cidade sem estoque na base federal**, mas não some: aviso curto fora da dobra e a página `/farmacia` continua com a explicação.
 - **Não citar obrigatoriedade nem usar "descumpre"** por enquanto (ver Estado verificado). O texto é fato mais régua.
@@ -4549,12 +4549,12 @@ Abrir o portal para uma cidade nova **sem esperar o código do portal dela**: o 
 **Restrições:** Regra 2 (camada burra: a cobertura é calculada em `@transparencia/db`), Regras 9, 10 e 18 (nomes claros, códigos em snake_case, `camelCase`), Regra 15 (nada em produção sem autorização), Regra 23 (nenhum literal de município, UF ou ano no código; "Itaperuna" só aparece nesta epic como piloto), Regra 25 (ler `DESIGN.md` e `EXPERIENCE.md` antes de mexer na UI), Regra 27 (pergunta primeiro; dado derivado diz que é derivado), Regra 12 (`llms.txt` e `llms-full.txt`) e **Epic 26**: toda fonte nova nasce em `raw_<fonte>` com `portal_slug` (ou o código IBGE, nas fontes nacionais) na chave.
 
 **Fora do escopo (backlog, com motivo):**
-- Migração dos slugs antigos para `nome-uf`, com redirecionamento 301 (depois do piloto).
+- Carga do portal Cidade360 de Itaperuna (extrator Pronim): epic futura, depois de validar mais cidades só com fontes federais e estaduais.
 - Outras cidades e regiões; MG, SP e ES (cada tribunal de contas estadual precisa da própria sondagem, e só o TCE-RJ foi confirmado).
 - Mensagem de obrigatoriedade da farmácia: exigiria tabela de habilitação ao Qualifar por município, mantida e atualizada.
 - Portaria do Qualifar que o §5º-D previa em até 30 dias: não achei confirmação de que saiu.
 
-**Release:** as Stories 28.1 a 28.6 formam o piloto. A 28.7 é opcional e pode ir depois.
+**Release:** as Stories 28.1 a 28.6 formam o piloto. A 28.7 (mais cidades do RJ) valida a extração e a tela em escala pequena, e a 28.11 migra os slugs de Porciúncula e Natividade.
 
 ---
 
@@ -4662,7 +4662,7 @@ So that I can tell the difference between an intention and money that arrived.
 
 **Pergunta do cidadão (Regra 27):** "Quanto dinheiro de Brasília chegou aqui e para quê?"
 
-**Origem:** o método está no spike da Story 25.1a (feita, `spike-emendas-fonte-federal.md`). A carga e os modelos de emendas federais foram **retirados do código** (Story 25.5 está `not-planned`; só restam artefatos antigos em `elt/transform/target/`, sem fonte em `models/`), porque a tela conflitava com as emendas do portal municipal. Esta story **recria** o loader e os modelos, no padrão por fonte da Epic 26 (`raw_emendas_federais`). No piloto não há portal municipal para conflitar, mas o problema volta na fase 2 (Story 28.7).
+**Origem:** o método está no spike da Story 25.1a (feita, `spike-emendas-fonte-federal.md`). A carga e os modelos de emendas federais foram **retirados do código** (Story 25.5 está `not-planned`; só restam artefatos antigos em `elt/transform/target/`, sem fonte em `models/`), porque a tela conflitava com as emendas do portal municipal. Esta story **recria** o loader e os modelos, no padrão por fonte da Epic 26 (`raw_emendas_federais`). No piloto não há portal municipal para conflitar, mas o problema volta quando o portal municipal de uma cidade for carregado (epic futura do Cidade360).
 
 **Estado verificado:** download em lote público (`EmendasParlamentares.zip`, 2014 a 2026). Itaperuna: 11 linhas de 2021 em diante por localidade de aplicação (individual com finalidade definida, comissão, relator e transferência especial) e 61 linhas com a prefeitura como favorecida. Transferegov: 6 planos de transferência especial, que **não batem** com o arquivo da CGU.
 
@@ -4746,22 +4746,25 @@ So that I understand what arrived without mistaking receipt for spending.
 
 ---
 
-### Story 28.7 (opcional): Carga dos Dados do Portal Cidade360 de Itaperuna
+### Story 28.7: Mais Cidades do RJ Só com Dados Federais e Estaduais
 
-As a citizen of the pilot city,  
-I want the data from my city's own portal added to the federal data,  
-So that every section is complete.
+As a citizen of a small city in Rio de Janeiro state,  
+I want my city to appear in the portal with the federal and state data available,  
+So that the extraction and the pages are proven beyond a single pilot city.
 
-**Origem:** fase 2 do piloto. Relaciona-se com a **Epic 16** (extratores do cluster Pronim/Cidade360), hoje só um esboço de uma frase; esta story depende do que a Epic 16 entregar e pode ser detalhada lá.
+**Origem:** decisão do Julio (2026-11-22), no lugar da antiga 28.7 (carga do portal Cidade360 de Itaperuna, que passou para uma epic futura, junto do extrator do Cidade360/Pronim). Validar a extração e a UI de páginas com só dados de portais federais e estaduais em mais cidades do estado do RJ antes de ampliar a região.
 
-**Escopo inicial (a detalhar antes de executar):**
-- Extrator do Cidade360 para o município, entrando como **fonte adicional do mesmo tenant** (`itaperuna-rj`), sem trocar a chave.
-- **Farmácia:** o Cidade360 tem relatório de estoque com atualização diária, exportável em CSV, com códigos locais de material e a coluna "Saldo ant." (saldo anterior, não necessariamente o atual). Modelo diferente do federal (sem lote, validade ou unidade); abrir o relatório completo e confirmar se o saldo atual existe e se a exportação é automatizável.
-- **Emendas:** voltam a existir duas origens (federal e municipal); definir a conciliação com origem identificada (a Story 25.5 que previa isso está `not-planned`, então o desenho entra aqui).
-- **Faixa de cobertura:** some por seção à medida que o portal cobre (Story 28.6).
-- Entidades do portal e brasão: o brasão já vem da 28.1; as entidades seguem manuais enquanto não houver fonte.
+**Escopo inicial (a detalhar no planning):**
+- **Lista de cidades:** a definir pelo Julio no planning (quantidade e municípios; sugestão a avaliar: vizinhas de Itaperuna no noroeste fluminense). Cada uma entra pelo fluxo da 28.1 (slug `nome-uf` derivado do cadastro, brasão pelo Wikidata, sem provedor municipal).
+- Rodar as fontes federais e estaduais da 28.3 a 28.6 e a LRF para cada cidade nova, **sem código por cidade** (Regra 23). Qualquer ajuste que a cidade exija vira correção genérica.
+- Conferir por cidade o que carrega e o que não carrega (SIOPS, SIOPE, CNES, Siconfi, obras, emendas, farmácia, TCE-RJ), registrando lacunas e defasagens num relatório curto de viabilidade.
+- Validar a UI nas páginas da 28.9 e da home com cidades de perfis diferentes (com e sem farmácia na base federal, com poucas emendas ou obras, sem previdência própria), corrigindo buracos de layout e textos que presumam dado presente.
+- Conferir o seed de unidade gestora e a cobertura por seção ao incluir cada cidade (acabamento pendente da 28.9).
+- Carga em produção só com autorização explícita (Regra 15); rodada local pelo Julio.
 
-**Dependências:** 28.1 a 28.6 e Epic 16.
+**Dependências:** 28.1 a 28.9. Ordem com a 28.10 e a 28.11 a decidir no planning.
+
+---
 
 ### Story 28.8: Ajustes da Revisão da Epic 28 (Cidade Só com Dados Federais e Estaduais)
 
@@ -4797,6 +4800,25 @@ So that I can tell whether the Prefeitura is within the Lei de Responsabilidade 
 - Rodada de extração e dbt só no banco local pelo Julio (Regra 15).
 
 **Dependências:** 28.9.
+
+---
+
+### Story 28.11: Migração dos Slugs de Porciúncula e Natividade para `nome-uf`
+
+As a citizen who shared a link,  
+I want the old address of my city to keep working,  
+So that the portal can use one slug pattern for every city without breaking shared links.
+
+**Origem:** decisão do Julio (2026-11-22): migrar `porciuncula_prefeitura` e `natividade_prefeitura` para o padrão `nome-uf` ainda nesta epic, mantendo redirecionamento do slug atual.
+
+**Escopo inicial (a detalhar no planning):**
+- Novo slug derivado do cadastro de municípios pela regra da 28.1 (a confirmar: `porciuncula-rj` e `natividade-rj`), sem literal de município no código (Regra 23).
+- Migração de `portal_slug` em todas as tabelas raw por fonte, staging, marts e seeds (`seed_portais` e demais), com paridade de contagens e totais antes e depois, script reproduzível e backup antes (`make db/backup`). Recarga isolada por portal.
+- **Redirecionamento permanente (301) do slug antigo para o novo**, preservando o caminho e a query (páginas, modais com `?...`, `/api` e imagens como OpenGraph); vale também para links compartilhados e para o `llms.txt`.
+- Arquivos em `elt/portals/*.yml`, fixtures de teste (`schema.sql.gz`, Regra 21), `cache` de 24 h do layout e qualquer referência ao slug em TypeScript.
+- Atenção à regra 15: nada em produção sem autorização; plano de reversão.
+
+**Dependências:** 28.1 e a Epic 26 (raw por fonte). Ordem com a 28.7 a decidir no planning.
 
 ---
 
