@@ -2,7 +2,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
-from elt.extract.siconfi_rgf import KEY_COLS, SiconfiRgfExtractor
+from elt.extract.siconfi_rgf import KEY_COLS, SiconfiRgfExtractor, normalizar_coluna
 
 IBGE = 1234567
 
@@ -105,3 +105,128 @@ def test_extract_ano_falha_em_vez_de_devolver_periodos_faltando():
 
     with patch("requests.get", side_effect=fake_get), pytest.raises(RuntimeError, match="Q2"):
         extractor.extract_ano(IBGE, 2024)
+
+
+def _item_anexo(anexo: str, periodicidade: str, periodo: int, cod_conta: str, coluna: str, valor: float) -> dict:
+    return {**_item(periodicidade, periodo, cod_conta, coluna, valor), "anexo": anexo}
+
+
+def test_extract_periodo_consulta_os_anexos_01_02_e_06_em_ambos_os_tipos():
+    extractor = SiconfiRgfExtractor(min_interval_seconds=0)
+    with patch("requests.get", return_value=_resp([])) as mock_get:
+        extractor.extract_periodo(IBGE, 2024, "Q", 3)
+    consultas = {
+        (c.kwargs["params"]["co_tipo_demonstrativo"], c.kwargs["params"]["no_anexo"]) for c in mock_get.call_args_list
+    }
+    assert consultas == {
+        (tipo, anexo)
+        for tipo in ("RGF", "RGF Simplificado")
+        for anexo in ("RGF-Anexo 01", "RGF-Anexo 02", "RGF-Anexo 06")
+    }
+
+
+def test_fetch_page_envia_o_anexo_pedido():
+    extractor = SiconfiRgfExtractor(min_interval_seconds=0)
+    with patch("requests.get", return_value=_resp([])) as mock_get:
+        extractor.fetch_page(IBGE, 2024, "Q", 3, anexo="RGF-Anexo 02")
+    assert mock_get.call_args.kwargs["params"]["no_anexo"] == "RGF-Anexo 02"
+
+
+def test_extract_ano_guarda_o_anexo_de_cada_linha_e_nao_funde_anexos():
+    extractor = SiconfiRgfExtractor(min_interval_seconds=0)
+
+    def fake_get(url, params, headers, timeout):
+        if params["in_periodicidade"] != "Q" or params["nr_periodo"] != 3 or params["co_tipo_demonstrativo"] != "RGF":
+            return _resp([])
+        if params["no_anexo"] == "RGF-Anexo 02":
+            return _resp(
+                [_item_anexo("RGF-Anexo 02", "Q", 3, "DividaConsolidadaLiquida", "Até o 3º Quadrimestre", -10.0)]
+            )
+        if params["no_anexo"] == "RGF-Anexo 01":
+            return _resp([_item_anexo("RGF-Anexo 01", "Q", 3, "DespesaComPessoalTotal", "Valor", 70.0)])
+        return _resp([])
+
+    with patch("requests.get", side_effect=fake_get):
+        rows = extractor.extract_ano(IBGE, 2024)
+
+    assert sorted((row["anexo"], row["cod_conta"], row["valor"]) for row in rows) == [
+        ("RGF-Anexo 01", "DespesaComPessoalTotal", 70.0),
+        ("RGF-Anexo 02", "DividaConsolidadaLiquida", -10.0),
+    ]
+
+
+def test_extract_ano_do_rgf_simplificado_traz_o_anexo_06_e_preserva_valor_negativo():
+    extractor = SiconfiRgfExtractor(min_interval_seconds=0)
+
+    def fake_get(url, params, headers, timeout):
+        if (
+            params["co_tipo_demonstrativo"] == "RGF Simplificado"
+            and params["in_periodicidade"] == "S"
+            and params["nr_periodo"] == 2
+            and params["no_anexo"] == "RGF-Anexo 06"
+        ):
+            return _resp(
+                [
+                    _item_anexo(
+                        "RGF-Anexo 06", "S", 2, "DividaConsolidadaLiquidaDemonstrativoSimplificado", "VALOR", -5.5
+                    ),
+                    _item_anexo("RGF-Anexo 06", "S", 2, "LimiteDefinidoPorResolucaoDoSenadoFederal", "VALOR", 400.0),
+                ]
+            )
+        return _resp([])
+
+    with patch("requests.get", side_effect=fake_get):
+        rows = extractor.extract_ano(IBGE, 2024)
+
+    assert {(r["anexo"], r["periodicidade"], r["coluna"], r["valor"]) for r in rows} == {
+        ("RGF-Anexo 06", "S", "Valor", -5.5),
+        ("RGF-Anexo 06", "S", "Valor", 400.0),
+    }
+
+
+def test_anexo_ausente_na_resposta_assume_o_anexo_consultado():
+    extractor = SiconfiRgfExtractor(min_interval_seconds=0)
+    sem_anexo = {k: v for k, v in _item("Q", 3, "DividaConsolidada", "Valor", 1.0).items() if k != "anexo"}
+
+    def fake_get(url, params, headers, timeout):
+        if (
+            params["co_tipo_demonstrativo"] == "RGF"
+            and params["no_anexo"] == "RGF-Anexo 02"
+            and params["nr_periodo"] == 3
+        ):
+            return _resp([sem_anexo])
+        return _resp([])
+
+    with patch("requests.get", side_effect=fake_get):
+        rows = extractor.extract_ano(IBGE, 2024)
+
+    assert [r["anexo"] for r in rows] == ["RGF-Anexo 02"]
+
+
+@pytest.mark.parametrize(
+    ("bruto", "esperado"),
+    [
+        ("Valor", "Valor"),
+        ("VALOR", "Valor"),
+        ("  valor ", "Valor"),
+        ("% sobre a RCL Ajustada", "% sobre a RCL Ajustada"),
+        ("% SOBRE A RCL AJUSTADA", "% sobre a RCL Ajustada"),
+        ("% SOBRE A RCL", "% sobre a RCL"),
+        ("%  sobre a RCL   Ajustada", "% sobre a RCL Ajustada"),
+        ("SALDO DO EXERCÍCIO ANTERIOR", "SALDO DO EXERCÍCIO ANTERIOR"),
+        ("Até o 1º Quadrimestre", "Até o 1º Quadrimestre"),
+        (None, ""),
+    ],
+)
+def test_normalizar_coluna_unifica_caixa_e_espacos_so_das_colunas_conhecidas(bruto, esperado):
+    assert normalizar_coluna(bruto) == esperado
+
+
+def test_normalize_item_aplica_a_coluna_canonica_e_mantem_a_chave_estavel_entre_caixas():
+    caixa_alta = SiconfiRgfExtractor.normalize_item(
+        _item_anexo("RGF-Anexo 02", "Q", 3, "DividaConsolidada", "VALOR", 1.0), ano=2024, ibge=IBGE
+    )
+    caixa_mista = SiconfiRgfExtractor.normalize_item(
+        _item_anexo("RGF-Anexo 02", "Q", 3, "DividaConsolidada", "Valor", 1.0), ano=2024, ibge=IBGE
+    )
+    assert tuple(caixa_alta[c] for c in KEY_COLS) == tuple(caixa_mista[c] for c in KEY_COLS)
