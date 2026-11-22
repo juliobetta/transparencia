@@ -2,7 +2,6 @@ import {
   getPrevidenciaPatrimonioHistoricoMetrics,
   getSiconfiPosicaoFinanceira,
 } from "@transparencia/db";
-import { PageEyebrow } from "@/components/page-eyebrow";
 import { PrevidenciaPatrimonioHistoricoSection } from "@/components/previdencia-patrimonio-historico-section";
 import { PrevidenciaSaldoCaixaCard } from "@/components/previdencia-saldo-caixa-card";
 import { SecaoIndisponivel } from "@/components/secao-indisponivel";
@@ -32,7 +31,6 @@ export async function PrevidenciaSemProvedor({
   return (
     <div className="space-y-8 pb-12">
       <div className="space-y-2">
-        <PageEyebrow>Administrativo · Exercício {selectedYear}</PageEyebrow>
         <h1>
           Quanto dinheiro o instituto de aposentadoria dos servidores tem em
           caixa?
