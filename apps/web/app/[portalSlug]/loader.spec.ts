@@ -6,6 +6,7 @@ const {
   getPosicaoFiscalMetricsMock,
   getRadarCivicoAlertasMock,
   getResumoEducacaoMock,
+  getRgfPessoalPorAnoMock,
   getFarmaciaSentinelasMock,
   getResumoFarmaciaSusMock,
   getCoberturaPorSecaoMock,
@@ -27,6 +28,7 @@ const {
   getPosicaoFiscalMetricsMock: vi.fn(),
   getRadarCivicoAlertasMock: vi.fn(),
   getResumoEducacaoMock: vi.fn(),
+  getRgfPessoalPorAnoMock: vi.fn(),
   getFarmaciaSentinelasMock: vi.fn(),
   getResumoFarmaciaSusMock: vi.fn().mockResolvedValue(null),
   getCoberturaPorSecaoMock: vi.fn(),
@@ -77,6 +79,7 @@ vi.mock("@transparencia/db", () => ({
   getObrasPorPortal: getObrasPorPortalMock,
   getResumoObrasPorPortal: getResumoObrasPorPortalMock,
   getResumoEducacao: getResumoEducacaoMock,
+  getRgfPessoalPorAno: getRgfPessoalPorAnoMock,
   getFarmaciaSentinelas: getFarmaciaSentinelasMock,
   getResumoFarmaciaSus: getResumoFarmaciaSusMock,
   getLicitacoesEmAndamentoMetrics: vi.fn().mockResolvedValue([]),
@@ -103,6 +106,7 @@ describe("loadVisaoGeralData", () => {
   beforeEach(() => {
     notFoundMock.mockClear();
     loadEmendasMock.mockReset().mockRejectedValue(new Error("sem emendas"));
+    getRgfPessoalPorAnoMock.mockReset().mockResolvedValue(new Map());
     getPortalConfigMock.mockResolvedValue(null);
     getCoberturaPorSecaoMock.mockResolvedValue([]);
     portalSemProvedorMunicipalMock.mockReturnValue(false);
@@ -248,6 +252,26 @@ describe("loadVisaoGeralData", () => {
     loadEmendasMock.mockRejectedValue(new Error("falha"));
     const falha = await loadVisaoGeralData("porciuncula", { ano: "2025" });
     expect(falha.emendasFederais).toBeNull();
+  });
+
+  it("RGF de pessoal da home: entrega o RGF do ano escolhido e a falha vira nulo", async () => {
+    getEntidadesMock.mockResolvedValue([{ id: "empresa-1" }]);
+    getPosicaoFiscalMetricsMock.mockResolvedValue(null);
+    getRadarCivicoAlertasMock.mockResolvedValue([]);
+    const doAno = { ano: 2025, rgf: { periodo: 3 }, limitesLrf: null };
+    getRgfPessoalPorAnoMock.mockResolvedValue(new Map([[2025, doAno]]));
+
+    const result = await loadVisaoGeralData("porciuncula", { ano: "2025" });
+
+    expect(getRgfPessoalPorAnoMock).toHaveBeenCalledWith({
+      years: [2025],
+      portalSlug: "porciuncula",
+    });
+    expect(result.lrfPessoal).toBe(doAno);
+
+    getRgfPessoalPorAnoMock.mockRejectedValue(new Error("falha"));
+    const falha = await loadVisaoGeralData("porciuncula", { ano: "2025" });
+    expect(falha.lrfPessoal).toBeNull();
   });
 
   it("isola a falha da cobertura: sem perfil e sem modo federal, a home segue", async () => {

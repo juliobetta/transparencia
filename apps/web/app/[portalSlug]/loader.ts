@@ -28,6 +28,7 @@ import {
   getResumoEducacao,
   getResumoFarmaciaSus,
   getResumoObrasPorPortal,
+  getRgfPessoalPorAno,
   getSaudeMinimoConstitucional,
   getSiconfiPosicaoFinanceira,
   montarPerfilCidade,
@@ -455,7 +456,7 @@ export async function loadVisaoGeralData(
   searchParams: PortalRouteSearchParams,
 ) {
   const { selectedYear } = parsePortalRouteContext(searchParams);
-  const [dados, cobertura, emendasFederais] = await Promise.all([
+  const [dados, cobertura, emendasFederais, lrfPessoal] = await Promise.all([
     loadVisaoGeralDataCached(portalSlug, searchParams),
     // Sem cobertura a home segue sem o bloco de lacunas; o erro vai ao PostHog.
     loadCoberturaPorSecaoCached(requirePortalSlug(portalSlug)).catch(
@@ -470,9 +471,16 @@ export async function loadVisaoGeralData(
     carregarEmendasDaHome(requirePortalSlug(portalSlug), selectedYear).catch(
       () => null,
     ),
+    // RGF de pessoal (Siconfi) para o card da LRF, de qualquer cidade; sem RGF ou com falha, o card some.
+    getRgfPessoalPorAno({
+      years: [selectedYear],
+      portalSlug: requirePortalSlug(portalSlug),
+    })
+      .then((porAno) => porAno.get(selectedYear) ?? null)
+      .catch(() => null),
   ]);
   const perfilCidade = cobertura
     ? montarPerfilCidade({ cobertura, situacaoHome: dados.situacaoHome })
     : null;
-  return { ...dados, perfilCidade, emendasFederais };
+  return { ...dados, perfilCidade, emendasFederais, lrfPessoal };
 }

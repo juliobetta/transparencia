@@ -71,7 +71,7 @@ const base = (
 
 const card = (
   parametros: BuildSituacaoCidadeParams,
-  area: "saude" | "obras" | "educacao" | "emendas",
+  area: "saude" | "obras" | "educacao" | "lrf" | "emendas",
 ) => buildSituacaoCidadeCards(parametros).find((c) => c.area === area);
 
 describe("buildSituacaoCidadeCards", () => {
@@ -283,6 +283,70 @@ describe("buildSituacaoCidadeCards", () => {
       "saude",
     );
     expect(saude?.notaPeriodo).toBeNull();
+  });
+});
+
+describe("buildSituacaoCidadeCards - limite de gasto com pessoal (LRF)", () => {
+  const lrfPessoal = {
+    ano: 2031,
+    periodo: 3,
+    periodicidade: "quadrimestral" as const,
+    percentualDespesaPessoal: 48.5,
+    statusLrf: "normal" as
+      | "normal"
+      | "alerta"
+      | "prudencial"
+      | "excedido"
+      | null,
+    limites: { maximo: 54, prudencial: 51.3, alerta: 48.6 } as {
+      maximo: number;
+      prudencial: number;
+      alerta: number;
+    } | null,
+  };
+  const comLrf = (parcial: Partial<typeof lrfPessoal> = {}) =>
+    base({
+      lrfPessoal: { ...lrfPessoal, ...parcial },
+      lrfDetailUrl: "/p/pessoal",
+      emendasResumo: {
+        ano: 2031,
+        recebidoFavorecido: 1,
+        pagoEmenda: 1,
+        quantidadeEmendas: 1,
+        quantidadeChegou: 1,
+      },
+      emendasDetailUrl: "/p/emendas",
+    });
+
+  it("sem RGF ou sem link de detalhe, o card não existe", () => {
+    expect(card(base(), "lrf")).toBeUndefined();
+    expect(card(base({ lrfPessoal }), "lrf")).toBeUndefined();
+  });
+
+  it("fica depois de Educação e antes de Emendas, com o número oficial do RGF e a fonte", () => {
+    const areas = buildSituacaoCidadeCards(comLrf()).map((c) => c.area);
+    expect(areas.indexOf("lrf")).toBe(areas.indexOf("emendas") - 1);
+    const lrf = card(comLrf(), "lrf");
+    expect(lrf?.pergunta).toBe(
+      "A Prefeitura respeita o limite de gasto com pessoal?",
+    );
+    expect(lrf?.manchete).toMatch(/48,5/);
+    expect(lrf?.notaOrigem).toMatch(
+      /3º quadrimestre de 2031.*não é calculado por nós/,
+    );
+    expect(lrf?.fontes).toEqual([FONTES_OFICIAIS.siconfi]);
+    expect(lrf?.detailUrl).toBe("/p/pessoal");
+    expect(lrf?.linhaComplementar).toMatch(/Dentro do limite legal de 54/);
+  });
+
+  it("acima do limite diz qual faixa, sem acusar; sem limite do ano não afirma nada", () => {
+    expect(
+      card(comLrf({ statusLrf: "prudencial" }), "lrf")?.linhaComplementar,
+    ).toMatch(/Acima do limite prudencial/);
+    expect(
+      card(comLrf({ statusLrf: null, limites: null }), "lrf")
+        ?.linhaComplementar,
+    ).toBeNull();
   });
 });
 

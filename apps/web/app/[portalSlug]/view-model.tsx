@@ -11,7 +11,10 @@ import {
 } from "@transparencia/ui";
 import { env } from "@/env";
 import { buildAlertaUrl } from "@/lib/radar-url";
-import type { EmendasResumoEntrada } from "@/lib/situacao-cidade";
+import type {
+  EmendasResumoEntrada,
+  LrfPessoalEntrada,
+} from "@/lib/situacao-cidade";
 import {
   buildRankingTrend,
   isDestaqueEvolucaoIdeb,
@@ -239,6 +242,22 @@ function buildObrasMiniMap(obrasPreview: VisaoGeralRawData["obrasPreview"]) {
   })();
 
   return { obrasMiniMapMarkers, obrasMapCenter };
+}
+
+/** RGF de pessoal da home: sem RGF no ano (ou consulta que falhou), o card não existe. */
+function buildLrfPessoalDaHome(
+  lrf: VisaoGeralRawData["lrfPessoal"],
+  ano: number,
+): LrfPessoalEntrada | null {
+  if (!lrf?.rgf) return null;
+  return {
+    ano,
+    periodo: lrf.rgf.periodo,
+    periodicidade: lrf.rgf.periodicidade,
+    percentualDespesaPessoal: lrf.rgf.percentualDespesaPessoal,
+    statusLrf: lrf.rgf.statusLrf,
+    limites: lrf.limitesLrf,
+  };
 }
 
 /** Emendas federais da home: sem dado do mart ou com falha da consulta, nada é mostrado. */
@@ -603,6 +622,8 @@ export function buildVisaoGeralViewModel(raw: VisaoGeralRawData) {
     minimoEducacao: raw.minimoEducacao,
     situacaoHome: raw.situacaoHome,
     coverageGaps: raw.perfilCidade?.lacunas ?? [],
+    lrfPessoal: buildLrfPessoalDaHome(raw.lrfPessoal, selectedYear),
+    lrfDetailUrl: routeUrl("/pessoal"),
     emendasResumo: buildEmendasResumoDaHome(raw.emendasFederais, selectedYear),
     emendasDetailUrl: routeUrl("/emendas"),
     somenteFederalEstadual,

@@ -12,7 +12,7 @@ import {
 } from "@/lib/constants/fontes-oficiais";
 import { temEducacaoDestaque } from "@/lib/educacao-destaque";
 
-export type AreaSituacao = "saude" | "obras" | "educacao" | "emendas";
+export type AreaSituacao = "saude" | "obras" | "educacao" | "lrf" | "emendas";
 export type StatusFarmaciaCard = "conforme" | "apagao" | "indisponivel";
 export type TomCardSituacao = "neutro" | "atencao";
 export type EstadoApoioMinimo = "normal" | "parcial" | "abaixo";
@@ -50,6 +50,16 @@ export interface EmendasResumoEntrada {
   quantidadeChegou: number;
   /** Data (aaaa-mm-dd) do Portal da Transparência da União de onde vêm os valores; nulo se a fonte não informa. */
   dataArquivo?: string | null;
+}
+
+/** Último RGF de despesa com pessoal do ano, como o `@transparencia/db` entrega; o card só escolhe o que mostrar. */
+export interface LrfPessoalEntrada {
+  periodo: number;
+  periodicidade: "quadrimestral" | "semestral";
+  ano: number;
+  percentualDespesaPessoal: number;
+  statusLrf: "normal" | "alerta" | "prudencial" | "excedido" | null;
+  limites: { maximo: number; prudencial: number; alerta: number } | null;
 }
 
 export interface SituacaoCidadeCardModel {
@@ -92,6 +102,9 @@ export interface BuildSituacaoCidadeParams {
   saudeDetailUrl: string;
   obrasDetailUrl: string;
   educacaoDetailUrl: string;
+  /** Sem RGF no ano, o card da LRF não existe. */
+  lrfPessoal?: LrfPessoalEntrada | null;
+  lrfDetailUrl?: string;
   /** Sem emendas federais para a cidade (ou consulta que falhou), o card não existe. */
   emendasResumo?: EmendasResumoEntrada | null;
   emendasDetailUrl?: string;
@@ -164,6 +177,7 @@ const FONTES_SAUDE: FonteOficial[] = [
   FONTES_OFICIAIS.bnafar,
   FONTES_OFICIAIS.siops,
 ];
+const FONTES_LRF: FonteOficial[] = [FONTES_OFICIAIS.siconfi];
 const FONTES_EMENDAS: FonteOficial[] = [FONTES_OFICIAIS.cguEmendas];
 const FONTES_OBRAS: FonteOficial[] = [FONTES_OFICIAIS.obrasgov];
 const FONTES_EDUCACAO: FonteOficial[] = [
@@ -174,6 +188,7 @@ const FONTES_EDUCACAO: FonteOficial[] = [
 const PERGUNTA_SAUDE = "Tem remédio no posto de saúde?";
 const PERGUNTA_OBRAS = "As obras da cidade estão andando?";
 const PERGUNTA_EDUCACAO = "A educação da cidade está melhorando?";
+const PERGUNTA_LRF = "A Prefeitura respeita o limite de gasto com pessoal?";
 const PERGUNTA_EMENDAS = "Quanto dinheiro de emendas federais chegou à cidade?";
 
 const mancheteSaude = (
@@ -365,6 +380,44 @@ const montarCardEducacao = (
   };
 };
 
+const textoSituacaoLrf = (lrf: LrfPessoalEntrada): string | null => {
+  const { limites, statusLrf } = lrf;
+  if (!limites) return null;
+  const maximo = fmtPercent(limites.maximo);
+  if (statusLrf === "excedido") return `Acima do limite legal de ${maximo}.`;
+  if (statusLrf === "prudencial")
+    return `Acima do limite prudencial (${fmtPercent(limites.prudencial)}); o limite legal é ${maximo}.`;
+  if (statusLrf === "alerta")
+    return `Acima do limite de alerta (${fmtPercent(limites.alerta)}); o limite legal é ${maximo}.`;
+  return `Dentro do limite legal de ${maximo}.`;
+};
+
+/** Card da LRF: o percentual oficial do RGF (Siconfi), nunca recalculado aqui. */
+const montarCardLrf = (
+  params: BuildSituacaoCidadeParams,
+): SituacaoCidadeCardModel | null => {
+  const { lrfPessoal, lrfDetailUrl } = params;
+  if (!lrfPessoal || !lrfDetailUrl) return null;
+  const periodo = `${lrfPessoal.periodo}º ${lrfPessoal.periodicidade === "semestral" ? "semestre" : "quadrimestre"} de ${lrfPessoal.ano}`;
+  return {
+    area: "lrf",
+    eyebrow: "Gasto com pessoal",
+    pergunta: PERGUNTA_LRF,
+    manchete: fmtPercent(lrfPessoal.percentualDespesaPessoal),
+    complemento: "da receita",
+    sentidoComplemento: null,
+    fontes: FONTES_LRF,
+    notaOrigem: `Número oficial do RGF (${periodo}), enviado pela Prefeitura ao Tesouro; não é calculado por nós.`,
+    linhaComplementar: textoSituacaoLrf(lrfPessoal),
+    notaPeriodo: null,
+    apoio: null,
+    motivoAtencao: null,
+    tom: "neutro",
+    detailUrl: lrfDetailUrl,
+    ancora: "limite-pessoal",
+  };
+};
+
 /** Manchete e linhas do card de emendas: recebido pela Prefeitura e pelos fundos em destaque; o pago da União nunca se soma. */
 const montarCardEmendas = (
   params: BuildSituacaoCidadeParams,
@@ -407,7 +460,7 @@ const montarCardEmendas = (
   };
 };
 
-/** Cards na ordem fixa Saúde, Obras, Educação, Emendas; área sem dado não gera card. */
+/** Cards na ordem fixa Saúde, Obras, Educação, LRF, Emendas; área sem dado não gera card. */
 export function buildSituacaoCidadeCards(
   params: BuildSituacaoCidadeParams,
 ): SituacaoCidadeCardModel[] {
@@ -415,6 +468,7 @@ export function buildSituacaoCidadeCards(
     montarCardSaude(params),
     montarCardObras(params),
     montarCardEducacao(params),
+    montarCardLrf(params),
     montarCardEmendas(params),
   ].filter((card): card is SituacaoCidadeCardModel => card !== null);
 }
