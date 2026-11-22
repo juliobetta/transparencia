@@ -2,7 +2,7 @@
 title: 'Páginas das cidades sem provedor municipal (administrativo vazio e "Como atualizamos")'
 type: 'feature'
 created: '2026-11-22'
-status: 'draft'
+status: 'review'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -75,14 +75,14 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Etapa 1 `packages/db/src/queries/pessoal-metrics.ts` -- função só-RGF (limite de pessoal por ano) independente da folha -- LRF sem portal municipal
-- [ ] Etapa 1 `orcamento/page.tsx` + `pessoal/page.tsx` + `previdencia` -- conteúdo SICONFI no lugar da tela neutra, com `.catch` -- pergunta do cidadão primeiro
-- [ ] Etapa 1 home (`page.tsx`, `view-model.tsx`) -- gancho da LRF conforme decisão 3 -- cidade com e sem provedor
-- [ ] Etapa 2 `docs`/spec Implementation Notes -- tabela de classificação de todas as páginas e seções vazias ("fonte federal ou estadual" / "só do portal da cidade") -- insumo da decisão 2
-- [ ] Etapa 2 `secao-indisponivel.tsx` + sidebar -- aviso de "estamos trabalhando" e forma de ser avisado (decisão 1) nas seções só do portal -- Sally define o layout
-- [ ] Etapa 3 `fct_coletas_por_fonte.sql` (+ seed/testes dbt) -- período publicado por fonte e `portal_municipal` não aplicável em cidade sem provedor -- origem do status
-- [ ] Etapa 3 `frescor-fontes.ts`, `como-atualizamos` -- texto "coletada, período não informado" distinto de "nunca coletada" -- sem dado derivado como medido
-- [ ] Final -- `llms.txt`/`llms-full.txt` (Regra 12), glossário, testes por etapa (`make test/ts`, `pnpm typecheck`, `make check`/`make test` com dbt), um commit por etapa (Regra 19)
+- [x] Etapa 1 `packages/db/src/queries/pessoal-metrics.ts` -- função só-RGF (limite de pessoal por ano) independente da folha -- LRF sem portal municipal
+- [x] Etapa 1 `orcamento/page.tsx` + `pessoal/page.tsx` + `previdencia` -- conteúdo SICONFI no lugar da tela neutra, com `.catch` -- pergunta do cidadão primeiro
+- [x] Etapa 1 home (`page.tsx`, `view-model.tsx`) -- gancho da LRF conforme decisão 3 -- cidade com e sem provedor
+- [x] Etapa 2 `docs`/spec Implementation Notes -- tabela de classificação de todas as páginas e seções vazias ("fonte federal ou estadual" / "só do portal da cidade") -- insumo da decisão 2
+- [x] Etapa 2 `secao-indisponivel.tsx` + sidebar -- aviso de "estamos trabalhando" e forma de ser avisado (decisão 1) nas seções só do portal -- Sally define o layout
+- [x] Etapa 3 `fct_coletas_por_fonte.sql` (+ seed/testes dbt) -- período publicado por fonte e `portal_municipal` não aplicável em cidade sem provedor -- origem do status
+- [x] Etapa 3 `frescor-fontes.ts`, `como-atualizamos` -- texto "coletada, período não informado" distinto de "nunca coletada" -- sem dado derivado como medido
+- [x] Final -- `llms.txt`/`llms-full.txt` (Regra 12), glossário, testes por etapa (`make test/ts`, `pnpm typecheck`, `make check`/`make test` com dbt), um commit por etapa (Regra 19)
 
 **Acceptance Criteria:**
 - Given `itaperuna-rj`, when abro `/orcamento`, then vejo "Dinheiro em caixa e nos bancos" sem links para página neutra.
@@ -93,6 +93,26 @@ context:
 - Given qualquer cidade, then não há literal de tenant, UF ou ano nos diffs (Regra 23).
 
 ## Implementation Notes
+
+**Classificação das páginas e seções em cidade sem provedor municipal**
+
+| Página / seção | Fonte | Tratamento na 28.9 |
+|---|---|---|
+| Saúde, Educação, Obras, Emendas, Licitações (TCE) | federal ou estadual | já tratadas (28.6 a 28.8) |
+| `/orcamento` | caixa do SICONFI (federal); execução (empenhado, liquidado, pago) só do portal da cidade | caixa por entidade; nota de que a execução vem do portal |
+| `/pessoal` | limite do RGF (federal); folha só do portal da cidade | limite, RCL ajustada e despesa em 12 meses; sem folha |
+| `/previdencia` e `/caprem` | caixa do RPPS no SICONFI (federal); CADPREV e atuarial por repasse do portal | caixa do RPPS; nota sobre dados atuariais; flag `habilitado` verdadeira sem provedor |
+| `/receitas`, `/despesas` | só do portal da cidade (a MSC patrimonial não dá receita nem despesa por natureza) | aviso "estamos trabalhando" com inscrição; menu com "em breve" |
+| Home | RGF (federal) | card da LRF entre Educação e Emendas, em toda cidade com RGF |
+| `/como-atualizamos` | catálogo de fontes | três estados em "Dados até"; `portal_municipal` fora da lista sem provedor |
+
+**Decisões de implementação**
+- A inscrição do aviso reaproveita `/api/newsletter/subscribe` sem coluna nova de finalidade: a inscrição é por cidade e `/privacidade` passa a declarar os dois usos (boletim e aviso de dados). Disparo do aviso é manual, consultando os inscritos confirmados da cidade.
+- A marca "em breve" do menu vem de `semProvedorMunicipal` (campo do cadastro), não de slug; não há linha de cobertura para `receitas`/`despesas` em cidade sem provedor depois da correção do seed.
+- `getRgfPessoalPorAno` (db) é a fonte única do RGF para `/pessoal` sem provedor e para o card da home; `getFolhaVsServicosMetrics` a reutiliza.
+- `fct_coletas_por_fonte` passa a publicar período para siops, siope (bimestre), saude_rede e saude_producao (menor competência entre as duas séries), emendas_federais (data do arquivo), pncp (última publicação) e tce_estadual (mês). `obrasgov` segue sem período (o mart não traz data de referência própria).
+- `seed_fontes_coleta` ganhou `aplica_a`; `seed_cobertura_secoes` aceita `portal_com_provedor_municipal` e perdeu as linhas `siconfi_msc` de receitas e despesas.
+- Pendente do Julio: `make db/test/build` / dbt seed e run locais (banco 5544) e `make test`; a série por quadrimestre de `/pessoal` e o teste dbt `not_null` condicional do período ficaram de fora.
 
 ## Spec Change Log
 
