@@ -10,14 +10,36 @@ const { loadPrevidenciaDataMock } = vi.hoisted(() => ({
 
 vi.mock("./loader", () => ({
   loadPrevidenciaData: loadPrevidenciaDataMock,
+  parsePrevidenciaContext: () => ({
+    selectedYear: 2026,
+    isCurrentYear: true,
+  }),
 }));
 
 vi.mock("@transparencia/db", () => ({
+  portalSemProvedorMunicipal: (config: { baseHost: string }) =>
+    config.baseHost.trim() === "",
+  getSiconfiPosicaoFinanceira: vi.fn().mockResolvedValue({
+    previdencia: [
+      {
+        entidadeNome: "Previdência",
+        saldoCaixaBancos: 50100000,
+        saldoRecursosVinculados: 50100000,
+        saldoRecursosLivres: 0,
+        mesReferencia: 9,
+        saldoDescobertoFlag: false,
+      },
+    ],
+    totalCaixaPrevidencia: 50100000,
+    totalRecursosPrevidencia: 50100000,
+    mesMaisRecente: 9,
+  }),
   getPortalConfig: vi.fn().mockImplementation((slug?: string) => {
     if (slug === "municipio_sem_rpps") {
       return Promise.resolve({
         portalSlug: "municipio_sem_rpps",
         displayName: "Município Sem RPPS",
+        baseHost: "https://portal.exemplo",
         previdencia: {
           habilitado: false,
           sigla: "INSS",
@@ -25,10 +47,19 @@ vi.mock("@transparencia/db", () => ({
         },
       });
     }
+    if (slug === "cidade_sem_provedor") {
+      return Promise.resolve({
+        portalSlug: "cidade_sem_provedor",
+        displayName: "Cidade Sem Provedor",
+        baseHost: "",
+        previdencia: { habilitado: true, sigla: "", nome: "" },
+      });
+    }
     if (slug === "natividade") {
       return Promise.resolve({
         portalSlug: "natividade",
         displayName: "Prefeitura de Natividade",
+        baseHost: "https://portal.exemplo",
         previdencia: {
           habilitado: true,
           sigla: "NATPREVI",
@@ -39,6 +70,7 @@ vi.mock("@transparencia/db", () => ({
     return Promise.resolve({
       portalSlug: "porciuncula_prefeitura",
       displayName: "Prefeitura de Porciúncula",
+      baseHost: "https://portal.exemplo",
       previdencia: {
         habilitado: true,
         sigla: "CAPREM",
@@ -49,6 +81,7 @@ vi.mock("@transparencia/db", () => ({
 }));
 
 const { default: PrevidenciaPage, generateMetadata } = await import("./page");
+const { PrevidenciaSemProvedor } = await import("./previdencia-sem-provedor");
 
 function makeRaw(
   overrides: { previdencia?: Record<string, unknown> } & Record<
@@ -62,6 +95,7 @@ function makeRaw(
     portalConfig: {
       portalSlug: "porciuncula_prefeitura",
       displayName: "Prefeitura de Porciúncula",
+      baseHost: "https://portal.exemplo",
       previdencia: {
         habilitado: true,
         sigla: "CAPREM",
@@ -152,6 +186,7 @@ describe("PrevidenciaPage", () => {
         portalConfig: {
           portalSlug: "natividade",
           displayName: "Prefeitura de Natividade",
+          baseHost: "https://portal.exemplo",
           previdencia: {
             habilitado: true,
             sigla: "NATPREVI",
@@ -390,6 +425,7 @@ describe("PrevidenciaPage", () => {
         portalConfig: {
           portalSlug: "municipio_sem_rpps",
           displayName: "Município Sem RPPS",
+          baseHost: "https://portal.exemplo",
           previdencia: {
             habilitado: false,
             sigla: "INSS",
@@ -483,5 +519,20 @@ describe("generateMetadata", () => {
     );
     expect(meta.keywords).toContain("RGPS");
     expect(meta.keywords).toContain("INSS");
+  });
+
+  it("cidade sem provedor mostra o caixa do RPPS pelo SICONFI sem afirmar ausência de fundo", async () => {
+    const ui = await PrevidenciaPage({
+      params: Promise.resolve({ portalSlug: "cidade_sem_provedor" }),
+      searchParams: Promise.resolve({}),
+    });
+    expect(ui.type).toBe(PrevidenciaSemProvedor);
+    render(await PrevidenciaSemProvedor(ui.props));
+
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain(
+      "instituto de aposentadoria",
+    );
+    expect(screen.queryByText(/não tem fundo próprio/i)).toBeNull();
+    expect(loadPrevidenciaDataMock).not.toHaveBeenCalled();
   });
 });

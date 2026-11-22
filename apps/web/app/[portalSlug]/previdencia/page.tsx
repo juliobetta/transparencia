@@ -7,8 +7,10 @@ import { PrevidenciaActuarialRiskSection } from "@/components/previdencia-actuar
 import { PrevidenciaHeroSection } from "@/components/previdencia-hero-section";
 import { PrevidenciaPatrimonioHistoricoSection } from "@/components/previdencia-patrimonio-historico-section";
 import { PrevidenciaSaldoCaixaCard } from "@/components/previdencia-saldo-caixa-card";
+import { cidadeSemProvedorMunicipal } from "@/components/secao-indisponivel";
 import { createPortalMetadata, getCachedPortalConfig } from "@/lib/metadata";
 import { loadPrevidenciaData } from "./loader";
+import { PrevidenciaSemProvedor } from "./previdencia-sem-provedor";
 import { buildPrevidenciaViewModel } from "./view-model";
 
 const PrevidenciaEntidadesDonut = nextDynamic(
@@ -67,6 +69,11 @@ export default async function PrevidenciaPage({
 }: PrevidenciaPageProps) {
   const { portalSlug } = await params;
   const sParams = await searchParams;
+  if (await cidadeSemProvedorMunicipal(portalSlug)) {
+    return (
+      <PrevidenciaSemProvedor portalSlug={portalSlug} searchParams={sParams} />
+    );
+  }
   const rawData = await loadPrevidenciaData(portalSlug, sParams);
   const viewModel = buildPrevidenciaViewModel(rawData);
   const {
