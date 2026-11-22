@@ -4781,6 +4781,23 @@ So that I can trust and navigate it the same way as any other city.
 
 **Dependências:** 28.1 a 28.6.
 
+### Story 28.10: Dívida e Demais Limites da LRF no Siconfi (RGF)
+
+As a citizen of any city,  
+I want to see how much the city owes compared with the legal limit,  
+So that I can tell whether the Prefeitura is within the Lei de Responsabilidade Fiscal beyond personnel spending.
+
+**Origem:** decisão do Julio (2026-11-22), ao fechar o planejamento da 28.9. O RGF carregado hoje só traz `DespesaComPessoalTotal` e `ReceitaCorrenteLiquidaAjustada`; a 28.9 exibe só gasto com pessoal e ajusta a descrição da fonte `siconfi_rgf` para isso. Esta story carrega o que falta para a dívida.
+
+**Escopo inicial (a detalhar no planning):**
+- Extrator e staging do RGF passam a trazer o anexo de dívida consolidada (anexo exato e contas a confirmar na fonte do Siconfi, sem presumir), para todos os tenants (Regra 23).
+- Mart de dívida por quadrimestre e limites vindos do seed de constantes fiscais (`base_legal` e URL oficial; jurista-fiscal confere comparador e vigência).
+- Exibição na tela de pessoal/LRF e no card da LRF da home, com a pergunta do cidadão e a régua do limite; dado ausente não vira "dentro do limite".
+- "Como atualizamos": a descrição da fonte volta a citar a dívida quando ela estiver carregada.
+- Rodada de extração e dbt só no banco local pelo Julio (Regra 15).
+
+**Dependências:** 28.9.
+
 ---
 
 ## Backlog de Dívida Técnica
