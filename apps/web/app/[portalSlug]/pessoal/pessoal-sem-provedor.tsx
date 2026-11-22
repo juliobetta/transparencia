@@ -43,12 +43,11 @@ export async function PessoalSemProvedor({
             href={urlLegislacao("lrf", "art20")}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-brand-text inline-flex items-center gap-0.5 font-medium underline underline-offset-2"
           >
-            <span>Lei de Responsabilidade Fiscal</span>
-            <ExternalLink className="h-3 w-3 shrink-0" />
-          </a>{" "}
-          limita quanto da receita a Prefeitura pode gastar com pessoal.
+            Lei de Responsabilidade Fiscal
+          </a>
+          <ExternalLink aria-hidden="true" className="inline h-3 w-3" /> limita
+          quanto da receita a Prefeitura pode gastar com pessoal.
         </p>
       </div>
 
