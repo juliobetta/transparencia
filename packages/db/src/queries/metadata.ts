@@ -99,7 +99,9 @@ const FALLBACK_PORCIUNCULA: PortalConfig = {
   ],
 };
 
-function parseRowToPortalConfig(row: Record<string, unknown>): PortalConfig {
+export function parseRowToPortalConfig(
+  row: Record<string, unknown>,
+): PortalConfig {
   let dataExtracaoStr = "";
 
   const dataExtracaoDate: Date | null = (() => {
