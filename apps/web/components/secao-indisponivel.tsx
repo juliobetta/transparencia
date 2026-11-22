@@ -1,4 +1,9 @@
-import { getPortalConfig, portalSemProvedorMunicipal } from "@transparencia/db";
+import {
+  type CoberturaSecaoDTO,
+  getCoberturaPorSecao,
+  getPortalConfig,
+  portalSemProvedorMunicipal,
+} from "@transparencia/db";
 import Link from "next/link";
 import { AvisoDadosCidadeForm } from "./aviso-dados-cidade-form";
 import { PageEyebrow } from "./page-eyebrow";
@@ -31,20 +36,43 @@ export interface AvisoDadosCidadeProps {
   titulo: string;
   /** O que a página mostraria, em linguagem comum (ex.: "o dinheiro que entra nos cofres da Prefeitura"). */
   oQueMostra: string;
+  /** Páginas da cidade que têm dado de verdade; vazio não mostra a linha, para nunca prometer o que não existe. */
+  paginasComDado?: PaginaComDado[];
 }
+
+export interface PaginaComDado {
+  nome: string;
+  caminho: string;
+}
+
+const PAGINAS_POR_SECAO: Record<string, PaginaComDado> = {
+  saude: { nome: "Saúde", caminho: "saude" },
+  educacao: { nome: "Educação", caminho: "educacao" },
+  emendas: { nome: "Emendas", caminho: "emendas" },
+  contratos_licitacoes: { nome: "Licitações", caminho: "licitacoes" },
+};
+
+const NIVEIS_COM_DADO: readonly CoberturaSecaoDTO["nivel"][] = [
+  "completa",
+  "parcial",
+  "defasada",
+];
+
+/** Páginas cuja seção de cobertura entrega dado (ao menos parte dele). */
+export const paginasComDadoDaCobertura = (
+  cobertura: CoberturaSecaoDTO[],
+): PaginaComDado[] =>
+  cobertura
+    .filter((secao) => NIVEIS_COM_DADO.includes(secao.nivel))
+    .flatMap((secao) => PAGINAS_POR_SECAO[secao.secao] ?? []);
 
 /** Seção cujo dado só vem do portal da Prefeitura: avisa que estamos trabalhando e oferece ser avisado. */
 export function AvisoDadosCidade({
   portalSlug,
   titulo,
   oQueMostra,
+  paginasComDado = [],
 }: AvisoDadosCidadeProps) {
-  const paginasComDado = [
-    { nome: "Saúde", caminho: "saude" },
-    { nome: "Educação", caminho: "educacao" },
-    { nome: "Emendas", caminho: "emendas" },
-    { nome: "Licitações", caminho: "licitacoes" },
-  ];
   return (
     <div className="space-y-6 pb-10">
       <div className="space-y-2">
@@ -59,16 +87,20 @@ export function AvisoDadosCidade({
         <h2>Quer ser avisado quando chegar?</h2>
         <AvisoDadosCidadeForm portalSlug={portalSlug} />
       </section>
-      <p>
-        O que já há desta cidade:{" "}
-        {paginasComDado.map((pagina, indice) => (
-          <span key={pagina.caminho}>
-            {indice > 0 ? ", " : ""}
-            <Link href={`/${portalSlug}/${pagina.caminho}`}>{pagina.nome}</Link>
-          </span>
-        ))}
-        .
-      </p>
+      {paginasComDado.length > 0 ? (
+        <p>
+          O que já há desta cidade:{" "}
+          {paginasComDado.map((pagina, indice) => (
+            <span key={pagina.caminho}>
+              {indice > 0 ? ", " : ""}
+              <Link href={`/${portalSlug}/${pagina.caminho}`}>
+                {pagina.nome}
+              </Link>
+            </span>
+          ))}
+          .
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -92,11 +124,15 @@ export async function secaoIndisponivelSemProvedor(
   oQueMostra: string,
 ) {
   if (!(await cidadeSemProvedorMunicipal(portalSlug))) return null;
+  const cobertura = await getCoberturaPorSecao(portalSlug.trim()).catch(
+    (): CoberturaSecaoDTO[] => [],
+  );
   return (
     <AvisoDadosCidade
       portalSlug={portalSlug}
       titulo={titulo}
       oQueMostra={oQueMostra}
+      paginasComDado={paginasComDadoDaCobertura(cobertura)}
     />
   );
 }

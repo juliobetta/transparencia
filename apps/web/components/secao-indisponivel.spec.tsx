@@ -1,20 +1,29 @@
 import { render, screen } from "@testing-library/react";
+import type { CoberturaSecaoDTO } from "@transparencia/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getPortalConfigMock, portalSemProvedorMunicipalMock } = vi.hoisted(
-  () => ({
-    getPortalConfigMock: vi.fn(),
-    portalSemProvedorMunicipalMock: vi.fn(),
-  }),
-);
+const {
+  getCoberturaMock,
+  getPortalConfigMock,
+  portalSemProvedorMunicipalMock,
+} = vi.hoisted(() => ({
+  getCoberturaMock: vi.fn().mockResolvedValue([]),
+  getPortalConfigMock: vi.fn(),
+  portalSemProvedorMunicipalMock: vi.fn(),
+}));
 
 vi.mock("@transparencia/db", () => ({
   getPortalConfig: getPortalConfigMock,
+  getCoberturaPorSecao: getCoberturaMock,
   portalSemProvedorMunicipal: portalSemProvedorMunicipalMock,
 }));
 
-const { AvisoDadosCidade, SecaoIndisponivel, secaoIndisponivelSemProvedor } =
-  await import("./secao-indisponivel");
+const {
+  AvisoDadosCidade,
+  paginasComDadoDaCobertura,
+  SecaoIndisponivel,
+  secaoIndisponivelSemProvedor,
+} = await import("./secao-indisponivel");
 
 describe("SecaoIndisponivel", () => {
   it("mostra o título, o texto neutro e o link para a home da cidade", () => {
@@ -48,6 +57,7 @@ describe("AvisoDadosCidade", () => {
         portalSlug="cidade-rj"
         titulo="Receitas"
         oQueMostra="o dinheiro que entra nos cofres da Prefeitura"
+        paginasComDado={[{ nome: "Saúde", caminho: "saude" }]}
       />,
     );
 
@@ -63,6 +73,36 @@ describe("AvisoDadosCidade", () => {
     expect(
       screen.getByRole("link", { name: "Saúde" }).getAttribute("href"),
     ).toBe("/cidade-rj/saude");
+  });
+});
+
+describe("AvisoDadosCidade sem páginas com dado", () => {
+  it("não mostra a linha 'O que já há desta cidade'", () => {
+    render(
+      <AvisoDadosCidade
+        portalSlug="cidade-rj"
+        titulo="Despesas"
+        oQueMostra="como a Prefeitura gasta o dinheiro público"
+      />,
+    );
+    expect(screen.queryByText(/O que já há desta cidade/)).toBeNull();
+  });
+});
+
+describe("paginasComDadoDaCobertura", () => {
+  const secao = (nome: string, nivel: string) =>
+    ({ secao: nome, nivel }) as unknown as CoberturaSecaoDTO;
+
+  it("lista só as páginas cuja seção entrega dado", () => {
+    expect(
+      paginasComDadoDaCobertura([
+        secao("saude", "parcial"),
+        secao("educacao", "fonte_nao_configurada"),
+        secao("emendas", "completa"),
+        secao("contratos_licitacoes", "sem_dado_na_fonte"),
+        secao("receitas", "completa"),
+      ]).map((pagina) => pagina.caminho),
+    ).toEqual(["saude", "emendas"]);
   });
 });
 
