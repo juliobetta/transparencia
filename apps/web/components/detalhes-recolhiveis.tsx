@@ -1,29 +1,22 @@
-"use client";
-
-import { type ReactNode, useId, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import type { ReactNode } from "react";
 
 export interface DetalhesRecolhiveisProps {
   children: ReactNode;
 }
 
-/** "Ver detalhes" / "Fechar detalhes" dentro de um bloco: link sublinhado que abre o conteúdo técnico logo abaixo. */
+/** "Ver detalhes" dentro de um bloco: abre o conteúdo técnico logo abaixo, no mesmo padrão dos demais "Ver detalhes" do app. */
 export function DetalhesRecolhiveis({ children }: DetalhesRecolhiveisProps) {
-  const [aberto, setAberto] = useState(false);
-  const idConteudo = useId();
   return (
-    <div>
-      <button
-        type="button"
-        aria-expanded={aberto}
-        aria-controls={idConteudo}
-        onClick={() => setAberto((valor) => !valor)}
-        className="text-brand-text cursor-pointer text-sm font-medium underline underline-offset-2"
-      >
-        {aberto ? "Fechar detalhes" : "Ver detalhes"}
-      </button>
-      <div id={idConteudo} hidden={!aberto} className="mt-2 space-y-2">
-        {children}
-      </div>
-    </div>
+    <details className="group">
+      <summary className="text-ink flex cursor-pointer items-center gap-2 text-sm font-semibold select-none">
+        <ChevronDown
+          aria-hidden="true"
+          className="text-mute2 h-4 w-4 shrink-0 transition-transform group-open:rotate-180"
+        />
+        <span>Ver detalhes</span>
+      </summary>
+      <div className="mt-3 space-y-2">{children}</div>
+    </details>
   );
 }

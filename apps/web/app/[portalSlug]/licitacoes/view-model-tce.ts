@@ -100,7 +100,9 @@ const linhaContrato =
     };
   };
 
-const linhaLicitacao = (licitacao: LicitacaoTceDTO): LicitacaoTceLinha => ({
+export const linhaLicitacao = (
+  licitacao: LicitacaoTceDTO,
+): LicitacaoTceLinha => ({
   ...licitacao,
   processoExibicao:
     licitacao.processoLicitatorio ?? licitacao.numeroEdital ?? SEM_VALOR,

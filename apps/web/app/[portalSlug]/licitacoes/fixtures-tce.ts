@@ -21,6 +21,7 @@ export const contratoPessoaJuridica: ContratoTceDTO = {
   empenhadoContrato: 1000,
   liquidadoContrato: 500,
   pagoContrato: 500,
+  percentualPagoContrato: 50,
   valorAConferir: false,
   motivoValorAConferir: null,
 };
@@ -34,6 +35,7 @@ export const contratoPessoaFisicaEmConferencia: ContratoTceDTO = {
   fornecedorDocumento: null,
   valorContrato: 100,
   pagoContrato: 5000,
+  percentualPagoContrato: null,
   valorAConferir: true,
   motivoValorAConferir: "pago_acima_da_escala",
 };

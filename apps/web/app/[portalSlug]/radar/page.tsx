@@ -1,6 +1,7 @@
-import { SectionHeader } from "@transparencia/ui";
+import { AlertBox, SectionHeader } from "@transparencia/ui";
 import { ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { RadarAnomaliaCard } from "@/components/radar-anomalia-card";
 import { createPortalMetadata } from "@/lib/metadata";
 import { loadRadarData } from "./loader";
@@ -39,7 +40,8 @@ export default async function RadarPage({
   const resolvedSearchParams = await searchParams;
   const rawData = await loadRadarData(portalSlug, resolvedSearchParams);
   const viewModel = buildRadarHistoricoViewModel(rawData);
-  const { portalName, secoes, hasAlertas, emptyState } = viewModel;
+  const { portalName, secoes, hasAlertas, emptyState, semDadosMunicipais } =
+    viewModel;
 
   return (
     <div className="w-full space-y-6 pb-12">
@@ -79,7 +81,16 @@ export default async function RadarPage({
       )}
 
       {/* Conteúdo: Empty State Global ou Seções Anuais */}
-      {!hasAlertas ? (
+      {semDadosMunicipais ? (
+        <AlertBox type="info" title="Ainda não analisamos esta cidade">
+          O Radar usa dados da própria Prefeitura, que ainda não estão neste
+          site. Por isso não dá para dizer se há ou não alertas. Veja o que já
+          temos de {portalName}:{" "}
+          <Link href={`/${portalSlug}/saude`}>Saúde</Link>,{" "}
+          <Link href={`/${portalSlug}/educacao`}>Educação</Link> e{" "}
+          <Link href={`/${portalSlug}/licitacoes`}>Licitações</Link>.
+        </AlertBox>
+      ) : !hasAlertas ? (
         <div
           data-testid="radar-empty-state"
           className="border-line flex items-start gap-4 border-y py-6"

@@ -148,3 +148,101 @@ describe("getEmendasFederaisFavorecidos", () => {
     expect(dataArquivo).toBe("2031-04-01");
   });
 });
+
+const PORTAL_FILTROS = "portal_favorecidos_filtros_teste";
+
+describe("getEmendasFederaisFavorecidos por ano e por função", () => {
+  beforeAll(async () => {
+    await db
+      .deleteFrom("fct_emendas_federais_favorecido")
+      .where("portal_slug", "=", PORTAL_FILTROS)
+      .execute();
+    await db
+      .deleteFrom("fct_emendas_federais")
+      .where("portal_slug", "=", PORTAL_FILTROS)
+      .execute();
+    await db
+      .insertInto("fct_emendas_federais")
+      .values([
+        {
+          portal_slug: PORTAL_FILTROS,
+          codigo_emenda: "203100000021",
+          origem: "federal",
+          tipo_emenda: "comissao",
+          ano_emenda: 2031,
+          codigo_funcao: "10",
+          nome_funcao: "Saúde",
+          valor_informado_por_municipio: true,
+          quantidade_planos: 0,
+        },
+        {
+          portal_slug: PORTAL_FILTROS,
+          codigo_emenda: "203100000022",
+          origem: "federal",
+          tipo_emenda: "comissao",
+          ano_emenda: 2031,
+          codigo_funcao: "12",
+          nome_funcao: "Educação",
+          valor_informado_por_municipio: true,
+          quantidade_planos: 0,
+        },
+      ])
+      .execute();
+    await db
+      .insertInto("fct_emendas_federais_favorecido")
+      .values([
+        pagamento({
+          portalSlug: PORTAL_FILTROS,
+          codigo: "203100000021",
+          documento: "11111111000111",
+          mes: "2031-03-01",
+          recebido: 10,
+        }),
+        pagamento({
+          portalSlug: PORTAL_FILTROS,
+          codigo: "203100000021",
+          documento: "11111111000111",
+          mes: "2030-03-01",
+          recebido: 20,
+        }),
+        pagamento({
+          portalSlug: PORTAL_FILTROS,
+          codigo: "203100000022",
+          documento: "22222222000122",
+          mes: "2031-03-01",
+          recebido: 30,
+        }),
+      ])
+      .execute();
+  });
+
+  afterAll(async () => {
+    await db
+      .deleteFrom("fct_emendas_federais_favorecido")
+      .where("portal_slug", "=", PORTAL_FILTROS)
+      .execute();
+    await db
+      .deleteFrom("fct_emendas_federais")
+      .where("portal_slug", "=", PORTAL_FILTROS)
+      .execute();
+  });
+
+  it("filtra pelo ano do pagamento", async () => {
+    const resultado = await getEmendasFederaisFavorecidos({
+      portalSlug: PORTAL_FILTROS,
+      ano: 2031,
+    });
+    expect(resultado.totais.recebidoFornecedores).toBe(40);
+  });
+
+  it("filtra pela função da emenda, sempre dentro do mesmo portal", async () => {
+    const resultado = await getEmendasFederaisFavorecidos({
+      portalSlug: PORTAL_FILTROS,
+      codigoFuncao: "10",
+    });
+    expect(resultado.fornecedores.map((f) => f.documentoFavorecido)).toEqual([
+      "11111111000111",
+    ]);
+    expect(resultado.totais.recebidoFornecedores).toBe(30);
+  });
+});

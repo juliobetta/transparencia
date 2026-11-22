@@ -317,6 +317,8 @@ function makeRawEducacaoData(
       totalMunicipiosCicloAnterior: 92,
     },
     rankingAnosFinais: null,
+    semPortalMunicipal: false,
+    fiscalizacaoFederal: null,
     searchParams: {},
     ...overrides,
   };
@@ -484,6 +486,32 @@ describe("EducacaoPage (Server Component)", () => {
     expect(within(secao).getByTestId("classificacao-ideb").textContent).toMatch(
       texto,
     );
+  });
+
+  it("sem portal municipal: omite 'Quanto do que a Prefeitura reservou' e mostra só licitações do Tribunal e emendas da educação", async () => {
+    loadEducacaoDataMock.mockResolvedValue(
+      makeRawEducacaoData({
+        semPortalMunicipal: true,
+        fiscalizacaoFederal: {
+          licitacoes: [],
+          quantidadeLicitacoes: 0,
+          emendas: null,
+          favorecidos: null,
+        },
+      }),
+    );
+    const { container } = render(
+      await EducacaoPage({
+        params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+    expect(
+      screen.queryByText(/Quanto do que a Prefeitura reservou/),
+    ).toBeNull();
+    expect(container.textContent).not.toMatch(/Como mudou ao longo dos anos/);
+    // Sem licitação nem emenda da área, a seção some, sem texto de lacuna.
+    expect(screen.queryByText("Para fiscalizar")).toBeNull();
   });
 
   it("mantém o hero no topo e põe o aprendizado logo depois, antes das seções financeiras", async () => {

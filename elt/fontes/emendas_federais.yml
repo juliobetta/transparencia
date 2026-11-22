@@ -17,6 +17,12 @@ arquivos:
       - Código Município IBGE
       - Município
       - UF
+      - Nome do Autor da Emenda
+      - Código Função
+      - Nome Função
+      - Nome Subfunção
+      - Nome Programa
+      - Nome Ação
       - Valor Empenhado
       - Valor Liquidado
       - Valor Pago
@@ -44,3 +50,27 @@ arquivos:
       - Beneficiário
       - UF do Beneficiário
       - Valor
+  convenios:
+    nome: EmendasParlamentares_Convenios.csv
+    colunas:
+      - Código da Emenda
+      - Localidade do gasto
+      - Data Publicação Convênio
+      - Convenente
+      - Objeto Convênio
+      - Número Convênio
+      - Valor Convênio
+  parcerias:
+    nome: EmendasParlamentares_Parcerias.csv
+    colunas:
+      - Emenda Parlamentar
+      - Código da Parceria
+      - Situação da Parceria
+      - Beneficiário (Ente Recebedor)
+      - CNPJ Beneficiário (Ente Recebedor)
+      - UF
+      - Município
+      - Objeto
+      - Início Período Execução
+      - Fim Período Execução
+      - Valor (R$)

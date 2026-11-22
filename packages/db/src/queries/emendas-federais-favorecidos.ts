@@ -43,6 +43,10 @@ export interface EmendasFederaisFavorecidosDTO {
 
 export interface GetEmendasFederaisFavorecidosParams {
   portalSlug: string;
+  /** Ano do pagamento: só os pagamentos do ano. */
+  ano?: number;
+  /** Só pagamentos de emendas desta função orçamentária (ex.: "10" Saúde); emenda sem função fica de fora. */
+  codigoFuncao?: string;
 }
 
 const semPagamentos: EmendasFederaisFavorecidosDTO = {
@@ -71,6 +75,8 @@ const agruparPor = <T>(
 /** Quem recebeu o dinheiro das emendas federais na cidade: entes municipais em destaque e fornecedores à parte. */
 export async function getEmendasFederaisFavorecidos({
   portalSlug,
+  ano,
+  codigoFuncao,
 }: GetEmendasFederaisFavorecidosParams): Promise<EmendasFederaisFavorecidosDTO> {
   if (typeof portalSlug !== "string" || portalSlug.trim() === "") {
     return semPagamentos;
@@ -89,6 +95,20 @@ export async function getEmendasFederaisFavorecidos({
       sql<string | null>`data_arquivo::text`.as("data_arquivo"),
     ])
     .where("portal_slug", "=", portalSlug)
+    .$if(ano !== undefined, (qb) =>
+      qb.where("ano_pagamento", "=", ano as number),
+    )
+    .$if(codigoFuncao !== undefined, (qb) =>
+      qb.where(
+        "codigo_emenda",
+        "in",
+        db
+          .selectFrom("fct_emendas_federais")
+          .select("codigo_emenda")
+          .where("portal_slug", "=", portalSlug)
+          .where("codigo_funcao", "=", codigoFuncao as string),
+      ),
+    )
     .orderBy("codigo_emenda")
     .orderBy("documento_favorecido")
     .orderBy("mes_pagamento")

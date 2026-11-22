@@ -12,6 +12,8 @@ import {
 } from "@transparencia/ui";
 import type { Metadata } from "next";
 import { buildFornecedoresLinhas } from "@/app/[portalSlug]/despesas/view-model";
+import { buildEmendasFederaisViewModel } from "@/app/[portalSlug]/emendas/view-model";
+import { linhaLicitacao } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import { DespesasFornecedoresSection } from "@/components/despesas-fornecedores-section";
 import { EducacaoAprendizadoSection } from "@/components/educacao/educacao-aprendizado-section";
 import { EducacaoContratosSection } from "@/components/educacao/educacao-contratos-section";
@@ -19,6 +21,7 @@ import { EducacaoHeroSection } from "@/components/educacao/educacao-hero-section
 import { EducacaoOrigemRecursosSection } from "@/components/educacao/educacao-origem-recursos-section";
 import { EmendasSection } from "@/components/emendas-section";
 import { EvolucaoAnual } from "@/components/evolucao-anual";
+import { FiscalizacaoFederalArea } from "@/components/fiscalizacao-federal-area";
 import { SectionWithHeader } from "@/components/section-with-header";
 import {
   pickTense,
@@ -88,6 +91,15 @@ export default async function EducacaoPage({
     emendasEstaduais,
   );
 
+  const emendasFederais = rawData.fiscalizacaoFederal?.emendas
+    ? buildEmendasFederaisViewModel({
+        portalSlug,
+        selectedYear,
+        emendas: rawData.fiscalizacaoFederal.emendas,
+        favorecidos: rawData.fiscalizacaoFederal.favorecidos,
+      })
+    : null;
+
   const fornecedoresLinhas = buildFornecedoresLinhas(
     viewModel.topFornecedores,
     execucao.pagoSemPessoal,
@@ -130,6 +142,7 @@ export default async function EducacaoPage({
           alunosRede={viewModel.alunosRede ?? null}
           aprendizado={viewModel.aprendizado}
           emendasResumo={emendas.lista.length > 0 ? resumo.emendas : null}
+          semPortalMunicipal={rawData.semPortalMunicipal}
         />
       </div>
 
@@ -145,99 +158,115 @@ export default async function EducacaoPage({
         />
       )}
 
-      <section id="evolucao-educacao" className="space-y-6">
-        <SectionHeader
-          title={tituloDaSerie(
-            "Como mudou ao longo dos anos",
-            viewModel.serieAnual.map((ponto) => ponto.ano),
-          )}
-          description="Reservado e pago em educação, ano a ano. A diferença é o que ainda não saiu do caixa."
-        />
-        <EvolucaoAnual
-          data={viewModel.serieAnual}
-          selectedYear={selectedYear}
-          partialYear={isCurrentYear ? selectedYear : undefined}
-          mensagemVazia="Sem execução da educação registrada para comparar os anos."
-        />
-      </section>
-
-      <div id="para-fiscalizar" className="scroll-mt-20 space-y-2">
-        <SectionHeader
-          title="Para fiscalizar"
-          description={`Para conferir ${emendas.lista.length > 0 ? "emenda por emenda, " : ""}contrato por contrato e fornecedor por fornecedor.`}
-        />
-
-        {(emendas.lista.length > 0 ||
-          emendasEstaduais.situacao === "com_emendas") && (
-          <EmendasSection
-            id="emendas-educacao"
-            resumo={resumoEmendas}
-            ano={selectedYear}
-            emendasStats={emendas}
-            portalSlug={viewModel.portalSlug}
-            titulo="Emendas na educação"
-            descricao="Recursos que deputados e senadores destinaram à educação do município."
-            emendasEstaduais={emendasEstaduais}
-            fontes={fontesEmendas}
+      {!rawData.semPortalMunicipal && (
+        <section id="evolucao-educacao" className="space-y-6">
+          <SectionHeader
+            title={tituloDaSerie(
+              "Como mudou ao longo dos anos",
+              viewModel.serieAnual.map((ponto) => ponto.ano),
+            )}
+            description="Reservado e pago em educação, ano a ano. A diferença é o que ainda não saiu do caixa."
           />
-        )}
+          <EvolucaoAnual
+            data={viewModel.serieAnual}
+            selectedYear={selectedYear}
+            partialYear={isCurrentYear ? selectedYear : undefined}
+            mensagemVazia="Sem execução da educação registrada para comparar os anos."
+          />
+        </section>
+      )}
 
-        <EducacaoContratosSection
-          contratos={contratos}
-          totaisPorCategoria={viewModel.contratosResumo.totaisPorCategoria}
-          initialContratoNumero={resolvedSearchParams.contratoNumero}
-          resumoCategorias={resumoCategorias}
-          resumoContratos={resumoContratos}
-          portalSlug={viewModel.portalSlug}
-          ano={selectedYear}
-          isCurrentYear={isCurrentYear}
-        />
-
-        <SectionWithHeader
-          id="fornecedores-educacao"
-          title={tituloDoExercicio(
-            pickTense(
-              isCurrentYear,
-              "Quem recebe o dinheiro da educação",
-              "Quem recebeu o dinheiro da educação",
-            ),
-            selectedYear,
+      {rawData.semPortalMunicipal ? (
+        <FiscalizacaoFederalArea
+          area="educação"
+          selectedYear={selectedYear}
+          licitacoes={(rawData.fiscalizacaoFederal?.licitacoes ?? []).map(
+            linhaLicitacao,
           )}
-          summary={
-            fornecedoresLinhas.length > 0
-              ? resumoFornecedores
-              : "Sem pagamentos a fornecedores registrados"
+          quantidadeLicitacoes={
+            rawData.fiscalizacaoFederal?.quantidadeLicitacoes ?? 0
           }
-        >
-          {fornecedoresLinhas.length > 0 ? (
-            <>
-              <IndicatorPanel columns={2}>
-                <Indicator
-                  label={`Parte do total pago que foi para os ${fornecedoresLinhas.length} maiores fornecedores`}
-                  value={fmtPercent(concentracaoTopFornecedores)}
-                  note={`do que a Prefeitura pagou em educação em ${selectedYear}, sem contar salários`}
-                />
-                <Indicator
-                  label={`Pago aos ${fornecedoresLinhas.length} maiores fornecedores`}
-                  value={fmtCompact(valorPagoTopFornecedores)}
-                  note={`de ${fmtCompact(execucao.pagoSemPessoal)} pagos em educação, sem contar salários`}
-                />
-              </IndicatorPanel>
-              <DespesasFornecedoresSection
-                fornecedores={fornecedoresLinhas}
-                portalSlug={portalSlug}
-                ano={selectedYear}
-                nota={null}
-              />
-            </>
-          ) : (
-            <p className="border-line text-mute border-y py-4">
-              Sem pagamentos a fornecedores registrados para a educação em{" "}
-              {selectedYear}.
-            </p>
+          emendas={emendasFederais}
+        />
+      ) : (
+        <div id="para-fiscalizar" className="scroll-mt-20 space-y-2">
+          <SectionHeader
+            title="Para fiscalizar"
+            description={`Para conferir ${emendas.lista.length > 0 ? "emenda por emenda, " : ""}contrato por contrato e fornecedor por fornecedor.`}
+          />
+
+          {(emendas.lista.length > 0 ||
+            emendasEstaduais.situacao === "com_emendas") && (
+            <EmendasSection
+              id="emendas-educacao"
+              resumo={resumoEmendas}
+              ano={selectedYear}
+              emendasStats={emendas}
+              portalSlug={viewModel.portalSlug}
+              titulo="Emendas na educação"
+              descricao="Recursos que deputados e senadores destinaram à educação do município."
+              emendasEstaduais={emendasEstaduais}
+              fontes={fontesEmendas}
+            />
           )}
-        </SectionWithHeader>
-      </div>
+
+          <EducacaoContratosSection
+            contratos={contratos}
+            totaisPorCategoria={viewModel.contratosResumo.totaisPorCategoria}
+            initialContratoNumero={resolvedSearchParams.contratoNumero}
+            resumoCategorias={resumoCategorias}
+            resumoContratos={resumoContratos}
+            portalSlug={viewModel.portalSlug}
+            ano={selectedYear}
+            isCurrentYear={isCurrentYear}
+          />
+
+          <SectionWithHeader
+            id="fornecedores-educacao"
+            title={tituloDoExercicio(
+              pickTense(
+                isCurrentYear,
+                "Quem recebe o dinheiro da educação",
+                "Quem recebeu o dinheiro da educação",
+              ),
+              selectedYear,
+            )}
+            summary={
+              fornecedoresLinhas.length > 0
+                ? resumoFornecedores
+                : "Sem pagamentos a fornecedores registrados"
+            }
+          >
+            {fornecedoresLinhas.length > 0 ? (
+              <>
+                <IndicatorPanel columns={2}>
+                  <Indicator
+                    label={`Parte do total pago que foi para os ${fornecedoresLinhas.length} maiores fornecedores`}
+                    value={fmtPercent(concentracaoTopFornecedores)}
+                    note={`do que a Prefeitura pagou em educação em ${selectedYear}, sem contar salários`}
+                  />
+                  <Indicator
+                    label={`Pago aos ${fornecedoresLinhas.length} maiores fornecedores`}
+                    value={fmtCompact(valorPagoTopFornecedores)}
+                    note={`de ${fmtCompact(execucao.pagoSemPessoal)} pagos em educação, sem contar salários`}
+                  />
+                </IndicatorPanel>
+                <DespesasFornecedoresSection
+                  fornecedores={fornecedoresLinhas}
+                  portalSlug={portalSlug}
+                  ano={selectedYear}
+                  nota={null}
+                />
+              </>
+            ) : (
+              <p className="border-line text-mute border-y py-4">
+                Sem pagamentos a fornecedores registrados para a educação em{" "}
+                {selectedYear}.
+              </p>
+            )}
+          </SectionWithHeader>
+        </div>
+      )}
     </div>
   );
 }

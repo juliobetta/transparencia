@@ -690,6 +690,36 @@ describe("VisaoGeralPage", () => {
       ).toBeInTheDocument();
     });
 
+    it("mostra só o caixa do Tesouro, em seção própria, sem 'Pago no ano' nem link para a página neutra de orçamento", async () => {
+      const { container } = await renderSoFederalEstadual();
+      const secao = container.querySelector("#caixa-bancos") as HTMLElement;
+      expect(
+        within(secao).getByText(
+          "Quanto dinheiro a Prefeitura tem em caixa e bancos?",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(secao).getByText(/não equivale a superávit orçamentário livre/),
+      ).toBeInTheDocument();
+      expect(
+        within(secao).queryByRole("link", { name: /Execução Orçamentária/ }),
+      ).toBeNull();
+      expect(container.querySelector('a[href*="/orcamento"]')).toBeNull();
+      expect(screen.queryByText(/Pago no ano/)).toBeNull();
+      const cobertura = container.querySelector("#cobertura") as Node;
+      expect(
+        secao.compareDocumentPosition(cobertura) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it("sem dado de caixa ou com falha: a seção não existe", async () => {
+      const { container } = await renderSoFederalEstadual({
+        posicaoFinanceira: null,
+      });
+      expect(container.querySelector("#caixa-bancos")).toBeNull();
+    });
+
     it("sem lacunas: a faixa não linka e o bloco não existe", async () => {
       const { container } = await renderSoFederalEstadual({
         perfilCidade: { lacunas: [] },

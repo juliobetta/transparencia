@@ -1,18 +1,22 @@
 "use client";
 
 import {
+  Badge,
   type Column,
   DenseTable,
   fmtCurrency,
   fmtDate,
-  Indicator,
-  IndicatorPanel,
   ModalDialog,
 } from "@transparencia/ui";
 import { useState } from "react";
 import type { LicitacaoTceLinha } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import { AcaoVerDetalhes } from "./acao-ver-detalhes";
 import { CelulaAbreDetalhes } from "./celula-abre-detalhes";
+import {
+  LicitacaoCartoesValor,
+  LicitacaoMetadados,
+  LicitacaoObjetoIntegral,
+} from "./licitacao-detalhe-blocos";
 
 export interface LicitacoesTceTableProps {
   licitacoes: LicitacaoTceLinha[];
@@ -29,6 +33,13 @@ const valorExibicao = (row: LicitacaoTceLinha): string => {
     : fmtCurrency(row.valorEstimado);
 };
 
+const situacaoValor = (row: LicitacaoTceLinha): string => {
+  if (row.orcamentoSigiloso) return ORCAMENTO_SIGILOSO;
+  return row.valorEstimado === null
+    ? "Sem valor informado"
+    : "Valor estimado informado";
+};
+
 const criarColunas = (
   aoAbrirDetalhes: (row: LicitacaoTceLinha) => void,
 ): Column<LicitacaoTceLinha>[] => [
@@ -36,7 +47,7 @@ const criarColunas = (
     header: "Processo",
     accessorKey: "processoExibicao",
     sortable: true,
-    className: "min-w-[140px]",
+
     renderCell: (row) => (
       <CelulaAbreDetalhes onClick={() => aoAbrirDetalhes(row)}>
         {row.processoExibicao}
@@ -47,7 +58,7 @@ const criarColunas = (
     header: "Objeto",
     accessorKey: "objeto",
     sortable: true,
-    className: "min-w-[220px] max-w-[360px]",
+    className: "max-w-[360px]",
     renderCell: (row) => (
       <p className="line-clamp-2">{row.objeto ?? SEM_VALOR}</p>
     ),
@@ -57,7 +68,7 @@ const criarColunas = (
     header: "Publicação",
     accessorKey: "dataPublicacao",
     sortable: true,
-    className: "numeric whitespace-nowrap",
+    className: "whitespace-nowrap",
     renderCell: (row) =>
       row.dataPublicacao ? fmtDate(row.dataPublicacao) : SEM_VALOR,
   },
@@ -102,8 +113,26 @@ export function LicitacoesTceTable({ licitacoes }: LicitacoesTceTableProps) {
           detalhes: null,
         })}
         renderExpandedRow={(row) => (
-          <div>
+          <div className="space-y-4">
             <p>{row.objeto ?? SEM_VALOR}</p>
+            <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              <div>
+                <dt className="eyebrow">Edital</dt>
+                <dd>{row.numeroEdital ?? SEM_VALOR}</dd>
+              </div>
+              <div>
+                <dt className="eyebrow">Homologação</dt>
+                <dd>
+                  {row.dataHomologacao
+                    ? fmtDate(row.dataHomologacao)
+                    : SEM_VALOR}
+                </dd>
+              </div>
+              <div>
+                <dt className="eyebrow">Situação do valor</dt>
+                <dd>{situacaoValor(row)}</dd>
+              </div>
+            </dl>
             <AcaoVerDetalhes onClick={() => setSelecionada(row)} />
           </div>
         )}
@@ -120,43 +149,44 @@ export function LicitacoesTceTable({ licitacoes }: LicitacoesTceTableProps) {
       <ModalDialog
         isOpen={selecionada !== null}
         onClose={() => setSelecionada(null)}
-        title={`Detalhes da Licitação ${selecionada?.processoExibicao ?? ""}`}
-        subtitle={selecionada?.modalidadeRotulo}
-        maxWidth="2xl"
+        title={`Processo ${selecionada?.processoExibicao ?? ""}`}
+        subtitle={selecionada?.unidadeGestora ?? "Licitação declarada"}
+        badge={
+          selecionada?.dataHomologacao ? (
+            <Badge variant="success">Homologada</Badge>
+          ) : undefined
+        }
+        maxWidth="5xl"
       >
         {selecionada && (
-          <div>
-            <IndicatorPanel>
-              <Indicator
-                label="Edital"
-                value={selecionada.numeroEdital ?? SEM_VALOR}
-              />
-              <Indicator
-                label="Valor estimado"
-                value={valorExibicao(selecionada)}
-              />
-              <Indicator
-                label="Publicação"
-                value={
-                  selecionada.dataPublicacao
+          <div className="space-y-6 py-2">
+            <LicitacaoMetadados
+              itens={[
+                {
+                  rotulo: "Órgão Licitante",
+                  valor: selecionada.unidadeGestora ?? SEM_VALOR,
+                  destaque: true,
+                },
+                { rotulo: "Modalidade", valor: selecionada.modalidadeRotulo },
+                {
+                  rotulo: "Publicação",
+                  valor: selecionada.dataPublicacao
                     ? fmtDate(selecionada.dataPublicacao)
-                    : SEM_VALOR
-                }
-              />
-              <Indicator
-                label="Homologação"
-                value={
-                  selecionada.dataHomologacao
-                    ? fmtDate(selecionada.dataHomologacao)
-                    : SEM_VALOR
-                }
-              />
-            </IndicatorPanel>
-            <h3>Objeto</h3>
-            <p>{selecionada.objeto ?? SEM_VALOR}</p>
+                    : SEM_VALOR,
+                },
+                { rotulo: "Exercício", valor: selecionada.ano },
+              ]}
+            />
+            <LicitacaoObjetoIntegral objeto={selecionada.objeto} />
+            <LicitacaoCartoesValor
+              valorEstimado={valorExibicao(selecionada)}
+              valorHomologado={SEM_VALOR}
+              economia={null}
+            />
             <p className="caption">
               Dado declarado pela Prefeitura ao Tribunal de Contas do Estado;
-              este site não o conferiu.
+              este site não o conferiu. O Tribunal não informa o valor
+              homologado nem os itens licitados.
             </p>
           </div>
         )}

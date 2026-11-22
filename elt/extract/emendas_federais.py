@@ -115,6 +115,12 @@ def _leading_year(text: str) -> int:
     return int(head) if head.isdigit() and len(head) == 4 else 0
 
 
+def _trailing_year(date_text: str) -> int:
+    """Ano de uma data dd/mm/aaaa; texto que não é data vira 0."""
+    tail = date_text.strip()[-4:]
+    return int(tail) if tail.isdigit() and len(tail) == 4 else 0
+
+
 def _has_emenda_code(code: str) -> bool:
     return len(code.strip()) == EMENDA_CODE_LENGTH and code.strip().isdigit()
 
@@ -158,10 +164,31 @@ def extract(
                 and normalize_name(row["Beneficiário"]) == expected_name
             ),
         )
+        # Convênios e parcerias (objeto do repasse): arquivos nacionais, recortados pelo município e pelo ano.
+        expected_location = f"{expected_name} - {expected_state}"
+        agreement_rows, _ = _filtered_rows(
+            archive,
+            "convenios",
+            lambda row: (
+                normalize_name(row["Localidade do gasto"]) == expected_location
+                and _trailing_year(row["Data Publicação Convênio"]) >= first_year
+            ),
+        )
+        partnership_rows, _ = _filtered_rows(
+            archive,
+            "parcerias",
+            lambda row: (
+                row["UF"].strip().upper() == expected_state
+                and normalize_name(row["Município"]) == expected_name
+                and _trailing_year(row["Início Período Execução"]) >= first_year
+            ),
+        )
 
     principal = [{**row, "data_arquivo": file_date} for row in principal_rows]
     favorecido = [{**row, "data_arquivo": file_date} for row in in_city if row["Tipo Favorecido"] in accepted_types]
     plans = [{**row, "data_arquivo": file_date} for row in plan_rows]
+    agreements = [{**row, "data_arquivo": file_date} for row in agreement_rows]
+    partnerships = [{**row, "data_arquivo": file_date} for row in partnership_rows]
     if not principal and not in_city:
         raise SourceEntityError(
             ENTITY_NOT_MATCHED, f"nenhuma emenda para {city!r}/{expected_state} (IBGE {ibge_code}) desde {first_year}"
@@ -170,6 +197,8 @@ def extract(
         "principal": principal,
         "por_favorecido": favorecido,
         "plano_transferencia_especial": plans,
+        "convenios": agreements,
+        "parcerias": partnerships,
         "data_arquivo": file_date,
         "favorecidos_fora_do_raw": len(in_city) - len(favorecido),
         "linhas_sem_codigo_de_emenda": sum(

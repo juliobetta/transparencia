@@ -46,6 +46,12 @@ const {
   captureExceptionMock: vi.fn(),
 }));
 
+const { loadEmendasMock } = vi.hoisted(() => ({
+  loadEmendasMock: vi.fn(),
+}));
+vi.mock("./emendas/loader", () => ({
+  loadEmendasFederaisData: loadEmendasMock,
+}));
 vi.mock("@/posthog-server", () => ({
   getPostHogServer: () => ({ captureException: captureExceptionMock }),
 }));
@@ -96,6 +102,7 @@ const { loadVisaoGeralData } = await import("./loader");
 describe("loadVisaoGeralData", () => {
   beforeEach(() => {
     notFoundMock.mockClear();
+    loadEmendasMock.mockReset().mockRejectedValue(new Error("sem emendas"));
     getPortalConfigMock.mockResolvedValue(null);
     getCoberturaPorSecaoMock.mockResolvedValue([]);
     portalSemProvedorMunicipalMock.mockReturnValue(false);
@@ -147,6 +154,7 @@ describe("loadVisaoGeralData", () => {
       expect(result.semProvedorMunicipal).toBe(true);
       expect(result.posicao.totalArrecadado).toBe(0);
       expect(result.perfilCidade).toEqual({ lacunas: [] });
+      expect(result.emendasFederais).toBeNull();
       expect(result.radarAlertas).toEqual([]);
       expect(result.decimoTerceiro).toBeNull();
     });
@@ -216,6 +224,30 @@ describe("loadVisaoGeralData", () => {
     });
     expect(result.perfilCidade).toEqual(perfil);
     expect(result.semProvedorMunicipal).toBe(false);
+  });
+
+  it("emendas federais da home: entrega o que o loader das emendas devolve, no ano escolhido, e a falha vira nulo", async () => {
+    getEntidadesMock.mockResolvedValue([{ id: "empresa-1" }]);
+    getPosicaoFiscalMetricsMock.mockResolvedValue(null);
+    getRadarCivicoAlertasMock.mockResolvedValue([]);
+    const dados = {
+      portalSlug: "porciuncula",
+      emendas: null,
+      favorecidos: null,
+    };
+    loadEmendasMock.mockResolvedValue(dados);
+
+    const result = await loadVisaoGeralData("porciuncula", { ano: "2025" });
+
+    expect(loadEmendasMock).toHaveBeenCalledWith("porciuncula", 2025);
+    expect(result.emendasFederais).toEqual({
+      ...dados,
+      temEmendasEmOutrosAnos: false,
+    });
+
+    loadEmendasMock.mockRejectedValue(new Error("falha"));
+    const falha = await loadVisaoGeralData("porciuncula", { ano: "2025" });
+    expect(falha.emendasFederais).toBeNull();
   });
 
   it("isola a falha da cobertura: sem perfil e sem modo federal, a home segue", async () => {

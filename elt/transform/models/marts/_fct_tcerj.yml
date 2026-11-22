@@ -36,6 +36,12 @@ models:
         tests: [not_null]
       - name: modalidade
         tests: [not_null]
+      - name: area_unidade_gestora
+        description: "Área da licitação pela unidade gestora (seed_unidade_gestora_area); 'outras' quando nenhum padrão casa"
+        tests:
+          - not_null
+          - accepted_values:
+              values: [saude, educacao, outras]
 
   - name: fct_tcerj_completude
     description: "Estimativa de completude dos contratos do TCE-RJ por ano: unidades gestoras com contratos contra unidades com licitações. Dado derivado."

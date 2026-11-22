@@ -19,6 +19,12 @@ sources:
           - name: codigo_municipio_ibge
           - name: municipio
           - name: uf
+          - name: nome_autor
+          - name: codigo_funcao
+          - name: nome_funcao
+          - name: nome_subfuncao
+          - name: nome_programa
+          - name: nome_acao
           - name: valor_empenhado
           - name: valor_liquidado
           - name: valor_pago
@@ -62,6 +68,46 @@ sources:
           - name: beneficiario
           - name: uf_beneficiario
           - name: valor_plano
+          - name: data_arquivo
+          - name: hash_conteudo
+          - name: carregado_em
+
+      - name: convenios
+        description: "Convênios ligados a emendas, só do município e de 2021 em diante; objeto, convenente e valor do convênio"
+        meta:
+          primary_key: [portal_slug, ordem_linha]
+        columns:
+          - name: portal_slug
+          - name: ordem_linha
+          - name: codigo_emenda
+          - name: localidade_gasto
+          - name: data_publicacao
+          - name: convenente
+          - name: objeto
+          - name: numero_convenio
+          - name: valor_convenio
+          - name: data_arquivo
+          - name: hash_conteudo
+          - name: carregado_em
+
+      - name: parcerias
+        description: "Parcerias ligadas a emendas, só do município e de 2021 em diante; objeto, beneficiário e valor da parceria"
+        meta:
+          primary_key: [portal_slug, ordem_linha]
+        columns:
+          - name: portal_slug
+          - name: ordem_linha
+          - name: codigo_emenda
+          - name: codigo_parceria
+          - name: situacao_parceria
+          - name: beneficiario
+          - name: cnpj_beneficiario
+          - name: uf
+          - name: municipio
+          - name: objeto
+          - name: inicio_execucao
+          - name: fim_execucao
+          - name: valor_parceria
           - name: data_arquivo
           - name: hash_conteudo
           - name: carregado_em

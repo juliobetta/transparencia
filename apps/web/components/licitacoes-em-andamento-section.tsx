@@ -27,6 +27,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  LicitacaoCartoesValor,
+  LicitacaoMetadados,
+  LicitacaoObjetoIntegral,
+} from "@/components/licitacao-detalhe-blocos";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
 
@@ -941,49 +946,35 @@ export function LicitacoesEmAndamentoSection({
                   )}
 
                 {/* Bloco 1: Órgão, Modalidade, Abertura e Ano */}
-                <div className="border-line bg-line2 grid grid-cols-1 gap-4 rounded-md border p-3.5 sm:grid-cols-2 sm:gap-6 sm:p-4 lg:grid-cols-4">
-                  <div className="min-w-0">
-                    <span className="text-mute2 text-xs font-semibold tracking-wider uppercase">
-                      Órgão Licitante
-                    </span>
-                    <p className="text-ink mt-0.5 text-sm font-semibold [overflow-wrap:anywhere] break-words [word-break:break-word]">
-                      {selectedLicitacaoForItens.entidadeNome ||
-                        "Não informado"}
-                    </p>
-                  </div>
-
-                  <div className="min-w-0">
-                    <span className="text-mute2 text-xs font-semibold tracking-wider uppercase">
-                      Modalidade
-                    </span>
-                    <p className="text-ink mt-0.5 text-sm font-medium [overflow-wrap:anywhere] break-words [word-break:break-word]">
-                      {selectedLicitacaoForItens.modalidadeFormatada ||
+                <LicitacaoMetadados
+                  itens={[
+                    {
+                      rotulo: "Órgão Licitante",
+                      valor:
+                        selectedLicitacaoForItens.entidadeNome ||
+                        "Não informado",
+                      destaque: true,
+                    },
+                    {
+                      rotulo: "Modalidade",
+                      valor:
+                        selectedLicitacaoForItens.modalidadeFormatada ||
                         fmtLicitacaoModalidade(
                           selectedLicitacaoForItens.modalidade,
-                        )}
-                    </p>
-                  </div>
-
-                  <div className="min-w-0">
-                    <span className="text-mute2 text-xs font-semibold tracking-wider uppercase">
-                      Data de Abertura
-                    </span>
-                    <p className="text-ink mt-0.5 text-sm font-medium">
-                      {selectedLicitacaoForItens.dataAbertura
+                        ),
+                    },
+                    {
+                      rotulo: "Data de Abertura",
+                      valor: selectedLicitacaoForItens.dataAbertura
                         ? fmtDate(selectedLicitacaoForItens.dataAbertura)
-                        : "Não informada"}
-                    </p>
-                  </div>
-
-                  <div className="min-w-0">
-                    <span className="text-mute2 text-xs font-semibold tracking-wider uppercase">
-                      Exercício
-                    </span>
-                    <p className="text-ink mt-0.5 text-sm font-medium">
-                      {selectedLicitacaoForItens.ano || "—"}
-                    </p>
-                  </div>
-                </div>
+                        : "Não informada",
+                    },
+                    {
+                      rotulo: "Exercício",
+                      valor: selectedLicitacaoForItens.ano || "—",
+                    },
+                  ]}
+                />
 
                 {/* Bloco de Rastreabilidade Orçamentária e Fonte de Recursos */}
                 {selectedLicitacaoForItens.fontesRecursos && (
@@ -1021,86 +1012,40 @@ export function LicitacoesEmAndamentoSection({
                 )}
 
                 {/* Bloco 2: Objeto Integral da Licitação */}
-                <div className="min-w-0">
-                  <span className="text-mute2 text-xs font-semibold tracking-wider uppercase">
-                    Objeto Integral da Licitação
-                  </span>
-                  <div className="border-line bg-page text-ink mt-1.5 rounded-md border p-3.5 text-sm leading-relaxed [overflow-wrap:anywhere] break-words [word-break:break-word] whitespace-pre-wrap sm:p-4">
-                    {selectedLicitacaoForItens.objeto ||
-                      "Objeto não informado."}
-                  </div>
-                  {selectedLicitacaoForItens.discriminacao &&
-                    selectedLicitacaoForItens.discriminacao !==
-                      selectedLicitacaoForItens.objeto && (
-                      <div className="text-mute2 mt-2 text-xs [overflow-wrap:anywhere] break-words [word-break:break-word]">
-                        <span className="text-mute2 font-semibold">
-                          Detalhamento complementar:{" "}
-                        </span>
-                        <span>{selectedLicitacaoForItens.discriminacao}</span>
-                      </div>
-                    )}
-                </div>
+                <LicitacaoObjetoIntegral
+                  objeto={selectedLicitacaoForItens.objeto}
+                  complemento={selectedLicitacaoForItens.discriminacao}
+                />
 
                 {/* Bloco 3: Grid de Valores Financeiros */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-                  <div className="border-line bg-page min-w-0 rounded-md border p-3.5">
-                    <span className="text-mute2 text-xs font-medium">
-                      Valor Estimado
-                    </span>
-                    <p className="numeric text-ink mt-1 text-left text-base font-semibold tabular-nums sm:text-lg">
-                      {selectedLicitacaoForItens.valorFinal
-                        ? fmtCurrency(selectedLicitacaoForItens.valorFinal)
-                        : selectedLicitacaoForItens.valorEstimado
-                          ? fmtCurrency(selectedLicitacaoForItens.valorEstimado)
-                          : selectedLicitacaoForItens.valor
-                            ? fmtCurrency(selectedLicitacaoForItens.valor)
-                            : "Não divulgado"}
-                    </p>
-                  </div>
-
-                  <div className="border-line bg-page rounded-md border p-3.5">
-                    <span className="text-mute2 text-xs font-medium">
-                      Valor Homologado
-                    </span>
-                    <p className="numeric text-ink mt-1 text-left text-base font-semibold tabular-nums sm:text-lg">
-                      {selectedLicitacaoForItens.valorHomologado
-                        ? fmtCurrency(selectedLicitacaoForItens.valorHomologado)
-                        : textoSemValorHomologado(
-                            selectedLicitacaoForItens.situacaoCodigo,
-                          )}
-                    </p>
-                  </div>
-
-                  <div className="border-line bg-page rounded-md border p-3.5">
-                    <span className="text-mute2 text-xs font-medium">
-                      Economia Obtida
-                    </span>
-                    {(() => {
-                      const est =
-                        selectedLicitacaoForItens.valorFinal ??
-                        selectedLicitacaoForItens.valorEstimado ??
-                        selectedLicitacaoForItens.valor;
-                      const hom = selectedLicitacaoForItens.valorHomologado;
-                      if (est && hom && est > hom) {
-                        const diff = est - hom;
-                        const pct = (diff / est) * 100;
-                        return (
-                          <p className="numeric text-ok-text mt-1 text-left text-base font-semibold tabular-nums sm:text-lg">
-                            {fmtCurrency(diff)}{" "}
-                            <span className="font-sans text-xs">
-                              (-{pct.toFixed(1)}%)
-                            </span>
-                          </p>
-                        );
-                      }
-                      return (
-                        <p className="text-mute3 mt-1 text-sm font-semibold">
-                          —
-                        </p>
-                      );
-                    })()}
-                  </div>
-                </div>
+                <LicitacaoCartoesValor
+                  valorEstimado={(() => {
+                    const estimado =
+                      selectedLicitacaoForItens.valorFinal ||
+                      selectedLicitacaoForItens.valorEstimado ||
+                      selectedLicitacaoForItens.valor;
+                    return estimado ? fmtCurrency(estimado) : "Não divulgado";
+                  })()}
+                  valorHomologado={
+                    selectedLicitacaoForItens.valorHomologado
+                      ? fmtCurrency(selectedLicitacaoForItens.valorHomologado)
+                      : textoSemValorHomologado(
+                          selectedLicitacaoForItens.situacaoCodigo,
+                        )
+                  }
+                  economia={(() => {
+                    const estimado =
+                      selectedLicitacaoForItens.valorFinal ??
+                      selectedLicitacaoForItens.valorEstimado ??
+                      selectedLicitacaoForItens.valor;
+                    const homologado =
+                      selectedLicitacaoForItens.valorHomologado;
+                    if (!estimado || !homologado || estimado <= homologado)
+                      return null;
+                    const valor = estimado - homologado;
+                    return { valor, percentual: (valor / estimado) * 100 };
+                  })()}
+                />
 
                 {/* Bloco 4: Itens Licitados */}
                 <div className="space-y-2.5">

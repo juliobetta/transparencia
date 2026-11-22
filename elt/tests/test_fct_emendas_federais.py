@@ -215,3 +215,99 @@ def test_old_emenda_enters_only_when_it_was_paid_in_the_period(conn, raw):
 
     assert list(rows) == ["201711110001"]
     assert (rows["201711110001"].ano_emenda, rows["201711110001"].valor_informado_por_municipio) == (2017, True)
+
+
+def _function(conn, portal, code):
+    return conn.execute(
+        text(
+            "SELECT codigo_funcao, nome_funcao FROM analytics.fct_emendas_federais WHERE portal_slug = :p AND codigo_emenda = :c"
+        ),
+        {"p": portal, "c": code},
+    ).one()
+
+
+def test_emenda_carries_the_function_from_the_main_file(conn, raw):
+    raw("principal", PORTAL_A, [{**_principal("202511110001"), "codigo_funcao": "10", "nome_funcao": "Saúde"}])
+
+    assert tuple(_function(conn, PORTAL_A, "202511110001")) == ("10", "Saúde")
+
+
+def test_emenda_with_two_functions_or_only_beneficiary_rows_has_no_function(conn, raw):
+    raw(
+        "principal",
+        PORTAL_A,
+        [
+            {**_principal("202511110001"), "codigo_funcao": "10", "nome_funcao": "Saúde"},
+            {**_principal("202511110001"), "codigo_funcao": "12", "nome_funcao": "Educação"},
+        ],
+    )
+    raw("por_favorecido", PORTAL_A, [_payment("202511110002")])
+
+    assert tuple(_function(conn, PORTAL_A, "202511110001")) == (None, None)
+    assert tuple(_function(conn, PORTAL_A, "202511110002")) == (None, None)
+
+
+def _author(conn, portal, code):
+    return conn.execute(
+        text(
+            "SELECT nome_autor_emenda FROM analytics.fct_emendas_federais WHERE portal_slug = :p AND codigo_emenda = :c"
+        ),
+        {"p": portal, "c": code},
+    ).scalar_one()
+
+
+def test_emenda_carries_the_author_name_from_the_main_file_only(conn, raw):
+    raw("principal", PORTAL_A, [{**_principal("202511110001"), "nome_autor": "MARCOS SOARES"}])
+    raw("por_favorecido", PORTAL_A, [_payment("202511110002", "30,00")])
+
+    assert _author(conn, PORTAL_A, "202511110001") == "MARCOS SOARES"
+    # A beneficiary-only amendment has no main-file row, so no author: it is never taken from the beneficiary.
+    assert _author(conn, PORTAL_A, "202511110002") is None
+
+
+def test_missing_author_stays_null_and_several_authors_are_all_kept(conn, raw):
+    raw(
+        "principal",
+        PORTAL_A,
+        [
+            {**_principal("202511110001"), "nome_autor": "Sem informação"},
+            {**_principal("202511110003"), "nome_autor": "AUTOR UM"},
+            {**_principal("202511110003"), "nome_autor": "AUTOR DOIS"},
+            {**_principal("202511110004"), "nome_autor": "BANCADA DO ESTADO"},
+        ],
+    )
+
+    assert _author(conn, PORTAL_A, "202511110001") is None
+    assert _author(conn, PORTAL_A, "202511110003") == "AUTOR DOIS; AUTOR UM"
+    assert _author(conn, PORTAL_A, "202511110004") == "BANCADA DO ESTADO"
+
+
+def _purpose(conn, portal, code):
+    return conn.execute(
+        text(
+            "SELECT nome_acao, nome_programa, nome_subfuncao FROM analytics.fct_emendas_federais "
+            "WHERE portal_slug = :p AND codigo_emenda = :c"
+        ),
+        {"p": portal, "c": code},
+    ).one()
+
+
+def test_emenda_carries_the_purpose_registered_by_the_union(conn, raw):
+    purpose = {
+        "nome_acao": "APOIO A MANUTENCAO DE UNIDADES DE SAUDE",
+        "nome_programa": "FORTALECIMENTO DO SISTEMA UNICO DE SAUDE (SUS)",
+        "nome_subfuncao": "Atenção básica",
+    }
+    raw(
+        "principal",
+        PORTAL_A,
+        [
+            {**_principal("202511110001"), **purpose},
+            {**_principal("202511110002"), "nome_acao": "ACAO B", "nome_programa": " "},
+            {**_principal("202511110002"), "nome_acao": "ACAO A"},
+        ],
+    )
+
+    assert tuple(_purpose(conn, PORTAL_A, "202511110001")) == tuple(purpose.values())
+    # Several actions in the same amendment: all kept, alphabetical; blank text stays null.
+    assert tuple(_purpose(conn, PORTAL_A, "202511110002")) == ("ACAO A; ACAO B", None, None)

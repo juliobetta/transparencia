@@ -36,6 +36,7 @@ import {
 import { notFound } from "next/navigation";
 import { createCachedDataLoader } from "@/lib/cache";
 import { getPostHogServer } from "@/posthog-server";
+import { loadEmendasFederaisData } from "./emendas/loader";
 
 const RESUMO_FARMACIA_INDISPONIVEL: ResumoFarmaciaSusDTO = {
   status: "indisponivel",
@@ -282,7 +283,10 @@ async function fetchRawVisaoGeralData(
       [],
     ),
     getLimiteMaximoLrfPessoal(selectedYear),
-    getSiconfiPosicaoFinanceira(tenantSlug, selectedYear),
+    // Sem portal municipal o caixa do Tesouro é uma seção própria da home: falha vira "sem dado", sem derrubar a página.
+    semProvedorMunicipal
+      ? getSiconfiPosicaoFinanceira(tenantSlug, selectedYear).catch(() => null)
+      : getSiconfiPosicaoFinanceira(tenantSlug, selectedYear),
     onlyWithEntities(
       () => getRadarCivicoAlertas(tenantSlug, { ano: selectedYear, limite: 6 }),
       [],
@@ -432,11 +436,26 @@ const loadCoberturaPorSecaoCached = createCachedDataLoader(
   "cobertura-secao",
 );
 
+/** Emendas do ano; sem nenhuma, vê se a cidade tem emendas em outros anos para a home dizer "nenhuma paga neste ano". */
+async function carregarEmendasDaHome(portalSlug: string, ano: number) {
+  const doAno = await loadEmendasFederaisData(portalSlug, ano);
+  if (!doAno.emendas || doAno.emendas.totais.quantidadeEmendas > 0) {
+    return { ...doAno, temEmendasEmOutrosAnos: false };
+  }
+  const todosOsAnos = await loadEmendasFederaisData(portalSlug);
+  return {
+    ...doAno,
+    temEmendasEmOutrosAnos:
+      (todosOsAnos.emendas?.totais.quantidadeEmendas ?? 0) > 0,
+  };
+}
+
 export async function loadVisaoGeralData(
   portalSlug: string,
   searchParams: PortalRouteSearchParams,
 ) {
-  const [dados, cobertura] = await Promise.all([
+  const { selectedYear } = parsePortalRouteContext(searchParams);
+  const [dados, cobertura, emendasFederais] = await Promise.all([
     loadVisaoGeralDataCached(portalSlug, searchParams),
     // Sem cobertura a home segue sem o bloco de lacunas; o erro vai ao PostHog.
     loadCoberturaPorSecaoCached(requirePortalSlug(portalSlug)).catch(
@@ -447,9 +466,13 @@ export async function loadVisaoGeralData(
         return null;
       },
     ),
+    // Emendas federais no fim da home, de qualquer cidade: sem linha no mart ou com falha, a seção some.
+    carregarEmendasDaHome(requirePortalSlug(portalSlug), selectedYear).catch(
+      () => null,
+    ),
   ]);
   const perfilCidade = cobertura
     ? montarPerfilCidade({ cobertura, situacaoHome: dados.situacaoHome })
     : null;
-  return { ...dados, perfilCidade };
+  return { ...dados, perfilCidade, emendasFederais };
 }

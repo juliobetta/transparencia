@@ -242,3 +242,30 @@ def test_committed_and_settled_stay_out_of_the_contract_grain_and_the_lowest_row
         {"p": PORTAL_A},
     ).fetchall()
     assert rows == [(80, 60, 2)]
+
+
+def test_bid_area_comes_from_the_unit_name_pattern_without_the_city(conn, raw):
+    raw(
+        "licitacoes",
+        PORTAL_A,
+        [
+            _bid("FUNDO MUN SAUDE CIDADE A", "b1"),
+            _bid("FUNDO MUN EDUCACAO CIDADE A", "b2"),
+            _bid("PREFEITURA CIDADE A", "b3"),
+        ],
+    )
+
+    areas = dict(
+        conn.execute(
+            text(
+                "SELECT unidade_gestora, area_unidade_gestora FROM analytics.fct_tcerj_licitacoes WHERE portal_slug = :p"
+            ),
+            {"p": PORTAL_A},
+        ).all()
+    )
+
+    assert areas == {
+        "FUNDO MUN SAUDE CIDADE A": "saude",
+        "FUNDO MUN EDUCACAO CIDADE A": "educacao",
+        "PREFEITURA CIDADE A": "outras",
+    }

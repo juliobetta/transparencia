@@ -2,6 +2,7 @@ import {
   getEntidades,
   getPortalConfig,
   getRadarCivicoAlertas,
+  portalSemProvedorMunicipal,
 } from "@transparencia/db";
 import { createCachedDataLoader } from "@/lib/cache";
 
@@ -30,6 +31,9 @@ async function fetchRawRadarCoreData(portalSlug: string) {
     portalConfig,
     entidades,
     alertas,
+    /** O Radar usa dados da própria Prefeitura: sem provedor municipal não dá para dizer se há ou não alertas. */
+    semProvedorMunicipal:
+      portalConfig !== null && portalSemProvedorMunicipal(portalConfig),
   };
 }
 

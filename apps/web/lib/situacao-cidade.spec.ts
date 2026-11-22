@@ -1,6 +1,7 @@
 import type { ResumoObrasDTO, SituacaoHomeDTO } from "@transparencia/db";
 import { describe, expect, it } from "vitest";
 import type { EducacaoResumoCardData } from "@/components/educacao-resumo-card";
+import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import {
   type BuildSituacaoCidadeParams,
   buildSituacaoCidadeCards,
@@ -70,7 +71,7 @@ const base = (
 
 const card = (
   parametros: BuildSituacaoCidadeParams,
-  area: "saude" | "obras" | "educacao",
+  area: "saude" | "obras" | "educacao" | "emendas",
 ) => buildSituacaoCidadeCards(parametros).find((c) => c.area === area);
 
 describe("buildSituacaoCidadeCards", () => {
@@ -201,7 +202,13 @@ describe("buildSituacaoCidadeCards", () => {
   it("farmácia indisponível: o mínimo vira a manchete; sem mínimo o card some", () => {
     const comMinimo = card(base({ farmaciaStatus: "indisponivel" }), "saude");
     expect(comMinimo?.manchete).toMatch(/^Sim:/);
-    expect(comMinimo?.apoio).toBeNull();
+    // A barra do mínimo (Aplicado / Exigido por lei) fica, e a fonte é só o SIOPS.
+    expect(comMinimo?.apoio?.barraPercentual).toBeGreaterThan(0);
+    expect(comMinimo?.apoio?.aplicadoTexto).toBeTruthy();
+    expect(comMinimo?.apoio?.limiteTexto).toBeTruthy();
+    expect(comMinimo?.fontes.map((fonte) => fonte.nome)).toEqual([
+      FONTES_OFICIAIS.siops.nome,
+    ]);
     const semMinimo = card(
       base({
         farmaciaStatus: "indisponivel",
@@ -276,5 +283,58 @@ describe("buildSituacaoCidadeCards", () => {
       "saude",
     );
     expect(saude?.notaPeriodo).toBeNull();
+  });
+});
+
+describe("buildSituacaoCidadeCards - emendas federais", () => {
+  const resumo = {
+    ano: 2031,
+    recebidoFavorecido: 39_878_676,
+    pagoEmenda: 5_000_000,
+    quantidadeEmendas: 32,
+    quantidadeChegou: 30,
+    dataArquivo: "2031-04-01",
+  };
+  const comEmendas = (parcial: Partial<typeof resumo> = {}) =>
+    base({
+      emendasResumo: { ...resumo, ...parcial },
+      emendasDetailUrl: "/p/emendas?ano=2031",
+    });
+
+  it("sem resumo ou sem link de detalhe, o card não existe", () => {
+    expect(card(base(), "emendas")).toBeUndefined();
+    expect(card(base({ emendasResumo: resumo }), "emendas")).toBeUndefined();
+  });
+
+  it("vem depois dos demais, com o recebido em destaque, o pago da União sem somar, a fonte e a âncora", () => {
+    const cards = buildSituacaoCidadeCards(comEmendas());
+    expect(cards.at(-1)?.area).toBe("emendas");
+    const emendas = card(comEmendas(), "emendas");
+    expect(emendas?.pergunta).toBe(
+      "Quanto dinheiro de emendas federais chegou à cidade?",
+    );
+    expect(emendas?.manchete).toMatch(/39,9/);
+    expect(emendas?.complemento).toBe("em 30 emendas");
+    expect(emendas?.linhaComplementar).toMatch(/não se somam/);
+    expect(emendas?.fontes).toEqual([FONTES_OFICIAIS.cguEmendas]);
+    // A data da fonte aparece legível (dd/mm/aaaa), nunca em formato ISO.
+    expect(emendas?.notaOrigem).toBe("Dados de 01/04/2031.");
+    expect(emendas?.ancora).toBe("emendas-federais");
+    expect(emendas?.detailUrl).toBe("/p/emendas?ano=2031");
+    expect(emendas?.tom).toBe("neutro");
+  });
+
+  it("ano sem pagamento diz isso; emendas sem valor recebido nunca mostram R$ 0", () => {
+    const semPagamento = card(
+      comEmendas({ quantidadeEmendas: 0, quantidadeChegou: 0 }),
+      "emendas",
+    );
+    expect(semPagamento?.manchete).toBe("Nenhuma emenda paga em 2031");
+    expect(semPagamento?.linhaComplementar).toBeNull();
+    const semRecebido = card(
+      comEmendas({ quantidadeChegou: 0, recebidoFavorecido: 0 }),
+      "emendas",
+    );
+    expect(semRecebido?.manchete).toBe("Nenhum valor recebido ainda");
   });
 });

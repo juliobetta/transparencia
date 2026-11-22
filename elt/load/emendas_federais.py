@@ -30,6 +30,12 @@ COLUMNS_BY_TABLE: dict[str, dict[str, str]] = {
         "Código Município IBGE": "codigo_municipio_ibge",
         "Município": "municipio",
         "UF": "uf",
+        "Nome do Autor da Emenda": "nome_autor",
+        "Código Função": "codigo_funcao",
+        "Nome Função": "nome_funcao",
+        "Nome Subfunção": "nome_subfuncao",
+        "Nome Programa": "nome_programa",
+        "Nome Ação": "nome_acao",
         "Valor Empenhado": "valor_empenhado",
         "Valor Liquidado": "valor_liquidado",
         "Valor Pago": "valor_pago",
@@ -45,6 +51,28 @@ COLUMNS_BY_TABLE: dict[str, dict[str, str]] = {
         "UF Favorecido": "uf_favorecido",
         "Município Favorecido": "municipio_favorecido",
         "Valor Recebido": "valor_recebido",
+    },
+    "convenios": {
+        "Código da Emenda": "codigo_emenda",
+        "Localidade do gasto": "localidade_gasto",
+        "Data Publicação Convênio": "data_publicacao",
+        "Convenente": "convenente",
+        "Objeto Convênio": "objeto",
+        "Número Convênio": "numero_convenio",
+        "Valor Convênio": "valor_convenio",
+    },
+    "parcerias": {
+        "Emenda Parlamentar": "codigo_emenda",
+        "Código da Parceria": "codigo_parceria",
+        "Situação da Parceria": "situacao_parceria",
+        "Beneficiário (Ente Recebedor)": "beneficiario",
+        "CNPJ Beneficiário (Ente Recebedor)": "cnpj_beneficiario",
+        "UF": "uf",
+        "Município": "municipio",
+        "Objeto": "objeto",
+        "Início Período Execução": "inicio_execucao",
+        "Fim Período Execução": "fim_execucao",
+        "Valor (R$)": "valor_parceria",
     },
     "plano_transferencia_especial": {
         "Emenda Parlamentar": "codigo_emenda",
@@ -70,6 +98,12 @@ def ensure_emendas_federais_tables(engine: Engine, schema: str = SCHEMA) -> None
             '"portal_slug" TEXT NOT NULL,\n"ordem_linha" TEXT NOT NULL,\n'
             f'{columns},\nPRIMARY KEY ("portal_slug", "ordem_linha"))'
         )
+    # Tabela criada antes de uma coluna entrar no mapeamento ganha a coluna nova (a carga seguinte a preenche).
+    statements += [
+        f'ALTER TABLE "{schema}"."{table}" ADD COLUMN IF NOT EXISTS "{column}" TEXT'
+        for table, mapping in COLUMNS_BY_TABLE.items()
+        for column in mapping.values()
+    ]
     with engine.begin() as conn:
         for statement in statements:
             conn.execute(text(statement))

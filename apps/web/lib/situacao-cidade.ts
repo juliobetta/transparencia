@@ -4,7 +4,7 @@ import type {
   SituacaoAreaDTO,
   SituacaoHomeDTO,
 } from "@transparencia/db";
-import { fmtDate, fmtNumber, fmtPercent } from "@transparencia/ui";
+import { fmtCompact, fmtDate, fmtNumber, fmtPercent } from "@transparencia/ui";
 import type { EducacaoResumoCardData } from "@/components/educacao-resumo-card";
 import {
   FONTES_OFICIAIS,
@@ -12,7 +12,7 @@ import {
 } from "@/lib/constants/fontes-oficiais";
 import { temEducacaoDestaque } from "@/lib/educacao-destaque";
 
-export type AreaSituacao = "saude" | "obras" | "educacao";
+export type AreaSituacao = "saude" | "obras" | "educacao" | "emendas";
 export type StatusFarmaciaCard = "conforme" | "apagao" | "indisponivel";
 export type TomCardSituacao = "neutro" | "atencao";
 export type EstadoApoioMinimo = "normal" | "parcial" | "abaixo";
@@ -30,12 +30,26 @@ export interface ApoioMinimoModel {
   pergunta: string;
   estado: EstadoApoioMinimo;
   texto: string;
+  /** Percentuais já formatados, para o par "Aplicado / Exigido por lei" acima da barra. */
+  aplicadoTexto: string;
+  limiteTexto: string;
   /** Largura da barra aplicada, em escala de 0 a 100%. */
   barraPercentual: number;
   /** Posição do traço do mínimo, em escala de 0 a 100%. */
   tracoMinimoPercentual: number;
   baseLegal: string | null;
   urlBaseLegal: string | null;
+}
+
+/** Emendas federais da cidade no ano do pagamento, como o `@transparencia/db` entrega; o card só escolhe o que mostrar. */
+export interface EmendasResumoEntrada {
+  ano: number;
+  recebidoFavorecido: number;
+  pagoEmenda: number;
+  quantidadeEmendas: number;
+  quantidadeChegou: number;
+  /** Data (aaaa-mm-dd) do Portal da Transparência da União de onde vêm os valores; nulo se a fonte não informa. */
+  dataArquivo?: string | null;
 }
 
 export interface SituacaoCidadeCardModel {
@@ -51,6 +65,8 @@ export interface SituacaoCidadeCardModel {
   fontes: FonteOficial[];
   /** Observação depois das fontes (ex.: a meta do Ideb); `null` quando não há. */
   notaOrigem: string | null;
+  /** Linha de texto simples logo abaixo da manchete (ex.: posição no estado); `null` quando não há. */
+  linhaComplementar: string | null;
   /** Aviso de que a manchete não é do ano escolhido; `null` quando é. */
   notaPeriodo: string | null;
   apoio: ApoioMinimoModel | null;
@@ -58,6 +74,8 @@ export interface SituacaoCidadeCardModel {
   motivoAtencao: string | null;
   tom: TomCardSituacao;
   detailUrl: string;
+  /** Âncora do card na página (`#id`); `null` quando não há. */
+  ancora: string | null;
 }
 
 export interface BuildSituacaoCidadeParams {
@@ -74,6 +92,9 @@ export interface BuildSituacaoCidadeParams {
   saudeDetailUrl: string;
   obrasDetailUrl: string;
   educacaoDetailUrl: string;
+  /** Sem emendas federais para a cidade (ou consulta que falhou), o card não existe. */
+  emendasResumo?: EmendasResumoEntrada | null;
+  emendasDetailUrl?: string;
 }
 
 const MOTIVO_TEXTO_FIXO: Record<
@@ -122,6 +143,8 @@ const montarApoioMinimo = (
     pergunta,
     estado,
     texto: textos[estado],
+    aplicadoTexto,
+    limiteTexto,
     barraPercentual: Math.min(Math.max(aplicado, 0), 100),
     tracoMinimoPercentual: Math.min(Math.max(limite, 0), 100),
     baseLegal: minimo.baseLegal,
@@ -141,6 +164,7 @@ const FONTES_SAUDE: FonteOficial[] = [
   FONTES_OFICIAIS.bnafar,
   FONTES_OFICIAIS.siops,
 ];
+const FONTES_EMENDAS: FonteOficial[] = [FONTES_OFICIAIS.cguEmendas];
 const FONTES_OBRAS: FonteOficial[] = [FONTES_OFICIAIS.obrasgov];
 const FONTES_EDUCACAO: FonteOficial[] = [
   FONTES_OFICIAIS.ideb,
@@ -150,6 +174,7 @@ const FONTES_EDUCACAO: FonteOficial[] = [
 const PERGUNTA_SAUDE = "Tem remédio no posto de saúde?";
 const PERGUNTA_OBRAS = "As obras da cidade estão andando?";
 const PERGUNTA_EDUCACAO = "A educação da cidade está melhorando?";
+const PERGUNTA_EMENDAS = "Quanto dinheiro de emendas federais chegou à cidade?";
 
 const mancheteSaude = (
   status: StatusFarmaciaCard,
@@ -191,18 +216,21 @@ const montarCardSaude = (
     manchete: manchete ?? apoio?.texto ?? null,
     complemento: null,
     sentidoComplemento: null,
-    fontes: FONTES_SAUDE,
+    // Sem farmácia o card vem só do mínimo, que é do SIOPS: BNAFAR e Hórus não entram.
+    fontes: manchete ? FONTES_SAUDE : [FONTES_OFICIAIS.siops],
     notaOrigem: null,
+    linhaComplementar: null,
     // O estoque é sempre o de hoje: em ano encerrado o card avisa.
     notaPeriodo:
       manchete && !params.isCurrentYear
         ? `Situação atual, não de ${params.ano}.`
         : null,
-    apoio: manchete ? apoio : null,
+    apoio,
     motivoAtencao,
     tom:
       farmaciaStatus === "apagao" ? "neutro" : tomDoCard(motivoAtencao, apoio),
     detailUrl: saudeDetailUrl,
+    ancora: null,
   };
 };
 
@@ -270,11 +298,13 @@ const montarCardObras = (
     sentidoComplemento: null,
     fontes: FONTES_OBRAS,
     notaOrigem: null,
+    linhaComplementar: null,
     notaPeriodo: null,
     apoio: null,
     motivoAtencao,
     tom: tomDoCard(motivoAtencao, null),
     detailUrl: obrasDetailUrl,
+    ancora: null,
   };
 };
 
@@ -325,15 +355,59 @@ const montarCardEducacao = (
     notaOrigem: educacaoResumo.metaTexto
       ? `${educacaoResumo.metaTexto}.`
       : null,
+    linhaComplementar: educacaoResumo.rankingFraseEstado ?? null,
     notaPeriodo: null,
     apoio,
     motivoAtencao,
     tom: tomDoCard(motivoAtencao, apoio),
     detailUrl: educacaoDetailUrl,
+    ancora: null,
   };
 };
 
-/** Cards na ordem fixa Saúde, Obras, Educação; área sem dado não gera card. */
+/** Manchete e linhas do card de emendas: recebido pela Prefeitura e pelos fundos em destaque; o pago da União nunca se soma. */
+const montarCardEmendas = (
+  params: BuildSituacaoCidadeParams,
+): SituacaoCidadeCardModel | null => {
+  const { emendasResumo, emendasDetailUrl } = params;
+  if (!emendasResumo || !emendasDetailUrl) return null;
+  const { ano, recebidoFavorecido, pagoEmenda, quantidadeEmendas } =
+    emendasResumo;
+  const semPagamentoNoAno = quantidadeEmendas === 0;
+  const semRecebido =
+    !semPagamentoNoAno && emendasResumo.quantidadeChegou === 0;
+  const manchete = (() => {
+    if (semPagamentoNoAno) return `Nenhuma emenda paga em ${ano}`;
+    if (semRecebido) return "Nenhum valor recebido ainda";
+    return fmtCompact(recebidoFavorecido);
+  })();
+  return {
+    area: "emendas",
+    eyebrow: "Emendas federais",
+    pergunta: PERGUNTA_EMENDAS,
+    manchete,
+    complemento:
+      semPagamentoNoAno || semRecebido
+        ? null
+        : `em ${fmtNumber(emendasResumo.quantidadeChegou)} ${emendasResumo.quantidadeChegou === 1 ? "emenda" : "emendas"}`,
+    sentidoComplemento: null,
+    fontes: FONTES_EMENDAS,
+    notaOrigem: emendasResumo.dataArquivo
+      ? `Dados de ${fmtDate(emendasResumo.dataArquivo)}.`
+      : null,
+    linhaComplementar: semPagamentoNoAno
+      ? null
+      : `Recebido pela Prefeitura e pelos fundos municipais. Segundo a União, o pago nas emendas é de ${fmtCompact(pagoEmenda)}, por outro critério: os dois não se somam.`,
+    notaPeriodo: null,
+    apoio: null,
+    motivoAtencao: null,
+    tom: "neutro",
+    detailUrl: emendasDetailUrl,
+    ancora: "emendas-federais",
+  };
+};
+
+/** Cards na ordem fixa Saúde, Obras, Educação, Emendas; área sem dado não gera card. */
 export function buildSituacaoCidadeCards(
   params: BuildSituacaoCidadeParams,
 ): SituacaoCidadeCardModel[] {
@@ -341,5 +415,6 @@ export function buildSituacaoCidadeCards(
     montarCardSaude(params),
     montarCardObras(params),
     montarCardEducacao(params),
+    montarCardEmendas(params),
   ].filter((card): card is SituacaoCidadeCardModel => card !== null);
 }

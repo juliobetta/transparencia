@@ -6,6 +6,8 @@ import { DinheiroQueEntraSection } from "@/components/dinheiro-que-entra-section
 import { FaixaCobertura } from "@/components/faixa-cobertura";
 import { MaisDetalhesSection } from "@/components/mais-detalhes-section";
 import { OrcamentoPagoSection } from "@/components/orcamento-pago-section";
+import { SaldoCaixaResumoCard } from "@/components/saldo-caixa-resumo-card";
+import { SectionWithHeader } from "@/components/section-with-header";
 import { SituacaoCidadeSection } from "@/components/situacao-cidade-section";
 import { createPortalMetadata } from "@/lib/metadata";
 import { loadVisaoGeralData } from "./loader";
@@ -73,6 +75,8 @@ export default async function VisaoGeralPage({
           saudeDetailUrl={viewModel.saudeDetailUrl}
           obrasDetailUrl={viewModel.obrasDetailUrl}
           educacaoDetailUrl={viewModel.educacaoDetailUrl}
+          emendasResumo={viewModel.emendasResumo}
+          emendasDetailUrl={viewModel.emendasDetailUrl}
           farmaciaDetailUrl={viewModel.farmaciaDetailUrl}
           farmaciaIndiceUrl={viewModel.farmaciaIndiceUrl}
           farmaciaRequerimento={viewModel.farmaciaRequerimento}
@@ -107,6 +111,21 @@ export default async function VisaoGeralPage({
           />
         </>
       )}
+
+      {viewModel.somenteFederalEstadual &&
+      viewModel.posicaoFinanceira &&
+      viewModel.posicaoFinanceira.entidades.length > 0 ? (
+        <SectionWithHeader
+          id="caixa-bancos"
+          title="Quanto dinheiro a Prefeitura tem em caixa e bancos?"
+          description="Saldo nas contas da Prefeitura, conforme a remessa dela ao Tesouro Nacional. É o que a Prefeitura declarou, sem conferência deste site."
+        >
+          <SaldoCaixaResumoCard
+            posicaoFinanceira={viewModel.posicaoFinanceira}
+            ano={viewModel.selectedYear}
+          />
+        </SectionWithHeader>
+      ) : null}
 
       {viewModel.somenteFederalEstadual && viewModel.coverageGaps.length > 0 ? (
         <BlocoCobertura

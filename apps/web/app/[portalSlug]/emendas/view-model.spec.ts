@@ -48,3 +48,66 @@ describe("buildEmendasFederaisViewModel", () => {
     expect(viewModel.semEmendas).toBe(true);
   });
 });
+
+describe("autor da emenda", () => {
+  it("mais de um autor: mostra todos os nomes, cada um em maiúsculas e minúsculas; bancada como vem", () => {
+    const emenda = {
+      ...emendaMultipla,
+      nomeAutorEmenda: "GLAUBER BRAGA; MARCOS SOARES",
+    };
+    const bancada = {
+      ...emendaMultipla,
+      codigoEmenda: "203100000009",
+      nomeAutorEmenda: "BANCADA DO RJ",
+    };
+    const vm = buildEmendasFederaisViewModel({
+      portalSlug: "cidade",
+      emendas: makeEmendas([emenda, bancada]),
+      favorecidos: null,
+    });
+    expect(vm.linhas.map((l) => l.autorExibicao)).toEqual([
+      "Glauber Braga; Marcos Soares",
+      "BANCADA DO RJ",
+    ]);
+  });
+});
+
+describe("finalidade da emenda", () => {
+  it("texto em MAIÚSCULAS vira frase; texto misto fica como está; ausente fica nulo", () => {
+    const vm = buildEmendasFederaisViewModel({
+      portalSlug: "cidade",
+      emendas: makeEmendas([
+        {
+          ...emendaMultipla,
+          nomeAcao: "APOIO A MANUTENCAO DE UNIDADES DE SAUDE",
+          nomePrograma: "Programa Misto",
+          nomeSubfuncao: null,
+        },
+        { ...emendaMultipla, codigoEmenda: "203100000008", nomeAcao: null },
+      ]),
+      favorecidos: null,
+    });
+    expect(vm.linhas[0].finalidadeExibicao).toBe(
+      "Apoio a manutencao de unidades de saude",
+    );
+    expect(vm.linhas[0].programaExibicao).toBe("Programa Misto");
+    expect(vm.linhas[0].subfuncaoExibicao).toBeNull();
+    expect(vm.linhas[1].finalidadeExibicao).toBeNull();
+  });
+
+  it("mantém em maiúsculas as siglas entre parênteses", () => {
+    const vm = buildEmendasFederaisViewModel({
+      portalSlug: "cidade",
+      emendas: makeEmendas([
+        {
+          ...emendaMultipla,
+          nomeAcao: "ATENCAO BASICA (SUS) E PROTECAO SOCIAL (SUAS)",
+        },
+      ]),
+      favorecidos: null,
+    });
+    expect(vm.linhas[0].finalidadeExibicao).toBe(
+      "Atencao basica (SUS) e protecao social (SUAS)",
+    );
+  });
+});

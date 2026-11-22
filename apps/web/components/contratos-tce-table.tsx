@@ -4,8 +4,10 @@ import {
   Badge,
   type Column,
   DenseTable,
+  fmtCpfCnpj,
   fmtCurrency,
   fmtDate,
+  fmtPercent,
 } from "@transparencia/ui";
 import { useState } from "react";
 import type { ContratoTceLinha } from "@/app/[portalSlug]/licitacoes/view-model-tce";
@@ -19,6 +21,15 @@ export interface ContratosTceTableProps {
 
 const SEM_VALOR = "—";
 
+const vigencia = (row: ContratoTceLinha): string => {
+  if (row.dataAssinatura && row.dataVencimento) {
+    return `${fmtDate(row.dataAssinatura)} – ${fmtDate(row.dataVencimento)}`;
+  }
+  if (row.dataVencimento) return `Até ${fmtDate(row.dataVencimento)}`;
+  if (row.dataAssinatura) return `A partir de ${fmtDate(row.dataAssinatura)}`;
+  return SEM_VALOR;
+};
+
 const criarColunas = (
   aoAbrirDetalhes: (row: ContratoTceLinha) => void,
 ): Column<ContratoTceLinha>[] => [
@@ -26,34 +37,36 @@ const criarColunas = (
     header: "Fornecedor",
     accessorKey: "fornecedorExibicao",
     sortable: true,
-    className: "min-w-[180px] max-w-[240px]",
+    className: "max-w-[240px]",
     renderCell: (row) => (
       <span>
         <CelulaAbreDetalhes onClick={() => aoAbrirDetalhes(row)}>
           {row.fornecedorExibicao}
         </CelulaAbreDetalhes>
         {row.fornecedorDocumento && (
-          <span className="caption numeric block">
-            {row.fornecedorDocumento}
+          <span className="caption block">
+            {fmtCpfCnpj(row.fornecedorDocumento)}
           </span>
         )}
       </span>
     ),
   },
   {
-    header: "Contrato",
-    accessorKey: "numeroExibicao",
+    header: "Objeto",
+    accessorKey: "objeto",
     sortable: true,
-    className: "numeric",
+    className: "max-w-[360px]",
+    renderCell: (row) => (
+      <p className="line-clamp-2">{row.objeto ?? SEM_VALOR}</p>
+    ),
   },
-  { header: "Modalidade", accessorKey: "modalidadeRotulo", sortable: true },
   {
-    header: "Assinatura",
+    header: "Vigência",
     accessorKey: "dataAssinatura",
     sortable: true,
-    className: "numeric whitespace-nowrap",
-    renderCell: (row) =>
-      row.dataAssinatura ? fmtDate(row.dataAssinatura) : SEM_VALOR,
+    className: "whitespace-nowrap",
+    renderCell: vigencia,
+    exportValue: vigencia,
   },
   {
     header: "Valor do contrato",
@@ -62,19 +75,14 @@ const criarColunas = (
     sortable: true,
     format: "currency",
   },
-  {
-    header: "Pago",
-    accessorKey: "pagoContrato",
-    align: "right",
-    sortable: true,
-    format: "currency",
-  },
+  // Só no CSV: o detalhe expansível mostra estes campos na tela.
+  { header: "Contrato", accessorKey: "numeroExibicao", exportOnly: true },
+  { header: "Modalidade", accessorKey: "modalidadeRotulo", exportOnly: true },
+  { header: "Pago", accessorKey: "pagoContrato", exportOnly: true },
   {
     header: "Situação do valor",
     accessorKey: "situacaoValorRotulo",
-    sortable: true,
-    renderCell: (row) =>
-      row.valorAConferir ? <Badge>{row.situacaoValorRotulo}</Badge> : null,
+    exportOnly: true,
   },
 ];
 
@@ -100,17 +108,56 @@ export function ContratosTceTable({ contratos }: ContratosTceTableProps) {
           resumo: (
             <div>
               <strong>{row.fornecedorExibicao}</strong>
-              <span className="numeric"> {fmtCurrency(row.pagoContrato)}</span>
               <p className="line-clamp-2">{row.objeto ?? SEM_VALOR}</p>
-              <span className="caption">{row.modalidadeRotulo}</span>
-              {row.valorAConferir && <Badge>{row.situacaoValorRotulo}</Badge>}
+              <span className="caption block">{vigencia(row)}</span>
+              <span className="numeric block">
+                {fmtCurrency(row.valorContrato)}
+              </span>
             </div>
           ),
           detalhes: null,
         })}
         renderExpandedRow={(row) => (
-          <div>
+          <div className="space-y-4">
+            {row.valorAConferir && <Badge>{row.situacaoValorRotulo}</Badge>}
             <p>{row.objeto ?? SEM_VALOR}</p>
+            <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+              <div>
+                <dt className="eyebrow">Contrato</dt>
+                <dd>{row.numeroExibicao}</dd>
+              </div>
+              <div>
+                <dt className="eyebrow">Modalidade</dt>
+                <dd>{row.modalidadeRotulo}</dd>
+              </div>
+              <div>
+                <dt className="eyebrow">Pago</dt>
+                <dd>{fmtCurrency(row.pagoContrato)}</dd>
+              </div>
+            </dl>
+            {row.percentualPagoContrato !== null && (
+              <div className="space-y-1.5">
+                <div
+                  className="bg-line h-1 w-full overflow-hidden rounded-full"
+                  role="progressbar"
+                  aria-label="Percentual do valor do contrato já pago"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.min(100, row.percentualPagoContrato)}
+                >
+                  <div
+                    className="bg-brand-fill h-full"
+                    style={{
+                      width: `${Math.min(100, row.percentualPagoContrato)}%`,
+                    }}
+                  />
+                </div>
+                <p className="caption">
+                  {fmtPercent(row.percentualPagoContrato)} do valor do contrato
+                  foi pago
+                </p>
+              </div>
+            )}
             <AcaoVerDetalhes onClick={() => setSelecionado(row)} />
           </div>
         )}

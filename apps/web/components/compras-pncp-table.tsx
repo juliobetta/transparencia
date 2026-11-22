@@ -30,7 +30,6 @@ const criarColunas = (
     header: "Compra",
     accessorKey: "numeroExibicao",
     sortable: true,
-    className: "min-w-[120px]",
     renderCell: (row) => (
       <CelulaAbreDetalhes onClick={() => aoAbrirDetalhes(row)}>
         {row.numeroExibicao}
@@ -41,7 +40,7 @@ const criarColunas = (
     header: "Objeto",
     accessorKey: "objeto",
     sortable: true,
-    className: "min-w-[220px] max-w-[360px]",
+    className: "max-w-[360px]",
     renderCell: (row) => (
       <p className="line-clamp-2">{row.objeto ?? SEM_VALOR}</p>
     ),
@@ -52,7 +51,7 @@ const criarColunas = (
     header: "Publicação",
     accessorKey: "dataPublicacao",
     sortable: true,
-    className: "numeric whitespace-nowrap",
+    className: "whitespace-nowrap",
     renderCell: (row) =>
       row.dataPublicacao ? fmtDate(row.dataPublicacao) : SEM_VALOR,
   },

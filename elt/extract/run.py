@@ -273,7 +273,7 @@ def main() -> None:
         logger.info("Extracting federal amendments for %s (cod_ibge: %s)...", portal.slug, portal.cod_ibge)
         try:
             federal_data = extract_to_directory(portal.uf, portal.cidade_clean, portal.cod_ibge)
-            for dataset in ("principal", "por_favorecido", "plano_transferencia_especial"):
+            for dataset in ("principal", "por_favorecido", "plano_transferencia_especial", "convenios", "parcerias"):
                 _write_json(run_dir / f"emendas_federais_{dataset}" / "rows.json", federal_data[dataset])
                 logger.info(
                     "Extracted emendas_federais_%s / %s → %d rows (file date %s)",

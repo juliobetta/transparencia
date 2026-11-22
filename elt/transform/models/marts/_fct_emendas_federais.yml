@@ -26,6 +26,23 @@ models:
           - not_null
           - accepted_values:
               values: [individual_finalidade_definida, transferencia_especial, comissao, relator, bancada, nao_informado]
+      - name: nome_autor_emenda
+        description: "Autor da emenda (parlamentar, bancada ou comissão que a indicou; não é quem recebeu o dinheiro). Com mais de um autor, os nomes ficam separados por ponto e vírgula. Nulo quando a fonte não informa"
+      - name: nome_acao
+        description: 'Ação orçamentária que a União registra como finalidade da emenda (o que o dinheiro deve financiar); este modelo não confere se foi gasto nela. Com mais de uma ação, ficam separadas por ponto e vírgula'
+      - name: nome_programa
+        description: "Programa orçamentário da emenda, segundo a União"
+      - name: nome_subfuncao
+        description: "Subfunção orçamentária da emenda, segundo a União"
+      - name: codigo_funcao
+        description: "Função orçamentária da emenda (ex.: 10 Saúde, 12 Educação); nula em emenda Múltipla ou com mais de uma função no município"
+        tests:
+          - relationships:
+              arguments:
+                to: ref('seed_funcao_subfuncao')
+                field: funcao_codigo
+      - name: nome_funcao
+        description: "Nome da função orçamentária, no texto da fonte (CGU)"
       - name: valor_informado_por_municipio
         tests: [not_null]
 
@@ -58,3 +75,26 @@ models:
           - not_null
           - accepted_values:
               values: [fundo_publico_da_administracao_direta_municipal, municipio, sociedade_empresaria_limitada, associacao_privada, empresario_individual, entidade_sindical, nao_informada]
+
+  - name: fct_emendas_federais_instrumento
+    description: "Convênios e parcerias ligados a emendas federais do município (objeto do repasse), uma linha por instrumento. O valor é o pactuado, nunca o recebido, e não se soma a ele nem ao pago."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [portal_slug, codigo_emenda, tipo_instrumento, codigo_instrumento]
+    columns:
+      - name: portal_slug
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_portais')
+                field: portal_slug
+      - name: codigo_emenda
+        tests: [not_null]
+      - name: tipo_instrumento
+        tests:
+          - not_null
+          - accepted_values:
+              values: [convenio, parceria]
+      - name: codigo_instrumento
+        tests: [not_null]
