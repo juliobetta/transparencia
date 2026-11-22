@@ -22,6 +22,9 @@ sources:
           - name: nome_autor
           - name: codigo_funcao
           - name: nome_funcao
+          - name: nome_subfuncao
+          - name: nome_programa
+          - name: nome_acao
           - name: valor_empenhado
           - name: valor_liquidado
           - name: valor_pago

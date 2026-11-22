@@ -280,3 +280,34 @@ def test_missing_author_stays_null_and_several_authors_are_all_kept(conn, raw):
     assert _author(conn, PORTAL_A, "202511110001") is None
     assert _author(conn, PORTAL_A, "202511110003") == "AUTOR DOIS; AUTOR UM"
     assert _author(conn, PORTAL_A, "202511110004") == "BANCADA DO ESTADO"
+
+
+def _purpose(conn, portal, code):
+    return conn.execute(
+        text(
+            "SELECT nome_acao, nome_programa, nome_subfuncao FROM analytics.fct_emendas_federais "
+            "WHERE portal_slug = :p AND codigo_emenda = :c"
+        ),
+        {"p": portal, "c": code},
+    ).one()
+
+
+def test_emenda_carries_the_purpose_registered_by_the_union(conn, raw):
+    purpose = {
+        "nome_acao": "APOIO A MANUTENCAO DE UNIDADES DE SAUDE",
+        "nome_programa": "FORTALECIMENTO DO SISTEMA UNICO DE SAUDE (SUS)",
+        "nome_subfuncao": "Atenção básica",
+    }
+    raw(
+        "principal",
+        PORTAL_A,
+        [
+            {**_principal("202511110001"), **purpose},
+            {**_principal("202511110002"), "nome_acao": "ACAO B", "nome_programa": " "},
+            {**_principal("202511110002"), "nome_acao": "ACAO A"},
+        ],
+    )
+
+    assert tuple(_purpose(conn, PORTAL_A, "202511110001")) == tuple(purpose.values())
+    # Several actions in the same amendment: all kept, alphabetical; blank text stays null.
+    assert tuple(_purpose(conn, PORTAL_A, "202511110002")) == ("ACAO A; ACAO B", None, None)

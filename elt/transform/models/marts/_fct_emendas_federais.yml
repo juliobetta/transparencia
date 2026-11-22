@@ -28,6 +28,12 @@ models:
               values: [individual_finalidade_definida, transferencia_especial, comissao, relator, bancada, nao_informado]
       - name: nome_autor_emenda
         description: "Autor da emenda (parlamentar, bancada ou comissão que a indicou; não é quem recebeu o dinheiro). Com mais de um autor, os nomes ficam separados por ponto e vírgula. Nulo quando a fonte não informa"
+      - name: nome_acao
+        description: 'Ação orçamentária que a União registra como finalidade da emenda (o que o dinheiro deve financiar); este modelo não confere se foi gasto nela. Com mais de uma ação, ficam separadas por ponto e vírgula'
+      - name: nome_programa
+        description: "Programa orçamentário da emenda, segundo a União"
+      - name: nome_subfuncao
+        description: "Subfunção orçamentária da emenda, segundo a União"
       - name: codigo_funcao
         description: "Função orçamentária da emenda (ex.: 10 Saúde, 12 Educação); nula em emenda Múltipla ou com mais de uma função no município"
         tests:

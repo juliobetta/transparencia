@@ -16,6 +16,7 @@ function emenda(dados: {
   outros?: number | null;
   objeto?: string | null;
   autor?: string | null;
+  acao?: string | null;
 }) {
   return {
     portal_slug: dados.portalSlug ?? PORTAL_TESTE,
@@ -23,6 +24,9 @@ function emenda(dados: {
     origem: "federal",
     tipo_emenda: "transferencia_especial",
     nome_autor_emenda: dados.autor ?? null,
+    nome_acao: dados.acao ?? null,
+    nome_programa: null,
+    nome_subfuncao: null,
     codigo_funcao: null,
     nome_funcao: null,
     ano_emenda: dados.ano ?? 2031,
@@ -233,6 +237,7 @@ describe("getEmendasFederais por função e por ano do pagamento", () => {
             pago: 10,
             recebido: 300,
             autor: "AUTOR TESTE",
+            acao: "APOIO A MANUTENCAO DE UNIDADES DE SAUDE",
           }),
           codigo_funcao: "10",
           nome_funcao: "Saúde",
@@ -325,6 +330,17 @@ describe("getEmendasFederais por função e por ano do pagamento", () => {
       emendas.map((e) => [e.codigoEmenda, e.nomeAutorEmenda]),
     );
     expect(porCodigo["203100000011"]).toBe("AUTOR TESTE");
+    expect(porCodigo["203100000013"]).toBeNull();
+  });
+
+  it("expõe a finalidade registrada pela União por emenda, nula quando a fonte não traz", async () => {
+    const { emendas } = await getEmendasFederais({ portalSlug: PORTAL_FUNCAO });
+    const porCodigo = Object.fromEntries(
+      emendas.map((e) => [e.codigoEmenda, e.nomeAcao]),
+    );
+    expect(porCodigo["203100000011"]).toBe(
+      "APOIO A MANUTENCAO DE UNIDADES DE SAUDE",
+    );
     expect(porCodigo["203100000013"]).toBeNull();
   });
 

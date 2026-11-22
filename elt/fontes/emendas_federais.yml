@@ -20,6 +20,9 @@ arquivos:
       - Nome do Autor da Emenda
       - Código Função
       - Nome Função
+      - Nome Subfunção
+      - Nome Programa
+      - Nome Ação
       - Valor Empenhado
       - Valor Liquidado
       - Valor Pago

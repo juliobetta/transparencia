@@ -21,6 +21,10 @@ with principal as (
         -- Autor (parlamentar, bancada ou comissão que indicou a emenda; não é quem recebeu). Mais de um autor na
         -- mesma emenda: todos os nomes distintos, em ordem alfabética, separados por "; ".
         string_agg(distinct nome_autor_emenda, '; ' order by nome_autor_emenda) as nome_autor_emenda,
+        -- Finalidade registrada pela União: com mais de uma na mesma emenda, todas, em ordem alfabética, separadas por "; ".
+        string_agg(distinct nome_subfuncao, '; ' order by nome_subfuncao) as nome_subfuncao,
+        string_agg(distinct nome_programa, '; ' order by nome_programa) as nome_programa,
+        string_agg(distinct nome_acao, '; ' order by nome_acao) as nome_acao,
         case when count(distinct codigo_funcao) = 1 then min(codigo_funcao) end as codigo_funcao,
         case when count(distinct codigo_funcao) = 1 then min(nome_funcao) end as nome_funcao,
         sum(empenhado_emenda) as empenhado_emenda,
@@ -76,6 +80,9 @@ select
     coalesce(principal.tipo_emenda, favorecido.tipo_emenda) as tipo_emenda,
     coalesce(principal.ano_emenda, left(coalesce(principal.codigo_emenda, favorecido.codigo_emenda), 4)::integer) as ano_emenda,
     principal.nome_autor_emenda,
+    principal.nome_subfuncao,
+    principal.nome_programa,
+    principal.nome_acao,
     principal.codigo_funcao,
     principal.nome_funcao,
     principal.codigo_emenda is not null as valor_informado_por_municipio,

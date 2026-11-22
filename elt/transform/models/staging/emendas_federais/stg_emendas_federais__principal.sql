@@ -25,6 +25,10 @@ select
     end as nome_autor_emenda,
     case when trim(codigo_funcao) ~ '^[0-9]{2}$' then trim(codigo_funcao) end as codigo_funcao,
     case when trim(codigo_funcao) ~ '^[0-9]{2}$' then nullif(trim(nome_funcao), '') end as nome_funcao,
+    -- Finalidade registrada pela União para a emenda (subfunção, programa e ação orçamentária).
+    nullif(trim(nome_subfuncao), '') as nome_subfuncao,
+    nullif(trim(nome_programa), '') as nome_programa,
+    nullif(trim(nome_acao), '') as nome_acao,
     case when trim(valor_empenhado) ~ '^-?[0-9]+(,[0-9]+)?$' then replace(trim(valor_empenhado), ',', '.')::numeric(15, 2) end as empenhado_emenda,
     case when trim(valor_liquidado) ~ '^-?[0-9]+(,[0-9]+)?$' then replace(trim(valor_liquidado), ',', '.')::numeric(15, 2) end as liquidado_emenda,
     case when trim(valor_pago) ~ '^-?[0-9]+(,[0-9]+)?$' then replace(trim(valor_pago), ',', '.')::numeric(15, 2) end as pago_emenda,
