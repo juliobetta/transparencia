@@ -108,15 +108,30 @@ context:
 
 **Decisões de implementação**
 - A inscrição do aviso reaproveita `/api/newsletter/subscribe` sem coluna nova de finalidade: a inscrição é por cidade e `/privacidade` passa a declarar os dois usos (boletim e aviso de dados). Disparo do aviso é manual, consultando os inscritos confirmados da cidade.
-- A marca "em breve" do menu vem de `semProvedorMunicipal` (campo do cadastro), não de slug; não há linha de cobertura para `receitas`/`despesas` em cidade sem provedor depois da correção do seed.
+- A marca "em breve" do menu vem de `semProvedorMunicipal` (campo do cadastro), não de slug.
+- Aviso por e-mail: a rota `/api/newsletter/subscribe` não reenvia confirmação a e-mail já confirmado e responde igual nos dois casos ("Se este e-mail ainda não estava inscrito, enviamos um pedido de confirmação."), para não permitir enumeração de e-mails; erro interno devolve mensagem fixa. A linha "O que já há desta cidade" lista só páginas cuja cobertura entrega dado.
 - `getRgfPessoalPorAno` (db) é a fonte única do RGF para `/pessoal` sem provedor e para o card da home; `getFolhaVsServicosMetrics` a reutiliza.
 - `fct_coletas_por_fonte` passa a publicar período para siops, siope (bimestre), saude_rede e saude_producao (menor competência entre as duas séries), emendas_federais (data do arquivo), pncp (última publicação) e tce_estadual (mês). `obrasgov` segue sem período (o mart não traz data de referência própria).
-- `seed_fontes_coleta` ganhou `aplica_a`; `seed_cobertura_secoes` aceita `portal_com_provedor_municipal` e perdeu as linhas `siconfi_msc` de receitas e despesas.
+- `seed_fontes_coleta` ganhou `aplica_a` (`portal_municipal` só em cidade com provedor); `seed_cobertura_secoes` perdeu as linhas `siconfi_msc` de receitas e despesas e manteve `portal_municipal` em ambas com `aplica_a = todos`: em cidade sem provedor a seção sai `fonte_nao_configurada`, que é a lacuna "ainda não incluída" da home. Tirar a linha também de `portal_municipal` apagaria receitas e despesas de "O que este portal cobre".
 - Pendente do Julio: `make db/test/build` / dbt seed e run locais (banco 5544) e `make test`; a série por quadrimestre de `/pessoal` e o teste dbt `not_null` condicional do período ficaram de fora.
 
 ## Spec Change Log
 
+- 2026-11-22 (review): decisão do Julio de manter a remoção de `receitas/siconfi_msc` e `despesas/siconfi_msc` de `seed_cobertura_secoes` (nenhuma query de receitas ou despesas consome o MSC; a linha prometia cobertura que a tela não usa). `portal_municipal` fica nas duas seções com `aplica_a = todos`; a ideia de `portal_com_provedor_municipal` na cobertura foi descartada por apagar a lacuna da home em cidade sem provedor. Testes dbt: `assert_cobertura_receitas_despesas_so_portal_municipal` e `assert_coletas_portal_municipal_so_com_provedor`.
+- 2026-11-22 (review): decisão do Julio de mensagem neutra no aviso por e-mail, sem distinguir inscrito de não inscrito.
+
 ## Review Triage Log
+
+| # | Achado | Tratamento |
+|---|--------|------------|
+| 1 | médio: `statusLrf` nulo com limites caía em "Dentro do limite legal" | corrigido: só `normal` diz isso; teste novo |
+| 2 | médio: seed de cobertura sem `siconfi_msc` | mantido por decisão do Julio; registrado no Spec Change Log; testes dbt novos; verificado que a home precisa da linha `portal_municipal` (lacuna), por isso ela segue com `aplica_a = todos` |
+| 3 | lista fixa "O que já há desta cidade" | filtrada pela cobertura (`paginasComDadoDaCobertura`); some se vazia |
+| 4 | resposta do aviso distinguia e-mails | mensagem neutra; sem reenvio a confirmado; testes da rota |
+| 5 | `llms` desalinhados do form | alinhados (botão, sem caixa de aceite, mensagem neutra) |
+| 6 | `<a>` para `/privacidade`, erro cru, campo | `next/link`; mensagem fixa (só 429 mantém o texto da rota); campo no padrão dos demais |
+| 7 | link da LRF com classes soltas | `<a>` nu, ícone fora do link |
+| 8 | testes faltantes | sidebar `emBreve`; `previdencia.habilitado` nos 3 casos (`parseRowToPortalConfig` exportada) |
 
 ## Design Notes
 
