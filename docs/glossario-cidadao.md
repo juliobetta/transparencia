@@ -13,6 +13,9 @@ Tradução de termos da administração pública para o texto exibido no portal.
 | Levada para o ano | Conta de anos anteriores que ainda não foi paga e passou para o ano seguinte. A mesma conta aparece em mais de um ano, então só o valor pago no ano pode ser somado | "Dívida" sem contexto |
 | Restos a pagar processados | Já entregues e conferidos: o fornecedor cumpriu a sua parte e falta o pagamento | "Direito adquirido do credor" |
 | Restos a pagar não processados | Ainda em andamento: depende de conferência antes do pagamento | "Pendente de liquidação" |
+| Dívida consolidada líquida | O que a Prefeitura deve a prazo longo, já descontado o dinheiro em caixa e o que tem a receber | "Dívida" sem dizer quem deve; "Prefeitura sem dívidas" quando a líquida é negativa |
+| Limite de endividamento | Teto fixado pelo Senado para a dívida dos municípios | "Descumpriu" ou "irregular" ao passar do teto |
+| Dado a conferir | O valor informado pela Prefeitura ao Tesouro parece inconsistente com os períodos vizinhos; mostramos o número oficial, sem comparar com o limite | "Erro da Prefeitura" |
 | Entidade (filtro da sidebar) | Órgão: parte da Prefeitura com orçamento próprio, como a própria Prefeitura, os fundos municipais e o instituto de previdência | "Entidade", "Perímetro institucional", "Consolidado" |
 | LOA (Lei Orçamentária Anual) | Lei que diz quanto a prefeitura pode gastar e quanto espera arrecadar no ano | "Orçamento fixo" |
 | FPM | Repasse do governo federal aos municípios | |

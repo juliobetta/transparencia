@@ -12,6 +12,7 @@ import { DecimoTerceiroCard } from "@/components/decimo-terceiro-card";
 import { PageEyebrow } from "@/components/page-eyebrow";
 import { PessoalRegimeSection } from "@/components/pessoal-regime-section";
 import { ProventosDistributionChart } from "@/components/proventos-distribution-chart";
+import { SecaoDividaLrf } from "@/components/secao-divida-lrf";
 import { cidadeSemProvedorMunicipal } from "@/components/secao-indisponivel";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
@@ -82,6 +83,8 @@ export default async function PessoalPage({
     notaFonteLrf,
     percentualExibido,
     rgf,
+    divida,
+    isEntidadeFiltrada,
     periodoRgfRotulo,
     chefiasTrend,
     totalFolhaTrend,
@@ -255,6 +258,8 @@ export default async function PessoalPage({
           ) : null}
         </section>
       </div>
+
+      {!isEntidadeFiltrada && <SecaoDividaLrf divida={divida} />}
 
       <IndicatorPanel>
         <Indicator

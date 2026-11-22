@@ -416,4 +416,56 @@ describe("buildPessoalViewModel", () => {
     expect(vm.chefiasTrend).toBeUndefined();
     expect(vm.totalFolhaTrend).toBeUndefined();
   });
+
+  it("dado a conferir: mostra o número oficial com o aviso, sem barra, sem alerta e sem comparação", () => {
+    const vm = buildPessoalViewModel(
+      makeRaw({
+        folhaData: [
+          {
+            totalFolha: 1000,
+            totalPago: 900,
+            receitaCorrenteLiquida: 2000,
+            percentualFolha: 45,
+            rgf: { ...rgfDe(null, 150.89), dadoAConferir: true },
+            rgfAnoAnteriorMesmoPeriodo: rgfDe("normal", 45),
+            limitesLrf: LIMITES_LRF,
+          },
+        ],
+      }),
+    );
+    expect(vm.percentualExibido).toBe(150.89);
+    expect(vm.folhaKpi.subtext).toMatch(/parece inconsistente/);
+    expect(vm.folhaKpi.alert).toBe(false);
+    expect(vm.barraLimitesLrf).toBeNull();
+    expect(vm.folhaTrend).toBeUndefined();
+  });
+
+  it("a dívida segue o ano escolhido e some com um órgão filtrado", () => {
+    const dividaPorAno = new Map([
+      [
+        2024,
+        {
+          ano: 2024,
+          rgf: { periodo: 3, statusDivida: "abaixo_do_alerta" },
+          baseLegalLimite: null,
+        },
+      ],
+    ]);
+    expect(
+      buildPessoalViewModel(makeRaw({ dividaPorAno })).divida?.periodo,
+    ).toBe(3);
+    expect(buildPessoalViewModel(makeRaw()).divida).toBeNull();
+    expect(
+      buildPessoalViewModel(
+        makeRaw({
+          dividaPorAno,
+          context: {
+            selectedYear: 2024,
+            isCurrentYear: false,
+            entidadesIds: ["1"],
+          },
+        }),
+      ).divida,
+    ).toBeNull();
+  });
 });

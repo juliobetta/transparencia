@@ -5,6 +5,13 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Unreleased]
 
+### ✨ Novas Funcionalidades (Added)
+* **Dívida da Prefeitura em `/pessoal` e na home:** a seção "A dívida da Prefeitura passou do limite?" mostra a dívida consolidada líquida do RGF (Siconfi) com a régua do limite (120% da receita corrente líquida, Resolução do Senado 40/2001) e alerta acima de 90% do limite (LRF art. 59 §1º III). O percentual do limite é cálculo do portal e a tela diz isso. Dívida líquida negativa aparece sem barra; sem dado, nunca "dentro do limite". Na home é o segundo bloco do card da LRF, sem veredito único.
+* **Demonstrativo simplificado:** cidades que entregam o RGF Simplificado mostram só a dívida líquida e o limite.
+
+### 🐛 Correções & Refinamentos (Fixed & Polish)
+* **Receita informada que foge dos períodos vizinhos não gera mais "acima do limite":** quando a receita corrente líquida de um período destoa dos dois vizinhos (erro de lançamento na fonte), o portal mostra o valor oficial sem barra e sem veredito, com o aviso de que parece inconsistente. Vale para a dívida e para o gasto com pessoal (que chegava a exibir 150% por causa da receita errada).
+
 ## [2.1.0] - 2026-11-18
 
 ### 🌟 Destaques da Versão (13º salário com régua do ano anterior e regras da Farmácia SUS)

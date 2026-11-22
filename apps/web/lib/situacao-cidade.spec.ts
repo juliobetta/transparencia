@@ -5,6 +5,7 @@ import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import {
   type BuildSituacaoCidadeParams,
   buildSituacaoCidadeCards,
+  type LrfDividaEntrada,
 } from "./situacao-cidade";
 
 const SEM_ATENCAO = { emAtencao: false, motivo: null } as const;
@@ -430,5 +431,160 @@ describe("buildSituacaoCidadeCards - emendas federais", () => {
       "emendas",
     );
     expect(semRecebido?.manchete).toBe("Nenhum valor recebido ainda");
+  });
+});
+
+describe("dívida da Prefeitura no card da LRF", () => {
+  const lrfPessoal = {
+    ano: 2031,
+    periodo: 3,
+    periodicidade: "quadrimestral" as const,
+    percentualDespesaPessoal: 48.5,
+    despesaPessoal12Meses: 123_000_000,
+    receitaCorrenteLiquidaAjustada: 250_000_000,
+    statusLrf: "normal" as const,
+    limites: { maximo: 54, prudencial: 51.3, alerta: 48.6 },
+  };
+  const divida = (
+    parcial: Partial<LrfDividaEntrada> = {},
+  ): LrfDividaEntrada => ({
+    ano: 2031,
+    periodo: 3,
+    periodicidade: "quadrimestral",
+    origemAnexo: "divida_consolidada",
+    dividaConsolidada: 150_000_000,
+    deducoesDividaConsolidada: 90_000_000,
+    dividaConsolidadaLiquida: 60_000_000,
+    limiteDividaReais: 120_000_000,
+    limitePercentualReceita: 120,
+    alertaPercentualDoLimite: 90,
+    percentualDoLimite: 50,
+    statusDivida: "abaixo_do_alerta",
+    baseLegalLimite: {
+      baseLegal: "Res. SF 40/2001 art. 3º II",
+      urlBaseLegal: "https://exemplo.gov.br/resolucao-40",
+    },
+    ...parcial,
+  });
+  const comDivida = (parcial: Partial<LrfDividaEntrada> | null = {}) =>
+    base({
+      lrfPessoal,
+      lrfDivida: parcial === null ? null : divida(parcial),
+      lrfDetailUrl: "/p/pessoal",
+    });
+
+  it("a dívida é um bloco do mesmo card, com barra e o percentual explicado como cálculo do portal", () => {
+    const lrf = card(comDivida(), "lrf");
+    expect(lrf?.manchete).toBe("48,50%");
+    expect(lrf?.dividaCard?.estado).toBe("barra");
+    expect(lrf?.dividaCard?.barra).toMatchObject({
+      barraPercentual: 50,
+      tom: "brand",
+    });
+    expect(lrf?.dividaCard?.texto).toMatch(/50,00%.* do limite legal/);
+    expect(lrf?.dividaCard?.notas.join(" ")).toMatch(/calculado por nós/);
+    expect(lrf?.dividaCard?.links[0]?.url).toBe(
+      "https://exemplo.gov.br/resolucao-40",
+    );
+  });
+
+  it("perto do limite e acima do limite mudam o tom sem acusar", () => {
+    const perto = card(
+      comDivida({ statusDivida: "perto_do_limite", percentualDoLimite: 95 }),
+      "lrf",
+    )?.dividaCard;
+    const acima = card(
+      comDivida({ statusDivida: "acima_do_limite", percentualDoLimite: 110 }),
+      "lrf",
+    )?.dividaCard;
+    expect(perto?.barra?.tom).toBe("warn");
+    expect(perto?.texto).toMatch(/^Perto do limite/);
+    expect(acima?.barra?.tom).toBe("warn");
+    expect(acima?.texto).toMatch(/^Acima do limite legal/);
+    expect(acima?.barra?.barraPercentual).toBe(100);
+    expect(`${perto?.notas.join(" ")} ${acima?.notas.join(" ")}`).not.toMatch(
+      /descumpr|irregular/i,
+    );
+  });
+
+  it("dívida líquida negativa não tem barra nem percentual do limite", () => {
+    const bloco = card(
+      comDivida({
+        statusDivida: "divida_liquida_negativa",
+        dividaConsolidadaLiquida: -10_000_000,
+        percentualDoLimite: null,
+      }),
+      "lrf",
+    )?.dividaCard;
+    expect(bloco?.estado).toBe("sem_barra");
+    expect(bloco?.barra).toBeNull();
+    expect(bloco?.texto).toMatch(/em caixa e a receber mais do que devia/);
+  });
+
+  it("dado a conferir mostra o valor informado, sem barra e sem veredito, com o aviso", () => {
+    const bloco = card(
+      comDivida({ statusDivida: "dado_a_conferir", percentualDoLimite: null }),
+      "lrf",
+    )?.dividaCard;
+    expect(bloco?.estado).toBe("dado_a_conferir");
+    expect(bloco?.barra).toBeNull();
+    expect(bloco?.notas[0]).toMatch(/parece inconsistente/);
+    expect(bloco?.texto).not.toMatch(/limite legal|dentro/i);
+  });
+
+  it("sem dívida publicada o bloco não existe e o card segue só com pessoal", () => {
+    const lrf = card(comDivida(null), "lrf");
+    expect(lrf?.dividaCard).toBeNull();
+    expect(lrf?.manchete).toBe("48,50%");
+  });
+
+  it("sem limite cadastrado o bloco some em vez de afirmar algo", () => {
+    expect(
+      card(comDivida({ statusDivida: "sem_limite_cadastrado" }), "lrf")
+        ?.dividaCard,
+    ).toBeNull();
+  });
+
+  it("sem pessoal e com dívida, o card existe com a pergunta da dívida", () => {
+    const lrf = card(
+      base({
+        lrfPessoal: null,
+        lrfDivida: divida(),
+        lrfDetailUrl: "/p/pessoal",
+      }),
+      "lrf",
+    );
+    expect(lrf?.manchete).toBeNull();
+    expect(lrf?.pergunta).toBe("A dívida da Prefeitura passou do limite?");
+    expect(lrf?.dividaCard?.estado).toBe("barra");
+  });
+
+  it("semestral e simplificado dizem o que isso significa, sem sigla", () => {
+    const notas = card(
+      comDivida({ periodicidade: "semestral", origemAnexo: "simplificado" }),
+      "lrf",
+    )?.dividaCard?.notas.join(" ");
+    expect(notas).toMatch(/a cada seis meses/);
+    expect(notas).toMatch(/Relatório simplificado/);
+    expect(notas).not.toMatch(/Anexo 06|RGF Simplificado/);
+  });
+
+  it("gasto com pessoal a conferir mostra o número oficial sem barra e sem 'acima do limite'", () => {
+    const lrf = card(
+      base({
+        lrfPessoal: {
+          ...lrfPessoal,
+          percentualDespesaPessoal: 150.89,
+          statusLrf: null,
+          dadoAConferir: true,
+        },
+        lrfDetailUrl: "/p/pessoal",
+      }),
+      "lrf",
+    );
+    expect(lrf?.manchete).toBe("150,89%");
+    expect(lrf?.medidorLimite).toBeNull();
+    expect(lrf?.linhaComplementar).toMatch(/parece inconsistente/);
+    expect(lrf?.linhaComplementar).not.toMatch(/Acima do limite/);
   });
 });

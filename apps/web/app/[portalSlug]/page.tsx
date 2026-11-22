@@ -73,6 +73,7 @@ export default async function VisaoGeralPage({
           obrasDetailUrl={viewModel.obrasDetailUrl}
           educacaoDetailUrl={viewModel.educacaoDetailUrl}
           lrfPessoal={viewModel.lrfPessoal}
+          lrfDivida={viewModel.lrfDivida}
           lrfDetailUrl={viewModel.lrfDetailUrl}
           emendasResumo={viewModel.emendasResumo}
           emendasDetailUrl={viewModel.emendasDetailUrl}

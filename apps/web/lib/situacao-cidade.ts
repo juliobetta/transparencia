@@ -1,6 +1,7 @@
 import type {
   MotivoAtencaoArea,
   ResumoObrasDTO,
+  RgfDividaAnoDTO,
   SituacaoAreaDTO,
   SituacaoHomeDTO,
 } from "@transparencia/db";
@@ -65,6 +66,77 @@ export interface LrfPessoalEntrada {
   receitaCorrenteLiquidaAjustada: number;
   statusLrf: "normal" | "alerta" | "prudencial" | "excedido" | null;
   limites: { maximo: number; prudencial: number; alerta: number } | null;
+  /** A receita do período foge dos períodos vizinhos (indício de erro do ente na fonte): sem barra e sem veredito. */
+  dadoAConferir?: boolean;
+}
+
+/** Último RGF com a dívida consolidada líquida do ano, como o `@transparencia/db` entrega; o card só escolhe o que mostrar. */
+export interface LrfDividaEntrada {
+  ano: number;
+  periodo: number;
+  periodicidade: "quadrimestral" | "semestral";
+  origemAnexo: "divida_consolidada" | "simplificado";
+  /** Composição do Anexo 02; `null` no demonstrativo simplificado, que não traz o detalhe. */
+  dividaConsolidada?: number | null;
+  deducoesDividaConsolidada?: number | null;
+  dividaConsolidadaLiquida: number;
+  /** Dívida líquida ÷ receita corrente líquida ajustada, em %; cálculo do portal, só para "Ver detalhes". */
+  percentualDividaLiquidaReceita?: number | null;
+  limiteDividaReais: number | null;
+  limitePercentualReceita: number | null;
+  alertaPercentualDoLimite: number | null;
+  /** Dívida líquida ÷ limite legal em reais (cálculo do portal); `null` com dívida líquida negativa ou sem limite. */
+  percentualDoLimite: number | null;
+  statusDivida:
+    | "abaixo_do_alerta"
+    | "perto_do_limite"
+    | "acima_do_limite"
+    | "divida_liquida_negativa"
+    | "dado_a_conferir"
+    | "sem_limite_cadastrado";
+  /** Base legal do limite (do seed); `null` sem cadastro. */
+  baseLegalLimite: {
+    baseLegal: string | null;
+    urlBaseLegal: string | null;
+  } | null;
+}
+
+/** Converte a dívida do ano do `@transparencia/db` na entrada do bloco; sem RGF no ano, não há bloco. */
+export const lrfDividaEntrada = (
+  dadosAno: RgfDividaAnoDTO | null | undefined,
+): LrfDividaEntrada | null =>
+  dadosAno?.rgf
+    ? {
+        ano: dadosAno.ano,
+        ...dadosAno.rgf,
+        baseLegalLimite: dadosAno.baseLegalLimite,
+      }
+    : null;
+
+export interface LinkLegalModel {
+  texto: string;
+  url: string;
+}
+
+/** Bloco "Dívida da Prefeitura": barra só quando há percentual do limite e o dado é confiável. */
+export interface DividaCardModel {
+  estado: "barra" | "sem_barra" | "dado_a_conferir";
+  pergunta: string;
+  /** Rótulo do estado, em linguagem comum. */
+  texto: string;
+  barra: {
+    aplicadoTexto: string;
+    limiteTexto: string;
+    barraPercentual: number;
+    tracoLimitePercentual: number;
+    /** `warn` perto do limite e acima dele; `brand` abaixo do alerta. */
+    tom: "brand" | "warn";
+  } | null;
+  /** Valores em reais do mesmo RGF, em uma frase. */
+  valoresTexto: string | null;
+  /** Observações em `caption`, na ordem de leitura. */
+  notas: string[];
+  links: LinkLegalModel[];
 }
 
 /** Barra do limite máximo (ex.: gasto com pessoal): o par "Aplicado / Limite legal" e os valores em reais que a sustentam. */
@@ -103,6 +175,8 @@ export interface SituacaoCidadeCardModel {
   apoio: ApoioMinimoModel | null;
   /** Barra do limite legal máximo à direita do card; `null` quando não há. */
   medidorLimite: MedidorLimiteModel | null;
+  /** Dívida da Prefeitura, abaixo da barra de pessoal na coluna direita; `null` sem dívida publicada. */
+  dividaCard: DividaCardModel | null;
   /** Motivo escrito da etiqueta "Merece atenção"; `null` = sem etiqueta. */
   motivoAtencao: string | null;
   tom: TomCardSituacao;
@@ -127,6 +201,8 @@ export interface BuildSituacaoCidadeParams {
   educacaoDetailUrl: string;
   /** Sem RGF no ano, o card da LRF não existe. */
   lrfPessoal?: LrfPessoalEntrada | null;
+  /** Sem dívida publicada no ano, o bloco da dívida não aparece (nunca "dentro do limite" sem dado). */
+  lrfDivida?: LrfDividaEntrada | null;
   lrfDetailUrl?: string;
   /** Sem emendas federais para a cidade (ou consulta que falhou), o card não existe. */
   emendasResumo?: EmendasResumoEntrada | null;
@@ -265,6 +341,7 @@ const montarCardSaude = (
         : null,
     apoio,
     medidorLimite: null,
+    dividaCard: null,
     motivoAtencao,
     tom:
       farmaciaStatus === "apagao" ? "neutro" : tomDoCard(motivoAtencao, apoio),
@@ -341,6 +418,7 @@ const montarCardObras = (
     notaPeriodo: null,
     apoio: null,
     medidorLimite: null,
+    dividaCard: null,
     motivoAtencao,
     tom: tomDoCard(motivoAtencao, null),
     detailUrl: obrasDetailUrl,
@@ -399,6 +477,7 @@ const montarCardEducacao = (
     notaPeriodo: null,
     apoio,
     medidorLimite: null,
+    dividaCard: null,
     motivoAtencao,
     tom: tomDoCard(motivoAtencao, apoio),
     detailUrl: educacaoDetailUrl,
@@ -408,6 +487,7 @@ const montarCardEducacao = (
 
 const textoSituacaoLrf = (lrf: LrfPessoalEntrada): string | null => {
   const { limites, statusLrf } = lrf;
+  if (lrf.dadoAConferir) return NOTA_DADO_A_CONFERIR;
   if (!limites) return null;
   const maximo = fmtPercent(limites.maximo);
   if (statusLrf === "excedido") return `Acima do limite legal de ${maximo}.`;
@@ -419,15 +499,141 @@ const textoSituacaoLrf = (lrf: LrfPessoalEntrada): string | null => {
   return null;
 };
 
-const periodoLrf = (lrf: LrfPessoalEntrada): string =>
+const periodoLrf = (lrf: {
+  periodo: number;
+  periodicidade: "quadrimestral" | "semestral";
+  ano: number;
+}): string =>
   `${lrf.periodo}º ${lrf.periodicidade === "semestral" ? "semestre" : "quadrimestre"} de ${lrf.ano}`;
+
+export const PERGUNTA_DIVIDA = "A dívida da Prefeitura passou do limite?";
+
+/** Aviso quando a receita do período foge dos vizinhos: mostra o valor oficial, sem barra e sem veredito. */
+export const NOTA_DADO_A_CONFERIR =
+  "O valor informado pela Prefeitura ao Tesouro para este período parece inconsistente com os períodos vizinhos. Por isso não o comparamos com o limite. Vale conferir o relatório no Siconfi.";
+
+const textoEstadoDivida = (
+  divida: LrfDividaEntrada,
+  percentual: number,
+): { texto: string; nota: string | null; linkExtra: LinkLegalModel | null } => {
+  const percentualTexto = fmtPercent(percentual);
+  if (divida.statusDivida === "acima_do_limite") {
+    return {
+      texto: `Acima do limite legal: ${percentualTexto} do limite.`,
+      nota: "A dívida passou do limite no fim deste período. A lei dá três quadrimestres para voltar ao limite. Merece atenção; vale conferir o relatório no Siconfi.",
+      linkExtra: {
+        texto: "Lei de Responsabilidade Fiscal, art. 31",
+        url: urlLegislacao("lrf", "art31"),
+      },
+    };
+  }
+  if (divida.statusDivida === "perto_do_limite") {
+    const alerta = fmtPercent(divida.alertaPercentualDoLimite ?? 0);
+    return {
+      texto: `Perto do limite: ${percentualTexto} do limite legal.`,
+      nota: `A dívida está perto do limite (mais de ${alerta}). Nesse nível o Tribunal de Contas costuma avisar a Prefeitura.`,
+      linkExtra: {
+        texto: "Lei de Responsabilidade Fiscal, art. 59, §1º, III",
+        url: urlLegislacao("lrf", "art59"),
+      },
+    };
+  }
+  return {
+    texto: `${percentualTexto} do limite legal.`,
+    nota: null,
+    linkExtra: null,
+  };
+};
+
+/**
+ * Bloco da dívida: percentual do limite é cálculo do portal e diz que é cálculo; sem dado, sem limite
+ * cadastrado ou com o dado a conferir, nunca há "dentro do limite".
+ */
+export const montarBlocoDivida = (
+  divida: LrfDividaEntrada | null | undefined,
+): DividaCardModel | null => {
+  if (!divida || divida.statusDivida === "sem_limite_cadastrado") return null;
+  const periodo = periodoLrf(divida);
+  const notaRelatorio = [
+    divida.periodicidade === "semestral"
+      ? "Esta Prefeitura publica o relatório a cada seis meses."
+      : null,
+    divida.origemAnexo === "simplificado"
+      ? "Relatório simplificado: só mostra a dívida líquida e o limite, sem o detalhe."
+      : null,
+  ].filter((nota): nota is string => nota !== null);
+  const valorInformado = `Dívida líquida informada: ${fmtCompact(divida.dividaConsolidadaLiquida)} no fim do ${periodo}.`;
+  const base = { pergunta: PERGUNTA_DIVIDA, barra: null, links: [] };
+
+  if (divida.statusDivida === "dado_a_conferir") {
+    return {
+      ...base,
+      estado: "dado_a_conferir",
+      texto: valorInformado,
+      valoresTexto: null,
+      notas: [NOTA_DADO_A_CONFERIR, ...notaRelatorio],
+    };
+  }
+  if (divida.statusDivida === "divida_liquida_negativa") {
+    return {
+      ...base,
+      estado: "sem_barra",
+      texto:
+        "No fim do período, a Prefeitura tinha em caixa e a receber mais do que devia. Por isso a dívida líquida ficou abaixo de zero e não há percentual do limite.",
+      valoresTexto: valorInformado,
+      notas: notaRelatorio,
+    };
+  }
+  if (
+    divida.percentualDoLimite === null ||
+    divida.limitePercentualReceita === null
+  ) {
+    return null;
+  }
+
+  const { texto, nota, linkExtra } = textoEstadoDivida(
+    divida,
+    divida.percentualDoLimite,
+  );
+  const linkLimite = divida.baseLegalLimite?.urlBaseLegal
+    ? {
+        texto:
+          divida.baseLegalLimite.baseLegal ?? "Resolução do Senado Federal",
+        url: divida.baseLegalLimite.urlBaseLegal,
+      }
+    : null;
+  return {
+    ...base,
+    estado: "barra",
+    texto,
+    barra: {
+      aplicadoTexto: `${fmtPercent(divida.percentualDoLimite)} do limite`,
+      limiteTexto: `${fmtPercent(divida.limitePercentualReceita)} da receita`,
+      barraPercentual: Math.min(Math.max(divida.percentualDoLimite, 0), 100),
+      tracoLimitePercentual: 100,
+      tom: divida.statusDivida === "abaixo_do_alerta" ? "brand" : "warn",
+    },
+    valoresTexto:
+      divida.limiteDividaReais === null
+        ? valorInformado
+        : `${valorInformado.replace(/\.$/, "")}, para um limite de ${fmtCompact(divida.limiteDividaReais)}.`,
+    notas: [
+      ...(nota ? [nota] : []),
+      `O percentual é calculado por nós: dívida consolidada líquida dividida pelo limite legal (${fmtPercent(divida.limitePercentualReceita)} da receita corrente líquida do período). Não é o percentual que aparece no relatório da Prefeitura. Fonte: Siconfi (RGF).`,
+      ...notaRelatorio,
+    ],
+    links: [linkLimite, linkExtra].filter(
+      (link): link is LinkLegalModel => link !== null,
+    ),
+  };
+};
 
 /** Barra do limite legal com os valores do RGF; sem limite do ano cadastrado, não há régua e a barra some. */
 const montarMedidorLimiteLrf = (
   lrf: LrfPessoalEntrada,
 ): MedidorLimiteModel | null => {
   const { limites, percentualDespesaPessoal } = lrf;
-  if (!limites) return null;
+  if (!limites || lrf.dadoAConferir) return null;
   const aplicadoTexto = fmtPercent(percentualDespesaPessoal, 2);
   const limiteTexto = fmtPercent(limites.maximo, 2);
   return {
@@ -444,30 +650,48 @@ const montarMedidorLimiteLrf = (
   };
 };
 
-/** Card da LRF: o percentual oficial do RGF (Siconfi), nunca recalculado aqui. */
+/** Card da LRF: o percentual oficial do RGF (Siconfi) de pessoal, nunca recalculado aqui, e a dívida em bloco próprio, sem veredito único. */
 const montarCardLrf = (
   params: BuildSituacaoCidadeParams,
 ): SituacaoCidadeCardModel | null => {
-  const { lrfPessoal, lrfDetailUrl } = params;
-  if (!lrfPessoal || !lrfDetailUrl) return null;
+  const { lrfPessoal, lrfDivida, lrfDetailUrl } = params;
+  const dividaCard = montarBlocoDivida(lrfDivida);
+  if ((!lrfPessoal && !dividaCard) || !lrfDetailUrl) return null;
+  const base = {
+    area: "lrf" as const,
+    complemento: null,
+    sentidoComplemento: null,
+    fontes: FONTES_LRF,
+    notaPeriodo: null,
+    apoio: null,
+    motivoAtencao: null,
+    tom: "neutro" as const,
+    detailUrl: lrfDetailUrl,
+    ancora: "limite-pessoal",
+    dividaCard,
+  };
+  if (!lrfPessoal) {
+    return {
+      ...base,
+      eyebrow: "Dívida da Prefeitura",
+      pergunta: PERGUNTA_DIVIDA,
+      manchete: null,
+      notaOrigem:
+        "Dados do RGF (Relatório de Gestão Fiscal) enviado pela Prefeitura ao Tesouro.",
+      linhaComplementar: null,
+      medidorLimite: null,
+    };
+  }
   const periodo = periodoLrf(lrfPessoal);
   return {
-    area: "lrf",
+    ...base,
     eyebrow: "Gasto com pessoal",
     pergunta: PERGUNTA_LRF,
     manchete: fmtPercent(lrfPessoal.percentualDespesaPessoal, 2),
     complemento: "da receita",
-    sentidoComplemento: null,
-    fontes: FONTES_LRF,
     notaOrigem: `Número oficial do RGF (${periodo}), enviado pela Prefeitura ao Tesouro; não é calculado por nós.`,
     linhaComplementar: textoSituacaoLrf(lrfPessoal),
-    notaPeriodo: null,
-    apoio: null,
     medidorLimite: montarMedidorLimiteLrf(lrfPessoal),
-    motivoAtencao: null,
-    tom: "neutro",
-    detailUrl: lrfDetailUrl,
-    ancora: "limite-pessoal",
   };
 };
 
@@ -507,6 +731,7 @@ const montarCardEmendas = (
     notaPeriodo: null,
     apoio: null,
     medidorLimite: null,
+    dividaCard: null,
     motivoAtencao: null,
     tom: "neutro",
     detailUrl: emendasDetailUrl,
