@@ -20,6 +20,9 @@ export interface EmendasFederaisTableProps {
 }
 
 const SEM_VALOR = "—";
+const FINALIDADE_NAO_INFORMADA = (
+  <span className="caption">Finalidade não informada</span>
+);
 const AUTOR_NAO_INFORMADO = (
   <span className="caption">Autor não informado</span>
 );
@@ -53,6 +56,18 @@ export function EmendasFederaisTable({
       renderCell: (row) => row.autorExibicao ?? AUTOR_NAO_INFORMADO,
       exportValue: (row) => row.autorExibicao ?? "",
     },
+    {
+      header: "Finalidade",
+      accessorKey: "finalidadeExibicao",
+      sortable: true,
+      className: "max-w-[320px]",
+      renderCell: (row) => (
+        <p className="line-clamp-2">
+          {row.finalidadeExibicao ?? FINALIDADE_NAO_INFORMADA}
+        </p>
+      ),
+      exportValue: (row) => row.finalidadeExibicao ?? "",
+    },
     { header: "Tipo", accessorKey: "tipoRotulo", sortable: true },
     {
       header: "Recebido",
@@ -71,74 +86,104 @@ export function EmendasFederaisTable({
   ];
 
   return (
-    <DenseTable
-      data={emendas}
-      columns={colunas}
-      rowKey="codigoEmenda"
-      searchPlaceholder="Buscar por número, autor ou tipo da emenda..."
-      searchableKeys={["codigoEmenda", "autorExibicao", "tipoRotulo"]}
-      renderMobileRow={(row) => ({
-        resumo: (
-          <div>
-            <strong className="numeric">{row.codigoEmenda}</strong>
-            <span className="caption block">
-              {row.tipoRotulo} · {row.ano}
-            </span>
-            <span className="caption block">
-              Autor da emenda: {row.autorExibicao ?? "não informado"}
-            </span>
-            <span className="numeric block">
-              {rotuloRecebido}:{" "}
-              {row.recebidoFavorecido === null
-                ? SEM_VALOR
-                : fmtCurrency(row.recebidoFavorecido)}
-            </span>
-          </div>
-        ),
-        detalhes: null,
-      })}
-      renderExpandedRow={(row) => (
-        <div className="space-y-4">
-          <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <>
+      <DenseTable
+        data={emendas}
+        columns={colunas}
+        rowKey="codigoEmenda"
+        searchPlaceholder="Buscar por número, autor, finalidade ou tipo da emenda..."
+        searchableKeys={[
+          "codigoEmenda",
+          "autorExibicao",
+          "finalidadeExibicao",
+          "tipoRotulo",
+        ]}
+        renderMobileRow={(row) => ({
+          resumo: (
             <div>
-              <dt className="eyebrow">Autor da emenda</dt>
-              <dd>{row.autorExibicao ?? AUTOR_NAO_INFORMADO}</dd>
-            </div>
-            <div>
-              <dt className="eyebrow">Ano da emenda</dt>
-              <dd>{row.ano}</dd>
-            </div>
-            <div>
-              <dt className="eyebrow">{rotuloPago}</dt>
-              <dd>
-                {row.pagoEmenda === null
+              <strong className="numeric">{row.codigoEmenda}</strong>
+              <span className="caption block">
+                {row.tipoRotulo} · {row.ano}
+              </span>
+              <span className="caption block">
+                Autor da emenda: {row.autorExibicao ?? "não informado"}
+              </span>
+              <span className="caption block">
+                Finalidade: {row.finalidadeExibicao ?? "não informada"}
+              </span>
+              <span className="numeric block">
+                {rotuloRecebido}:{" "}
+                {row.recebidoFavorecido === null
                   ? SEM_VALOR
-                  : fmtCurrency(row.pagoEmenda)}
-              </dd>
+                  : fmtCurrency(row.recebidoFavorecido)}
+              </span>
             </div>
-          </dl>
-          {row.objetoPlano && (
-            <div>
-              <p className="eyebrow">Objeto, segundo o plano de trabalho</p>
-              <p>{row.objetoPlano}</p>
-            </div>
-          )}
-          {!row.valorInformadoPorMunicipio && (
-            <p className="caption">{rotuloNaoInformado}</p>
-          )}
-          <QuemRecebeu fornecedores={row.fornecedores} />
-        </div>
-      )}
-      defaultSortKey="recebidoFavorecido"
-      defaultSortDir="desc"
-      pageSize={10}
-      sortable
-      enableExportCsv
-      hideCsvOnMobile
-      exportFilename="emendas_federais.csv"
-      recordLabel="emendas"
-      emptyMessage="Nenhuma emenda encontrada."
-    />
+          ),
+          detalhes: null,
+        })}
+        renderExpandedRow={(row) => (
+          <div className="space-y-4">
+            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="sm:col-span-3">
+                <dt className="eyebrow">Finalidade registrada pela União</dt>
+                <dd>{row.finalidadeExibicao ?? FINALIDADE_NAO_INFORMADA}</dd>
+              </div>
+              {row.programaExibicao && (
+                <div>
+                  <dt className="eyebrow">Programa</dt>
+                  <dd>{row.programaExibicao}</dd>
+                </div>
+              )}
+              {row.subfuncaoExibicao && (
+                <div>
+                  <dt className="eyebrow">Subfunção</dt>
+                  <dd>{row.subfuncaoExibicao}</dd>
+                </div>
+              )}
+              <div>
+                <dt className="eyebrow">Autor da emenda</dt>
+                <dd>{row.autorExibicao ?? AUTOR_NAO_INFORMADO}</dd>
+              </div>
+              <div>
+                <dt className="eyebrow">Ano da emenda</dt>
+                <dd>{row.ano}</dd>
+              </div>
+              <div>
+                <dt className="eyebrow">{rotuloPago}</dt>
+                <dd>
+                  {row.pagoEmenda === null
+                    ? SEM_VALOR
+                    : fmtCurrency(row.pagoEmenda)}
+                </dd>
+              </div>
+            </dl>
+            {row.objetoPlano && (
+              <div>
+                <p className="eyebrow">Objeto, segundo o plano de trabalho</p>
+                <p>{row.objetoPlano}</p>
+              </div>
+            )}
+            {!row.valorInformadoPorMunicipio && (
+              <p className="caption">{rotuloNaoInformado}</p>
+            )}
+            <QuemRecebeu fornecedores={row.fornecedores} />
+          </div>
+        )}
+        defaultSortKey="recebidoFavorecido"
+        defaultSortDir="desc"
+        pageSize={10}
+        sortable
+        enableExportCsv
+        hideCsvOnMobile
+        exportFilename="emendas_federais.csv"
+        recordLabel="emendas"
+        emptyMessage="Nenhuma emenda encontrada."
+      />
+      <p className="caption">
+        Finalidade é a ação que a União registra para a emenda, ou seja, o que o
+        dinheiro deve financiar. Este site não confere se foi gasto nela.
+      </p>
+    </>
   );
 }
 

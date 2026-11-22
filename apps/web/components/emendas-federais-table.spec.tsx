@@ -14,6 +14,9 @@ const linha = (
   ...base,
   tipoRotulo: "Individual, transferência especial",
   autorExibicao: "Marcos Soares",
+  finalidadeExibicao: "Apoio a manutencao de unidades de saude",
+  programaExibicao: "Fortalecimento do sistema unico de saude (sus)",
+  subfuncaoExibicao: null,
   fornecedores: [],
   ...parcial,
 });
@@ -117,5 +120,36 @@ describe("EmendasFederaisTable autor e detalhe", () => {
     ).toBeGreaterThan(0);
     expect(screen.getAllByText("EMPRESA X LTDA").length).toBeGreaterThan(0);
     expect(screen.getAllByText("03/2031").length).toBeGreaterThan(0);
+  });
+});
+
+describe("EmendasFederaisTable finalidade", () => {
+  it("mostra a finalidade registrada pela União na linha, no detalhe e na busca, sem afirmar que foi cumprida", () => {
+    const emendas = [
+      linha({ codigoEmenda: "203100000001" }),
+      linha({
+        codigoEmenda: "203100000002",
+        finalidadeExibicao: null,
+        programaExibicao: null,
+      }),
+    ];
+    render(<EmendasFederaisTable emendas={emendas} {...props} />);
+    expect(screen.getAllByText("Finalidade").length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText("Apoio a manutencao de unidades de saude").length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText("Finalidade não informada")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Este site não confere se foi gasto nela/),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getAllByText("203100000001")[0] as HTMLElement);
+    expect(
+      screen.getAllByText("Finalidade registrada pela União").length,
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText("Programa").length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByPlaceholderText(/finalidade/), {
+      target: { value: "manutencao" },
+    });
+    expect(screen.queryByText("Finalidade não informada")).toBeNull();
   });
 });

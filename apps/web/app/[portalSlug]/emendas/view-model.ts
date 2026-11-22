@@ -27,6 +27,10 @@ export interface EmendaFederalLinha extends EmendaFederalDTO {
   tipoRotulo: string;
   /** Autor da emenda como a tela mostra; nulo quando a fonte não informa (a tela diz "Autor não informado"). */
   autorExibicao: string | null;
+  /** Finalidade que a União registra (ação, programa e subfunção), em texto legível; nulo quando a fonte não traz. */
+  finalidadeExibicao: string | null;
+  programaExibicao: string | null;
+  subfuncaoExibicao: string | null;
   fornecedores: FornecedorEmendaLinha[];
 }
 
@@ -51,6 +55,13 @@ const autorDaEmenda = (nome: string | null): string | null => {
       /^(bancada|comiss)/i.test(parte) ? parte : toTitleCase(parte),
     )
     .join("; ");
+};
+
+/** A fonte traz a finalidade em MAIÚSCULAS: vira frase (primeira letra maiúscula); texto que já vem misto fica como está. */
+const textoLegivel = (texto: string | null): string | null => {
+  if (!texto) return null;
+  if (texto !== texto.toUpperCase()) return texto;
+  return texto.charAt(0) + texto.slice(1).toLowerCase();
 };
 
 const linhaFornecedor = (
@@ -89,6 +100,9 @@ export function buildEmendasFederaisViewModel({
       ...emenda,
       tipoRotulo: rotuloTipoEmendaFederal(emenda.tipoEmenda),
       autorExibicao: autorDaEmenda(emenda.nomeAutorEmenda),
+      finalidadeExibicao: textoLegivel(emenda.nomeAcao),
+      programaExibicao: textoLegivel(emenda.nomePrograma),
+      subfuncaoExibicao: textoLegivel(emenda.nomeSubfuncao),
       fornecedores: fornecedoresPorEmenda.get(emenda.codigoEmenda) ?? [],
     })),
     entesMunicipais: (favorecidos?.entesMunicipais ?? []).map((ente) => ({

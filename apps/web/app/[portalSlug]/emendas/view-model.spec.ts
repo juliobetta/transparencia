@@ -71,3 +71,27 @@ describe("autor da emenda", () => {
     ]);
   });
 });
+
+describe("finalidade da emenda", () => {
+  it("texto em MAIÚSCULAS vira frase; texto misto fica como está; ausente fica nulo", () => {
+    const vm = buildEmendasFederaisViewModel({
+      portalSlug: "cidade",
+      emendas: makeEmendas([
+        {
+          ...emendaMultipla,
+          nomeAcao: "APOIO A MANUTENCAO DE UNIDADES DE SAUDE",
+          nomePrograma: "Programa Misto",
+          nomeSubfuncao: null,
+        },
+        { ...emendaMultipla, codigoEmenda: "203100000008", nomeAcao: null },
+      ]),
+      favorecidos: null,
+    });
+    expect(vm.linhas[0].finalidadeExibicao).toBe(
+      "Apoio a manutencao de unidades de saude",
+    );
+    expect(vm.linhas[0].programaExibicao).toBe("Programa Misto");
+    expect(vm.linhas[0].subfuncaoExibicao).toBeNull();
+    expect(vm.linhas[1].finalidadeExibicao).toBeNull();
+  });
+});
