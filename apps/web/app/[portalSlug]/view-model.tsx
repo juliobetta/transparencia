@@ -255,6 +255,8 @@ function buildLrfPessoalDaHome(
     periodo: lrf.rgf.periodo,
     periodicidade: lrf.rgf.periodicidade,
     percentualDespesaPessoal: lrf.rgf.percentualDespesaPessoal,
+    despesaPessoal12Meses: lrf.rgf.despesaPessoal12Meses,
+    receitaCorrenteLiquidaAjustada: lrf.rgf.receitaCorrenteLiquidaAjustada,
     statusLrf: lrf.rgf.statusLrf,
     limites: lrf.limitesLrf,
   };

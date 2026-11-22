@@ -18,6 +18,7 @@ import {
   type ApoioMinimoModel,
   type BuildSituacaoCidadeParams,
   buildSituacaoCidadeCards,
+  type MedidorLimiteModel,
   ROTULO_SENTIDO,
   type SentidoVariacao,
   type SituacaoCidadeCardModel,
@@ -101,6 +102,35 @@ function LinhaApoioMinimo({
           {apoio.baseLegal}
         </a>
       )}
+    </div>
+  );
+}
+
+/** Barra do limite legal máximo (gasto com pessoal): par "Aplicado / Limite legal", traço no limite e os valores do RGF. */
+function MedidorLimite({ medidor }: { medidor: MedidorLimiteModel }) {
+  return (
+    <div className="space-y-1.5">
+      <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm font-semibold tabular-nums">
+        <span>Aplicado: {medidor.aplicadoTexto}</span>
+        <span>Limite legal: {medidor.limiteTexto}</span>
+      </p>
+      <ThresholdMeter
+        value={medidor.barraPercentual}
+        threshold={medidor.tracoLimitePercentual}
+        label={medidor.pergunta}
+        valueText={medidor.texto}
+        tone={medidor.acimaDoLimite ? "warn" : "brand"}
+        className="my-2"
+      />
+      <a
+        href={medidor.urlBaseLegal}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`caption ${CLASSE_LINK_LEI}`}
+      >
+        {medidor.baseLegal}
+      </a>
+      {medidor.valoresTexto && <p>{medidor.valoresTexto}</p>}
     </div>
   );
 }
@@ -419,18 +449,23 @@ function SituacaoCard({
         )}
       </>
     ) : null;
-  const temDetalhe = Boolean(extrasSaude || extrasObras || card.apoio);
+  const temDetalhe = Boolean(
+    extrasSaude || extrasObras || card.apoio || card.medidorLimite,
+  );
 
   // Resposta à esquerda e detalhe (busca, barra, mapa, mínimo) à direita a
   // partir de md, com as ações embaixo da resposta; no celular tudo empilha
-  // na ordem de leitura e as ações fecham o card.
+  // na ordem de leitura e as ações fecham o card. Sem detalhe, a coluna única
+  // ocupa a largura toda, em vez de deixar a metade direita vazia.
   return (
     <article
       id={card.ancora ?? undefined}
       aria-label={card.eyebrow}
       className={`panel panel-top ${CLASSE_BORDA_POR_TOM[card.tom]}`}
     >
-      <div className="grid gap-x-10 gap-y-5 md:grid-cols-2 md:grid-rows-[auto_1fr]">
+      <div
+        className={`grid gap-x-10 gap-y-5 ${temDetalhe ? "md:grid-cols-2 md:grid-rows-[auto_1fr]" : ""}`}
+      >
         <div className="min-w-0 md:col-start-1 md:row-start-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="eyebrow">{card.eyebrow}</p>
@@ -470,6 +505,9 @@ function SituacaoCard({
                 apoio={card.apoio}
                 somenteBarra={card.manchete === card.apoio.texto}
               />
+            )}
+            {card.medidorLimite && (
+              <MedidorLimite medidor={card.medidorLimite} />
             )}
           </div>
         )}

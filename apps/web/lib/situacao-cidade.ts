@@ -10,6 +10,7 @@ import {
   FONTES_OFICIAIS,
   type FonteOficial,
 } from "@/lib/constants/fontes-oficiais";
+import { urlLegislacao } from "@/lib/constants/legislacao";
 import { temEducacaoDestaque } from "@/lib/educacao-destaque";
 
 export type AreaSituacao = "saude" | "obras" | "educacao" | "lrf" | "emendas";
@@ -58,8 +59,28 @@ export interface LrfPessoalEntrada {
   periodicidade: "quadrimestral" | "semestral";
   ano: number;
   percentualDespesaPessoal: number;
+  /** Despesa com pessoal dos 12 meses até o fim do período, em reais, como no RGF. */
+  despesaPessoal12Meses: number;
+  /** Receita corrente líquida ajustada do RGF, em reais. */
+  receitaCorrenteLiquidaAjustada: number;
   statusLrf: "normal" | "alerta" | "prudencial" | "excedido" | null;
   limites: { maximo: number; prudencial: number; alerta: number } | null;
+}
+
+/** Barra do limite máximo (ex.: gasto com pessoal): o par "Aplicado / Limite legal" e os valores em reais que a sustentam. */
+export interface MedidorLimiteModel {
+  pergunta: string;
+  texto: string;
+  aplicadoTexto: string;
+  limiteTexto: string;
+  barraPercentual: number;
+  tracoLimitePercentual: number;
+  /** Acima do limite legal a barra muda de tom; abaixo, segue neutra. */
+  acimaDoLimite: boolean;
+  /** Valores em reais do mesmo RGF, em uma frase; `null` quando não há. */
+  valoresTexto: string | null;
+  baseLegal: string;
+  urlBaseLegal: string;
 }
 
 export interface SituacaoCidadeCardModel {
@@ -80,6 +101,8 @@ export interface SituacaoCidadeCardModel {
   /** Aviso de que a manchete não é do ano escolhido; `null` quando é. */
   notaPeriodo: string | null;
   apoio: ApoioMinimoModel | null;
+  /** Barra do limite legal máximo à direita do card; `null` quando não há. */
+  medidorLimite: MedidorLimiteModel | null;
   /** Motivo escrito da etiqueta "Merece atenção"; `null` = sem etiqueta. */
   motivoAtencao: string | null;
   tom: TomCardSituacao;
@@ -241,6 +264,7 @@ const montarCardSaude = (
         ? `Situação atual, não de ${params.ano}.`
         : null,
     apoio,
+    medidorLimite: null,
     motivoAtencao,
     tom:
       farmaciaStatus === "apagao" ? "neutro" : tomDoCard(motivoAtencao, apoio),
@@ -316,6 +340,7 @@ const montarCardObras = (
     linhaComplementar: null,
     notaPeriodo: null,
     apoio: null,
+    medidorLimite: null,
     motivoAtencao,
     tom: tomDoCard(motivoAtencao, null),
     detailUrl: obrasDetailUrl,
@@ -373,6 +398,7 @@ const montarCardEducacao = (
     linhaComplementar: educacaoResumo.rankingFraseEstado ?? null,
     notaPeriodo: null,
     apoio,
+    medidorLimite: null,
     motivoAtencao,
     tom: tomDoCard(motivoAtencao, apoio),
     detailUrl: educacaoDetailUrl,
@@ -393,13 +419,38 @@ const textoSituacaoLrf = (lrf: LrfPessoalEntrada): string | null => {
   return null;
 };
 
+const periodoLrf = (lrf: LrfPessoalEntrada): string =>
+  `${lrf.periodo}º ${lrf.periodicidade === "semestral" ? "semestre" : "quadrimestre"} de ${lrf.ano}`;
+
+/** Barra do limite legal com os valores do RGF; sem limite do ano cadastrado, não há régua e a barra some. */
+const montarMedidorLimiteLrf = (
+  lrf: LrfPessoalEntrada,
+): MedidorLimiteModel | null => {
+  const { limites, percentualDespesaPessoal } = lrf;
+  if (!limites) return null;
+  const aplicadoTexto = fmtPercent(percentualDespesaPessoal, 2);
+  const limiteTexto = fmtPercent(limites.maximo, 2);
+  return {
+    pergunta: PERGUNTA_LRF,
+    texto: `${aplicadoTexto} da receita em gasto com pessoal; limite legal de ${limiteTexto}.`,
+    aplicadoTexto,
+    limiteTexto,
+    barraPercentual: Math.min(Math.max(percentualDespesaPessoal, 0), 100),
+    tracoLimitePercentual: Math.min(Math.max(limites.maximo, 0), 100),
+    acimaDoLimite: percentualDespesaPessoal > limites.maximo,
+    valoresTexto: `${fmtCompact(lrf.despesaPessoal12Meses)} em gasto com pessoal nos 12 meses até o fim do ${periodoLrf(lrf)}, para uma receita corrente líquida de ${fmtCompact(lrf.receitaCorrenteLiquidaAjustada)}. Valores oficiais do RGF.`,
+    baseLegal: "Lei de Responsabilidade Fiscal, art. 20",
+    urlBaseLegal: urlLegislacao("lrf", "art20"),
+  };
+};
+
 /** Card da LRF: o percentual oficial do RGF (Siconfi), nunca recalculado aqui. */
 const montarCardLrf = (
   params: BuildSituacaoCidadeParams,
 ): SituacaoCidadeCardModel | null => {
   const { lrfPessoal, lrfDetailUrl } = params;
   if (!lrfPessoal || !lrfDetailUrl) return null;
-  const periodo = `${lrfPessoal.periodo}º ${lrfPessoal.periodicidade === "semestral" ? "semestre" : "quadrimestre"} de ${lrfPessoal.ano}`;
+  const periodo = periodoLrf(lrfPessoal);
   return {
     area: "lrf",
     eyebrow: "Gasto com pessoal",
@@ -412,6 +463,7 @@ const montarCardLrf = (
     linhaComplementar: textoSituacaoLrf(lrfPessoal),
     notaPeriodo: null,
     apoio: null,
+    medidorLimite: montarMedidorLimiteLrf(lrfPessoal),
     motivoAtencao: null,
     tom: "neutro",
     detailUrl: lrfDetailUrl,
@@ -454,6 +506,7 @@ const montarCardEmendas = (
       : `Recebido pela Prefeitura e pelos fundos municipais. Segundo a União, o pago nas emendas é de ${fmtCompact(pagoEmenda)}, por outro critério: os dois não se somam.`,
     notaPeriodo: null,
     apoio: null,
+    medidorLimite: null,
     motivoAtencao: null,
     tom: "neutro",
     detailUrl: emendasDetailUrl,

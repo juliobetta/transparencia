@@ -121,6 +121,7 @@ context:
 
 - 2026-11-22 (review): decisão do Julio de manter a remoção de `receitas/siconfi_msc` e `despesas/siconfi_msc` de `seed_cobertura_secoes` (nenhuma query de receitas ou despesas consome o MSC; a linha prometia cobertura que a tela não usa). `portal_municipal` fica nas duas seções com `aplica_a = todos`; a ideia de `portal_com_provedor_municipal` na cobertura foi descartada por apagar a lacuna da home em cidade sem provedor. Testes dbt: `assert_cobertura_receitas_despesas_so_portal_municipal` e `assert_coletas_portal_municipal_so_com_provedor`.
 - 2026-11-22 (review): decisão do Julio de mensagem neutra no aviso por e-mail, sem distinguir inscrito de não inscrito.
+- 2026-11-22 (home): decisão do Julio com a Mary: o card da LRF ganha à direita a barra "Aplicado / Limite legal" (mesmo `ThresholdMeter` de Saúde e Educação, traço no limite máximo, link do art. 20 da LRF) e a frase com os valores em reais do RGF (despesa com pessoal nos 12 meses e receita corrente líquida), sem alerta/prudencial na barra; "top 3 áreas" de Emendas descartado (`nome_funcao` nulo em ~86% do valor em Itaperuna); card sem conteúdo à direita (`temDetalhe` falso) vira coluna única, vale para qualquer card.
 
 ## Review Triage Log
 

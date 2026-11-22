@@ -176,3 +176,61 @@ describe("SituacaoCidadeSection educação e saúde", () => {
     expect(screen.getAllByText("SIOPS").length).toBeGreaterThan(0);
   });
 });
+
+describe("SituacaoCidadeSection limite de gasto com pessoal e coluna única", () => {
+  const lrfPessoal = {
+    ano: 2024,
+    periodo: 2,
+    periodicidade: "quadrimestral",
+    percentualDespesaPessoal: 37.65,
+    despesaPessoal12Meses: 100_000_000,
+    receitaCorrenteLiquidaAjustada: 265_000_000,
+    statusLrf: "normal",
+    limites: { maximo: 54, prudencial: 51.3, alerta: 48.6 },
+  };
+  const emendasResumo = {
+    ano: 2024,
+    recebidoFavorecido: 1_000_000,
+    pagoEmenda: 900_000,
+    quantidadeEmendas: 3,
+    quantidadeChegou: 2,
+  };
+  const comCards = {
+    ...propsBase,
+    lrfPessoal,
+    lrfDetailUrl: "/p/pessoal",
+    emendasResumo,
+    emendasDetailUrl: "/p/emendas",
+  } as unknown as React.ComponentProps<typeof SituacaoCidadeSection>;
+
+  const gradeDoCard = (nome: string) =>
+    screen.getByRole("article", { name: nome }).firstElementChild;
+
+  it("LRF preenche a direita com a barra do limite legal, a lei e os valores do RGF", () => {
+    render(<SituacaoCidadeSection {...comCards} />);
+    expect(screen.getByText(/Aplicado: 37,65%/)).toBeInTheDocument();
+    expect(screen.getByText(/Limite legal: 54,00%/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", {
+        name: "Lei de Responsabilidade Fiscal, art. 20",
+      }),
+    ).toHaveAttribute("href", expect.stringContaining("lcp101.htm#art20"));
+    expect(
+      screen.getByText(
+        /em gasto com pessoal nos 12 meses até o fim do 2º quadrimestre de 2024/,
+      ),
+    ).toBeInTheDocument();
+    expect(gradeDoCard("Gasto com pessoal")?.className).toContain(
+      "md:grid-cols-2",
+    );
+  });
+
+  it("emendas, sem nada para a direita, vira coluna única; saúde e obras seguem em duas colunas", () => {
+    render(<SituacaoCidadeSection {...comCards} />);
+    expect(gradeDoCard("Emendas federais")?.className).not.toContain(
+      "md:grid-cols-2",
+    );
+    expect(gradeDoCard("Saúde")?.className).toContain("md:grid-cols-2");
+    expect(gradeDoCard("Obras")?.className).toContain("md:grid-cols-2");
+  });
+});

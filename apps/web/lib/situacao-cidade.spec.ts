@@ -292,6 +292,8 @@ describe("buildSituacaoCidadeCards - limite de gasto com pessoal (LRF)", () => {
     periodo: 3,
     periodicidade: "quadrimestral" as const,
     percentualDespesaPessoal: 48.5,
+    despesaPessoal12Meses: 123_000_000,
+    receitaCorrenteLiquidaAjustada: 250_000_000,
     statusLrf: "normal" as
       | "normal"
       | "alerta"
@@ -337,6 +339,29 @@ describe("buildSituacaoCidadeCards - limite de gasto com pessoal (LRF)", () => {
     expect(lrf?.fontes).toEqual([FONTES_OFICIAIS.siconfi]);
     expect(lrf?.detailUrl).toBe("/p/pessoal");
     expect(lrf?.linhaComplementar).toMatch(/Dentro do limite legal de 54/);
+  });
+
+  it("a barra traz o par aplicado / limite legal, a base legal e os valores em reais do RGF", () => {
+    const medidor = card(comLrf(), "lrf")?.medidorLimite;
+    expect(medidor?.aplicadoTexto).toMatch(/48,50/);
+    expect(medidor?.limiteTexto).toMatch(/54,00/);
+    expect(medidor?.barraPercentual).toBe(48.5);
+    expect(medidor?.tracoLimitePercentual).toBe(54);
+    expect(medidor?.acimaDoLimite).toBe(false);
+    expect(medidor?.urlBaseLegal).toMatch(/lcp101\.htm#art20$/);
+    expect(medidor?.valoresTexto).toMatch(
+      /123.*em gasto com pessoal nos 12 meses até o fim do 3º quadrimestre de 2031, para uma receita corrente líquida de R\$ 250.*oficiais do RGF/,
+    );
+  });
+
+  it("acima do limite a barra sinaliza, e sem limite do ano não há barra", () => {
+    expect(
+      card(comLrf({ percentualDespesaPessoal: 55 }), "lrf")?.medidorLimite
+        ?.acimaDoLimite,
+    ).toBe(true);
+    expect(
+      card(comLrf({ limites: null, statusLrf: null }), "lrf")?.medidorLimite,
+    ).toBeNull();
   });
 
   it("acima do limite diz qual faixa, sem acusar; sem limite do ano não afirma nada", () => {
