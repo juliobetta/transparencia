@@ -504,11 +504,36 @@ export function buildVisaoGeralViewModel(raw: VisaoGeralRawData) {
     dataAtualizacao === "N/D"
       ? `Dados de ${selectedYear}`
       : `Dados de ${selectedYear}, atualizados em ${dataAtualizacao}`;
-  // Sem portal municipal, despesas, licitações e pessoal não têm de onde vir: os atalhos saem.
+  // Sem portal municipal, despesas e receitas não têm de onde vir: os atalhos levam só às páginas com conteúdo real.
   const somenteFederalEstadual = raw.semProvedorMunicipal;
   const detailShortcuts = (
     somenteFederalEstadual
-      ? []
+      ? [
+          {
+            label: "Execução Orçamentária",
+            title: "Dinheiro em caixa e nos bancos",
+            url: routeUrl("/orcamento"),
+            summary: null,
+          },
+          {
+            label: "Pessoal",
+            title: "Limite de gasto com pessoal",
+            url: routeUrl("/pessoal"),
+            summary: null,
+          },
+          {
+            label: "Previdência",
+            title: "Caixa do instituto de aposentadoria",
+            url: routeUrl("/previdencia"),
+            summary: null,
+          },
+          {
+            label: "Licitações e Contratos",
+            title: "Compras e contratos declarados ao Tribunal de Contas",
+            url: routeUrl("/licitacoes"),
+            summary: null,
+          },
+        ]
       : [
           {
             label: "Despesas",
@@ -621,7 +646,6 @@ export function buildVisaoGeralViewModel(raw: VisaoGeralRawData) {
     minimoSaude: raw.minimoSaude,
     minimoEducacao: raw.minimoEducacao,
     situacaoHome: raw.situacaoHome,
-    coverageGaps: raw.perfilCidade?.lacunas ?? [],
     lrfPessoal: buildLrfPessoalDaHome(raw.lrfPessoal, selectedYear),
     lrfDetailUrl: routeUrl("/pessoal"),
     emendasResumo: buildEmendasResumoDaHome(raw.emendasFederais, selectedYear),

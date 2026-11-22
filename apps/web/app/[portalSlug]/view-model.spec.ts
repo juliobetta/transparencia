@@ -1187,43 +1187,32 @@ describe("buildVisaoGeralViewModel - detailShortcuts", () => {
   });
 });
 
-describe("buildVisaoGeralViewModel - perfil da cidade", () => {
-  const lacunas = [
-    {
-      secao: "receitas",
-      nivel: "parcial",
-      descricao: "o dinheiro que entra",
-      semPortalMunicipal: true,
-    },
-  ];
-
-  it("sem provedor municipal: repassa as lacunas e tira os atalhos do portal municipal", () => {
+describe("buildVisaoGeralViewModel - cidade sem provedor municipal", () => {
+  it("atalhos só para páginas com conteúdo real, sem números nem Receitas, Despesas e Emendas", () => {
     const vm = buildVisaoGeralViewModel(
-      makeRawVisaoGeral({
-        semProvedorMunicipal: true,
-        perfilCidade: { lacunas },
-      }),
+      makeRawVisaoGeral({ semProvedorMunicipal: true }),
     );
     expect(vm.somenteFederalEstadual).toBe(true);
-    expect(vm.coverageGaps).toEqual(lacunas);
-    expect(vm.detailShortcuts).toEqual([]);
-  });
-
-  it("sem provedor municipal e perfil nulo: ainda esconde os atalhos, sem lacunas", () => {
-    const vm = buildVisaoGeralViewModel(
-      makeRawVisaoGeral({ semProvedorMunicipal: true, perfilCidade: null }),
+    expect(vm.detailShortcuts.map((atalho) => atalho.label)).toEqual([
+      "Execução Orçamentária",
+      "Pessoal",
+      "Previdência",
+      "Licitações e Contratos",
+    ]);
+    expect(vm.detailShortcuts.map((atalho) => atalho.url)).toEqual([
+      expect.stringContaining("/orcamento"),
+      expect.stringContaining("/pessoal"),
+      expect.stringContaining("/previdencia"),
+      expect.stringContaining("/licitacoes"),
+    ]);
+    expect(vm.detailShortcuts.some((atalho) => /\d/.test(atalho.title))).toBe(
+      false,
     );
-    expect(vm.somenteFederalEstadual).toBe(true);
-    expect(vm.coverageGaps).toEqual([]);
-    expect(vm.detailShortcuts).toEqual([]);
   });
 
   it("portal municipal entregando: atalhos como hoje", () => {
     const vm = buildVisaoGeralViewModel(
-      makeRawVisaoGeral({
-        semProvedorMunicipal: false,
-        perfilCidade: { lacunas },
-      }),
+      makeRawVisaoGeral({ semProvedorMunicipal: false }),
     );
     expect(vm.somenteFederalEstadual).toBe(false);
     expect(vm.detailShortcuts).toHaveLength(3);
