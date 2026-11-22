@@ -268,11 +268,19 @@ seeds:
         esfera_fonte: text
         resposta_vazia_e_suspeita: boolean
         defasagem_publicacao_dias: integer
+        aplica_a: text
     columns:
       - name: fonte
         tests:
           - not_null
           - unique
+      - name: aplica_a
+        description: "Escopo da fonte: `todos` os portais ou `portal_com_provedor_municipal` (a fonte é o portal da própria Prefeitura e não existe em cidade sem provedor municipal)."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [todos, portal_com_provedor_municipal]
       - name: defasagem_publicacao_dias
         description: "Dias entre o fim do período e a publicação da fonte considerados normais. ESTIMATIVA, NÃO VERIFICADO com as fontes; vazio nas fontes que não trazem período."
       - name: resposta_vazia_e_suspeita
@@ -348,12 +356,12 @@ seeds:
               arguments:
                 values: [ativa, nao_configurada]
       - name: aplica_a
-        description: "Escopo da fonte: `todos` os portais ou `portal_sem_provedor_municipal` (a fonte não se aplica a portal com provedor municipal, que já tem portal próprio e fica fora da conta da seção)."
+        description: "Escopo da fonte: `todos` os portais, `portal_sem_provedor_municipal` (a fonte não se aplica a portal com provedor municipal, que já tem portal próprio) ou `portal_com_provedor_municipal` (a fonte é o portal da própria Prefeitura; fora da conta da seção em cidade sem provedor)."
         tests:
           - not_null
           - accepted_values:
               arguments:
-                values: [todos, portal_sem_provedor_municipal]
+                values: [todos, portal_sem_provedor_municipal, portal_com_provedor_municipal]
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

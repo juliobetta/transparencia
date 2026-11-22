@@ -12,7 +12,12 @@ export type SituacaoDado =
   | "dado_defasado"
   | "periodo_nao_disponivel";
 
-export type GranularidadePeriodo = "dia" | "mes" | "quadrimestre" | "semestre";
+export type GranularidadePeriodo =
+  | "dia"
+  | "mes"
+  | "bimestre"
+  | "quadrimestre"
+  | "semestre";
 
 export interface FrescorFonteDTO {
   fonte: string;
