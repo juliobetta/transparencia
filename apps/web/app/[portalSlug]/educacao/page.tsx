@@ -1,4 +1,5 @@
 import {
+  getAnosComSiope,
   getEmendasEstaduais,
   getFontesEmendas,
   resumirFiscalizacaoEducacao,
@@ -14,6 +15,7 @@ import type { Metadata } from "next";
 import { buildFornecedoresLinhas } from "@/app/[portalSlug]/despesas/view-model";
 import { buildEmendasFederaisViewModel } from "@/app/[portalSlug]/emendas/view-model";
 import { linhaLicitacao } from "@/app/[portalSlug]/licitacoes/view-model-tce";
+import { respostaDoAnoSemProvedor } from "@/components/ano-da-secao-sem-provedor";
 import { DespesasFornecedoresSection } from "@/components/despesas-fornecedores-section";
 import { EducacaoAprendizadoSection } from "@/components/educacao/educacao-aprendizado-section";
 import { EducacaoContratosSection } from "@/components/educacao/educacao-contratos-section";
@@ -22,7 +24,9 @@ import { EducacaoOrigemRecursosSection } from "@/components/educacao/educacao-or
 import { EmendasSection } from "@/components/emendas-section";
 import { EvolucaoAnual } from "@/components/evolucao-anual";
 import { FiscalizacaoFederalArea } from "@/components/fiscalizacao-federal-area";
+import { cidadeSemProvedorMunicipal } from "@/components/secao-indisponivel";
 import { SectionWithHeader } from "@/components/section-with-header";
+import { TEXTOS_SEM_DADO_NO_ANO } from "@/lib/ano-padrao-secao";
 import {
   pickTense,
   tituloDaSerie,
@@ -69,6 +73,17 @@ export default async function EducacaoPage({
 }: EducacaoPageProps) {
   const { portalSlug } = await params;
   const resolvedSearchParams = await searchParams;
+  if (await cidadeSemProvedorMunicipal(portalSlug)) {
+    const resposta = respostaDoAnoSemProvedor({
+      portalSlug,
+      anos: await getAnosComSiope(portalSlug).catch(() => []),
+      anoPedido: resolvedSearchParams.ano,
+      caminho: "educacao",
+      titulo: "Educação",
+      mensagem: TEXTOS_SEM_DADO_NO_ANO.educacao,
+    });
+    if (resposta) return resposta;
+  }
 
   const rawData = await loadEducacaoData(portalSlug, resolvedSearchParams);
   const viewModel = buildEducacaoViewModel(rawData);

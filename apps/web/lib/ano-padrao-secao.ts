@@ -3,6 +3,10 @@ export const TEXTOS_SEM_DADO_NO_ANO = {
   /** Frase de cada seção quando o Tesouro ainda não tem o dado do ano. */
   pessoal: (ano: number) =>
     `O relatório de gasto com pessoal de ${ano} ainda não está disponível no Tesouro.`,
+  saude: (ano: number) =>
+    `Os indicadores de saúde de ${ano} ainda não estão disponíveis na fonte (SIOPS).`,
+  educacao: (ano: number) =>
+    `Os indicadores de educação de ${ano} ainda não estão disponíveis na fonte (SIOPE).`,
   caixa: (ano: number) =>
     `As contas de caixa de ${ano} ainda não estão disponíveis no Tesouro.`,
   caixaPrevidencia: (ano: number) =>

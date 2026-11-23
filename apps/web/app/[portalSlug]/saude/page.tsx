@@ -1,4 +1,5 @@
 import {
+  getAnosComSiops,
   getComparacaoReceitaEstadual,
   getEmendasEstaduais,
   getFontesEmendas,
@@ -17,6 +18,7 @@ import type { Metadata } from "next";
 import { buildFornecedoresLinhas } from "@/app/[portalSlug]/despesas/view-model";
 import { buildEmendasFederaisViewModel } from "@/app/[portalSlug]/emendas/view-model";
 import { linhaLicitacao } from "@/app/[portalSlug]/licitacoes/view-model-tce";
+import { respostaDoAnoSemProvedor } from "@/components/ano-da-secao-sem-provedor";
 import { DespesasFornecedoresSection } from "@/components/despesas-fornecedores-section";
 import { EmendasSection } from "@/components/emendas-section";
 import { EvolucaoAnual } from "@/components/evolucao-anual";
@@ -30,7 +32,9 @@ import { SaudeRedeSus } from "@/components/saude/saude-rede-sus";
 import { SaudeContratacaoSection } from "@/components/saude-contratacao-section";
 import { SaudeHeroSection } from "@/components/saude-hero-section";
 import { SaudeOrigemRecursos } from "@/components/saude-origem-recursos";
+import { cidadeSemProvedorMunicipal } from "@/components/secao-indisponivel";
 import { SectionWithHeader } from "@/components/section-with-header";
+import { TEXTOS_SEM_DADO_NO_ANO } from "@/lib/ano-padrao-secao";
 import {
   pickTense,
   tituloDaSerie,
@@ -71,6 +75,17 @@ export default async function SaudePage({
 }: SaudePageProps) {
   const { portalSlug } = await params;
   const resolvedSearchParams = await searchParams;
+  if (await cidadeSemProvedorMunicipal(portalSlug)) {
+    const resposta = respostaDoAnoSemProvedor({
+      portalSlug,
+      anos: await getAnosComSiops(portalSlug).catch(() => []),
+      anoPedido: resolvedSearchParams.ano,
+      caminho: "saude",
+      titulo: "Saúde",
+      mensagem: TEXTOS_SEM_DADO_NO_ANO.saude,
+    });
+    if (resposta) return resposta;
+  }
   const rawData = await loadSaudeData(portalSlug, resolvedSearchParams);
   const viewModel = buildSaudeViewModel(rawData);
   const {
