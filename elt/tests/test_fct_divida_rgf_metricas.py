@@ -3,6 +3,7 @@
 import pytest
 from sqlalchemy import text
 
+from elt.conftest import _run_dbt
 from elt.load.siconfi import ensure_siconfi_rgf_table
 
 _PERIODS = [
@@ -115,6 +116,22 @@ def test_limite_do_siconfi_fora_da_tolerancia_vira_dado_a_conferir(conn, portais
     assert status[(2024, 1)][2:4] == ("dado_a_conferir", "limite_siconfi_destoa")
     assert status[(2024, 2)][2:4] == ("dado_a_conferir", "limite_siconfi_destoa")
     assert status[(2024, 3)][2] == "acima_do_limite"
+
+
+def test_sem_alerta_cadastrado_no_seed_a_divida_fica_sem_limite_cadastrado(conn, portais):
+    # Sem o alerta, `percentual > null` seria nulo e cairia em "abaixo_do_alerta": o status nunca presume isso.
+    _quarterly_anexo_02(conn, portais[0], 2024, 2, 640.0, 568.0, 568.0 * 1.2)
+    conn.execute(
+        text("DELETE FROM analytics.seed_constantes_fiscais WHERE chave = 'lrf_alerta_divida_percentual_do_limite'")
+    )
+
+    status = _status_por_periodo(conn, portais[0][0])
+
+    assert status[(2024, 2)][2] == "sem_limite_cadastrado"
+
+
+def test_parametros_da_divida_e_da_qualidade_do_dado_estao_no_seed(pg):
+    _run_dbt(pg.url(), "test", "--select", "assert_parametros_da_divida_e_qualidade_do_dado_no_seed")
 
 
 def test_demonstrativo_simplificado_normaliza_colunas_e_nao_cruza_portais(conn, portais):

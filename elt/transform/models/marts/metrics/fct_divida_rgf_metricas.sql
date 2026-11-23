@@ -126,7 +126,7 @@ select
     percentual_do_limite,
     motivo_dado_a_conferir,
     case
-        when limite_percentual_receita is null then 'sem_limite_cadastrado'
+        when limite_percentual_receita is null or alerta_percentual_do_limite is null then 'sem_limite_cadastrado'
         when motivo_dado_a_conferir is not null then 'dado_a_conferir'
         when divida_consolidada_liquida < 0 then 'divida_liquida_negativa'
         when divida_consolidada_liquida > limite_divida_reais then 'acima_do_limite'
