@@ -263,6 +263,54 @@ def test_registro_novo_depois_de_linha_truncada_nao_cola_nela(raw_runs_dir, log_
     assert rns.read_completed(log_path) == {(SLUG_ALFA, "siops")}
 
 
+class PharmacyRunner(FakeRunner):
+    """A extração da farmácia grava o estoque e, sempre, o histórico de coletas."""
+
+    def __init__(self, raw_runs_dir: Path, stock_rows: int):
+        super().__init__(raw_runs_dir)
+        self.stock_rows = stock_rows
+
+    def __call__(self, command):
+        result = super().__call__(command)
+        if command[command.index("python") + 1].endswith("extract/run.py"):
+            run_dir = max((self.raw_runs_dir / _arg(command, "--portal")).iterdir())
+            pharmacy_dir = run_dir / "farmacia_sus"
+            pharmacy_dir.mkdir(exist_ok=True)
+            (pharmacy_dir / "estoque_medicamentos.json").write_text(
+                json.dumps([{"n": i} for i in range(self.stock_rows)]), encoding="utf-8"
+            )
+            (pharmacy_dir / "coletas.json").write_text(
+                json.dumps([{"status_coleta": "sem_dado" if not self.stock_rows else "sucesso"}]), encoding="utf-8"
+            )
+        return result
+
+
+def test_farmacia_sem_estoque_e_no_data_mesmo_com_historico_de_coletas(raw_runs_dir, log_path):
+    attempts = rns.run_round(
+        [SLUG_ALFA],
+        ["farmacia_sus"],
+        log_path=log_path,
+        runner=PharmacyRunner(raw_runs_dir, stock_rows=0),
+        raw_runs_dir=raw_runs_dir,
+    )
+
+    assert (attempts[0].status, attempts[0].rows) == ("no_data", 0)
+    assert rns.read_completed(log_path) == {(SLUG_ALFA, "farmacia_sus")}
+
+
+def test_farmacia_com_estoque_conta_so_as_linhas_do_estoque(raw_runs_dir, log_path):
+    attempts = rns.run_round(
+        [SLUG_ALFA],
+        ["farmacia_sus"],
+        log_path=log_path,
+        runner=PharmacyRunner(raw_runs_dir, stock_rows=5),
+        raw_runs_dir=raw_runs_dir,
+    )
+
+    assert (attempts[0].status, attempts[0].rows) == ("ok", 5)
+    assert attempts[0].rows_by_table == {"farmacia_sus": 5}
+
+
 def test_fonte_de_script_proprio_roda_um_comando_so(raw_runs_dir, log_path):
     runner = FakeRunner(raw_runs_dir)
 

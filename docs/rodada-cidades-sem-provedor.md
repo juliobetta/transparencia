@@ -81,6 +81,10 @@ Sem `PORTAIS`, a rodada pega todos os portais sem `provider` (inclui cidades que
 
 Opções úteis: `FONTES="siops siope"` (só essas fontes), `YEARS="2024 2025"` (só esses anos).
 
+### Farmácia sem estoque
+
+Para a farmácia o log conta **só as linhas do estoque** (`estoque_medicamentos.json`). A extração grava também o histórico de coletas, mesmo quando a cidade não tem estoque na base federal; sem essa regra a cidade sairia `ok` com uma ou duas linhas em vez de `no_data`, e o relatório perderia a distinção entre "sem dado" e "erro".
+
 ### CNES, produção e população (`saude_datasus`)
 
 Essa fonte roda por script próprio, que extrai e carrega de uma vez, e **não informa linhas ao log** (`rows` fica `null`). A contagem vem do banco: o script registra a coleta em `raw_coletas.registro_coletas` (fontes `saude_rede` e `saude_producao`, com `total_linhas`) e as consultas A e J do relatório mostram o número por cidade.

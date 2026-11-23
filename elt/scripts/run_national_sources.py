@@ -48,11 +48,16 @@ DATABASE_URL_HOST_OVERRIDES = {"host", "hostaddr", "service"}
 
 @dataclass(frozen=True)
 class Source:
-    """`extract_key`: valor de `--only` em `extract/run.py`; `None` quando a fonte roda por script próprio."""
+    """`extract_key`: valor de `--only` em `extract/run.py`; `None` quando a fonte roda por script próprio.
+
+    `row_files`: arquivos JSON que contam como linhas da fonte (vazio = todos). Na farmácia só o estoque conta: o
+    histórico de coletas é gravado mesmo quando a cidade não tem estoque, e contá-lo trocaria `no_data` por `ok`.
+    """
 
     key: str
     extract_key: str | None = None
     script: str | None = None
+    row_files: tuple[str, ...] = ()
 
 
 # Ordem da rodada: das fontes mais leves para as maiores (a MSC é a maior tabela federal).
@@ -63,7 +68,7 @@ SOURCES = [
     Source("siope", extract_key="siope"),
     Source("siconfi_rgf", extract_key="siconfi_rgf"),
     Source("tce_estadual", extract_key="tce_estadual"),
-    Source("farmacia_sus", extract_key="farmacia_sus"),
+    Source("farmacia_sus", extract_key="farmacia_sus", row_files=("estoque_medicamentos.json",)),
     Source("siconfi_msc", extract_key="siconfi_msc"),
     # CNES, produção e população: extrai e carrega no mesmo script.
     Source("saude_datasus", script="elt/extract/saude_datasus.py"),
@@ -158,10 +163,12 @@ def select_pending(
     return pending[:limit] if limit is not None else pending
 
 
-def count_rows_by_table(run_dir: Path) -> dict[str, int]:
-    """Linhas dos JSON da rodada, por pasta (tabela raw de destino)."""
+def count_rows_by_table(run_dir: Path, only_files: tuple[str, ...] = ()) -> dict[str, int]:
+    """Linhas dos JSON da rodada, por pasta (tabela raw de destino); `only_files` restringe aos arquivos que contam."""
     counts: dict[str, int] = {}
     for json_file in sorted(run_dir.rglob("*.json")):
+        if only_files and json_file.name not in only_files:
+            continue
         data = json.loads(json_file.read_text(encoding="utf-8"))
         if isinstance(data, list):
             counts[json_file.parent.name] = counts.get(json_file.parent.name, 0) + len(data)
@@ -244,7 +251,7 @@ def run_source(
         run_dir = _new_run_dir(portal_slug, before, raw_runs_dir)
         if extract.returncode != 0 or run_dir is None:
             return finish(STATUS_FAILED, error=_tail(extract) if extract.returncode != 0 else "extração sem diretório")
-        rows_by_table = count_rows_by_table(run_dir)
+        rows_by_table = count_rows_by_table(run_dir, source.row_files)
         extractor_error = first_extractor_error(run_dir)
         load = runner(python_command("elt/load/run.py", "--portal", portal_slug, "--dir", str(run_dir)))
         if load.returncode != 0:
