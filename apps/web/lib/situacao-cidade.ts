@@ -17,6 +17,7 @@ import {
   TEXTOS_DIVIDA,
 } from "@/lib/divida-lrf";
 import { temEducacaoDestaque } from "@/lib/educacao-destaque";
+import { linhaComplementarEmendas } from "@/lib/rotulos-emendas-federais";
 
 export type AreaSituacao =
   | "saude"
@@ -597,7 +598,7 @@ const montarCardEmendas = (
       : null,
     linhaComplementar: semPagamentoNoAno
       ? null
-      : `Recebido pela Prefeitura e pelos fundos municipais. Segundo a União, o pago nas emendas é de ${fmtCompact(pagoEmenda)}, por outro critério: os dois não se somam.`,
+      : linhaComplementarEmendas(recebidoFavorecido, pagoEmenda, fmtCompact),
     notaPeriodo: null,
     apoio: null,
     medidorLimite: null,

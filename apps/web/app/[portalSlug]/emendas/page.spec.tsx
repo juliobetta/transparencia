@@ -180,4 +180,83 @@ describe("EmendasPage", () => {
       screen.getByText(/Nenhuma emenda aparece como recebida/),
     ).toBeInTheDocument();
   });
+
+  const emendaSemPagamento = { ...emendaComRecebido, pagoEmenda: 0 };
+
+  it("pago da União zero: troca a pergunta do segundo destaque e não mostra R$ 0 nem a nota de critérios", async () => {
+    semProvedorMock.mockResolvedValue(true);
+    loadMock.mockResolvedValue({
+      portalSlug: "cidade",
+      emendas: makeEmendas([emendaSemPagamento]),
+      favorecidos: makeFavorecidos(),
+    });
+
+    render(await EmendasPage(props));
+
+    expect(
+      screen.getByText("A União já registrou pagamento?"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Ainda não")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "A União ainda não registrou pagamento nas emendas da lista. Isso não quer dizer que nada tenha chegado à Prefeitura.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Quanto a União diz ter pago?")).toBeNull();
+    expect(
+      screen.queryByText(
+        "Recebido e pago usam critérios diferentes e não se somam.",
+      ),
+    ).toBeNull();
+    expect(screen.getByTestId("emendas-destaque-pago").textContent).not.toMatch(
+      /R\$\s?0/,
+    );
+  });
+
+  it("pago maior que zero e recebido maior que zero: mantém a pergunta e mostra a nota de critérios", async () => {
+    semProvedorMock.mockResolvedValue(true);
+    loadMock.mockResolvedValue({
+      portalSlug: "cidade",
+      emendas: makeEmendas(),
+      favorecidos: makeFavorecidos(),
+    });
+
+    render(await EmendasPage(props));
+
+    expect(
+      screen.getByText("Quanto a União diz ter pago?"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Recebido e pago usam critérios diferentes e não se somam.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Ainda não")).toBeNull();
+  });
+
+  it("pago maior que zero sem nenhum recebido: não mostra a nota de critérios", async () => {
+    semProvedorMock.mockResolvedValue(true);
+    loadMock.mockResolvedValue({
+      portalSlug: "cidade",
+      emendas: makeEmendas([
+        {
+          ...emendaComRecebido,
+          recebidoFavorecido: 0,
+          chegouComBaseNoRecebido: false,
+        },
+      ]),
+      favorecidos: makeFavorecidos(),
+    });
+
+    render(await EmendasPage(props));
+
+    expect(
+      screen.getByText("Quanto a União diz ter pago?"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        "Recebido e pago usam critérios diferentes e não se somam.",
+      ),
+    ).toBeNull();
+  });
 });

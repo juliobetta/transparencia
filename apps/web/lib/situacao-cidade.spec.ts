@@ -454,6 +454,44 @@ describe("buildSituacaoCidadeCards - emendas federais", () => {
     expect(emendas?.tom).toBe("neutro");
   });
 
+  it.each([
+    [
+      "recebido e pago",
+      { recebidoFavorecido: 39_900_000, pagoEmenda: 12_000_000 },
+      /^Recebido pela Prefeitura e pelos fundos municipais\. A União registra .+ como pago, por outro critério: os dois não se somam\.$/,
+    ],
+    [
+      "só recebido (pago zero)",
+      { recebidoFavorecido: 39_900_000, pagoEmenda: 0 },
+      /^Recebido pela Prefeitura e pelos fundos municipais\.$/,
+    ],
+    [
+      "só pago (recebido zero)",
+      { recebidoFavorecido: 0, pagoEmenda: 12_000_000, quantidadeChegou: 0 },
+      /^A União registra .+ como pago, mas nenhum valor aparece como recebido pela Prefeitura ou pelos fundos municipais\.$/,
+    ],
+    [
+      "nem recebido nem pago",
+      { recebidoFavorecido: 0, pagoEmenda: 0, quantidadeChegou: 0 },
+      /^A União ainda não registrou pagamento nestas emendas\.$/,
+    ],
+  ])(
+    "linha complementar do card de emendas: %s",
+    (_caso, parcial, esperado) => {
+      expect(card(comEmendas(parcial), "emendas")?.linhaComplementar).toMatch(
+        esperado,
+      );
+    },
+  );
+
+  it("pago zero nunca fala em 'não se somam' nem mostra R$ 0 na linha complementar", () => {
+    const linha = card(
+      comEmendas({ pagoEmenda: 0 }),
+      "emendas",
+    )?.linhaComplementar;
+    expect(linha).not.toMatch(/não se somam|R\$ 0/);
+  });
+
   it("ano sem pagamento diz isso; emendas sem valor recebido nunca mostram R$ 0", () => {
     const semPagamento = card(
       comEmendas({ quantidadeEmendas: 0, quantidadeChegou: 0 }),

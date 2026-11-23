@@ -7,6 +7,7 @@ import {
 } from "@transparencia/ui";
 import type { EmendasFederaisViewModel } from "@/app/[portalSlug]/emendas/view-model";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
+import { TEXTOS_PAGO_DA_UNIAO } from "@/lib/rotulos-emendas-federais";
 import { DetalhesRecolhiveis } from "./detalhes-recolhiveis";
 import { EmendasFederaisTable } from "./emendas-federais-table";
 import { HeroDoisValores } from "./hero-dois-valores";
@@ -45,6 +46,7 @@ export function EmendasFederaisSection({
     selectedYear,
   } = viewModel;
   const { totais, rotulos, periodo } = emendas;
+  const pagoRegistrado = totais.pagoEmenda > 0;
 
   if (semEmendas) {
     return (
@@ -80,20 +82,29 @@ export function EmendasFederaisSection({
               ? "Nenhuma emenda aparece como recebida pela Prefeitura ou por um fundo municipal."
               : `Recebido pela Prefeitura e pelos fundos municipais, em ${quantidadeEmendas(totais.quantidadeChegou)}. Receber não é o mesmo que gastar.`,
           }}
-          segundo={{
-            testId: "emendas-destaque-pago",
-            pergunta: "Quanto a União diz ter pago?",
-            valor: fmtCompact(totais.pagoEmenda),
-            legenda:
-              selectedYear === undefined
-                ? "Valor que a União registra como pago nas emendas da lista, somando todos os anos de cada uma."
-                : `Valor que a União registra como pago nas emendas da lista, somando todos os anos de cada uma, e não só ${selectedYear}.`,
-          }}
+          segundo={
+            pagoRegistrado
+              ? {
+                  testId: "emendas-destaque-pago",
+                  pergunta: TEXTOS_PAGO_DA_UNIAO.destaquePago.pergunta,
+                  valor: fmtCompact(totais.pagoEmenda),
+                  legenda:
+                    selectedYear === undefined
+                      ? "Valor que a União registra como pago nas emendas da lista, somando todos os anos de cada uma."
+                      : `Valor que a União registra como pago nas emendas da lista, somando todos os anos de cada uma, e não só ${selectedYear}.`,
+                }
+              : {
+                  testId: "emendas-destaque-pago",
+                  pergunta: TEXTOS_PAGO_DA_UNIAO.destaqueSemPagamento.pergunta,
+                  valor: TEXTOS_PAGO_DA_UNIAO.destaqueSemPagamento.valor,
+                  legenda: TEXTOS_PAGO_DA_UNIAO.destaqueSemPagamento.legenda,
+                }
+          }
         />
 
-        <p className="caption">
-          Recebido e pago usam critérios diferentes e não se somam.
-        </p>
+        {pagoRegistrado && totais.recebidoFavorecido > 0 && (
+          <p className="caption">{TEXTOS_PAGO_DA_UNIAO.criteriosDiferentes}</p>
+        )}
 
         <LinhaLeiEFonte
           source={

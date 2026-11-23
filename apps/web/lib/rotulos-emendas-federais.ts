@@ -102,3 +102,42 @@ export const nomeExibicaoFavorecido = (
 /** Mês e ano (mm/aaaa) de uma data ISO; o arquivo da União traz só o mês, então nunca se inventa o dia. */
 export const mesEAno = (dataIso: string): string =>
   `${dataIso.slice(5, 7)}/${dataIso.slice(0, 4)}`;
+
+/** Textos do recebido e do pago da União nas emendas federais (home e página), num lugar só para a revisão de linguagem. */
+export const TEXTOS_PAGO_DA_UNIAO = {
+  recebidoPelaPrefeitura: "Recebido pela Prefeitura e pelos fundos municipais.",
+  /** Card da home: recebido e pago, lado a lado, sem somar. */
+  recebidoEPago: (valorPago: string) =>
+    `Recebido pela Prefeitura e pelos fundos municipais. A União registra ${valorPago} como pago, por outro critério: os dois não se somam.`,
+  /** Card da home: a União registra pagamento, mas nada aparece como recebido pela Prefeitura. */
+  soPago: (valorPago: string) =>
+    `A União registra ${valorPago} como pago, mas nenhum valor aparece como recebido pela Prefeitura ou pelos fundos municipais.`,
+  /** Card da home: emendas na lista, sem pagamento registrado nem recebido. */
+  semPagamentoRegistrado:
+    "A União ainda não registrou pagamento nestas emendas.",
+  /** Página: o segundo destaque quando a União registra pagamento. */
+  destaquePago: { pergunta: "Quanto a União diz ter pago?" },
+  /** Página: o segundo destaque quando o pago da União é zero (aparece só depois da execução). */
+  destaqueSemPagamento: {
+    pergunta: "A União já registrou pagamento?",
+    valor: "Ainda não",
+    legenda:
+      "A União ainda não registrou pagamento nas emendas da lista. Isso não quer dizer que nada tenha chegado à Prefeitura.",
+  },
+  /** Página: só quando há recebido e pago ao mesmo tempo. */
+  criteriosDiferentes:
+    "Recebido e pago usam critérios diferentes e não se somam.",
+} as const;
+
+/** Linha abaixo da manchete do card de emendas na home, conforme o recebido e o pago da União (`formatar` formata o pago). */
+export const linhaComplementarEmendas = (
+  recebido: number,
+  pago: number,
+  formatar: (valor: number) => string,
+): string => {
+  if (recebido > 0 && pago > 0)
+    return TEXTOS_PAGO_DA_UNIAO.recebidoEPago(formatar(pago));
+  if (recebido > 0) return TEXTOS_PAGO_DA_UNIAO.recebidoPelaPrefeitura;
+  if (pago > 0) return TEXTOS_PAGO_DA_UNIAO.soPago(formatar(pago));
+  return TEXTOS_PAGO_DA_UNIAO.semPagamentoRegistrado;
+};

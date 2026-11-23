@@ -43,6 +43,8 @@ Tradução de termos da administração pública para o texto exibido no portal.
 | Emenda de bancada | Verba indicada pelos parlamentares de um estado em conjunto | |
 | Emenda de relator | Tipo que não identificava quem pediu o dinheiro; julgado inconstitucional pelo STF em 2022 | |
 | Emenda sem execução registrada | O governo federal ainda não começou a gastar; por isso autor e finalidade ainda não aparecem | |
+| Pago pela União (emenda) | Valor que o governo federal registra como pago quando executa a emenda; aparece só depois da execução | |
+| Recebido (emenda) | O que entrou nas contas da Prefeitura e dos fundos municipais; vem de outro registro, por isso não se soma ao pago pela União | |
 | Parecer / acórdão | Decisão ou opinião formal de órgão de controle (ex.: Tribunal de Contas) | |
 | Sem registro de estoque informado | "Não aparece na lista de estoque": ausência na última lista oficial, não prova de falta | "Esgotado", "zerado" |
 | Combinação em dose fixa | Remédio misturado com outro no mesmo comprimido | |
