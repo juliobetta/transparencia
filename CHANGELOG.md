@@ -10,6 +10,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 * **Demonstrativo simplificado:** cidades que entregam o RGF Simplificado mostram só a dívida líquida e o limite.
 
 ### 🐛 Correções & Refinamentos (Fixed & Polish)
+* **Card "Gasto com pessoal" da home no mesmo padrão de Saúde e Educação:** a régua abre com a pergunta ("O gasto com pessoal passou do limite?") e uma linha de status com "Em andamento" quando o período ainda não é o último do ano; o par "Aplicado / Limite legal" saiu por repetir essa linha, e os dois valores em reais ficam em destaque.
 * **Receita informada que foge dos períodos vizinhos não gera mais "acima do limite":** quando a receita corrente líquida de um período destoa dos dois vizinhos (erro de lançamento na fonte), o portal mostra o valor oficial sem barra e sem veredito, com o aviso de que parece inconsistente. Vale para a dívida e para o gasto com pessoal (que chegava a exibir 150% por causa da receita errada).
 
 ## [2.1.0] - 2026-11-18

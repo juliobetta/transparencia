@@ -29,14 +29,24 @@ export function TextoComDestaque({
 export function MedidorLimite({ medidor }: { medidor: MedidorLimiteModel }) {
   return (
     <div className="space-y-1.5">
-      <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm font-semibold tabular-nums">
-        <span>
-          {medidor.rotuloAplicado ?? "Aplicado"}: {medidor.aplicadoTexto}
-        </span>
-        <span>
-          {medidor.rotuloLimite ?? "Limite legal"}: {medidor.limiteTexto}
-        </span>
-      </p>
+      {medidor.eyebrow && <p className="eyebrow">{medidor.eyebrow}</p>}
+      {medidor.linhaStatus && (
+        <p
+          className={`text-sm ${medidor.emAlerta ? "text-warn-text" : "text-ink"}`}
+        >
+          {medidor.linhaStatus}
+        </p>
+      )}
+      {medidor.exibirPar && (
+        <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm font-semibold tabular-nums">
+          <span>
+            {medidor.rotuloAplicado ?? "Aplicado"}: {medidor.aplicadoTexto}
+          </span>
+          <span>
+            {medidor.rotuloLimite ?? "Limite legal"}: {medidor.limiteTexto}
+          </span>
+        </p>
+      )}
       <ThresholdMeter
         value={medidor.barraPercentual}
         threshold={medidor.tracoLimitePercentual}

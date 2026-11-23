@@ -7,6 +7,7 @@ import {
   type BuildSituacaoCidadeParams,
   buildSituacaoCidadeCards,
   juntarSegmentos,
+  type LrfPessoalEntrada,
 } from "./situacao-cidade";
 
 const SEM_ATENCAO = { emAtencao: false, motivo: null } as const;
@@ -308,7 +309,7 @@ describe("buildSituacaoCidadeCards - limite de gasto com pessoal (LRF)", () => {
       alerta: number;
     } | null,
   };
-  const comLrf = (parcial: Partial<typeof lrfPessoal> = {}) =>
+  const comLrf = (parcial: Partial<LrfPessoalEntrada> = {}) =>
     base({
       lrfPessoal: { ...lrfPessoal, ...parcial },
       lrfDetailUrl: "/p/pessoal",
@@ -358,9 +359,37 @@ describe("buildSituacaoCidadeCards - limite de gasto com pessoal (LRF)", () => {
         .map((segmento) => segmento.texto),
     ).toHaveLength(2);
     expect(juntarSegmentos(medidor?.valoresSegmentos ?? [])).toMatch(
-      /123.*em gasto com pessoal nos 12 meses até o fim do 3º quadrimestre de 2031, para uma receita corrente líquida de R\$ 250.*oficiais do RGF/,
+      /123.* em gasto com pessoal, para uma receita corrente líquida de R\$ 250.*oficiais do RGF/,
     );
   });
+
+  it("a régua abre com a pergunta e a linha de status, sem repetir o par aplicado / limite", () => {
+    const medidor = card(comLrf(), "lrf")?.medidorLimite;
+    expect(medidor?.eyebrow).toBe("O gasto com pessoal passou do limite?");
+    expect(medidor?.linhaStatus).toBe(
+      "48,50% da receita nos 12 meses até o fim do 3º quadrimestre de 2031 (limite de 54,00%).",
+    );
+    expect(medidor?.exibirPar).toBe(false);
+    expect(medidor?.texto).toBe(medidor?.linhaStatus);
+  });
+
+  it.each([
+    ["quadrimestral", 1, true],
+    ["quadrimestral", 2, true],
+    ["quadrimestral", 3, false],
+    ["semestral", 1, true],
+    ["semestral", 2, false],
+  ] as const)(
+    "período %s %i: 'Em andamento' = %s",
+    (periodicidade, periodo, andamento) => {
+      const status = card(comLrf({ periodicidade, periodo }), "lrf")
+        ?.medidorLimite?.linhaStatus;
+      expect(status?.startsWith("Em andamento: ")).toBe(andamento);
+      expect(status).toMatch(
+        /da receita nos 12 meses até o fim do .* \(limite de 54,00%\)\.$/,
+      );
+    },
+  );
 
   it("acima do limite a barra sinaliza, e sem limite do ano não há barra", () => {
     expect(

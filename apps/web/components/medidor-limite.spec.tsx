@@ -13,6 +13,9 @@ const medidor = (
   barraPercentual: 48.5,
   tracoLimitePercentual: 54,
   emAlerta: false,
+  eyebrow: null,
+  linhaStatus: null,
+  exibirPar: true,
   rotuloAplicado: null,
   rotuloLimite: null,
   valoresSegmentos: [
@@ -45,6 +48,28 @@ describe("MedidorLimite", () => {
       <MedidorLimite medidor={medidor({ valoresSegmentos: null })} />,
     );
     expect(container.querySelector("strong")).toBeNull();
+  });
+
+  it("com linha de status e sem o par, abre com a pergunta e não repete aplicado / limite", () => {
+    render(
+      <MedidorLimite
+        medidor={medidor({
+          eyebrow: "O gasto com pessoal passou do limite?",
+          linhaStatus:
+            "Em andamento: 48,50% da receita nos 12 meses até o fim do 2º quadrimestre de 2031 (limite de 54,00%).",
+          exibirPar: false,
+        })}
+      />,
+    );
+    expect(
+      screen.getByText("O gasto com pessoal passou do limite?"),
+    ).toHaveClass("eyebrow");
+    expect(
+      screen.getByText(/^Em andamento: 48,50% da receita/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Aplicado:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Limite legal:/)).not.toBeInTheDocument();
+    expect(screen.getByRole("meter")).toBeInTheDocument();
   });
 
   it("usa os rótulos próprios da régua quando existem e os padrões quando não", () => {

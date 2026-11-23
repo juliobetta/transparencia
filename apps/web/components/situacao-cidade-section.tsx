@@ -475,7 +475,9 @@ function SituacaoCard({
               />
             )}
             {card.medidorLimite && (
-              <MedidorLimite medidor={card.medidorLimite} />
+              <div className="border-line border-t pt-3 md:first:border-t-0 md:first:pt-0">
+                <MedidorLimite medidor={card.medidorLimite} />
+              </div>
             )}
           </div>
         )}

@@ -100,6 +100,12 @@ export interface MedidorLimiteModel {
   tracoLimitePercentual: number;
   /** Acima do limite legal, ou perto dele no caso da dívida, a barra muda de tom; abaixo, segue neutra. */
   emAlerta: boolean;
+  /** Pergunta do indicador em `eyebrow`, acima da régua, como nos mínimos de saúde e educação; `null` = sem. */
+  eyebrow: string | null;
+  /** Linha de status da régua (ex.: "Em andamento: …"), em `text-sm`; `null` = sem. */
+  linhaStatus: string | null;
+  /** O par "Aplicado / Limite legal" acima da barra; fora quando a linha de status já diz os dois números. */
+  exibirPar: boolean;
   /** Rótulo do valor à esquerda da barra; `null` = "Aplicado". */
   rotuloAplicado: string | null;
   /** Rótulo do valor à direita da barra; `null` = "Limite legal". */
@@ -243,6 +249,8 @@ const FONTES_EDUCACAO: FonteOficial[] = [
 const PERGUNTA_SAUDE = "Tem remédio no posto de saúde?";
 const PERGUNTA_OBRAS = "As obras da cidade estão andando?";
 const PERGUNTA_EDUCACAO = "A educação da cidade está melhorando?";
+/** Pergunta da régua do gasto com pessoal; a do card (`h3`) é `PERGUNTA_LRF`. */
+const PERGUNTA_LIMITE_PESSOAL = "O gasto com pessoal passou do limite?";
 const PERGUNTA_LRF = "A Prefeitura respeita o limite de gasto com pessoal?";
 const PERGUNTA_EMENDAS = "Quanto dinheiro de emendas federais chegou à cidade?";
 
@@ -464,6 +472,10 @@ export const NOTA_DADO_A_CONFERIR =
   "O valor informado pela Prefeitura ao Tesouro para este período parece inconsistente com os períodos vizinhos. Por isso não o comparamos com o limite. Vale conferir o relatório no Siconfi.";
 
 /** Barra do limite legal com os valores do RGF; sem limite do ano cadastrado, não há régua e a barra some. */
+/** Último período do ano no RGF: o 3º quadrimestre ou o 2º semestre. */
+const ultimoPeriodoDoAno = (lrf: LrfPessoalEntrada): boolean =>
+  lrf.periodo === (lrf.periodicidade === "semestral" ? 2 : 3);
+
 const montarMedidorLimiteLrf = (
   lrf: LrfPessoalEntrada,
 ): MedidorLimiteModel | null => {
@@ -471,20 +483,25 @@ const montarMedidorLimiteLrf = (
   if (!limites || lrf.dadoAConferir) return null;
   const aplicadoTexto = fmtPercent(percentualDespesaPessoal, 2);
   const limiteTexto = fmtPercent(limites.maximo, 2);
+  const andamento = ultimoPeriodoDoAno(lrf) ? "" : "Em andamento: ";
+  const linhaStatus = `${andamento}${aplicadoTexto} da receita nos 12 meses até o fim do ${periodoLrf(lrf)} (limite de ${limiteTexto}).`;
   return {
     pergunta: PERGUNTA_LRF,
-    texto: `${aplicadoTexto} da receita em gasto com pessoal; limite legal de ${limiteTexto}.`,
+    texto: linhaStatus,
     aplicadoTexto,
     limiteTexto,
     barraPercentual: Math.min(Math.max(percentualDespesaPessoal, 0), 100),
     tracoLimitePercentual: Math.min(Math.max(limites.maximo, 0), 100),
     emAlerta: percentualDespesaPessoal > limites.maximo,
+    eyebrow: PERGUNTA_LIMITE_PESSOAL,
+    linhaStatus,
+    exibirPar: false,
     rotuloAplicado: null,
     rotuloLimite: null,
     valoresSegmentos: [
       { texto: fmtCompact(lrf.despesaPessoal12Meses), destaque: true },
       {
-        texto: ` em gasto com pessoal nos 12 meses até o fim do ${periodoLrf(lrf)}, para uma receita corrente líquida de `,
+        texto: " em gasto com pessoal, para uma receita corrente líquida de ",
       },
       { texto: fmtCompact(lrf.receitaCorrenteLiquidaAjustada), destaque: true },
       { texto: ". Valores oficiais do RGF." },
