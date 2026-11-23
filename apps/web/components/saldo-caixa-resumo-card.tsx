@@ -1,14 +1,10 @@
 import type { SiconfiPosicaoFinanceiraDTO } from "@transparencia/db";
-import {
-  corDoGrafico,
-  ExternalLinkPill,
-  fmtCompact,
-  fmtPercent,
-} from "@transparencia/ui";
+import { ExternalLinkPill, fmtCompact, fmtPercent } from "@transparencia/ui";
 import { AlertCircle, ArrowRight, Info } from "lucide-react";
 import Link from "next/link";
 import type React from "react";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
+import { BarraComposicaoSaldo } from "./barra-composicao-saldo";
 
 export interface SaldoCaixaResumoCardProps {
   posicaoFinanceira?: SiconfiPosicaoFinanceiraDTO | null;
@@ -208,29 +204,10 @@ export function SaldoCaixaResumoCard({
         </div>
 
         <div className="space-y-2 md:pt-6">
-          <div
-            className="bg-track flex h-2 w-full gap-0.5 overflow-hidden"
-            role="progressbar"
-            aria-valuenow={Math.round(pctLivres)}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label={`Composição do saldo: ${Math.round(pctLivres)}% livres, ${Math.round(pctVinculados)}% vinculados`}
-          >
-            <div
-              className="transition-all duration-300"
-              style={{
-                width: `${pctLivres}%`,
-                backgroundColor: corDoGrafico("ok"),
-              }}
-            />
-            <div
-              className="transition-all duration-300"
-              style={{
-                width: `${pctVinculados}%`,
-                backgroundColor: corDoGrafico("warn"),
-              }}
-            />
-          </div>
+          <BarraComposicaoSaldo
+            percentualLivres={pctLivres}
+            percentualVinculados={pctVinculados}
+          />
 
           <div className="text-mute2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
             <p>
