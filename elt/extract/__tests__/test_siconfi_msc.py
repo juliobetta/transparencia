@@ -486,3 +486,18 @@ def test_extract_and_load_com_months_grava_um_arquivo_por_mes_e_so_carrega_esses
     arquivos = sorted(p.name for p in (tmp_path / "siconfi_msc_patrimonial").iterdir())
     assert arquivos == [f"{IBGE_SINTETICO}_2024_10.json", f"{IBGE_SINTETICO}_2024_11.json"]
     assert mock_get.call_count == 2
+
+
+def test_main_months_com_competencia_invalida_sai_com_mensagem_curta(monkeypatch, capsys):
+    import sys
+
+    from elt.extract import siconfi_msc
+
+    monkeypatch.setattr(sys, "argv", ["siconfi_msc", "--months", "202513"])
+
+    with pytest.raises(SystemExit) as saida:
+        siconfi_msc.main()
+
+    assert saida.value.code == 2
+    erro = capsys.readouterr().err
+    assert "AAAAMM" in erro and "Traceback" not in erro

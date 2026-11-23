@@ -329,6 +329,10 @@ def main() -> None:
     args = parser.parse_args()
     if args.months and args.years:
         parser.error("use --months ou --years, não os dois")
+    try:
+        parse_competencias(args.months or [])
+    except ValueError as err:
+        parser.error(str(err))
 
     portal = PortalConfig.load(args.portal)
 

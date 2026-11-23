@@ -62,7 +62,10 @@ def main() -> None:
     msc_only_keys = {"siconfi_msc", "siconfi_msc_patrimonial"}
     if args.months and not (args.only and set(args.only) <= msc_only_keys):
         parser.error("--months só vale com --only siconfi_msc: as demais fontes não têm janela mensal")
-    competencias = parse_competencias(args.months) if args.months else []
+    try:
+        competencias = parse_competencias(args.months) if args.months else []
+    except ValueError as err:
+        parser.error(str(err))
 
     portal = PortalConfig.load(args.portal)
     if not portal.provider:

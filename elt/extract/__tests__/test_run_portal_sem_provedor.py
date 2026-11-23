@@ -217,6 +217,10 @@ def test_months_exige_only_para_nao_rodar_as_outras_fontes_por_engano(harness):
         harness.run("--months", "202510")
 
 
-def test_months_com_competencia_invalida_falha_sem_extrair(harness):
-    with pytest.raises(ValueError, match="AAAAMM"):
+def test_months_com_competencia_invalida_sai_com_mensagem_curta_sem_extrair(harness, capsys):
+    with pytest.raises(SystemExit) as saida:
         harness.run("--only", "siconfi_msc", "--months", "202513")
+
+    assert saida.value.code == 2
+    erro = capsys.readouterr().err
+    assert "AAAAMM" in erro and "Traceback" not in erro
