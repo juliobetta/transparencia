@@ -81,6 +81,15 @@ Sem `PORTAIS`, a rodada pega todos os portais sem `provider` (inclui cidades que
 
 Opções úteis: `FONTES="siops siope"` (só essas fontes), `YEARS="2024 2025"` (só esses anos)., `MONTHS="202510 202511"` (atualização mensal da MSC, abaixo).
 
+### TCE-RJ (`tce_estadual`): ano inteiro pelo `jsonfull`
+
+Contratos e licitações são lidos **um ano de cada vez, numa única chamada** (`jsonfull=true`), por conjunto: 12 chamadas por cidade (2021 até o ano corrente). A paginação da API foi abandonada porque ela muda a ordem e o conjunto das linhas conforme o tamanho da página e recusa (HTTP 422) a página inteira quando um registro da fonte tem campo nulo; o `jsonfull` não tem nenhum dos dois problemas.
+
+- **Tempo:** ~10 s por cidade (7 a 14 s medidos em 11 cidades); para 92 cidades, cerca de 15 min. Antes, a mediana era de ~15 s por cidade, com picos de 43 s e 432 s.
+- **Erro real continua erro:** qualquer HTTP 4xx ou 5xx (inclusive 422) falha o ano, e a fonte da cidade fica `failed`; nunca vira "sem contratos". O ente que não responde com nenhuma linha em nenhum ano falha com "nenhum registro para o ente" (nome do cadastro).
+- **Recarga:** cada ano é substituído por inteiro (`DELETE` e `INSERT` numa transação), então o raw antigo da paginação sai por completo. Para refazer cidades já carregadas: `make elt/national-sources PORTAIS="<slugs>" FONTES="tce_estadual" FORCE=1`.
+- **Paridade medida** (somente leitura, `elt/scripts/conferir_tcerj_com_raw.py`): `PYTHONPATH=. uv run --project elt python elt/scripts/conferir_tcerj_com_raw.py --portal <slug>` compara o que a via nova traria com o raw atual. Detalhes e resultados na seção 15.1 do relatório.
+
 ### Atualização mensal da MSC (`MONTHS`)
 
 A MSC Patrimonial é a única fonte cujo ano é grosso demais para a atualização recorrente: a carga anual faz 12 requisições por cidade e ano (~95 a 109 s por cidade no lote 1), mas a fonte publica mês a mês. Com `MONTHS` (competências `AAAAMM`, o mesmo formato da CNES) o extrator faz **1 requisição por mês e por cidade** e só carrega esses meses.

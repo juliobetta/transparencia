@@ -334,6 +334,32 @@ Resultado do `dbt test` do Julio no banco local (5544) depois do lote 1: 5 aviso
 
 Os totais batem em todos os anos e só 3 de 2.233 linhas de 2021 diferem, então a perda observada é pequena, não grande; a API repete linhas idênticas (por isso os "distintos" são bem menos que as linhas), o que o mart já trata. **Recomendação (decisão do Julio): ler todo ano pelo `jsonfull`**, não só no 422: é uma chamada em vez de 2 a 3, determinística e sem a ordem instável. Não implementei, porque muda a via de leitura de todas as cidades; o teste de paridade seria o mesmo da medição acima, aplicado aos anos já carregados.
 
+### 15.1 Decisão do Julio: todo ano de toda cidade pelo `jsonfull`, e a paridade medida
+
+**Decisão (2026-11-23):** o `tce_estadual` lê todo ano de toda cidade pelo `jsonfull=true`: uma chamada determinística por ano e conjunto (12 por cidade, de 2021 ao ano corrente). A paginação por `inicio`/`limite` e o tratamento do 422 que só servia a ela saíram do `tcerj.py`; qualquer 422 volta a ser erro real, e erro no `jsonfull` propaga (nunca vira ano vazio). O loader continua substituindo o ano numa transação (`DELETE` do portal e ano, depois `INSERT`), e um teste confirma que um raw antigo com linha perdida ou repetida é trocado por inteiro, sem tocar nos outros anos nem portais.
+
+**Paridade medida, sem gravar** (`elt/scripts/conferir_tcerj_com_raw.py`; rede somente leitura, raw lido em transação somente leitura; datas, números e tipos normalizados; comparação como multiconjunto, que conta as linhas repetidas que a API devolve). Anos 2021 a 2026, contratos e licitações, medido em 2026-11-23. O raw é de 2026-11-19 (lote 1) ou posterior.
+
+| Portal | Linhas no raw | Linhas pela via nova | Diferem em algum campo | Só no raw (sem valores de execução) | Só na via nova (sem valores de execução) | Requisições / segundos |
+|---|---|---|---|---|---|---|
+| `itaperuna-rj` | 2.293 | 2.294 | 185 | 0 | 1 | 12 / 6,7 |
+| `italva-rj` | 2.318 | 2.318 | 16 | 1 | 1 | 12 / 9,9 |
+| `santo-antonio-de-padua-rj` | 1.768 | 1.768 | 0 | 0 | 0 | 12 / 9,9 |
+| `sao-jose-de-uba-rj` | 2.007 | 2.007 | 0 | 0 | 0 | 12 / 9,8 |
+| `cambuci-rj` | 1.274 | 1.274 | 0 | 0 | 0 | 12 / 9,8 |
+| `varre-sai-rj` | 1.599 | 1.599 | 0 | 0 | 0 | 12 / 9,9 |
+| `miracema-rj` | 196 | 196 | 0 | 0 | 0 | 12 / 9,7 |
+| `aperibe-rj` | 519 | 519 | 0 | 0 | 0 | 12 / 9,7 |
+| `laje-do-muriae-rj` | 33 | 33 | 0 | 0 | 0 | 12 / 9,7 |
+| `bom-jesus-do-itabapoana-rj` (sem raw) | 0 | 10.379 | n/a | n/a | n/a | 12 / 7,8 |
+| `itaocara-rj` (sem raw) | 0 | 2.684 | n/a | n/a | n/a | 12 / 13,6 |
+
+- **Mesmas linhas em 7 das 9 cidades com raw**, com os mesmos totais por ano. As licitações são idênticas em todas. Em `itaperuna-rj` e `italva-rj` as diferenças estão só nos contratos e têm causa conhecida: o **raw é de 19/11 e a fonte atualiza os valores de execução** (empenhado, liquidado e pago). Ignorando esses três campos, Itaperuna fica com 0 linhas só no raw e 1 só na via nova (um contrato novo em 2026, 154 contra 155), e Italva com 1 e 1 (um contrato de 2026 teve `possui_recurso_da_uniao` mudado de "Outros" para "N" na fonte).
+- **Nada indica linha perdida ou repetida pela paginação** nessas cidades: os totais batem ano a ano. A medição dos anos grandes de Bom Jesus (seção 15) já tinha mostrado só 3 linhas de 2.233 diferentes em 2021.
+- **As duas cidades que davam 422 agora vêm completas:** Bom Jesus 2024 com 843 contratos, e Itaocara 2021 com 90 licitações; 12 chamadas cada, sem erro.
+- **Tempo:** ~10 s por cidade (7 a 14 s, só a leitura; a carga vem à parte). No lote 1 e 2 a mesma fonte levou **mediana de 15 s por cidade (extração e carga), com picos de 43 s e 432 s** (a paginação com o filtro por município às vezes demora dezenas de segundos por página) e 2 falhas. Para 92 cidades: ~15 min a ~10 s, contra ~23 min na mediana anterior. **O ganho de tempo é pequeno no caso típico**; o ganho está na correção (sem 422, sem ordem instável, sem anos que mudam de conjunto conforme o `limite`) e no fim dos picos. Não medi se o `jsonfull` também tem picos de latência.
+- **Recarga:** o Julio refaz as cidades depois do commit (`make elt/national-sources PORTAIS="..." FONTES="tce_estadual" FORCE=1`, banco local). Cada ano de cada cidade é substituído por inteiro; o raw antigo da paginação não sobra.
+
 ---
 
 ## Consultas (somente `SELECT`)
