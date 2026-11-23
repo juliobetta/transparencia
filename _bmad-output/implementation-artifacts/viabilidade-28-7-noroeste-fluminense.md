@@ -263,6 +263,38 @@ Sem revisão humana: risco aceito conforme a orientação do projeto; registrar 
 - Existência de arquivo em massa do RGF ou da MSC fora da API (só se encontrou a API; o download por estado do Finbra cobre outras tabelas).
 - Reflexo imediato no extrato de uma retificação do RGF.
 
+## 14. Avisos do `dbt test` depois do lote 1
+
+Resultado do `dbt test` do Julio no banco local (5544) depois do lote 1: 5 avisos (`warn`) e 2 erros. Os 2 erros (granularidade `bimestre` e natureza `cooperativa`) foram corrigidos à parte (valores legítimos que as cidades novas trouxeram). Os 5 avisos foram classificados em 2026-11-23 com `SELECT` somente leitura sobre o SQL compilado de cada teste. **Nenhum foi corrigido aqui**: o que é pré-existente fica registrado. Portais antigos = os três que já existiam antes da 28.7 (`itaperuna-rj`, `natividade_prefeitura`, `porciuncula_prefeitura`); portais novos = os cadastrados pela 28.7.
+
+| Aviso | Linhas | Classe | O que é |
+|---|---|---|---|
+| `assert_fontes_stn_pendentes_de_conferencia` | 1 | **Pré-existente** | Código de fonte STN `1721` (descrição do portal "FEP") sem conferência na referência dos portais municipais; a descrição do seed STN é "Transferências da União Referentes a Cessão Onerosa de Petróleo". Os seeds de fonte STN não mudaram desde a base da 28.7. |
+| `assert_fontes_stn_ausentes_no_seed` | 5 | **Pré-existente** | Códigos `1001`, `1212`, `1311`, `1312` e `1970` aparecem na receita de `porciuncula_prefeitura` (1 a 19 linhas cada) e não existem em `seed_fontes_recursos_stn`. **Não é falta de linha de fonte para as cidades novas**: elas não têm receita municipal (`fct_receitas`) e nenhum desses códigos vem delas. É lacuna do seed nacional de fontes. |
+| `assert_raw_siconfi_cod_ibge_no_cadastro_do_slug` | 1 | **Esperado e pré-existente** | `siconfi_msc_patrimonial`, slug `natividade_prefeitura`, `cod_ibge` `3303401`, 12.311 linhas (a carga órfã já conhecida). Nenhuma carga órfã nova veio das cidades novas (RGF e MSC). |
+| `fct_saude_minimo_constitucional`: `not divergencia_entre_vias` | 9 | **Misto** | Divergência entre as duas vias do SIOPS (TABNET e consulta por ano). 4 linhas de portais antigos (`itaperuna-rj` 2025, `natividade_prefeitura` 2024, `porciuncula_prefeitura` 2024 e 2025) e **5 de cidades novas** (`italva-rj` 2024 e 2025, `santo-antonio-de-padua-rj` 2024 e 2025, `varre-sai-rj` 2024). Detalhe abaixo. |
+| `receitas_folhas_conciliam_com_topo_fct_receitas` | 21 | **Pré-existente** | Só `porciuncula_prefeitura` (10 anos, 2017 a 2026) e `natividade_prefeitura` (11 linhas: empresas 1 e 6); a soma das folhas da receita orçamentária não fecha com o topo (1 e 2). As cidades novas não têm receita municipal e não entram. Em `natividade_prefeitura` a empresa 6 destoa muito (folhas ~R$ 26 milhões contra topo ~R$ 6,7 milhões em 2025), o que merece olhar à parte. |
+
+**Divergência do SIOPS: as duas vias (consulta K).** Diferença absoluta entre o valor do TABNET e o da consulta por ano, em ano fechado:
+
+| Portal | Ano | Indicador | TABNET | Consulta por ano | Diferença |
+|---|---|---|---|---|---|
+| `italva-rj` | 2024 | 3.1 | 68,92 | 63,07 | 5,85 |
+| `italva-rj` | 2025 | 3.1 | 70,55 | 65,64 | 4,91 |
+| `itaperuna-rj` | 2025 | 3.1 | 72,38 | 71,29 | 1,09 |
+| `natividade_prefeitura` | 2024 | 2.1 | 2.520,07 | 2.599,65 | 79,58 |
+| `porciuncula_prefeitura` | 2024 | 2.1 | 2.768,73 | 2.855,86 | 87,13 |
+| `porciuncula_prefeitura` | 2025 | 3.1 | 58,30 | 52,74 | 5,56 |
+| `santo-antonio-de-padua-rj` | 2024 | 3.1 | 73,92 | 50,78 | 23,14 |
+| `santo-antonio-de-padua-rj` | 2025 | 3.1 | 102,49 | 75,15 | 27,34 |
+| `varre-sai-rj` | 2024 | 3.1 | 46,75 | 44,22 | 2,53 |
+
+- O padrão é o mesmo nos portais antigos e nos novos: o 3.1 (transferências do SUS sobre a despesa total) vem **maior no TABNET do que na consulta por ano** em 7 das 9 linhas, e o 2.1 vem menor. Diferenças de 1 a 6 pontos podem ser de data de fechamento ou retificação entre as vias; as de **Santo Antônio de Pádua (23 e 27 pontos)** são grandes. **Causa NÃO VERIFICADA.**
+- O TABNET de Pádua em 2025 passa de 100% (102,49) em ano fechado, o que confirma que o 3.1 não tem teto (a trava de faixa já foi corrigida).
+- O mart usa a consulta por ano para o 3.1 e o 2.1 ("via oficial do município") e o `apps/web` não exibe o 3.1 hoje, então nada na tela depende desse número. Pedir ao **contador-publico** a leitura de qual via vale antes de o 3.1 aparecer em tela.
+
+**Resumo:** dos 5 avisos, 3 são só pré-existentes (STN pendente, STN ausente e receita), 1 é a carga órfã esperada e 1 mistura os dois (SIOPS, com 5 linhas das cidades novas). Nenhum vem de falha das cidades novas na extração.
+
 ---
 
 ## Consultas (somente `SELECT`)
@@ -484,4 +516,21 @@ left join analytics.seed_portais as portais
   on portais.portal_slug = cargas.portal_slug
   and portais.cod_ibge::text = cargas.cod_ibge
 where portais.portal_slug is null;
+```
+
+### K. Divergência entre as duas vias do SIOPS em ano fechado
+
+```sql
+select
+  portal_slug,
+  ano,
+  codigo_indicador,
+  max(valor::numeric) filter (where via = 'tabnet') as tabnet,
+  max(valor::numeric) filter (where via = 'consulta_ano') as consulta_ano,
+  abs(max(valor::numeric) filter (where via = 'tabnet') - max(valor::numeric) filter (where via = 'consulta_ano')) as diferenca
+from raw_siops.siops_indicadores
+where codigo_indicador in ('2.1', '3.1', '3.2') and tipo_periodo = 'anual'
+group by portal_slug, ano, codigo_indicador
+having abs(coalesce(max(valor::numeric) filter (where via = 'tabnet'), 0) - coalesce(max(valor::numeric) filter (where via = 'consulta_ano'), 0)) > 0.01
+order by portal_slug, ano, codigo_indicador;
 ```
