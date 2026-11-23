@@ -79,7 +79,25 @@ make elt/national-sources PORTAIS="<slug> <slug> ..."    # as outras cidades nov
 
 Sem `PORTAIS`, a rodada pega todos os portais sem `provider` (inclui cidades que já têm carga); `LIMIT=N` limita a N cidades com fonte pendente, o que também serve para avançar em lotes.
 
-Opções úteis: `FONTES="siops siope"` (só essas fontes), `YEARS="2024 2025"` (só esses anos).
+Opções úteis: `FONTES="siops siope"` (só essas fontes), `YEARS="2024 2025"` (só esses anos)., `MONTHS="202510 202511"` (atualização mensal da MSC, abaixo).
+
+### Atualização mensal da MSC (`MONTHS`)
+
+A MSC Patrimonial é a única fonte cujo ano é grosso demais para a atualização recorrente: a carga anual faz 12 requisições por cidade e ano (~95 a 109 s por cidade no lote 1), mas a fonte publica mês a mês. Com `MONTHS` (competências `AAAAMM`, o mesmo formato da CNES) o extrator faz **1 requisição por mês e por cidade** e só carrega esses meses.
+
+```bash
+# Os 3 últimos meses (a MSC chega com cerca de 60 dias de defasagem e pode ser reenviada):
+make elt/national-sources PORTAIS="<slug> <slug> ..." MONTHS="$(date -v-3m +%Y%m) $(date -v-2m +%Y%m) $(date -v-1m +%Y%m)"
+```
+
+- `MONTHS` vale só para `siconfi_msc` (sem `FONTES`, o plano usa só ela); com outra fonte, ou junto de `YEARS`, o comando recusa. Competência inválida (mês fora de 01 a 12) também.
+- **Retomada por janela:** o log guarda a janela (`window`, as competências ordenadas). Concluir a carga anual não pula a atualização mensal e vice-versa; repetir o mesmo `MONTHS` retoma só o que falhou, e meses diferentes são janelas diferentes. `FORCE=1` repete mesmo assim.
+- **Carga idempotente:** o `load` é upsert pela chave primária (que inclui o mês de referência). Reprocessar um mês não duplica nem apaga os outros meses da cidade; um mês ainda sem dado na fonte vem vazio e não é erro (a fonte não é marcada como "resposta vazia suspeita").
+- **Falha:** diferente da carga anual (que registra o erro do mês e segue), na janela mensal a falha de um mês falha a tentativa da cidade (`failed`) e ela roda de novo na próxima execução.
+- **Tempo:** ~1,5 s por cidade por mês medido em 2 leituras (0,1 a 1,5 s mais o intervalo de 1 s do extrator); para 92 cidades, **2 a 3 min por mês**, contra ~2,4 h da carga anual das 92.
+- **Paridade (medida, somente leitura):** `italva-rj` 2026-09 (165 linhas) e `itaperuna-rj` 2025-12 (201 linhas) pela via mensal são idênticas, linha a linha e valor a valor, ao mesmo mês já carregado pela carga anual (1 requisição cada).
+
+As demais fontes por período não precisam de uma janela nova: `YEARS="<ano corrente>"` já funciona como janela (diagnóstico na seção 13.8 do relatório).
 
 ### Farmácia sem estoque
 

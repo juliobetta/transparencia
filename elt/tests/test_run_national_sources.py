@@ -514,3 +514,96 @@ def test_main_dry_run_mostra_o_plano_sem_executar_nem_exigir_banco(monkeypatch, 
     out = capsys.readouterr().out
     assert code == 0
     assert f"{SLUG_ALFA}: siops obrasgov" in out and SLUG_BETA not in out
+
+
+# --- --months: atualização mensal da MSC ---
+
+
+def test_months_vai_para_a_extracao_da_msc_e_nao_leva_years(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir)
+
+    attempts = rns.run_round(
+        [SLUG_ALFA],
+        ["siconfi_msc"],
+        log_path=log_path,
+        months=[202511, 202510],
+        runner=runner,
+        raw_runs_dir=raw_runs_dir,
+    )
+
+    extract = runner.commands[0]
+    assert extract[extract.index("--months") + 1 :] == ["202511", "202510"]
+    assert "--years" not in extract
+    assert attempts[0].window == "202510 202511"
+    assert _log(log_path)[0]["window"] == "202510 202511"
+
+
+def test_sem_months_a_carga_anual_nao_leva_months_e_tem_janela_vazia(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir)
+
+    attempts = rns.run_round([SLUG_ALFA], ["siconfi_msc"], log_path=log_path, runner=runner, raw_runs_dir=raw_runs_dir)
+
+    assert "--months" not in runner.commands[0]
+    assert attempts[0].window == ""
+
+
+def test_carga_anual_concluida_nao_pula_a_atualizacao_mensal_e_vice_versa(raw_runs_dir, log_path):
+    rns.run_round(
+        [SLUG_ALFA], ["siconfi_msc"], log_path=log_path, runner=FakeRunner(raw_runs_dir), raw_runs_dir=raw_runs_dir
+    )
+
+    mensal = FakeRunner(raw_runs_dir)
+    primeira = rns.run_round(
+        [SLUG_ALFA], ["siconfi_msc"], log_path=log_path, months=[202510], runner=mensal, raw_runs_dir=raw_runs_dir
+    )
+    repetida = rns.run_round(
+        [SLUG_ALFA],
+        ["siconfi_msc"],
+        log_path=log_path,
+        months=[202510],
+        runner=FakeRunner(raw_runs_dir),
+        raw_runs_dir=raw_runs_dir,
+    )
+    outro_mes = rns.run_round(
+        [SLUG_ALFA],
+        ["siconfi_msc"],
+        log_path=log_path,
+        months=[202511],
+        runner=FakeRunner(raw_runs_dir),
+        raw_runs_dir=raw_runs_dir,
+    )
+    anual_de_novo = rns.run_round(
+        [SLUG_ALFA], ["siconfi_msc"], log_path=log_path, runner=FakeRunner(raw_runs_dir), raw_runs_dir=raw_runs_dir
+    )
+
+    assert len(primeira) == 1 and "--months" in mensal.commands[0]
+    assert repetida == []  # mesma janela concluída: retomada pula
+    assert len(outro_mes) == 1  # outra janela: roda
+    assert anual_de_novo == []  # a anual continua concluída e não foi afetada pelas mensais
+
+
+def test_a_ordem_dos_meses_nao_muda_a_janela():
+    assert rns.window_of([202511, 202510, 202510]) == rns.window_of([202510, 202511]) == "202510 202511"
+    assert rns.window_of(None) == ""
+
+
+def test_main_months_usa_so_a_msc_por_padrao_no_plano(monkeypatch, capsys, log_path):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+
+    code = rns.main(["--portal", SLUG_ALFA, "--months", "202510", "--dry-run", "--log", str(log_path)])
+
+    assert code == 0
+    assert f"{SLUG_ALFA}: siconfi_msc" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("source", ["siops", "siconfi_rgf", "saude_datasus"])
+def test_main_months_recusa_fonte_sem_janela_mensal(source):
+    with pytest.raises(SystemExit):
+        rns.main(["--portal", SLUG_ALFA, "--source", source, "--months", "202510", "--dry-run"])
+
+
+def test_main_months_recusa_competencia_invalida_e_months_com_years():
+    with pytest.raises(SystemExit):
+        rns.main(["--portal", SLUG_ALFA, "--months", "202513", "--dry-run"])
+    with pytest.raises(SystemExit):
+        rns.main(["--portal", SLUG_ALFA, "--months", "202510", "--years", "2025", "--dry-run"])

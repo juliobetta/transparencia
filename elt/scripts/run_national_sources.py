@@ -9,7 +9,7 @@ roda de novo.
 Só roda no banco local (Regra 15): `DATABASE_URL` precisa apontar para localhost, senão nada executa.
 
 Uso: PYTHONPATH=. uv run --project elt python elt/scripts/run_national_sources.py [--portal <slug> ...] [--limit N]
-         [--source <fonte> ...] [--years <ano> ...] [--log <arquivo>] [--force] [--dry-run]
+         [--source <fonte> ...] [--years <ano> ... | --months <AAAAMM> ...] [--log <arquivo>] [--force] [--dry-run]
 """
 
 import argparse
@@ -27,6 +27,7 @@ from urllib.parse import parse_qs, urlparse
 
 import yaml
 from dotenv import load_dotenv
+from elt.extract.siconfi_msc import parse_competencias
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +64,8 @@ class Source:
     script: str | None = None
     row_files: tuple[str, ...] = ()
     scope: str = "city"
+    # Aceita `--months AAAAMM...` (atualização mensal: uma requisição por mês em vez do ano inteiro).
+    supports_months: bool = False
 
 
 SCOPE_CITY = "city"
@@ -78,7 +81,7 @@ SOURCES = [
     Source("siconfi_rgf", extract_key="siconfi_rgf"),
     Source("tce_estadual", extract_key="tce_estadual"),
     Source("farmacia_sus", extract_key="farmacia_sus", row_files=("estoque_medicamentos.json",)),
-    Source("siconfi_msc", extract_key="siconfi_msc"),
+    Source("siconfi_msc", extract_key="siconfi_msc", supports_months=True),
     # CNES, produção e população: extrai e carrega no mesmo script, uma vez por UF.
     Source("saude_datasus", script="elt/extract/saude_datasus.py", scope=SCOPE_STATE),
 ]
@@ -102,6 +105,8 @@ class Attempt:
     error: str | None = None
     # Verdadeiro quando início, fim e duração são os da execução da UF, repartidos entre as cidades dela.
     shared_run: bool = False
+    # Janela mensal da tentativa (competências AAAAMM separadas por espaço); vazio = carga anual completa.
+    window: str = ""
 
 
 class NonLocalDatabaseError(RuntimeError):
@@ -152,13 +157,18 @@ def _read_log_entries(log_path: Path) -> list[dict]:
     return entries
 
 
-def read_completed(log_path: Path, retry_partial: bool = False) -> set[tuple[str, str]]:
-    """(cidade, fonte) cuja última tentativa terminou: o que a retomada não repete.
+def read_completed(log_path: Path, retry_partial: bool = False, window: str = "") -> set[tuple[str, str]]:
+    """(cidade, fonte) cuja última tentativa na mesma janela terminou: o que a retomada não repete.
 
-    `partial` conta como concluído, a menos que `retry_partial` peça para reprocessá-lo.
+    `partial` conta como concluído, a menos que `retry_partial` peça para reprocessá-lo. A janela separa a carga anual
+    (vazia) de cada atualização mensal: concluir uma não conclui a outra.
     """
     completed_statuses = COMPLETED_STATUSES - ({STATUS_PARTIAL} if retry_partial else set())
-    last_status = {(entry["portal_slug"], entry["source"]): entry["status"] for entry in _read_log_entries(log_path)}
+    last_status = {
+        (entry["portal_slug"], entry["source"]): entry["status"]
+        for entry in _read_log_entries(log_path)
+        if entry.get("window", "") == window
+    }
     return {key for key, status in last_status.items() if status in completed_statuses}
 
 
@@ -218,17 +228,29 @@ def _new_run_dir(portal_slug: str, before: set[Path], raw_runs_dir: Path) -> Pat
     return created[-1] if created else None
 
 
+def window_of(months: list[int] | None) -> str:
+    """Identifica a janela mensal no log: as competências AAAAMM, ordenadas e sem repetição."""
+    return " ".join(str(month) for month in sorted(set(months or [])))
+
+
 def run_source(
     portal_slug: str,
     source: Source,
     *,
     years: list[int] | None = None,
+    months: list[int] | None = None,
     runner: CommandRunner = subprocess_runner,
     raw_runs_dir: Path = RAW_RUNS_DIR,
 ) -> Attempt:
     """Extrai e carrega uma fonte de uma cidade; nunca levanta: a falha vira `Attempt` com status `failed`."""
     started = datetime.now(timezone.utc)
-    year_args = ["--years", *(str(y) for y in years)] if years else []
+    use_months = bool(months) and source.supports_months
+    year_args = (
+        ["--months", *(str(m) for m in months or [])]
+        if use_months
+        else (["--years", *(str(y) for y in years)] if years else [])
+    )
+    window = window_of(months) if use_months else ""
 
     def finish(status: str, rows_by_table: dict[str, int] | None = None, error: str | None = None) -> Attempt:
         finished = datetime.now(timezone.utc)
@@ -242,6 +264,7 @@ def run_source(
             rows=sum(rows_by_table.values()) if rows_by_table is not None else None,
             rows_by_table=rows_by_table or {},
             error=error,
+            window=window,
         )
 
     try:
@@ -345,13 +368,14 @@ def run_round(
     log_path: Path = DEFAULT_LOG_PATH,
     limit: int | None = None,
     years: list[int] | None = None,
+    months: list[int] | None = None,
     force: bool = False,
     retry_partial: bool = False,
     runner: CommandRunner = subprocess_runner,
     raw_runs_dir: Path = RAW_RUNS_DIR,
     portal_uf: Callable[[str], str] = read_portal_uf,
 ) -> list[Attempt]:
-    completed = set() if force else read_completed(log_path, retry_partial)
+    completed = set() if force else read_completed(log_path, retry_partial, window_of(months))
     plan = select_pending(portals, sources, completed, limit)
     by_key = {source.key: source for source in SOURCES}
     attempts: list[Attempt] = []
@@ -364,7 +388,16 @@ def run_round(
     for portal_slug, missing in plan:
         for source_key in (key for key in missing if by_key[key].scope == SCOPE_CITY):
             logger.info("%s / %s: iniciando", portal_slug, source_key)
-            record(run_source(portal_slug, by_key[source_key], years=years, runner=runner, raw_runs_dir=raw_runs_dir))
+            record(
+                run_source(
+                    portal_slug,
+                    by_key[source_key],
+                    years=years,
+                    months=months,
+                    runner=runner,
+                    raw_runs_dir=raw_runs_dir,
+                )
+            )
 
     # Fontes de UF por último: uma execução por UF cobre todas as cidades pendentes dela.
     for source in (by_key[key] for key in sources if by_key[key].scope == SCOPE_STATE):
@@ -412,6 +445,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, help="só as N primeiras cidades com fonte pendente (lote)")
     parser.add_argument("--source", nargs="+", choices=SOURCE_KEYS, help=f"fontes (default: {' '.join(SOURCE_KEYS)})")
     parser.add_argument("--years", nargs="+", type=int, help="anos a extrair (default: desde o ano inicial do portal)")
+    parser.add_argument(
+        "--months",
+        nargs="+",
+        type=int,
+        help="competências AAAAMM: atualização mensal (1 requisição por mês); só vale para a MSC (siconfi_msc)",
+    )
     parser.add_argument("--log", type=Path, default=DEFAULT_LOG_PATH, help="JSONL com uma linha por tentativa")
     parser.add_argument("--force", action="store_true", help="repete também o que já terminou bem")
     parser.add_argument(
@@ -421,10 +460,20 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
+    if args.months and args.years:
+        parser.error("use --months ou --years, não os dois")
+    if args.months:
+        try:
+            parse_competencias(args.months)
+        except ValueError as err:
+            parser.error(str(err))
     portals = args.portal or list_portals_without_provider()
-    sources = args.source or SOURCE_KEYS
+    monthly_keys = [source.key for source in SOURCES if source.supports_months]
+    sources = args.source or (monthly_keys if args.months else SOURCE_KEYS)
+    if args.months and (unsupported := [key for key in sources if key not in monthly_keys]):
+        parser.error(f"--months só vale para {', '.join(monthly_keys)}; sem janela mensal: {', '.join(unsupported)}")
     if args.dry_run:
-        completed = set() if args.force else read_completed(args.log, args.retry_partial)
+        completed = set() if args.force else read_completed(args.log, args.retry_partial, window_of(args.months))
         for portal_slug, missing in select_pending(portals, sources, completed, args.limit):
             print(f"{portal_slug}: {' '.join(missing)}")
         print("[dry-run: nada executado]")
@@ -443,6 +492,7 @@ def main(argv: list[str] | None = None) -> int:
         log_path=args.log,
         limit=args.limit,
         years=args.years,
+        months=args.months,
         force=args.force,
         retry_partial=args.retry_partial,
     )
