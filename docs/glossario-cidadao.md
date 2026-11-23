@@ -39,6 +39,10 @@ Tradução de termos da administração pública para o texto exibido no portal.
 | Série histórica (no título de um bloco) | "(2017–2027)": o período dos dados mostrados; com um único ano, só o ano | Intervalo fixo no texto |
 | Retrato atual | "hoje", com a data em que o portal coletou o dado (rede de leitos e profissionais, Farmácia SUS) | Sugerir que é do ano escolhido |
 | Emenda parlamentar | Verba indicada por deputado ou senador para uma obra ou serviço local | |
+| Emenda de comissão | Verba indicada por uma comissão do Congresso, não por um parlamentar | |
+| Emenda de bancada | Verba indicada pelos parlamentares de um estado em conjunto | |
+| Emenda de relator | Tipo que não identificava quem pediu o dinheiro; julgado inconstitucional pelo STF em 2022 | |
+| Emenda sem execução registrada | O governo federal ainda não começou a gastar; por isso autor e finalidade ainda não aparecem | |
 | Parecer / acórdão | Decisão ou opinião formal de órgão de controle (ex.: Tribunal de Contas) | |
 | Sem registro de estoque informado | "Não aparece na lista de estoque": ausência na última lista oficial, não prova de falta | "Esgotado", "zerado" |
 | Combinação em dose fixa | Remédio misturado com outro no mesmo comprimido | |
