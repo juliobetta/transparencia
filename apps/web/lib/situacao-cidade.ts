@@ -76,7 +76,7 @@ export interface LrfPessoalEntrada {
   receitaCorrenteLiquidaAjustada: number;
   statusLrf: "normal" | "alerta" | "prudencial" | "excedido" | null;
   limites: { maximo: number; prudencial: number; alerta: number } | null;
-  /** A receita do período foge dos períodos vizinhos (indício de erro do ente na fonte): sem barra e sem veredito. */
+  /** A receita do período foge dos vizinhos ou é implausível diante do gasto com pessoal (indício de erro do ente na fonte): sem barra e sem veredito. */
   dadoAConferir?: boolean;
 }
 
@@ -467,9 +467,9 @@ const periodoLrf = (lrf: {
 }): string =>
   `${lrf.periodo}º ${lrf.periodicidade === "semestral" ? "semestre" : "quadrimestre"} de ${lrf.ano}`;
 
-/** Aviso quando a receita do período foge dos vizinhos: mostra o valor oficial, sem barra e sem veredito. */
+/** Aviso quando o dado do período é a conferir (receita fora dos vizinhos ou implausível pelo gasto com pessoal): valor oficial, sem barra e sem veredito. */
 export const NOTA_DADO_A_CONFERIR =
-  "O valor informado pela Prefeitura ao Tesouro para este período parece inconsistente com os períodos vizinhos. Por isso não o comparamos com o limite. Vale conferir o relatório no Siconfi.";
+  "O valor informado pela Prefeitura ao Tesouro para este período parece inconsistente. Por isso não o comparamos com o limite. Vale conferir o relatório no Siconfi.";
 
 /** Barra do limite legal com os valores do RGF; sem limite do ano cadastrado, não há régua e a barra some. */
 /** Último período do ano no RGF: o 3º quadrimestre ou o 2º semestre. */

@@ -13,6 +13,7 @@ export type StatusDivida =
 export type MotivoDadoAConferir =
   | "receita_ausente"
   | "receita_destoa_dos_vizinhos"
+  | "despesa_pessoal_acima_do_plausivel"
   | "limite_siconfi_destoa";
 
 /**

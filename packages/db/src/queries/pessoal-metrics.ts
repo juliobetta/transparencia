@@ -15,7 +15,7 @@ export interface PessoalRgfDTO {
   percentualDespesaPessoal: number;
   /** Comparação com os limites do seed; `null` quando o ano não tem os três limites cadastrados ou quando o dado é a conferir. */
   statusLrf: StatusLrfPessoal | null;
-  /** A RCL ajustada do período foge dos períodos vizinhos (indício de erro do ente na fonte): sem veredito e sem barra. */
+  /** A RCL ajustada foge dos períodos vizinhos ou o gasto passa do teto de plausibilidade da receita (indício de erro do ente na fonte): sem veredito e sem barra. */
   dadoAConferir: boolean;
 }
 
