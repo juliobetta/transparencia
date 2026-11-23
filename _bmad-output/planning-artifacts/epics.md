@@ -4822,6 +4822,26 @@ So that the portal can use one slug pattern for every city without breaking shar
 
 ---
 
+### Story 28.12: Todas as Cidades do Estado do RJ com Dados Federais e Estaduais
+
+As a citizen of any city in Rio de Janeiro state,  
+I want my city to appear in the portal with the federal and state data available,  
+So that the portal covers the whole state before the epic closes.
+
+**Origem:** decisão do Julio (2026-11-23): a meta da epic é carregar todas as cidades do estado do RJ (92) até o fechamento; a 28.7 (noroeste fluminense, 13 cidades) é o piloto. Esta story só é detalhada depois do relatório de viabilidade da 28.7 e do spike de extração em massa por UF.
+
+**Escopo inicial (a detalhar no planning):**
+- **Extração em massa por UF ou nacional** das fontes que hoje consultam uma cidade por vez (a CNES já roda uma vez por UF; investigar Siconfi RGF e MSC patrimonial, ObrasGov e as demais, conforme o spike), filtrando por `cod_ibge`, sem código por cidade (Regra 23). Tempo medido do lote da 28.7 como linha de base (RGF ~3 min, MSC ~95 s, ObrasGov ~100 s por cidade).
+- **Cadastro em lote das cidades restantes** do estado (as demais mesorregiões do RJ) com o fluxo da 28.7 (`--dry-run`, brasão pelo Wikidata, selo neutro quando faltar), sem lista fixa no código.
+- **Rodada local em lotes pelo Julio** (Regra 15), com retomada, relatório de viabilidade por cidade e fonte e reconferência da regra de sanidade da RCL em escala (falso positivo vira achado).
+- **UI com muitas cidades:** home, sidebar, busca e listas dos 92 municípios (com a Sally), sem lista fixa (Regra 23) e sem presumir dado presente.
+- Tamanho do banco e tempo de `dbt run` com 92 cidades; recomendação de índices ou partição só com medição.
+- Carga em produção só com autorização explícita (Regra 15).
+
+**Dependências:** 28.7 (piloto, relatório de viabilidade e spike de extração em massa), 28.9, 28.10 e a decisão sobre a 28.11 (slugs antigos).
+
+---
+
 ## Backlog de Dívida Técnica
 
 Itens que não pertencem ao objetivo de nenhuma epic de produto. Entram na sprint só quando houver dor concreta (por exemplo, um review travado por causa do problema) e não bloqueiam nenhuma epic.
