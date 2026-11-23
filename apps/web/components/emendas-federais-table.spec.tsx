@@ -5,6 +5,7 @@ import {
   emendaMultipla,
 } from "@/app/[portalSlug]/emendas/fixtures";
 import type { EmendaFederalLinha } from "@/app/[portalSlug]/emendas/view-model";
+import { rotuloTipoEmendaFederal } from "@/lib/rotulos-emendas-federais";
 import { EmendasFederaisTable } from "./emendas-federais-table";
 
 const linha = (
@@ -12,7 +13,7 @@ const linha = (
   base = emendaComRecebido,
 ): EmendaFederalLinha => ({
   ...base,
-  tipoRotulo: "Individual, transferência especial",
+  tipoRotulo: "Individual, repasse direto",
   autorExibicao: "Marcos Soares",
   finalidadeExibicao: "Apoio a manutencao de unidades de saude",
   programaExibicao: "Fortalecimento do sistema unico de saude (sus)",
@@ -21,6 +22,15 @@ const linha = (
   fornecedores: [],
   ...parcial,
 });
+
+const AUTOR_AINDA_NAO_REGISTRADO =
+  "Autor ainda não registrado. Ele aparece quando a emenda começa a ser executada.";
+const FINALIDADE_TRANSFERENCIA_ESPECIAL =
+  "Repasse direto, sem destino fixado. A Prefeitura informa o uso depois, no plano de trabalho.";
+const FINALIDADE_AINDA_NAO_REGISTRADA =
+  "Uso ainda não registrado. Aparece quando a emenda começa a ser executada.";
+const LINK_STF =
+  "https://portal.stf.jus.br/noticias/verNoticiaDetalhe.asp?idConteudo=499330&ori=1";
 
 const props = {
   rotuloRecebido: "Recebido pela Prefeitura e pelos fundos municipais",
@@ -60,7 +70,7 @@ describe("EmendasFederaisTable total", () => {
 });
 
 describe("EmendasFederaisTable autor e detalhe", () => {
-  it("mostra o autor da emenda na linha, 'Autor não informado' quando a fonte não traz, e a busca encontra pelo autor", () => {
+  it("mostra o autor da emenda na linha, o texto de ausência quando a fonte não traz, e a busca encontra pelo autor", () => {
     const emendas = [
       linha({ codigoEmenda: "203100000001", autorExibicao: "Marcos Soares" }),
       linha({ codigoEmenda: "203100000002", autorExibicao: null }),
@@ -68,11 +78,13 @@ describe("EmendasFederaisTable autor e detalhe", () => {
     render(<EmendasFederaisTable emendas={emendas} {...props} />);
     expect(screen.getAllByText("Autor da emenda").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Marcos Soares").length).toBeGreaterThan(0);
-    expect(screen.getByText("Autor não informado")).toBeInTheDocument();
+    expect(
+      screen.getAllByText(AUTOR_AINDA_NAO_REGISTRADO).length,
+    ).toBeGreaterThan(0);
     fireEvent.change(screen.getByPlaceholderText(/Buscar por número, autor/), {
       target: { value: "marcos" },
     });
-    expect(screen.queryByText("Autor não informado")).toBeNull();
+    expect(screen.queryAllByText(AUTOR_AINDA_NAO_REGISTRADO)).toHaveLength(0);
     expect(screen.getAllByText("Marcos Soares").length).toBeGreaterThan(0);
   });
 
@@ -139,7 +151,9 @@ describe("EmendasFederaisTable finalidade", () => {
     expect(
       screen.getAllByText("Apoio a manutencao de unidades de saude").length,
     ).toBeGreaterThan(0);
-    expect(screen.getByText("Finalidade não informada")).toBeInTheDocument();
+    expect(
+      screen.getAllByText(FINALIDADE_TRANSFERENCIA_ESPECIAL).length,
+    ).toBeGreaterThan(0);
     expect(
       screen.getByText(/Este site não confere se foi gasto nisso/),
     ).toBeInTheDocument();
@@ -151,7 +165,105 @@ describe("EmendasFederaisTable finalidade", () => {
     fireEvent.change(screen.getByPlaceholderText(/finalidade/), {
       target: { value: "manutencao" },
     });
-    expect(screen.queryByText("Finalidade não informada")).toBeNull();
+    expect(
+      screen.queryAllByText(FINALIDADE_TRANSFERENCIA_ESPECIAL),
+    ).toHaveLength(0);
+  });
+});
+
+describe("EmendasFederaisTable textos de ausência por tipo", () => {
+  const semAutor = (tipoEmenda: EmendaFederalLinha["tipoEmenda"]) =>
+    linha({
+      tipoEmenda,
+      autorExibicao: null,
+      finalidadeExibicao: null,
+    });
+
+  it.each([
+    ["individual_finalidade_definida", AUTOR_AINDA_NAO_REGISTRADO],
+    ["transferencia_especial", AUTOR_AINDA_NAO_REGISTRADO],
+    ["nao_informado", AUTOR_AINDA_NAO_REGISTRADO],
+    [
+      "comissao",
+      "Emenda de uma comissão do Congresso, não de um parlamentar só.",
+    ],
+    ["bancada", "Emenda de uma bancada, um grupo de parlamentares do estado."],
+  ] as const)("autor sem registro de uma emenda %s", (tipo, texto) => {
+    render(<EmendasFederaisTable emendas={[semAutor(tipo)]} {...props} />);
+    expect(screen.getAllByText(texto).length).toBeGreaterThan(0);
+  });
+
+  it("emenda de relator explica que não identifica quem pediu e leva ao Supremo em outra aba", () => {
+    render(<EmendasFederaisTable emendas={[semAutor("relator")]} {...props} />);
+
+    const link = screen.getAllByRole("link", {
+      name: /Supremo Tribunal Federal/,
+    })[0] as HTMLAnchorElement;
+    expect(link.getAttribute("href")).toBe(LINK_STF);
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(document.body.textContent).toContain(
+      "Esse tipo de emenda não identifica quem pediu o dinheiro. Em 2022, o Supremo Tribunal Federal julgou esse modelo inconstitucional por falta de transparência.",
+    );
+  });
+
+  it("só a emenda de relator tem link do Supremo", () => {
+    render(
+      <EmendasFederaisTable emendas={[semAutor("comissao")]} {...props} />,
+    );
+    expect(screen.queryByRole("link", { name: /Supremo/ })).toBeNull();
+  });
+
+  it("finalidade sem registro: repasse direto para a transferência especial e uso ainda não registrado para os demais", () => {
+    const { unmount } = render(
+      <EmendasFederaisTable
+        emendas={[semAutor("transferencia_especial")]}
+        {...props}
+      />,
+    );
+    expect(
+      screen.getAllByText(FINALIDADE_TRANSFERENCIA_ESPECIAL).length,
+    ).toBeGreaterThan(0);
+    unmount();
+
+    render(
+      <EmendasFederaisTable
+        emendas={[semAutor("individual_finalidade_definida")]}
+        {...props}
+      />,
+    );
+    expect(
+      screen.getAllByText(FINALIDADE_AINDA_NAO_REGISTRADA).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("autor e finalidade que existem aparecem como a fonte traz, sem o texto de ausência", () => {
+    render(<EmendasFederaisTable emendas={[linha({})]} {...props} />);
+    expect(screen.queryAllByText(AUTOR_AINDA_NAO_REGISTRADO)).toHaveLength(0);
+    expect(screen.queryByText(FINALIDADE_AINDA_NAO_REGISTRADA)).toBeNull();
+  });
+
+  it("o aviso da página aparece uma vez, junto da frase sobre finalidade", () => {
+    render(<EmendasFederaisTable emendas={[linha({})]} {...props} />);
+    const aviso = screen.getByText(/Na fonte que usamos \(Controladoria-Geral/);
+    expect(aviso.textContent).toContain(
+      "Este site não confere se foi gasto nisso.",
+    );
+    expect(aviso.textContent).toContain(
+      "Isso não quer dizer que a emenda seja secreta nem que o dinheiro tenha sumido.",
+    );
+    expect(
+      document.body.textContent?.match(/Na fonte que usamos/g),
+    ).toHaveLength(1);
+  });
+
+  it("rótulos de tipo: destino definido e repasse direto", () => {
+    expect(rotuloTipoEmendaFederal("individual_finalidade_definida")).toBe(
+      "Individual, destino definido",
+    );
+    expect(rotuloTipoEmendaFederal("transferencia_especial")).toBe(
+      "Individual, repasse direto",
+    );
   });
 });
 

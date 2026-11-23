@@ -35,7 +35,7 @@ export interface InstrumentoEmendaLinha extends InstrumentoEmendaDTO {
 export interface EmendaFederalLinha extends EmendaFederalDTO {
   instrumentos: InstrumentoEmendaLinha[];
   tipoRotulo: string;
-  /** Autor da emenda como a tela mostra; nulo quando a fonte não informa (a tela diz "Autor não informado"). */
+  /** Autor da emenda como a tela mostra; nulo quando a fonte não informa (a tela explica a ausência conforme o tipo da emenda). */
   autorExibicao: string | null;
   /** Finalidade que a União registra (ação, programa e subfunção), em texto legível; nulo quando a fonte não traz. */
   finalidadeExibicao: string | null;
