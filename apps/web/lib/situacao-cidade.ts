@@ -80,6 +80,16 @@ export interface LrfPessoalEntrada {
   dadoAConferir?: boolean;
 }
 
+/** Trecho de texto corrido; `destaque` marca os valores-chave (a tela os desenha com `strong`). */
+export interface SegmentoTexto {
+  texto: string;
+  destaque?: boolean;
+}
+
+/** Texto sem destaque, para quem só precisa da frase inteira (ex.: linha de card que não destaca valores). */
+export const juntarSegmentos = (segmentos: SegmentoTexto[]): string =>
+  segmentos.map((segmento) => segmento.texto).join("");
+
 /** Barra do limite máximo (ex.: gasto com pessoal): o par "Aplicado / Limite legal" e os valores em reais que a sustentam. */
 export interface MedidorLimiteModel {
   pergunta: string;
@@ -94,8 +104,8 @@ export interface MedidorLimiteModel {
   rotuloAplicado: string | null;
   /** Rótulo do valor à direita da barra; `null` = "Limite legal". */
   rotuloLimite: string | null;
-  /** Valores em reais do mesmo RGF, em uma frase; `null` quando não há. */
-  valoresTexto: string | null;
+  /** Valores em reais do mesmo RGF, em uma frase em partes (os valores vêm com `destaque`); `null` quando não há. */
+  valoresSegmentos: SegmentoTexto[] | null;
   baseLegal: string;
   /** `null` quando o seed não traz o link da base legal; a tela mostra só o nome. */
   urlBaseLegal: string | null;
@@ -471,7 +481,14 @@ const montarMedidorLimiteLrf = (
     emAlerta: percentualDespesaPessoal > limites.maximo,
     rotuloAplicado: null,
     rotuloLimite: null,
-    valoresTexto: `${fmtCompact(lrf.despesaPessoal12Meses)} em gasto com pessoal nos 12 meses até o fim do ${periodoLrf(lrf)}, para uma receita corrente líquida de ${fmtCompact(lrf.receitaCorrenteLiquidaAjustada)}. Valores oficiais do RGF.`,
+    valoresSegmentos: [
+      { texto: fmtCompact(lrf.despesaPessoal12Meses), destaque: true },
+      {
+        texto: ` em gasto com pessoal nos 12 meses até o fim do ${periodoLrf(lrf)}, para uma receita corrente líquida de `,
+      },
+      { texto: fmtCompact(lrf.receitaCorrenteLiquidaAjustada), destaque: true },
+      { texto: ". Valores oficiais do RGF." },
+    ],
     baseLegal: "Lei de Responsabilidade Fiscal, art. 20",
     urlBaseLegal: urlLegislacao("lrf", "art20"),
   };
@@ -520,7 +537,7 @@ const montarCardDividaHome = (
     sentidoComplemento: null,
     fontes: FONTES_LRF,
     notaOrigem: secao.notaPercentual,
-    linhaComplementar: secao.linhaReais,
+    linhaComplementar: secao.linhaReais && juntarSegmentos(secao.linhaReais),
     notaPeriodo: null,
     apoio: null,
     medidorLimite: secao.medidor,

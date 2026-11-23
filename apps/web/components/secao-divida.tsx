@@ -5,7 +5,11 @@ import {
   montarSecaoDivida,
   TEXTOS_DIVIDA,
 } from "@/lib/divida-lrf";
-import { CLASSE_LINK_LEI, MedidorLimite } from "./medidor-limite";
+import {
+  CLASSE_LINK_LEI,
+  MedidorLimite,
+  TextoComDestaque,
+} from "./medidor-limite";
 
 function DetalhesDivida({ detalhes }: { detalhes: DetalhesDividaModel }) {
   return (
@@ -70,7 +74,11 @@ export function SecaoDivida({ divida }: { divida: LrfDividaEntrada | null }) {
         >
           {secao.manchete}
         </p>
-        {secao.linhaReais && <p>{secao.linhaReais}</p>}
+        {secao.linhaReais && (
+          <p data-testid="divida-linha-reais">
+            <TextoComDestaque segmentos={secao.linhaReais} />
+          </p>
+        )}
       </div>
       {secao.medidor && <MedidorLimite medidor={secao.medidor} />}
       {secao.notaPercentual && (

@@ -44,6 +44,17 @@ describe("SecaoDivida", () => {
     ).toBeInTheDocument();
   });
 
+  it("destaca com strong só o valor em reais da linha da dívida", () => {
+    render(<SecaoDivida divida={divida()} />);
+    const linha = screen.getByTestId("divida-linha-reais");
+    const destaques = linha.querySelectorAll("strong");
+    expect(destaques).toHaveLength(1);
+    expect(destaques[0]).toHaveTextContent("R$ 60,0 mi");
+    expect(linha).toHaveTextContent(
+      "A Prefeitura devia R$ 60,0 mi, já descontados o caixa e os valores a receber, no fim do 2º quadrimestre de 2031.",
+    );
+  });
+
   it("com Anexo 02 há Ver detalhes com a composição; no simplificado não há", () => {
     const { unmount } = render(<SecaoDivida divida={divida()} />);
     expect(screen.getByText("Ver detalhes")).toBeInTheDocument();

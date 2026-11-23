@@ -5,6 +5,7 @@ import {
   montarSecaoDivida,
   TEXTOS_DIVIDA,
 } from "./divida-lrf";
+import { juntarSegmentos } from "./situacao-cidade";
 
 const divida = (parcial: Partial<LrfDividaEntrada> = {}): LrfDividaEntrada => ({
   ano: 2031,
@@ -33,9 +34,12 @@ describe("montarSecaoDivida", () => {
     expect(secao?.estado).toBe("barra");
     expect(secao?.emAlerta).toBe(false);
     expect(secao?.manchete).toBe("50,00% do limite legal");
-    expect(secao?.linhaReais).toMatch(
+    expect(juntarSegmentos(secao?.linhaReais ?? [])).toMatch(
       /^A Prefeitura devia .*, já descontados o caixa e os valores a receber, no fim do 2º quadrimestre de 2031\.$/,
     );
+    expect(secao?.linhaReais?.filter((segmento) => segmento.destaque)).toEqual([
+      { texto: "R$ 60,0 mi", destaque: true },
+    ]);
     expect(secao?.medidor).toMatchObject({
       rotuloAplicado: "Dívida",
       rotuloLimite: "Limite",
@@ -81,7 +85,7 @@ describe("montarSecaoDivida", () => {
     expect(secao?.estado).toBe("credor");
     expect(secao?.manchete).toMatch(/a mais do que devia$/);
     expect(secao?.manchete).not.toMatch(/-|−|%/);
-    expect(secao?.linhaReais).toBe(
+    expect(juntarSegmentos(secao?.linhaReais ?? [])).toBe(
       "No fim do 2º quadrimestre de 2031, a Prefeitura tinha em caixa e a receber mais do que devia.",
     );
     expect(secao?.medidor).toBeNull();
@@ -176,7 +180,7 @@ describe("montarSecaoDivida", () => {
     expect(negativo?.manchete).toMatch(/a mais do que devia$/);
     expect(negativo?.manchete).not.toMatch(/-|−/);
     expect(positivo?.manchete).toBe("R$ 60,0 mi");
-    expect(positivo?.linhaReais).toBe(
+    expect(juntarSegmentos(positivo?.linhaReais ?? [])).toBe(
       "Valor informado pela Prefeitura ao Tesouro no fim do 2º quadrimestre de 2031.",
     );
   });

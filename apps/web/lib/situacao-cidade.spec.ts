@@ -6,6 +6,7 @@ import type { LrfDividaEntrada } from "./divida-lrf";
 import {
   type BuildSituacaoCidadeParams,
   buildSituacaoCidadeCards,
+  juntarSegmentos,
 } from "./situacao-cidade";
 
 const SEM_ATENCAO = { emAtencao: false, motivo: null } as const;
@@ -351,7 +352,12 @@ describe("buildSituacaoCidadeCards - limite de gasto com pessoal (LRF)", () => {
     expect(medidor?.tracoLimitePercentual).toBe(54);
     expect(medidor?.emAlerta).toBe(false);
     expect(medidor?.urlBaseLegal).toMatch(/lcp101\.htm#art20$/);
-    expect(medidor?.valoresTexto).toMatch(
+    expect(
+      medidor?.valoresSegmentos
+        ?.filter((segmento) => segmento.destaque)
+        .map((segmento) => segmento.texto),
+    ).toHaveLength(2);
+    expect(juntarSegmentos(medidor?.valoresSegmentos ?? [])).toMatch(
       /123.*em gasto com pessoal nos 12 meses até o fim do 3º quadrimestre de 2031, para uma receita corrente líquida de R\$ 250.*oficiais do RGF/,
     );
   });

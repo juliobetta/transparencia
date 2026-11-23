@@ -1,8 +1,29 @@
 import { ThresholdMeter } from "@transparencia/ui";
-import type { MedidorLimiteModel } from "@/lib/situacao-cidade";
+import type { MedidorLimiteModel, SegmentoTexto } from "@/lib/situacao-cidade";
 
 export const CLASSE_LINK_LEI =
   "font-medium underline underline-offset-2 hover:text-ink";
+
+/** Texto corrido em partes: os valores-chave saem em `strong` (elemento nu), o resto como vem. */
+export function TextoComDestaque({
+  segmentos,
+}: {
+  segmentos: SegmentoTexto[];
+}) {
+  return (
+    <>
+      {segmentos.map((segmento, indice) =>
+        segmento.destaque ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: os segmentos são fixos e ordenados; a ordem é a chave.
+          <strong key={indice}>{segmento.texto}</strong>
+        ) : (
+          // biome-ignore lint/suspicious/noArrayIndexKey: idem.
+          <span key={indice}>{segmento.texto}</span>
+        ),
+      )}
+    </>
+  );
+}
 
 /** Barra do limite legal máximo (gasto com pessoal e dívida): par "Aplicado / Limite legal", traço no limite e a base legal. */
 export function MedidorLimite({ medidor }: { medidor: MedidorLimiteModel }) {
@@ -36,7 +57,11 @@ export function MedidorLimite({ medidor }: { medidor: MedidorLimiteModel }) {
       ) : (
         <p className="caption">{medidor.baseLegal}</p>
       )}
-      {medidor.valoresTexto && <p>{medidor.valoresTexto}</p>}
+      {medidor.valoresSegmentos && (
+        <p>
+          <TextoComDestaque segmentos={medidor.valoresSegmentos} />
+        </p>
+      )}
     </div>
   );
 }

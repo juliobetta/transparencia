@@ -1,7 +1,7 @@
 import type { RgfDividaAnoDTO } from "@transparencia/db";
 import { fmtCompact, fmtPercent } from "@transparencia/ui";
 import { urlLegislacao } from "@/lib/constants/legislacao";
-import type { MedidorLimiteModel } from "@/lib/situacao-cidade";
+import type { MedidorLimiteModel, SegmentoTexto } from "@/lib/situacao-cidade";
 
 /** Textos da dívida da Prefeitura (`/orcamento#divida` e card da home), num lugar só para a revisão de linguagem e jurídica. */
 export const TEXTOS_DIVIDA = {
@@ -49,8 +49,13 @@ export const TEXTOS_DIVIDA = {
       `Acima do limite legal: ${percentual} do limite.`,
     credor: (valor: string) => `${valor} a mais do que devia`,
   },
-  linhaReais: (valor: string, periodo: string) =>
-    `A Prefeitura devia ${valor}, já descontados o caixa e os valores a receber, no fim do ${periodo}.`,
+  linhaReais: (valor: string, periodo: string): SegmentoTexto[] => [
+    { texto: "A Prefeitura devia " },
+    { texto: valor, destaque: true },
+    {
+      texto: `, já descontados o caixa e os valores a receber, no fim do ${periodo}.`,
+    },
+  ],
   linhaReaisInformada: (periodo: string) =>
     `Valor informado pela Prefeitura ao Tesouro no fim do ${periodo}.`,
   limiteMedidor: (percentual: string) =>
@@ -122,7 +127,7 @@ export interface SecaoDividaModel {
   /** Perto ou acima do limite: o card da home só existe nesses casos. */
   emAlerta: boolean;
   manchete: string;
-  linhaReais: string | null;
+  linhaReais: SegmentoTexto[] | null;
   /** Régua com o par "Dívida / Limite legal"; `null` sem percentual confiável (credor líquido ou dado a conferir). */
   medidor: MedidorLimiteModel | null;
   /** O percentual é cálculo do portal e diz que é; `null` quando não há percentual. */
@@ -231,7 +236,7 @@ const montarMedidor = (
     emAlerta,
     rotuloAplicado: TEXTOS_DIVIDA.rotuloMedidor,
     rotuloLimite: TEXTOS_DIVIDA.rotuloLimite,
-    valoresTexto: null,
+    valoresSegmentos: null,
     ...baseLegalDoLimite(divida),
   };
 };
@@ -335,7 +340,7 @@ export const montarSecaoDivida = (
       ...base,
       estado: "dado_a_conferir",
       manchete: mancheteDoValorInformado(divida.dividaConsolidadaLiquida),
-      linhaReais: TEXTOS_DIVIDA.linhaReaisInformada(periodo),
+      linhaReais: [{ texto: TEXTOS_DIVIDA.linhaReaisInformada(periodo) }],
       notas: [TEXTOS_DIVIDA.notaDadoAConferir, ...notasRelatorio],
     };
   }
@@ -344,7 +349,7 @@ export const montarSecaoDivida = (
       ...base,
       estado: "credor",
       manchete: mancheteDoValorInformado(divida.dividaConsolidadaLiquida),
-      linhaReais: TEXTOS_DIVIDA.notaCredor(periodo),
+      linhaReais: [{ texto: TEXTOS_DIVIDA.notaCredor(periodo) }],
       notas: notasRelatorio,
     };
   }
