@@ -633,7 +633,7 @@ describe("buildSituacaoCidadeCards - dívida da Prefeitura", () => {
     expect(cards.some((c) => c.area === "divida")).toBe(true);
   });
 
-  it("gasto com pessoal a conferir mostra o número oficial sem barra e sem 'acima do limite'", () => {
+  it("gasto com pessoal a conferir: a manchete não é o percentual; mostra os valores enviados, sem barra nem veredito", () => {
     const lrf = card(
       base({
         lrfPessoal: {
@@ -646,9 +646,18 @@ describe("buildSituacaoCidadeCards - dívida da Prefeitura", () => {
       }),
       "lrf",
     );
-    expect(lrf?.manchete).toBe("150,89%");
+    expect(lrf?.manchete).toBe("Dado a conferir");
+    expect(lrf?.complemento).toBeNull();
     expect(lrf?.medidorLimite).toBeNull();
-    expect(lrf?.linhaComplementar).toMatch(/parece inconsistente/);
-    expect(lrf?.linhaComplementar).not.toMatch(/Acima do limite/);
+    expect(lrf?.linhaComplementar).toMatch(
+      /Gasto com pessoal de .+ e receita informada ao Tesouro de .+, no /,
+    );
+    expect(lrf?.linhaComplementar).toMatch(/o percentual não é confiável/);
+    expect(JSON.stringify(lrf)).not.toMatch(/150,89|Acima do limite/);
+  });
+
+  it("gasto com pessoal consistente continua com o percentual como manchete", () => {
+    const lrf = card(base({ lrfPessoal, lrfDetailUrl: "/p/pessoal" }), "lrf");
+    expect(lrf?.manchete).toMatch(/%$/);
   });
 });

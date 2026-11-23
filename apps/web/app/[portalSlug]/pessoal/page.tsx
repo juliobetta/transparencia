@@ -15,6 +15,7 @@ import { ProventosDistributionChart } from "@/components/proventos-distribution-
 import { cidadeSemProvedorMunicipal } from "@/components/secao-indisponivel";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
+import { TEXTOS_DADO_A_CONFERIR } from "@/lib/dado-a-conferir";
 import { createSecaoMunicipalMetadata } from "@/lib/metadata";
 import { loadPessoalData } from "./loader";
 import { PessoalSemProvedor } from "./pessoal-sem-provedor";
@@ -81,6 +82,7 @@ export default async function PessoalPage({
     barraLimitesLrf,
     notaFonteLrf,
     percentualExibido,
+    dadoAConferirLrf,
     rgf,
     periodoRgfRotulo,
     chefiasTrend,
@@ -125,9 +127,20 @@ export default async function PessoalPage({
           <p
             className={`stat-value-lg ${folhaKpi.alert ? "text-warn-text" : "text-brand-text"}`}
           >
-            {fmtPercent(percentualExibido)}
+            {dadoAConferirLrf
+              ? TEXTOS_DADO_A_CONFERIR.manchete
+              : fmtPercent(percentualExibido)}
           </p>
-          {barraLimitesLrf && (
+          {dadoAConferirLrf && rgf && periodoRgfRotulo && (
+            <p>
+              {TEXTOS_DADO_A_CONFERIR.valoresEnviados(
+                fmtCompact(rgf.despesaPessoal12Meses),
+                fmtCompact(rgf.receitaCorrenteLiquidaAjustada),
+                periodoRgfRotulo,
+              )}
+            </p>
+          )}
+          {barraLimitesLrf && !dadoAConferirLrf && (
             <ThresholdMeter
               value={percentualExibido}
               max={barraLimitesLrf.escalaMaxima}

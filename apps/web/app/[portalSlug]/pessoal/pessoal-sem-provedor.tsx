@@ -10,7 +10,7 @@ import {
 import { resolverAnoDaSecao } from "@/lib/ano-padrao-secao";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
-import { NOTA_DADO_A_CONFERIR } from "@/lib/situacao-cidade";
+import { TEXTOS_DADO_A_CONFERIR } from "@/lib/dado-a-conferir";
 
 export interface PessoalSemProvedorProps {
   portalSlug: string;
@@ -85,9 +85,11 @@ export async function PessoalSemProvedor({
           <div className="space-y-1">
             <p className="eyebrow">Gasto com pessoal sobre a receita</p>
             <p className="stat-value-lg text-brand-text">
-              {fmtPercent(rgf.percentualDespesaPessoal)}
+              {rgf.dadoAConferir
+                ? TEXTOS_DADO_A_CONFERIR.manchete
+                : fmtPercent(rgf.percentualDespesaPessoal)}
             </p>
-            {limites ? (
+            {limites && !rgf.dadoAConferir ? (
               <p className="caption">
                 Limite legal: {fmtPercent(limites.maximo)}. Alerta a partir de{" "}
                 {fmtPercent(limites.alerta)}; prudencial a partir de{" "}
@@ -120,7 +122,7 @@ export async function PessoalSemProvedor({
           />
         ) : null}
         {rgf.dadoAConferir ? (
-          <p className="caption">{NOTA_DADO_A_CONFERIR}</p>
+          <p className="caption">{TEXTOS_DADO_A_CONFERIR.nota}</p>
         ) : null}
         <p className="caption">
           Este é o número oficial do RGF ({periodo}) enviado pela Prefeitura ao

@@ -11,6 +11,7 @@ import {
   type FonteOficial,
 } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
+import { TEXTOS_DADO_A_CONFERIR } from "@/lib/dado-a-conferir";
 import {
   type LrfDividaEntrada,
   montarSecaoDivida,
@@ -449,7 +450,8 @@ const montarCardEducacao = (
 
 const textoSituacaoLrf = (lrf: LrfPessoalEntrada): string | null => {
   const { limites, statusLrf } = lrf;
-  if (lrf.dadoAConferir) return NOTA_DADO_A_CONFERIR;
+  if (lrf.dadoAConferir)
+    return `${TEXTOS_DADO_A_CONFERIR.valoresEnviados(fmtCompact(lrf.despesaPessoal12Meses), fmtCompact(lrf.receitaCorrenteLiquidaAjustada), periodoLrf(lrf))} ${NOTA_DADO_A_CONFERIR}`;
   if (!limites) return null;
   const maximo = fmtPercent(limites.maximo);
   if (statusLrf === "excedido") return `Acima do limite legal de ${maximo}.`;
@@ -469,8 +471,7 @@ const periodoLrf = (lrf: {
   `${lrf.periodo}º ${lrf.periodicidade === "semestral" ? "semestre" : "quadrimestre"} de ${lrf.ano}`;
 
 /** Aviso quando o dado do período é a conferir (receita fora dos vizinhos ou implausível pelo gasto com pessoal): valor oficial, sem barra e sem veredito. */
-export const NOTA_DADO_A_CONFERIR =
-  "O valor informado pela Prefeitura ao Tesouro para este período parece inconsistente. Por isso não o comparamos com o limite. Vale conferir o relatório no Siconfi.";
+export const NOTA_DADO_A_CONFERIR = TEXTOS_DADO_A_CONFERIR.nota;
 
 /** Barra do limite legal com os valores do RGF; sem limite do ano cadastrado, não há régua e a barra some. */
 /** Último período do ano no RGF: o 3º quadrimestre ou o 2º semestre. */
@@ -523,8 +524,11 @@ const montarCardLrf = (
     area: "lrf",
     eyebrow: "Gasto com pessoal",
     pergunta: PERGUNTA_LRF,
-    manchete: fmtPercent(lrfPessoal.percentualDespesaPessoal, 2),
-    complemento: "da receita",
+    // Período a conferir: o percentual não é a manchete (a receita informada é suspeita); só os valores enviados.
+    manchete: lrfPessoal.dadoAConferir
+      ? TEXTOS_DADO_A_CONFERIR.manchete
+      : fmtPercent(lrfPessoal.percentualDespesaPessoal, 2),
+    complemento: lrfPessoal.dadoAConferir ? null : "da receita",
     sentidoComplemento: null,
     fontes: FONTES_LRF,
     notaOrigem: `Número oficial do RGF (${periodo}), enviado pela Prefeitura ao Tesouro; não é calculado por nós.`,
