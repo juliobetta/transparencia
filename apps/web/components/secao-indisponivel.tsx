@@ -35,9 +35,8 @@ export function SecaoIndisponivel({
 export interface SecaoSemDadoNoAnoProps {
   portalSlug: string;
   titulo: string;
-  /** O que a Prefeitura não enviou, em linguagem comum (ex.: "o relatório de gasto com pessoal"). */
-  oQue: string;
-  ano: number;
+  /** Frase pronta de `TEXTOS_SEM_DADO_NO_ANO` para a seção. */
+  mensagem: string;
   ultimoAno: number;
   /** Caminho da seção na cidade, sem barra inicial (ex.: "pessoal"). */
   caminho: string;
@@ -47,8 +46,7 @@ export interface SecaoSemDadoNoAnoProps {
 export function SecaoSemDadoNoAno({
   portalSlug,
   titulo,
-  oQue,
-  ano,
+  mensagem,
   ultimoAno,
   caminho,
 }: SecaoSemDadoNoAnoProps) {
@@ -56,13 +54,11 @@ export function SecaoSemDadoNoAno({
     <div className="space-y-2 pb-10">
       <PageEyebrow>Dados desta cidade</PageEyebrow>
       <h1>{titulo}</h1>
-      <p>{TEXTOS_SEM_DADO_NO_ANO.mensagem(oQue, ano)}</p>
-      <p>
+      <p>{mensagem}</p>
+      <p className="flex flex-wrap gap-x-4">
         <Link href={`/${portalSlug}/${caminho}?ano=${ultimoAno}`}>
           {TEXTOS_SEM_DADO_NO_ANO.verUltimoAno(ultimoAno)}
         </Link>
-      </p>
-      <p>
         <Link href={`/${portalSlug}`}>{TEXTOS_SEM_DADO_NO_ANO.voltar}</Link>
       </p>
     </div>

@@ -10,7 +10,10 @@ import {
   SecaoIndisponivel,
   SecaoSemDadoNoAno,
 } from "@/components/secao-indisponivel";
-import { resolverAnoDaSecao } from "@/lib/ano-padrao-secao";
+import {
+  resolverAnoDaSecao,
+  TEXTOS_SEM_DADO_NO_ANO,
+} from "@/lib/ano-padrao-secao";
 import { buildPatrimonioHistoricoBase } from "./view-model";
 
 export interface PrevidenciaSemProvedorProps {
@@ -41,8 +44,7 @@ export async function PrevidenciaSemProvedor({
       <SecaoSemDadoNoAno
         portalSlug={portalSlug}
         titulo="Previdência"
-        oQue="as contas de caixa do instituto de aposentadoria"
-        ano={escolha.ano}
+        mensagem={TEXTOS_SEM_DADO_NO_ANO.caixaPrevidencia(escolha.ano)}
         ultimoAno={escolha.ultimoAno}
         caminho="previdencia"
       />

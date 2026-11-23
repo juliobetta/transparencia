@@ -1,8 +1,13 @@
 /** Textos de uma seção de cidade sem portal municipal quando o ano pedido não tem dado, num lugar só para a revisão de linguagem. */
 export const TEXTOS_SEM_DADO_NO_ANO = {
-  mensagem: (oQue: string, ano: number) =>
-    `A Prefeitura ainda não enviou ${oQue} de ${ano}.`,
-  verUltimoAno: (ano: number) => `Ver ${ano}, o último ano com dado`,
+  /** Frase de cada seção quando o Tesouro ainda não tem o dado do ano. */
+  pessoal: (ano: number) =>
+    `O relatório de gasto com pessoal de ${ano} ainda não está disponível no Tesouro.`,
+  caixa: (ano: number) =>
+    `As contas de caixa de ${ano} ainda não estão disponíveis no Tesouro.`,
+  caixaPrevidencia: (ano: number) =>
+    `As contas de caixa do instituto de aposentadoria de ${ano} ainda não estão disponíveis no Tesouro.`,
+  verUltimoAno: (ano: number) => `Ver o último ano com dado (${ano})`,
   voltar: "Voltar à página da cidade",
 } as const;
 

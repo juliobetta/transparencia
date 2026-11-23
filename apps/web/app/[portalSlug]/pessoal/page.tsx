@@ -88,6 +88,11 @@ export default async function PessoalPage({
     chefiasTrend,
     totalFolhaTrend,
   } = viewModel;
+  // Período a conferir não tem veredito: sem cor de alerta nem de marca.
+  const corDaManchete = (() => {
+    if (dadoAConferirLrf) return "";
+    return folhaKpi.alert ? "text-warn-text" : "text-brand-text";
+  })();
 
   return (
     <div className="space-y-8 pb-10">
@@ -124,9 +129,7 @@ export default async function PessoalPage({
           data-testid="pessoal-lrf-destaque"
         >
           <p className="eyebrow">{folhaKpi.title}</p>
-          <p
-            className={`stat-value-lg ${folhaKpi.alert ? "text-warn-text" : "text-brand-text"}`}
-          >
+          <p className={`stat-value-lg ${corDaManchete}`}>
             {dadoAConferirLrf
               ? TEXTOS_DADO_A_CONFERIR.manchete
               : fmtPercent(percentualExibido)}

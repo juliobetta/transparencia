@@ -12,7 +12,10 @@ import {
   SecaoIndisponivel,
   SecaoSemDadoNoAno,
 } from "@/components/secao-indisponivel";
-import { resolverAnoDaSecao } from "@/lib/ano-padrao-secao";
+import {
+  resolverAnoDaSecao,
+  TEXTOS_SEM_DADO_NO_ANO,
+} from "@/lib/ano-padrao-secao";
 import { lrfDividaEntrada } from "@/lib/divida-lrf";
 
 export interface OrcamentoSemProvedorProps {
@@ -42,8 +45,7 @@ export async function OrcamentoSemProvedor({
       <SecaoSemDadoNoAno
         portalSlug={portalSlug}
         titulo="Orçamento"
-        oQue="as contas de caixa"
-        ano={escolha.ano}
+        mensagem={TEXTOS_SEM_DADO_NO_ANO.caixa(escolha.ano)}
         ultimoAno={escolha.ultimoAno}
         caminho="orcamento"
       />

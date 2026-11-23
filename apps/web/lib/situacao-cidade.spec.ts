@@ -650,9 +650,13 @@ describe("buildSituacaoCidadeCards - dívida da Prefeitura", () => {
     expect(lrf?.complemento).toBeNull();
     expect(lrf?.medidorLimite).toBeNull();
     expect(lrf?.linhaComplementar).toMatch(
-      /Gasto com pessoal de .+ e receita informada ao Tesouro de .+, no /,
+      /^Gasto com pessoal de .+ nos 12 meses até o fim do .+, para uma receita corrente líquida informada de .+\.$/,
     );
-    expect(lrf?.linhaComplementar).toMatch(/o percentual não é confiável/);
+    // A nota fica separada da linha dos valores.
+    expect(lrf?.notaPeriodo).toBe(
+      "A receita que a Prefeitura informou ao Tesouro parece inconsistente. Por isso não mostramos o percentual do limite. O gasto em reais pode estar correto.",
+    );
+    expect(lrf?.linhaComplementar).not.toMatch(/parece inconsistente/);
     expect(JSON.stringify(lrf)).not.toMatch(/150,89|Acima do limite/);
   });
 

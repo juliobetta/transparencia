@@ -2,9 +2,9 @@
 export const TEXTOS_DADO_A_CONFERIR = {
   /** Vai no lugar do percentual: com a receita suspeita, o percentual não é confiável. */
   manchete: "Dado a conferir",
-  nota: "A receita informada ao Tesouro parece inconsistente, então o percentual não é confiável. Mostramos os valores enviados, sem calcular o limite.",
+  nota: "A receita que a Prefeitura informou ao Tesouro parece inconsistente. Por isso não mostramos o percentual do limite. O gasto em reais pode estar correto.",
   /** Célula de tabela ou série no lugar do número. */
   celula: "a conferir",
   valoresEnviados: (gasto: string, receita: string, periodo: string) =>
-    `Gasto com pessoal de ${gasto} e receita informada ao Tesouro de ${receita}, no ${periodo}.`,
+    `Gasto com pessoal de ${gasto} nos 12 meses até o fim do ${periodo}, para uma receita corrente líquida informada de ${receita}.`,
 } as const;

@@ -7,7 +7,10 @@ import {
   SecaoIndisponivel,
   SecaoSemDadoNoAno,
 } from "@/components/secao-indisponivel";
-import { resolverAnoDaSecao } from "@/lib/ano-padrao-secao";
+import {
+  resolverAnoDaSecao,
+  TEXTOS_SEM_DADO_NO_ANO,
+} from "@/lib/ano-padrao-secao";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
 import { TEXTOS_DADO_A_CONFERIR } from "@/lib/dado-a-conferir";
@@ -39,8 +42,7 @@ export async function PessoalSemProvedor({
       <SecaoSemDadoNoAno
         portalSlug={portalSlug}
         titulo="Pessoal"
-        oQue="o relatório de gasto com pessoal"
-        ano={escolha.ano}
+        mensagem={TEXTOS_SEM_DADO_NO_ANO.pessoal(escolha.ano)}
         ultimoAno={escolha.ultimoAno}
         caminho="pessoal"
       />
@@ -84,7 +86,9 @@ export async function PessoalSemProvedor({
         <div className="grid gap-6 sm:grid-cols-2">
           <div className="space-y-1">
             <p className="eyebrow">Gasto com pessoal sobre a receita</p>
-            <p className="stat-value-lg text-brand-text">
+            <p
+              className={`stat-value-lg ${rgf.dadoAConferir ? "" : "text-brand-text"}`}
+            >
               {rgf.dadoAConferir
                 ? TEXTOS_DADO_A_CONFERIR.manchete
                 : fmtPercent(rgf.percentualDespesaPessoal)}
@@ -122,7 +126,16 @@ export async function PessoalSemProvedor({
           />
         ) : null}
         {rgf.dadoAConferir ? (
-          <p className="caption">{TEXTOS_DADO_A_CONFERIR.nota}</p>
+          <>
+            <p>
+              {TEXTOS_DADO_A_CONFERIR.valoresEnviados(
+                fmtCompact(rgf.despesaPessoal12Meses),
+                fmtCompact(rgf.receitaCorrenteLiquidaAjustada),
+                periodo,
+              )}
+            </p>
+            <p className="caption">{TEXTOS_DADO_A_CONFERIR.nota}</p>
+          </>
         ) : null}
         <p className="caption">
           Este é o número oficial do RGF ({periodo}) enviado pela Prefeitura ao

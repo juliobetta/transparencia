@@ -112,7 +112,7 @@ describe("PessoalSemProvedor: ano da seção", () => {
 
     expect(
       screen.getByText(
-        `A Prefeitura ainda não enviou o relatório de gasto com pessoal de ${anoCorrente}.`,
+        `O relatório de gasto com pessoal de ${anoCorrente} ainda não está disponível no Tesouro.`,
       ),
     ).toBeInTheDocument();
     expect(
@@ -120,7 +120,7 @@ describe("PessoalSemProvedor: ano da seção", () => {
     ).toBeNull();
     expect(
       screen
-        .getByRole("link", { name: new RegExp(`Ver ${anterior}`) })
+        .getByRole("link", { name: `Ver o último ano com dado (${anterior})` })
         .getAttribute("href"),
     ).toBe(`/cidade/pessoal?ano=${anterior}`);
     expect(

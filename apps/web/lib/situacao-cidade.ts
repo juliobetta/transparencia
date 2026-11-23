@@ -451,7 +451,11 @@ const montarCardEducacao = (
 const textoSituacaoLrf = (lrf: LrfPessoalEntrada): string | null => {
   const { limites, statusLrf } = lrf;
   if (lrf.dadoAConferir)
-    return `${TEXTOS_DADO_A_CONFERIR.valoresEnviados(fmtCompact(lrf.despesaPessoal12Meses), fmtCompact(lrf.receitaCorrenteLiquidaAjustada), periodoLrf(lrf))} ${NOTA_DADO_A_CONFERIR}`;
+    return TEXTOS_DADO_A_CONFERIR.valoresEnviados(
+      fmtCompact(lrf.despesaPessoal12Meses),
+      fmtCompact(lrf.receitaCorrenteLiquidaAjustada),
+      periodoLrf(lrf),
+    );
   if (!limites) return null;
   const maximo = fmtPercent(limites.maximo);
   if (statusLrf === "excedido") return `Acima do limite legal de ${maximo}.`;
@@ -533,7 +537,8 @@ const montarCardLrf = (
     fontes: FONTES_LRF,
     notaOrigem: `Número oficial do RGF (${periodo}), enviado pela Prefeitura ao Tesouro; não é calculado por nós.`,
     linhaComplementar: textoSituacaoLrf(lrfPessoal),
-    notaPeriodo: null,
+    // Período a conferir: a nota (caption) fica separada da linha dos valores.
+    notaPeriodo: lrfPessoal.dadoAConferir ? NOTA_DADO_A_CONFERIR : null,
     apoio: null,
     medidorLimite: montarMedidorLimiteLrf(lrfPessoal),
     motivoAtencao: null,
