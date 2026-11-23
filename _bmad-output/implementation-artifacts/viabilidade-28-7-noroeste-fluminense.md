@@ -124,6 +124,28 @@ Limitações aceitas: dois períodos seguidos com o mesmo erro, série de um per
 
 Falsos positivos: `__` em `__` cidades. Reabrir o 30%? `sim / não` (critério acima). Revisão do **contador-publico**: `____`.
 
+### 8.5 Segunda regra de sanidade: teto de plausibilidade da receita (2026-11-23)
+
+**Limitação encontrada na conferência do contador-publico:** a regra dos vizinhos não pega erro que dura vários períodos seguidos (os vizinhos também estão errados). `miracema-rj` tem RCL de ~23 a 33 mi de 2023p3 a 2025p2 contra 117 a 158 mi em 2021 e 2022, com gasto de pessoal de 366,1% (2024p1), 122,3% (2024p3) e 120,2% (2025p1) como `consistente`; `laje-do-muriae-rj` 2025p1 e 2025p2 trazem 303,1% e 311,7% como `consistente`.
+
+**Regra nova (decisão do Julio), independente dos vizinhos:** despesa com pessoal acima de `percentual_pessoal_maximo_plausivel` da receita corrente líquida (parâmetro novo no seed, domínio `qualidade_dado`, valor 100) vira `qualidade_dado = 'dado_a_conferir'` com `motivo_dado_a_conferir = 'despesa_pessoal_acima_do_plausivel'`, com o mesmo tratamento do que já existia (valor oficial sem barra, sem "acima do limite", nota). É parâmetro **metodológico do portal**, não limite legal; sem base legal de lei. A comparação usa `>`: 100% exato não marca. Convive com `receita_destoa_dos_vizinhos`: com os dois, vale o dos vizinhos.
+- **Pessoal** (`fct_pessoal_rgf_metricas`): usa o percentual oficial do Siconfi. Ganhou a coluna `motivo_dado_a_conferir` (nula quando consistente).
+- **Dívida** (`fct_divida_rgf_metricas`): a marcação do pessoal **não é herdada**, porque a receita de cada demonstrativo pode estar certa em um e errada no outro no mesmo período (`laje-do-muriae-rj` 2025p2: RCL do pessoal 13,1 mi, da dívida 81,4 mi; em 2024 é o contrário). A dívida cruza a despesa de pessoal do mesmo período com a **própria** receita (Anexo 02), por `portal_slug`, ano, periodicidade e período (chave única nos dois marts, 201 períodos de pessoal e 201 chaves distintas), e usa o mesmo teto e o mesmo motivo. Sem pessoal publicado no período (3 períodos de dívida no banco local), não há cruzamento e nada é marcado. Com dívida líquida negativa, vale como a regra dos vizinhos (a receita errada mina o período).
+- **Nota na tela:** o texto passou a dizer só que o valor "parece inconsistente" (antes: "com os períodos vizinhos"), para servir aos dois motivos. Revisão do editor-cidadao pendente.
+
+**Períodos que passam a ser marcados (simulação somente leitura no 5544, 13 cidades, 201 períodos de pessoal):**
+
+| Mart | Cidade | Período (ano e período) | Medida |
+|---|---|---|---|
+| Pessoal | `laje-do-muriae-rj` | 2025p1, 2025p2 | 303,1% e 311,7% |
+| Pessoal | `miracema-rj` | 2024p1, 2024p3, 2025p1 | 366,1%, 122,3% e 120,2% |
+| Dívida | `laje-do-muriae-rj` | 2023p3, 2024p1, 2024p2, 2024p3, 2025p1 | pessoal sobre a receita da dívida: 253,3%, 294,8%, 222,0%, 225,8% e 303,1% |
+| Dívida | `miracema-rj` | 2024p1, 2024p3, 2025p1 | 366,1%, 122,3% e 120,2% |
+
+Os outros períodos acima de 100% já estavam marcados pela regra dos vizinhos e continuam (`itaperuna-rj` 2023p2, 2023p3 e 2024p3, os três da 28.10, seguem como estão). Nenhum período tem exatamente 100%.
+
+**Risco aceito:** `miracema-rj` 2024p2 (88,5% de pessoal, RCL ~25 mi) continua `consistente`: um teto de 100% não o pega, e isso é decisão aceita pelo Julio (baixar o teto marcaria períodos legítimos). A série de `/pessoal` mostra esse período normalmente.
+
 ## 9. Carga órfã de `cod_ibge`
 
 O teste dbt `assert_raw_siconfi_cod_ibge_no_cadastro_do_slug` acusa linhas do raw do Siconfi com `cod_ibge` fora do cadastro do slug (consulta I). Conhecido: `3303401` sob o slug de uma das cidades antigas (12.311 linhas em `siconfi_msc_patrimonial`; não contamina os marts porque eles ligam por `cod_ibge`). Novos achados da rodada: `____`. Limpeza: decisão do Julio depois da rodada; conferir se a produção tem o mesmo resíduo só com autorização (Regra 15).

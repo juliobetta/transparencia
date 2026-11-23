@@ -187,3 +187,13 @@ Se o portal for de outro estado (MG, SP) e o histórico começar em 2017 ou term
 
 ### Achado do cod_ibge 3303401 (verificado em 2026-11-22, só leitura)
 `raw_siconfi.siconfi_msc_patrimonial` tem 12.311 linhas do código 3303401 com o slug `natividade_prefeitura` (extraídas em 2026-10-10), além das 11.577 do código certo (3303104). O 3303401 provavelmente não é de Natividade (NÃO VERIFICADO: conferir o município na API do IBGE). **Não contamina os marts**: `fct_saldo_caixa_siconfi` e `fct_previdencia_patrimonio_historico_metricas` ligam o raw ao cadastro por `cod_ibge` (`p.cod_ibge = s.cod_ibge`), e o mart de caixa de Natividade só traz 3303104. Resíduo de carga antiga; a limpeza no banco local fica a critério do Julio e só depois da rodada. Na implementação: um teste/verificação que acuse `cod_ibge` do raw fora do cadastro do slug, e conferir se a produção tem o mesmo resíduo apenas com autorização do Julio (Regra 15).
+
+## Segunda regra de sanidade e itens abertos (2026-11-23)
+
+**Regra nova, independente dos vizinhos.** A regra de sanidade da RCL (>30% dos dois vizinhos) não pega erro que dura vários períodos seguidos (conferência do contador-publico em 13 cidades). Foi acrescentada uma segunda regra: despesa com pessoal acima do teto de plausibilidade da receita (`percentual_pessoal_maximo_plausivel` no seed `qualidade_dado`, valor 100, parâmetro metodológico do portal, sem base legal) vira `dado_a_conferir` com o motivo `despesa_pessoal_acima_do_plausivel`, no pessoal e na dívida (cada demonstrativo pela própria receita, cruzando por `portal_slug`, ano, periodicidade e período). Detalhes, períodos marcados e a limitação anterior agora coberta em parte: relatório de viabilidade, seção 8.5.
+
+**Risco aceito:** o gasto de 88,5% de `miracema-rj` em 2024p2 continua não marcado, porque um teto de 100% não o pega. Baixar o teto marcaria períodos legítimos.
+
+**Para a Story 28.12:**
+- SIOPS 3.1 de `santo-antonio-de-padua-rj`: as duas vias divergem 23 e 27 pontos (2024 e 2025); guardar as duas vias no mart para comparar. Causa não verificada.
+- Fallbacks de tenant da Regra 23 que a 28.7 encontrou e não corrigiu: `porciuncula_prefeitura` em `sidebar-wrapper.tsx`, `newsletter-modal.tsx`, `extraction-notification-banner.tsx`, `bin/publish-social.ts`, `bin/dispatch-digest.ts`, `bin/dispatch-push.ts`, `[portalSlug]/previdencia/loader.ts` e `lib/x-bot.ts`.
