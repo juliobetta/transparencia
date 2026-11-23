@@ -12,7 +12,9 @@ export function MedidorLimite({ medidor }: { medidor: MedidorLimiteModel }) {
         <span>
           {medidor.rotuloAplicado ?? "Aplicado"}: {medidor.aplicadoTexto}
         </span>
-        <span>Limite legal: {medidor.limiteTexto}</span>
+        <span>
+          {medidor.rotuloLimite ?? "Limite legal"}: {medidor.limiteTexto}
+        </span>
       </p>
       <ThresholdMeter
         value={medidor.barraPercentual}

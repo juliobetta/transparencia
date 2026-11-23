@@ -40,7 +40,7 @@ describe("SecaoDivida", () => {
       screen.getByRole("link", { name: /Res\. SF 40\/2001 art\. 3º II/ }),
     ).toHaveAttribute("target", "_blank");
     expect(
-      screen.getByText(/O percentual é calculado por nós/),
+      screen.getByText(/O percentual é cálculo nosso/),
     ).toBeInTheDocument();
   });
 
@@ -62,7 +62,9 @@ describe("SecaoDivida", () => {
       />,
     );
     expect(screen.queryByText("Ver detalhes")).not.toBeInTheDocument();
-    expect(screen.getByText(/Relatório simplificado/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/versão simplificada do relatório/),
+    ).toBeInTheDocument();
   });
 
   it("sem dívida publicada a seção não aparece", () => {
@@ -81,7 +83,7 @@ describe("SecaoDivida", () => {
     );
     expect(screen.getByText(/parecem inconsistentes/)).toBeInTheDocument();
     expect(screen.queryByRole("meter")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Cálculo do portal/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Cálculo nosso/)).not.toBeInTheDocument();
   });
 
   it("credor líquido não mostra barra, sinal de menos nem percentual do limite", () => {

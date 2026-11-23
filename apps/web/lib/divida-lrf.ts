@@ -8,22 +8,27 @@ export const TEXTOS_DIVIDA = {
   eyebrow: "Dívida",
   pergunta: "A Prefeitura deve mais do que tem?",
   descricao:
-    "Quanto a Prefeitura deve, descontado o dinheiro e os valores a receber, comparado ao limite da lei.",
+    "Quanto a Prefeitura deve, depois de descontar o que tem em caixa e a receber, comparado ao limite da lei.",
   rotuloMedidor: "Dívida",
-  rotuloLimite: "Limite legal",
+  rotuloLimite: "Limite",
   notaPercentual:
-    "O percentual é calculado por nós: dívida líquida dividida pelo limite em reais. Fonte: Siconfi (RGF).",
+    "O percentual é cálculo nosso: a dívida, já descontados o caixa e os valores a receber, dividida pelo limite em reais. Fonte: Siconfi (RGF).",
   notaAcima: "Merece atenção; vale conferir o relatório no Siconfi.",
-  notaCredor:
-    "No fim do período, a Prefeitura tinha mais dinheiro e valores a receber do que dívidas.",
+  notaCredor: (periodo: string) =>
+    `No fim do ${periodo}, a Prefeitura tinha em caixa e a receber mais do que devia.`,
   notaDadoAConferir:
-    "Esses valores parecem inconsistentes com os períodos vizinhos. Vale conferir no Siconfi.",
+    "Esses valores parecem inconsistentes com os dos períodos vizinhos. Mostramos o que a Prefeitura informou e não calculamos o percentual do limite. Vale conferir no Siconfi.",
   notaSemestral: "Esta Prefeitura publica o relatório a cada seis meses.",
   notaSimplificado:
-    "Relatório simplificado: só mostra a dívida líquida e o limite, sem o detalhe.",
-  baseLegalLimiteFallback: "Resolução do Senado Federal nº 40/2001",
-  linkLrfArt31: "Lei de Responsabilidade Fiscal, art. 31",
-  linkLrfArt59: "Lei de Responsabilidade Fiscal, art. 59, §1º, III",
+    "A Prefeitura enviou a versão simplificada do relatório, que traz só o total da dívida e o limite, sem o detalhe.",
+  /** Usada só junto do link oficial abaixo, quando o seed não traz a base legal do limite. */
+  baseLegalLimiteFallback: {
+    texto: "Resolução do Senado Federal nº 40/2001",
+    url: "https://www2.camara.leg.br/legin/fed/ressen/2001/resolucao-40-20-dezembro-2001-429320-normaatualizada-pl.html",
+  },
+  linkLrfArt31: "O que a lei diz: Lei de Responsabilidade Fiscal, art. 31",
+  linkLrfArt59:
+    "O que a lei diz: Lei de Responsabilidade Fiscal, art. 59, §1º, III",
   detalhes: {
     titulo: "Ver detalhes",
     explicacao:
@@ -39,17 +44,19 @@ export const TEXTOS_DIVIDA = {
   manchetes: {
     abaixoDoAlerta: (percentual: string) => `${percentual} do limite legal`,
     pertoDoLimite: (percentual: string) =>
-      `Perto do limite: ${percentual} do limite legal.`,
+      `Perto do limite: ${percentual} do que a lei permite.`,
     acimaDoLimite: (percentual: string) =>
       `Acima do limite legal: ${percentual} do limite.`,
     credor: (valor: string) => `${valor} a mais do que devia`,
   },
   linhaReais: (valor: string, periodo: string) =>
-    `Dívida líquida de ${valor} no fim do ${periodo}`,
+    `A Prefeitura devia ${valor}, já descontados o caixa e os valores a receber, no fim do ${periodo}.`,
   linhaReaisInformada: (periodo: string) =>
-    `Dívida líquida informada pela Prefeitura ao Tesouro no fim do ${periodo}`,
+    `Valor informado pela Prefeitura ao Tesouro no fim do ${periodo}.`,
+  limiteMedidor: (percentual: string) =>
+    `dívida de até ${percentual} da receita`,
   percentualDaReceita: (percentual: string) =>
-    `Cálculo do portal: a dívida líquida equivale a ${percentual} da receita corrente líquida do período.`,
+    `Cálculo nosso: a dívida líquida equivale a ${percentual} da receita corrente líquida dos últimos 12 meses.`,
 } as const;
 
 /** Último RGF com a dívida consolidada líquida do ano, como o `@transparencia/db` entrega; a tela só escolhe o que mostrar. */
@@ -106,7 +113,7 @@ export interface DetalhesDividaModel {
   linhas: Array<{ rotulo: string; valorTexto: string }>;
   /** Dívida líquida em % da receita corrente líquida; `null` quando o dado precisa de conferência. */
   percentualReceitaTexto: string | null;
-  linkDefinicao: LinkLegalModel | null;
+  linkDefinicao: LinkLegalModel;
 }
 
 /** Seção "A Prefeitura deve mais do que tem?": número-chave, régua do limite, notas em `caption` e composição. */
@@ -126,6 +133,25 @@ export interface SecaoDividaModel {
   /** Composição do Anexo 02; `null` no demonstrativo simplificado. */
   detalhes: DetalhesDividaModel | null;
 }
+
+/** Nome da base legal sempre com o link oficial (regra de links para normas): sem o link do seed, vale o par da Res. SF 40/2001. */
+const baseLegalDoLimite = (
+  divida: LrfDividaEntrada,
+): { baseLegal: string; urlBaseLegal: string } => {
+  const { baseLegalLimite } = divida;
+  if (baseLegalLimite?.urlBaseLegal) {
+    return {
+      baseLegal:
+        baseLegalLimite.baseLegal ??
+        TEXTOS_DIVIDA.baseLegalLimiteFallback.texto,
+      urlBaseLegal: baseLegalLimite.urlBaseLegal,
+    };
+  }
+  return {
+    baseLegal: TEXTOS_DIVIDA.baseLegalLimiteFallback.texto,
+    urlBaseLegal: TEXTOS_DIVIDA.baseLegalLimiteFallback.url,
+  };
+};
 
 const periodoRotulo = (divida: LrfDividaEntrada): string =>
   `${divida.periodo}º ${divida.periodicidade === "semestral" ? "semestre" : "quadrimestre"} de ${divida.ano}`;
@@ -164,27 +190,37 @@ const montarDetalhes = (
       percentualReceita === null
         ? null
         : TEXTOS_DIVIDA.percentualDaReceita(fmtPercent(percentualReceita)),
-    linkDefinicao: divida.baseLegalLimite?.urlBaseLegal
-      ? {
-          texto: detalhes.linkDefinicao,
-          url: divida.baseLegalLimite.urlBaseLegal,
-        }
-      : null,
+    linkDefinicao: {
+      texto: detalhes.linkDefinicao,
+      url: baseLegalDoLimite(divida).urlBaseLegal,
+    },
   };
 };
 
 interface ParametrosMedidor {
   percentual: number;
+  /** Percentual já formatado para o texto, com casas a mais perto de um corte. */
+  percentualTexto: string;
   limitePercentualReceita: number;
   emAlerta: boolean;
 }
 
 const montarMedidor = (
   divida: LrfDividaEntrada,
-  { percentual, limitePercentualReceita, emAlerta }: ParametrosMedidor,
+  {
+    percentual,
+    percentualTexto,
+    limitePercentualReceita,
+    emAlerta,
+  }: ParametrosMedidor,
 ): MedidorLimiteModel => {
-  const aplicadoTexto = `${fmtPercent(percentual)} do limite`;
-  const limiteTexto = `${fmtPercent(limitePercentualReceita)} da receita`;
+  const aplicadoTexto = `${percentualTexto} do limite`;
+  const limiteTexto = TEXTOS_DIVIDA.limiteMedidor(
+    fmtPercent(
+      limitePercentualReceita,
+      Number.isInteger(limitePercentualReceita) ? 0 : 2,
+    ),
+  );
   return {
     pergunta: TEXTOS_DIVIDA.pergunta,
     texto: `${TEXTOS_DIVIDA.rotuloMedidor}: ${aplicadoTexto}; ${TEXTOS_DIVIDA.rotuloLimite}: ${limiteTexto}.`,
@@ -194,13 +230,50 @@ const montarMedidor = (
     tracoLimitePercentual: 100,
     emAlerta,
     rotuloAplicado: TEXTOS_DIVIDA.rotuloMedidor,
+    rotuloLimite: TEXTOS_DIVIDA.rotuloLimite,
     valoresTexto: null,
-    baseLegal:
-      divida.baseLegalLimite?.baseLegal ??
-      TEXTOS_DIVIDA.baseLegalLimiteFallback,
-    urlBaseLegal: divida.baseLegalLimite?.urlBaseLegal ?? null,
+    ...baseLegalDoLimite(divida),
   };
 };
+
+/** Casas decimais a mais que o percentual pode precisar para não parecer igual a um corte (limite ou alerta) que ele já passou. */
+const CORTE_LIMITE_PERCENTUAL = 100;
+const CASAS_DECIMAIS_MAXIMAS = 6;
+const PROXIMIDADE_DO_CORTE = 0.05;
+
+/**
+ * Percentual do limite com 2 casas; perto de um corte (limite ou alerta) que o valor já ultrapassou, mostra mais casas
+ * até a diferença aparecer, para a tela nunca dizer "100,00%" e "acima do limite" ao mesmo tempo.
+ */
+export const formatarPercentualDoLimite = (
+  percentual: number,
+  cortes: Array<number | null | undefined>,
+): string => {
+  const proximos = cortes.filter(
+    (corte): corte is number =>
+      typeof corte === "number" &&
+      corte !== percentual &&
+      Math.abs(percentual - corte) < PROXIMIDADE_DO_CORTE,
+  );
+  const casas = Array.from(
+    { length: CASAS_DECIMAIS_MAXIMAS - 2 },
+    (_, indice) => indice + 3,
+  ).find((candidata) =>
+    proximos.every(
+      (corte) => percentual.toFixed(candidata) !== corte.toFixed(candidata),
+    ),
+  );
+  return fmtPercent(
+    percentual,
+    proximos.length === 0 ? 2 : (casas ?? CASAS_DECIMAIS_MAXIMAS),
+  );
+};
+
+/** Valor da dívida líquida sem sinal de menos: negativo vira a frase do credor ("a mais do que devia"). */
+const mancheteDoValorInformado = (dividaConsolidadaLiquida: number): string =>
+  dividaConsolidadaLiquida < 0
+    ? TEXTOS_DIVIDA.manchetes.credor(fmtCompact(-dividaConsolidadaLiquida))
+    : fmtCompact(dividaConsolidadaLiquida);
 
 /** Manchete e lei citada de cada estado com percentual; só perto e acima do limite citam a LRF. */
 const textoEstadoComPercentual = (
@@ -261,7 +334,7 @@ export const montarSecaoDivida = (
     return {
       ...base,
       estado: "dado_a_conferir",
-      manchete: fmtCompact(divida.dividaConsolidadaLiquida),
+      manchete: mancheteDoValorInformado(divida.dividaConsolidadaLiquida),
       linhaReais: TEXTOS_DIVIDA.linhaReaisInformada(periodo),
       notas: [TEXTOS_DIVIDA.notaDadoAConferir, ...notasRelatorio],
     };
@@ -270,10 +343,8 @@ export const montarSecaoDivida = (
     return {
       ...base,
       estado: "credor",
-      manchete: TEXTOS_DIVIDA.manchetes.credor(
-        fmtCompact(Math.abs(divida.dividaConsolidadaLiquida)),
-      ),
-      linhaReais: TEXTOS_DIVIDA.notaCredor,
+      manchete: mancheteDoValorInformado(divida.dividaConsolidadaLiquida),
+      linhaReais: TEXTOS_DIVIDA.notaCredor(periodo),
       notas: notasRelatorio,
     };
   }
@@ -284,7 +355,10 @@ export const montarSecaoDivida = (
     return null;
   }
 
-  const percentual = fmtPercent(divida.percentualDoLimite);
+  const percentual = formatarPercentualDoLimite(divida.percentualDoLimite, [
+    CORTE_LIMITE_PERCENTUAL,
+    divida.alertaPercentualDoLimite,
+  ]);
   const acima = divida.statusDivida === "acima_do_limite";
   const perto = divida.statusDivida === "perto_do_limite";
   const { manchete, linkLei } = textoEstadoComPercentual(
@@ -302,6 +376,7 @@ export const montarSecaoDivida = (
     ),
     medidor: montarMedidor(divida, {
       percentual: divida.percentualDoLimite,
+      percentualTexto: percentual,
       limitePercentualReceita: divida.limitePercentualReceita,
       emAlerta: acima || perto,
     }),

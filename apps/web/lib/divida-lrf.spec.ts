@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatarPercentualDoLimite,
   type LrfDividaEntrada,
   montarSecaoDivida,
   TEXTOS_DIVIDA,
@@ -33,10 +34,12 @@ describe("montarSecaoDivida", () => {
     expect(secao?.emAlerta).toBe(false);
     expect(secao?.manchete).toBe("50,00% do limite legal");
     expect(secao?.linhaReais).toMatch(
-      /^Dívida líquida de .* no fim do 2º quadrimestre de 2031$/,
+      /^A Prefeitura devia .*, já descontados o caixa e os valores a receber, no fim do 2º quadrimestre de 2031\.$/,
     );
     expect(secao?.medidor).toMatchObject({
       rotuloAplicado: "Dívida",
+      rotuloLimite: "Limite",
+      limiteTexto: "dívida de até 120% da receita",
       barraPercentual: 50,
       tracoLimitePercentual: 100,
       emAlerta: false,
@@ -44,7 +47,7 @@ describe("montarSecaoDivida", () => {
       urlBaseLegal: "https://exemplo.gov.br/resolucao-40",
     });
     expect(secao?.notaPercentual).toBe(TEXTOS_DIVIDA.notaPercentual);
-    expect(secao?.notaPercentual).toMatch(/calculado por nós/);
+    expect(secao?.notaPercentual).toMatch(/cálculo nosso/);
   });
 
   it("perto e acima do limite entram em alerta, citam a lei e não acusam", () => {
@@ -55,13 +58,15 @@ describe("montarSecaoDivida", () => {
       divida({ statusDivida: "acima_do_limite", percentualDoLimite: 110 }),
     );
     expect(perto?.emAlerta).toBe(true);
-    expect(perto?.manchete).toBe("Perto do limite: 95,00% do limite legal.");
-    expect(perto?.links[0]?.texto).toMatch(/art\. 59/);
+    expect(perto?.manchete).toBe(
+      "Perto do limite: 95,00% do que a lei permite.",
+    );
+    expect(perto?.links[0]?.texto).toMatch(/^O que a lei diz: .*art\. 59/);
     expect(acima?.emAlerta).toBe(true);
     expect(acima?.manchete).toBe("Acima do limite legal: 110,00% do limite.");
     expect(acima?.medidor?.barraPercentual).toBe(100);
     expect(acima?.notas).toContain(TEXTOS_DIVIDA.notaAcima);
-    expect(acima?.links[0]?.texto).toMatch(/art\. 31/);
+    expect(acima?.links[0]?.texto).toMatch(/^O que a lei diz: .*art\. 31/);
     expect(JSON.stringify([perto, acima])).not.toMatch(/descumpr|irregular/i);
   });
 
@@ -76,7 +81,9 @@ describe("montarSecaoDivida", () => {
     expect(secao?.estado).toBe("credor");
     expect(secao?.manchete).toMatch(/a mais do que devia$/);
     expect(secao?.manchete).not.toMatch(/-|−|%/);
-    expect(secao?.linhaReais).toBe(TEXTOS_DIVIDA.notaCredor);
+    expect(secao?.linhaReais).toBe(
+      "No fim do 2º quadrimestre de 2031, a Prefeitura tinha em caixa e a receber mais do que devia.",
+    );
     expect(secao?.medidor).toBeNull();
     expect(secao?.emAlerta).toBe(false);
   });
@@ -133,8 +140,72 @@ describe("montarSecaoDivida", () => {
       divida({ baseLegalLimite: { baseLegal: null, urlBaseLegal: null } }),
     );
     expect(secao?.medidor?.baseLegal).toBe(
-      TEXTOS_DIVIDA.baseLegalLimiteFallback,
+      TEXTOS_DIVIDA.baseLegalLimiteFallback.texto,
     );
-    expect(secao?.medidor?.urlBaseLegal).toBeNull();
+    expect(secao?.medidor?.urlBaseLegal).toBe(
+      TEXTOS_DIVIDA.baseLegalLimiteFallback.url,
+    );
+    expect(secao?.detalhes?.linkDefinicao.url).toBe(
+      TEXTOS_DIVIDA.baseLegalLimiteFallback.url,
+    );
+  });
+
+  it("nunca mostra o nome da base legal sem o link oficial", () => {
+    const semUrl = montarSecaoDivida(
+      divida({
+        baseLegalLimite: { baseLegal: "Norma do seed", urlBaseLegal: null },
+      }),
+    );
+    expect(semUrl?.medidor?.urlBaseLegal).toBeTruthy();
+    expect(semUrl?.medidor?.baseLegal).toBe(
+      TEXTOS_DIVIDA.baseLegalLimiteFallback.texto,
+    );
+  });
+
+  it("dado a conferir com valor negativo usa a frase do credor, nunca o sinal de menos", () => {
+    const negativo = montarSecaoDivida(
+      divida({
+        statusDivida: "dado_a_conferir",
+        percentualDoLimite: null,
+        dividaConsolidadaLiquida: -7_000_000,
+      }),
+    );
+    const positivo = montarSecaoDivida(
+      divida({ statusDivida: "dado_a_conferir", percentualDoLimite: null }),
+    );
+    expect(negativo?.manchete).toMatch(/a mais do que devia$/);
+    expect(negativo?.manchete).not.toMatch(/-|−/);
+    expect(positivo?.manchete).toBe("R$ 60,0 mi");
+    expect(positivo?.linhaReais).toBe(
+      "Valor informado pela Prefeitura ao Tesouro no fim do 2º quadrimestre de 2031.",
+    );
+  });
+
+  it("perto de um corte que o valor já passou, mostra casas a mais para não parecer igual ao corte", () => {
+    const acima = montarSecaoDivida(
+      divida({ statusDivida: "acima_do_limite", percentualDoLimite: 100.004 }),
+    );
+    expect(acima?.manchete).toBe("Acima do limite legal: 100,004% do limite.");
+    expect(acima?.medidor?.aplicadoTexto).toBe("100,004% do limite");
+    const perto = montarSecaoDivida(
+      divida({ statusDivida: "perto_do_limite", percentualDoLimite: 90.003 }),
+    );
+    expect(perto?.manchete).toBe(
+      "Perto do limite: 90,003% do que a lei permite.",
+    );
+  });
+});
+
+describe("formatarPercentualDoLimite", () => {
+  it("usa 2 casas longe dos cortes e quando o valor é exatamente o corte", () => {
+    expect(formatarPercentualDoLimite(50, [100, 90])).toBe("50,00%");
+    expect(formatarPercentualDoLimite(100, [100, 90])).toBe("100,00%");
+    expect(formatarPercentualDoLimite(95, [100, 90, null])).toBe("95,00%");
+  });
+
+  it("acrescenta casas até a diferença para o corte aparecer", () => {
+    expect(formatarPercentualDoLimite(100.004, [100])).toBe("100,004%");
+    expect(formatarPercentualDoLimite(100.0004, [100])).toBe("100,0004%");
+    expect(formatarPercentualDoLimite(89.9996, [90])).toBe("89,9996%");
   });
 });

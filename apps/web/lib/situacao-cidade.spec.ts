@@ -497,7 +497,9 @@ describe("buildSituacaoCidadeCards - dívida da Prefeitura", () => {
       "divida",
     );
     expect(perto?.pergunta).toBe("A Prefeitura deve mais do que tem?");
-    expect(perto?.manchete).toMatch(/^Perto do limite: 95,00% do limite legal/);
+    expect(perto?.manchete).toMatch(
+      /^Perto do limite: 95,00% do que a lei permite/,
+    );
     expect(perto?.medidorLimite).toMatchObject({
       rotuloAplicado: "Dívida",
       emAlerta: true,

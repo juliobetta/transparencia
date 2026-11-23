@@ -92,6 +92,8 @@ export interface MedidorLimiteModel {
   emAlerta: boolean;
   /** Rótulo do valor à esquerda da barra; `null` = "Aplicado". */
   rotuloAplicado: string | null;
+  /** Rótulo do valor à direita da barra; `null` = "Limite legal". */
+  rotuloLimite: string | null;
   /** Valores em reais do mesmo RGF, em uma frase; `null` quando não há. */
   valoresTexto: string | null;
   baseLegal: string;
@@ -468,6 +470,7 @@ const montarMedidorLimiteLrf = (
     tracoLimitePercentual: Math.min(Math.max(limites.maximo, 0), 100),
     emAlerta: percentualDespesaPessoal > limites.maximo,
     rotuloAplicado: null,
+    rotuloLimite: null,
     valoresTexto: `${fmtCompact(lrf.despesaPessoal12Meses)} em gasto com pessoal nos 12 meses até o fim do ${periodoLrf(lrf)}, para uma receita corrente líquida de ${fmtCompact(lrf.receitaCorrenteLiquidaAjustada)}. Valores oficiais do RGF.`,
     baseLegal: "Lei de Responsabilidade Fiscal, art. 20",
     urlBaseLegal: urlLegislacao("lrf", "art20"),
