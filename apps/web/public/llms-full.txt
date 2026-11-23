@@ -15,6 +15,8 @@ O MaisTransparencia disponibiliza a fiscalização e auditoria cívica de múlti
 | **Porciúncula** | RJ | `3304102` | `porciuncula_prefeitura` | `/porciuncula`, `/porciuncula-prefeitura` | CAPREM (Caixa de Previdência dos Servidores Públicos Municipais de Porciúncula) |
 | **Natividade** | RJ | `3303203` | `natividade_prefeitura` | `/natividade`, `/natividade-prefeitura` | NATPREVI (Instituto de Previdência dos Servidores Públicos do Município de Natividade - NATPREVI) |
 
+A tabela acima traz os municípios com portal municipal integrado e **não é exaustiva**. Os demais municípios cadastrados só com dados federais e estaduais usam o slug canônico `nome-uf` (minúsculas, sem acento, hífen no lugar de espaços); a lista completa e atual está na página inicial (`/`) e em `/sitemap.xml`. Neles, as seções que dependem do portal municipal aparecem como "não cobre"; as demais usam Siconfi, SIOPS, SIOPE, CNES, ObrasGov, emendas parlamentares, TCE-RJ e estoque da farmácia do SUS. Seção sem dado na fonte aparece como lacuna, nunca como "dentro do limite".
+
 ### Página inicial de seleção de município (`/`)
 
 A rota `/` lista os municípios já disponíveis (rótulo "Já disponíveis") e, abaixo, o bloco "Em breve" ("Sua cidade ainda não está aqui"). Nele, o cidadão informa cidade, estado e e-mail para ser avisado quando o seu município for integrado ao portal ("Avise-me quando minha cidade chegar"), mediante aceite explícito e link para a Política de Privacidade. O portal não promete nenhum município específico.

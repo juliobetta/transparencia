@@ -276,5 +276,5 @@ export async function getPortalSlugs(): Promise<string[]> {
     }
   } catch (_error) {}
 
-  return ["porciuncula_prefeitura"];
+  return [];
 }

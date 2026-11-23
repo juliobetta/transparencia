@@ -23,6 +23,11 @@ O MaisTransparencia é o portal de transparência e prestação de contas públi
    - **Código IBGE:** `3303203`
    - **RPPS:** NATPREVI (Instituto de Previdência dos Servidores Públicos do Município de Natividade - NATPREVI)
 
+3. **Demais municípios, só com dados federais e estaduais**
+   - A lista completa e atual está na página inicial (`/`) e em `/sitemap.xml`; esta lista não é exaustiva.
+   - **Slug Canônico:** `nome-uf` em minúsculas, sem acento e com hífen no lugar de espaços (ex.: `nome-do-municipio-uf`).
+   - Esses municípios ainda não têm portal municipal integrado: as seções que dependem dele aparecem como "não cobre" e as demais usam fontes federais e estaduais (Siconfi, SIOPS, SIOPE, CNES, ObrasGov, emendas parlamentares, TCE-RJ e estoque da farmácia do SUS). Uma seção sem dado na fonte aparece como lacuna, nunca como "dentro do limite".
+
 ## Navegação e Rotas Públicas
 
 - `/`: **Seleção de Município** — lista os municípios já disponíveis e, abaixo, o bloco "Em breve" ("Sua cidade ainda não está aqui"), em que o cidadão pede aviso por e-mail quando o seu município for integrado ao portal ("Avise-me quando minha cidade chegar"). Nenhum município específico é prometido.
