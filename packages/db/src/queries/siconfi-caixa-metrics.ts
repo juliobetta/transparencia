@@ -33,6 +33,10 @@ export interface SiconfiPosicaoFinanceiraDTO {
   previdencia: EntidadeSaldoCaixaDTO[];
 }
 
+/** Maior de duas datas em texto (ISO): comparação de texto, não numérica. */
+const dataMaisRecente = (a: string, b: string): string =>
+  a.localeCompare(b) >= 0 ? a : b;
+
 function agruparEntidades(
   rowsList: Array<{
     poder_orgao: string;
@@ -87,7 +91,7 @@ function agruparEntidades(
         saldoRecursosLivres: novoSaldoLivres,
         saldoRecursosVinculados: novoSaldoVinculados,
         mesReferencia: Math.max(existente.mesReferencia, mesRef),
-        dataReferencia: Math.max(dataRef, existente.dataReferencia),
+        dataReferencia: dataMaisRecente(dataRef, existente.dataReferencia),
         grupoDestinacao:
           existente.grupoDestinacao !== r.grupo_destinacao
             ? "multiplos"
@@ -230,7 +234,7 @@ export async function getSiconfiPosicaoFinanceira(
   );
 
   const dataHomologacao = todasEntidades.reduce(
-    (latest, ent) => Math.max(ent.dataReferencia, latest),
+    (latest, ent) => dataMaisRecente(ent.dataReferencia, latest),
     "",
   );
 
