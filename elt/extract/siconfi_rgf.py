@@ -67,6 +67,8 @@ class SiconfiRgfExtractor(SiconfiApiClient):
                 f"extrato de entregas IBGE {ibge}, ano {ano}",
                 session,
                 url=self.extrato_url,
+                # Extrato que não existe não é "o ente não entregou nada": o ano do RGF se perderia em silêncio.
+                not_found_is_empty=False,
             )
             pagina = data.get("items", [])
             itens.extend(pagina)
@@ -78,15 +80,36 @@ class SiconfiRgfExtractor(SiconfiApiClient):
         """(tipo de demonstrativo, periodicidade, período) que o ente entregou no exercício, ordenados.
 
         O extrato mistura Poder Executivo e Legislativo: a união é inofensiva, a consulta ao RGF filtra o poder e
-        devolve vazio para o que não existe. Entrega fora de periodicidade ou período conhecidos é ignorada.
+        devolve vazio para o que não existe. Entrega fora de periodicidade ou período conhecidos é ignorada com aviso.
+        Extrato com 404 propaga como erro; extrato vazio (200 sem entregas do RGF) é um ente que não publicou.
         """
         entregas: set[tuple[str, str, int]] = set()
         for item in self.fetch_extrato(ibge, ano, session=session):
-            tipo = TIPO_POR_ENTREGAVEL.get(" ".join(str(item.get("entregavel") or "").split()).casefold())
+            nome = " ".join(str(item.get("entregavel") or "").split()).casefold()
+            tipo = TIPO_POR_ENTREGAVEL.get(nome)
             periodicidade = str(item.get("periodicidade") or "")
             periodo = self._safe_int(item.get("periodo"), 0)
-            if tipo and 1 <= periodo <= PERIODOS_POR_PERIODICIDADE.get(periodicidade, 0):
+            if tipo is None:
+                if "gestão fiscal" in nome:
+                    # Nome novo ou retificação do RGF: sem este aviso o período sumiria sem ninguém notar.
+                    logger.warning(
+                        "Extrato de IBGE %s, ano %s: entregável do RGF fora da lista conhecida, ignorado: %r",
+                        ibge,
+                        ano,
+                        item.get("entregavel"),
+                    )
+                continue
+            if 1 <= periodo <= PERIODOS_POR_PERIODICIDADE.get(periodicidade, 0):
                 entregas.add((tipo, periodicidade, periodo))
+            else:
+                logger.warning(
+                    "Extrato de IBGE %s, ano %s: %r com periodicidade %r e período %s fora do esperado, ignorado",
+                    ibge,
+                    ano,
+                    item.get("entregavel"),
+                    periodicidade,
+                    item.get("periodo"),
+                )
         return sorted(entregas)
 
     def fetch_page(

@@ -286,3 +286,66 @@ def test_normalize_item_aplica_a_coluna_canonica_e_mantem_a_chave_estavel_entre_
         _item_anexo("RGF-Anexo 02", "Q", 3, "DividaConsolidada", "Valor", 1.0), ano=2024, ibge=IBGE
     )
     assert tuple(caixa_alta[c] for c in KEY_COLS) == tuple(caixa_mista[c] for c in KEY_COLS)
+
+
+def _resp_status(status: int) -> MagicMock:
+    resp = MagicMock()
+    resp.status_code = status
+    return resp
+
+
+def test_extrato_404_propaga_e_o_ano_do_rgf_falha_em_vez_de_virar_ente_sem_entrega():
+    extractor = SiconfiRgfExtractor(min_interval_seconds=0)
+    with patch("requests.get", return_value=_resp_status(404)):
+        with pytest.raises(RuntimeError, match="404"):
+            extractor.fetch_extrato(IBGE, 2024)
+        with pytest.raises(RuntimeError, match="404"):
+            extractor.extract_ano(IBGE, 2024)
+
+
+def test_404_do_proprio_rgf_continua_sendo_periodo_sem_dado():
+    extractor = SiconfiRgfExtractor(min_interval_seconds=0)
+
+    def fake_get(url, params, headers, timeout):
+        if url.endswith("/tt/extrato_entregas"):
+            return _resp([_entrega("Relatório de Gestão Fiscal", "Q", 3)])
+        return _resp_status(404)
+
+    with patch("requests.get", side_effect=fake_get):
+        assert extractor.extract_ano(IBGE, 2024) == []
+
+
+def test_extrato_vazio_com_200_e_ente_que_nao_publicou_sem_erro():
+    extractor = SiconfiRgfExtractor(min_interval_seconds=0)
+    fake = _rgf_get([])
+    with patch("requests.get", side_effect=fake):
+        assert extractor.entregas_rgf(IBGE, 2024) == []
+        assert extractor.extract_ano(IBGE, 2024) == []
+    assert fake.consultas == []
+
+
+def test_entregavel_do_rgf_com_nome_novo_e_ignorado_com_aviso_e_os_outros_relatorios_nao_geram_ruido(caplog):
+    extractor = SiconfiRgfExtractor(min_interval_seconds=0)
+    extrato = [
+        _entrega("Relatório de Gestão Fiscal Retificado", "Q", 3),
+        _entrega("MSC Agregada", "M", 1),
+        _entrega("Relatório Resumido de Execução Orçamentária", "B", 1),
+        _entrega("Relatório de Gestão Fiscal", "Q", 1),
+    ]
+    with patch("requests.get", return_value=_resp(extrato)), caplog.at_level("WARNING"):
+        entregas = extractor.entregas_rgf(IBGE, 2024)
+
+    assert entregas == [("RGF", "Q", 1)]
+    avisos = [r.getMessage() for r in caplog.records]
+    assert len(avisos) == 1 and "Retificado" in avisos[0] and "fora da lista conhecida" in avisos[0]
+
+
+def test_entrega_do_rgf_com_periodo_fora_do_esperado_e_ignorada_com_aviso(caplog):
+    extractor = SiconfiRgfExtractor(min_interval_seconds=0)
+    with (
+        patch("requests.get", return_value=_resp([_entrega("Relatório de Gestão Fiscal", "Q", 4)])),
+        caplog.at_level("WARNING"),
+    ):
+        assert extractor.entregas_rgf(IBGE, 2024) == []
+
+    assert "fora do esperado" in caplog.text

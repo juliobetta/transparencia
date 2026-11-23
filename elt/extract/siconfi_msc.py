@@ -53,8 +53,12 @@ class SiconfiApiClient:
         descricao: str,
         session: requests.Session | None = None,
         url: str | None = None,
+        not_found_is_empty: bool = True,
     ) -> dict[str, Any]:
-        """GET com retry e backoff exponencial; 404 vira resposta vazia. `url` troca o endpoint do cliente."""
+        """GET com retry e backoff exponencial; 404 vira resposta vazia, a menos que `not_found_is_empty` seja falso.
+
+        `url` troca o endpoint do cliente.
+        """
         client = session or requests
         headers = {
             "User-Agent": self.user_agent,
@@ -77,6 +81,8 @@ class SiconfiApiClient:
                 )
 
                 if resp.status_code == 404:
+                    if not not_found_is_empty:
+                        raise RuntimeError(f"API SICONFI respondeu 404 para {descricao}")
                     logger.info("SICONFI não encontrou dados (404) para %s", descricao)
                     return {"items": [], "hasMore": False}
 
