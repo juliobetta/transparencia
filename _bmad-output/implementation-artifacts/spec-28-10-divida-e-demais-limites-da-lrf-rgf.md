@@ -153,3 +153,16 @@ Termos novos para o glossário (`docs/glossario-cidadao.md`): **Dívida consolid
 | f | Ausência de dado; RGF semestral/simplificado | "Ainda não publicado" pode soar a omissão da Prefeitura; semestral confunde com atraso. | Sem dado: "Ainda não temos a dívida deste período no Tesouro. Isso não quer dizer que esteja dentro do limite." Semestral: "Esta Prefeitura publica o relatório a cada seis meses." Simplificado: "Relatório simplificado: só mostra a dívida líquida e o limite, sem o detalhe." (sem citar "Anexo 06" nem "RGF" na tela principal; sigla só em "Ver detalhes", explicada) |
 
 Observações: todo artigo citado na tela precisa de link oficial (`web.md` §20); sem município, UF ou ano fixos nos textos (ano e período vêm do dado). A Sally decide o layout; estes são só os textos.
+
+## Limitações aceitas da regra de sanidade da receita (revisão da 28.10, 2026-11-22)
+
+A macro `receita_destoa_dos_vizinhos` compara a receita corrente líquida de cada período com a dos vizinhos da mesma série (por `portal_slug` e periodicidade) e marca `dado_a_conferir` só quando ela foge além do limite do seed (`qualidade_dado.variacao_maxima_receita_vizinhos_percentual`, hoje 30%) **dos dois** vizinhos. Limitações conhecidas e aceitas:
+- Dois períodos consecutivos com o mesmo erro de lançamento não são marcados (cada um tem um vizinho igualmente errado).
+- Série de um único período nunca é marcada (não há vizinho para comparar).
+- Na ponta da série vale só um vizinho, então um período bom ao lado de um erro pode ser marcado.
+- O 30% foi calibrado na série real dos três tenants atuais (marca os três períodos errados de itaperuna-rj e nenhum outro); outro valor é uma linha do seed.
+Os parâmetros do seed (limite, alerta, variação máxima e tolerância) têm teste dbt (`assert_parametros_da_divida_e_qualidade_do_dado_no_seed`): sem eles a dívida ficaria sem limite ou toda receita viraria dado a conferir. Sem o alerta cadastrado, o status é `sem_limite_cadastrado`, nunca `abaixo_do_alerta`.
+
+## Revisão de textos (editor-cidadao + jurista-fiscal, 2026-11-22)
+
+Os textos finais da dívida vivem em `apps/web/lib/divida-lrf.ts` (`TEXTOS_DIVIDA`). Decisões: sem seção "ausente" (sem RGF no ano a seção não existe); dado a conferir nunca mostra sinal de menos (valor negativo usa a frase do credor); a régua diz "Limite: dívida de até X% da receita" com X vindo do seed; os links da lei levam o prefixo "O que a lei diz:"; sem nota sobre recursos vinculados.
