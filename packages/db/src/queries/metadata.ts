@@ -265,16 +265,14 @@ export async function getEntidades(
   return [];
 }
 
+/**
+ * Slugs dos portais cadastrados. Cadastro vazio devolve `[]`; falha da consulta propaga: devolver `[]` aqui faria
+ * `generateStaticParams` e as páginas tratarem todo portal como inexistente.
+ */
 export async function getPortalSlugs(): Promise<string[]> {
-  try {
-    const result = await sql<{ portal_slug: string }>`
-      select distinct portal_slug from dim_portais where portal_slug is not null order by portal_slug asc
-    `.execute(db);
+  const result = await sql<{ portal_slug: string }>`
+    select distinct portal_slug from dim_portais where portal_slug is not null order by portal_slug asc
+  `.execute(db);
 
-    if (result.rows.length > 0) {
-      return result.rows.map((row) => String(row.portal_slug)).filter(Boolean);
-    }
-  } catch (_error) {}
-
-  return [];
+  return result.rows.map((row) => String(row.portal_slug)).filter(Boolean);
 }
