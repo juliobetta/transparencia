@@ -16,7 +16,7 @@ make db/backup                           # cópia dos schemas raw* do banco loca
 ## 1. Cadastro (passo humano: confirmar a tabela)
 
 ```bash
-make elt/register-municipios MESORREGIAO=3301 DRY_RUN=1   # só imprime
+make elt/registrar-municipios MESORREGIAO=3301 DRY_RUN=1   # só imprime
 ```
 
 A tabela traz `slug`, `nome`, `cod_ibge`, `populacao`, `brasao` (sim/nao) e `status`:
@@ -31,8 +31,8 @@ A tabela traz `slug`, `nome`, `cod_ibge`, `populacao`, `brasao` (sim/nao) e `sta
 Esperado para a mesorregião 3301: **10 `a_criar`**, 1 `ja_cadastrado` (Itaperuna) e 2 `conflito_slug` (as duas cidades com slug antigo). Conferir os slugs e quais ficam sem brasão (usam o selo neutro, sem curadoria). Se estiver certo:
 
 ```bash
-make elt/register-municipios MESORREGIAO=3301            # grava seed_portais, elt/portals/*.yml e brasões
-make elt/register-municipios MESORREGIAO=3301 DRY_RUN=1  # repetir: tudo deve sair ja_cadastrado/conflito_slug
+make elt/registrar-municipios MESORREGIAO=3301            # grava seed_portais, elt/portals/*.yml e brasões
+make elt/registrar-municipios MESORREGIAO=3301 DRY_RUN=1  # repetir: tudo deve sair ja_cadastrado/conflito_slug
 git status                                                # revisar o que mudou antes de commitar
 ```
 

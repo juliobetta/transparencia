@@ -1,6 +1,6 @@
 SRC = elt
 
-.PHONY: install-uv install type-check lint lint/ruff lint/fix format format/check check test verify pipeline pipeline/extract pipeline/load elt/extract elt/extract-csv elt/load elt/load-csv elt/siconfi elt/siconfi-rgf elt/siope elt/siops elt/emendas-estaduais elt/register-municipios elt/national-sources elt/saude-datasus elt/inep-censo elt/pncp r2/pull r2/push dbt/deps dbt/run dbt/seed dbt/test dbt/debug dbt/compile dbt/docs dev build lint/ts test/ts digest/send digest/dry-run bot/post bot/dry-run push/send push/dry-run db/init-roles db/test/build db/backup db/restore-raw docker/elt/build docker/elt/run
+.PHONY: install-uv install type-check lint lint/ruff lint/fix format format/check check test verify pipeline pipeline/extract pipeline/load elt/extract elt/extract-csv elt/load elt/load-csv elt/siconfi elt/siconfi-rgf elt/siope elt/siops elt/emendas-estaduais elt/registrar-municipios elt/national-sources elt/saude-datasus elt/inep-censo elt/pncp r2/pull r2/push dbt/deps dbt/run dbt/seed dbt/test dbt/debug dbt/compile dbt/docs dev build lint/ts test/ts digest/send digest/dry-run bot/post bot/dry-run push/send push/dry-run db/init-roles db/test/build db/backup db/restore-raw docker/elt/build docker/elt/run
 
 # SETUP TASKS
 
@@ -113,10 +113,10 @@ elt/pncp:
 	PYTHONPATH=. uv run --project elt python elt/extract/pncp.py --with-db $(if $(CNPJ),--cnpj $(CNPJ)) $(if $(YEARS),--years $(YEARS))
 
 # Cadastro de municípios novos (tenant `nome-uf`, seed, yml e brasão). Sempre rode antes com DRY_RUN=1 e confira a tabela.
-# Uso: make elt/register-municipios MESORREGIAO=<id> [COD_IBGE="<código> ..."] [DRY_RUN=1]
-elt/register-municipios:
+# Uso: make elt/registrar-municipios MESORREGIAO=<id> [COD_IBGE="<código> ..."] [DRY_RUN=1]
+elt/registrar-municipios:
 ifeq ($(MESORREGIAO)$(COD_IBGE),)
-	$(error MESORREGIAO e/ou COD_IBGE e obrigatorio. Usage: make elt/register-municipios MESORREGIAO=<id> DRY_RUN=1)
+	$(error MESORREGIAO e/ou COD_IBGE e obrigatorio. Usage: make elt/registrar-municipios MESORREGIAO=<id> DRY_RUN=1)
 endif
 	PYTHONPATH=. uv run --project elt python elt/scripts/register_municipio.py $(if $(MESORREGIAO),--mesorregiao $(MESORREGIAO)) $(if $(COD_IBGE),--cod-ibge $(COD_IBGE)) $(if $(DRY_RUN),--dry-run)
 
