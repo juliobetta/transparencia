@@ -168,6 +168,80 @@ Cidade sem contratos no TCE-RJ: o nome do ente vem do cadastro (`cidade_clean`, 
 
 Sem revisão humana: risco aceito conforme a orientação do projeto; registrar aqui o que ficou sem parecer.
 
+## 13. Extração em massa por UF: spike
+
+**Pergunta (diretriz de 2026-11-23):** a meta é carregar as 92 cidades do RJ; para cada fonte que hoje roda por cidade, existe via por estado ou nacional (arquivo em massa, parâmetro de UF, endpoint sem filtro por ente) para extrair uma vez e filtrar por `cod_ibge`?
+
+**Como foi feito:** só leitura, 2026-11-23, com o user agent e o intervalo mínimo dos extratores, poucas requisições por fonte (uma página pequena para ler totais e latência). Nada foi gravado, nenhum extrator foi alterado, o 5544 e o 5545 não foram tocados. Tempos de resposta abaixo são de uma ou duas chamadas, **não são benchmark**. Estimativas de ganho partem dos tempos medidos do lote 1 (RGF ~3 min, MSC ~95 s, ObrasGov ~100 s e SIOPS ~36 s por cidade) e do número de chamadas lido no código. O que não foi confirmado na fonte está marcado **NÃO VERIFICADO**.
+
+### 13.1 Resumo
+
+| Fonte | Via em massa? | O que reduz | Ganho estimado para 92 cidades | Risco |
+|---|---|---|---|---|
+| `siconfi_rgf` | **Não** há arquivo nem filtro por UF; `id_ente` é obrigatório. **Há** como cortar ~85% das chamadas: `/extrato_entregas` diz quais períodos e tipo o ente entregou, e `no_anexo` é opcional | chamadas por cidade e ano: de 30 para ~4 | ~4,6 h para ~45 min (**NÃO MEDIDO**) | baixo |
+| `siconfi_msc` | **Não**; `id_ente` obrigatório; só o extrato evita meses não entregues | poucas chamadas (os meses futuros e os não entregues) | desprezível no primeiro carregamento (~10%) | baixo |
+| `obrasgov` | **Sim**: `geometria` e `projeto-investimento` filtram por UF; as demais tabelas são pequenas e paginam sem filtro | de ~100 s por cidade para uma varredura única (~930 chamadas) | ~2,6 h para ~15 min (**NÃO MEDIDO**) | médio |
+| `siops` | **Já é em massa** para ano fechado (TABNET devolve os 5.568 municípios); o custo por cidade vem de repetir o TABNET a cada chamada | chamar o extrator com a lista de cidades da UF | ~55 min para ~17 min (**NÃO MEDIDO**, divisão inferida do código) | baixo a médio (tudo ou nada) |
+| `tce_estadual` | **Sim**: omitindo `municipio`, a API devolve todos os entes do ano, paginado | uma varredura por ano e conjunto, filtrada pelo nome do ente | **NÃO VERIFICADO** (volume total desconhecido; ordem de minutos contra horas) | médio |
+| `emendas_federais` | **Já é em massa** (zip nacional de ~47 MB, em cache por dia) | só a releitura do CSV a cada cidade | pequeno, **NÃO MEDIDO** | baixo |
+| `farmacia_sus` | O estoque aceita `codigo_uf`, mas **não reduz chamadas** (as linhas são as mesmas, ~1.000 por página) | nada relevante | ~0 | n/a |
+| `siope` | **Não**: com mais de um `codMuni` a API devolve o **agregado** dos municípios (um `codEnte` 0), não uma linha por município | só o cache dos metadados dos indicadores (segundos por cidade) | desprezível | n/a |
+| `saude_datasus` | Já tratado: roda uma vez por UF | (feito) | ~20 min por UF, não por cidade | n/a |
+
+### 13.2 Siconfi: RGF e MSC (API do Tesouro Nacional)
+
+- **Via:** `https://apidatalake.tesouro.gov.br/ords/siconfi/tt/{rgf,msc_patrimonial,extrato_entregas,entes}`, JSON paginado (ORDS). Documentação OpenAPI em `https://apidatalake.tesouro.gov.br/docs/siconfi.yaml`. Não existe arquivo em massa de RGF nem de MSC: no Tesouro Transparente (CKAN) os conjuntos "Relatório de Gestão Fiscal (RGF)" e "Informações Patrimoniais da MSC" têm só o recurso "API" e o PDF de metadados. O download CSV por estado que o Siconfi oferece na consulta do Finbra é de outras tabelas (Finbra/DCA), por formulário, não do RGF nem da MSC (**NÃO VERIFICADO** na fonte além da página do manual).
+- **Filtro por UF ou lista de entes:** não. Verificado: sem `id_ente` a resposta é `200` com `items: []`; os parâmetros `uf` e `q={"uf":"RJ"}` também devolvem vazio. O `id_ente` é um código IBGE único e obrigatório (RGF e MSC).
+- **O que há de útil:**
+  1. `/entes`: **todos os 5.598 entes em uma chamada** (867 KB, ~0,3 s), com `cod_ibge`, `uf`, `esfera` e `populacao`. Dá a lista das 92 cidades do RJ e a população (corte de 50 mil habitantes do RGF semestral) sem consulta por cidade.
+  2. `/extrato_entregas?id_ente=&an_referencia=`: uma chamada (~0,5 s, ~11 KB) por cidade e ano diz o que o ente entregou. Para a Prefeitura (Porciúncula 2024): "Relatório de Gestão Fiscal" `Q` períodos 1 a 3, MSC Agregada meses 1 a 12. Para uma cidade semestral (Natividade 2024): "Relatório de Gestão Fiscal Simplificado" `S` períodos 1 e 2. As linhas da Câmara vêm misturadas na mesma resposta.
+  3. `no_anexo` é opcional na documentação e foi confirmado: sem ele, **uma chamada devolve os seis anexos** (Porciúncula 2024 Q3: 427 linhas, 172 KB; os 174 do Anexo 01 são os mesmos da consulta com filtro). Uma primeira tentativa estourou 60 s e a repetição respondeu em 0,1 s (provável carga fria): manter o retry atual.
+- **RGF hoje:** por cidade e ano, 5 períodos (Q 1 a 3 e S 1 e 2) × 2 tipos × 3 anexos = **30 chamadas**; seis anos dão 180 chamadas, o que coincide com ~3 min no intervalo mínimo de 1 s.
+- **Mudança no extrator RGF:** por cidade e ano, uma chamada ao extrato; consultar só a periodicidade e os períodos entregues (`Relatório de Gestão Fiscal` = tipo `RGF`; `... Simplificado` = tipo `RGF Simplificado`), com `no_anexo` omitido e filtro local dos anexos 01, 02 e 06. Cerca de 1 + 3 chamadas por ano, ~24 por cidade (**de 180 para ~24**). Ganho: ~3 min para ~30 s por cidade, ou ~4,6 h para ~45 min em 92 cidades (**NÃO MEDIDO**, vem da contagem de chamadas).
+- **Riscos RGF:** (a) a resposta sem `no_anexo` é maior (172 KB por período) e a paginação passa a importar, com `limit` de 5.000; (b) o extrato mistura Câmara e Prefeitura: usar a união das entregas como lista de períodos a consultar (consultar a mais é inofensivo, a API devolve vazio); (c) cidade que entregou fora do esperado ou retificou depois: a decisão do extrato vale no momento da leitura; (d) o que a API chama de "entregue" pode estar à frente da carga nos agregados (**NÃO VERIFICADO**).
+- **MSC:** os 6 parâmetros são obrigatórios e a MSC não tem versão agregada por UF. Hoje são 12 meses × anos, ~72 a 82 chamadas por cidade (~95 s). O extrato só evita os meses futuros do ano corrente e os não entregues: ~10%. **O gargalo é o intervalo mínimo, não o servidor**: as respostas medidas levam 0,1 a 0,5 s e o extrator espera 1 s entre chamadas. Reduzir para 0,5 s dobraria a velocidade, mas o limite de taxa da API do Tesouro não está documentado (**NÃO VERIFICADO**); processar cidades em paralelo teria o mesmo risco.
+- **Atualização:** a frequência de atualização do conjunto no Tesouro Transparente consta como "Mensal" (metadado do dataset do RGF); a do banco da API **NÃO VERIFICADO**. A defasagem do ente é a do prazo legal (30 dias após o fim do quadrimestre, segundo o guia do Siconfi).
+- **Carga incremental (vale para RGF e MSC, não é "em massa"):** depois do primeiro carregamento, anos fechados quase não mudam (só retificação); reextrair só o ano corrente e o anterior corta o custo recorrente. É decisão de produto sobre retificações.
+
+### 13.3 ObrasGov
+
+- **Via:** `https://api-publica.obrasgov.gestao.gov.br/obras` (JSON paginado; `total_pages` e `total_items` na resposta; `tamanho_da_pagina` no máximo **200**, acima disso `422`). OpenAPI em `/obras/openapi.json`. `/data-atualizacao` devolve a data da última atualização da base (2026-11-23): serve de gatilho para pular a extração quando nada mudou.
+- **Filtro por UF:**
+  - `GET /geometria?sg_uf=RJ`: **6.880 geometrias, 35 páginas de 200** (~0,3 s cada), cada uma com `id_projeto_investimento`, `cod_ibge` e `no_municipio`. É o jeito de saber a qual município cada projeto pertence.
+  - `GET /projeto-investimento?uf_principal=RJ`: **5.386 projetos, 27 páginas de 200** (~3,5 s por página, ~440 KB). Um pedido de 100 por página estourou 90 s uma vez: o endpoint é pesado e instável.
+  - `execucao-fisica`, `empenho`, `historico-situacao-cancelada-paralisada` e `contrato` **não têm filtro por UF** (só por `id_projeto_investimento`), mas são pequenas no país inteiro: 74.485, 89.868, 8.373 e 7.626 linhas. Uma página de 200 leva 0,3 a 0,8 s. Varredura nacional: ~373, ~450, ~42 e ~39 páginas, filtradas depois pelos ids dos projetos do estado.
+- **Hoje:** `geometria?cod_ibge=` e, para cada projeto da cidade, uma chamada ao detalhe, à execução física, às paralisações e aos empenhos (~100 s por cidade).
+- **Mudança no extrator:** uma varredura por UF: `geometria` (35 chamadas) para mapear projeto a `cod_ibge`, `projeto-investimento` por UF (27) e as três tabelas de apoio por varredura nacional (~865), tudo filtrado em memória pelos projetos do estado. Cerca de **930 chamadas**, estimadas em **10 a 15 min** para o estado inteiro (**NÃO MEDIDO** de ponta a ponta), contra ~2,6 h por cidade (92 × 100 s). A saída continua por portal (mesmo contrato de arquivos).
+- **Riscos:** (a) projeto de uma UF com `uf_principal` diferente da UF da geometria: tratar a `geometria` como autoridade da cidade e buscar o detalhe por id dos que faltarem; (b) mudança da base entre páginas (deriva de paginação) durante uma varredura de ~10 min: reler as primeiras páginas ao fim ou usar `data-atualizacao` antes e depois; (c) o extrator de empenhos hoje corta em 100 páginas por projeto, o que na varredura nacional (450 páginas de 200) precisa ser ajustado; (d) o endpoint de projetos já deu timeout: manter retry e backoff.
+
+### 13.4 Demais fontes
+
+- **SIOPS:** o TABNET (`siops-asp.datasus.gov.br`, `tabcgi.exe`) já é em massa: uma requisição por indicador e ano devolve os 5.568 municípios. O `extrair_siops` recebe uma **lista** de portais, mas o `run.py` o chama com um portal só, e então repete as ~30 requisições do TABNET (5 anos fechados × 6 indicadores) para cada cidade, o que explica a maior parte dos ~36 s (inferência do código, **NÃO MEDIDO** por requisição). Mudança: chamar com todas as cidades da UF. Por cidade ficariam só as consultas por ano (~10). Ganho estimado: de ~55 min para ~17 min em 92 cidades. Risco: a semântica é "tudo ou nada" (uma lacuna levanta `SiopsError`), então uma cidade com problema aborta o lote do estado; em modo lote seria preciso isolar por cidade, o que mudaria a regra de segurança atual.
+- **TCE-RJ (`tce_estadual`):** `https://dados.tcerj.tc.br/api/v1/{contratos_municipio,licitacoes}`. Verificado: **sem o parâmetro `municipio`, a API devolve todos os entes do ano** (uma página de 1.000 linhas de 2025 trouxe 83 a 89 entes distintos, 0,8 MB, em 1,5 a 2,1 s). O campo `Count` devolve o tamanho da página, não o total; o volume estadual por ano **não foi medido**. A consulta filtrada por `municipio` foi mais lenta no teste (70 s para 5 linhas de Itaperuna, contra 13 s sem filtro): a API é lenta e variável. Mudança: paginar o ano inteiro (sem `municipio`) e filtrar por `Ente` normalizado (o mesmo `cidade_clean`, com hífen). Ganho: **NÃO VERIFICADO**; como a Itaperuna tem ~1,95 mil linhas, 92 cidades somariam da ordem de 200 mil linhas, cerca de 200 páginas por conjunto e ano em 2 s (**estimativa**), contra uma consulta lenta por cidade. Risco: nome do ente diferente do cadastro continua valendo (hoje ele falha cedo; em massa a cidade sumiria em silêncio, então é preciso listar as cidades sem linhas).
+- **Emendas federais:** já é em massa. O extrator baixa o zip nacional de ~47 MB do Portal da Transparência (`https://portaldatransparencia.gov.br/download-de-dados/emendas-parlamentares/UNICO`) uma vez por dia (cache em `data/cache/emendas_federais`) e filtra por cidade lendo cinco CSV em streaming. Não há ganho de rede; uma passada única para todas as cidades economiza só a releitura (tempo **NÃO MEDIDO**).
+- **Farmácia (BNAFAR e Hórus):** `https://apidadosabertos.saude.gov.br/daf/estoque-medicamentos-bnafar-horus` aceita `codigo_uf=33` (verificado: 1.000 linhas todas da UF 33, 2 s por página, 0,8 MB) e **sem nenhum filtro estoura 60 s**. Como as linhas do estado são a soma das linhas das cidades (~12 a 15 mil por cidade com estoque, ~15 páginas), consultar por UF não reduz chamadas. Sem mudança recomendada.
+- **SIOPE (FNDE):** `https://www.fnde.gov.br/siope/relatorioGerencialIndicador.do`. O corpo aceita listas em `codMuni`, mas **verificado**: com dois ou três municípios a resposta traz as mesmas 4 linhas com `codEnte: 0`, ou seja, o valor agregado dos municípios, sem abertura por município. Não serve para lote. Sobra o cache dos metadados dos indicadores (`resolver_indicadores`, ~0,5 s por grupo por cidade).
+
+### 13.5 Recomendação
+
+1. **RGF primeiro** (maior ganho com menor risco): mesma API e mesmos campos, só menos chamadas (extrato mais `no_anexo` omitido). ~4,6 h para ~45 min em 92 cidades. Aproveitar a `/entes` para listar as 92 cidades e as populações.
+2. **ObrasGov por UF** em seguida: ~2,6 h para ~15 min, mas é a mudança maior (varredura única, junção em memória, cuidado com deriva de paginação).
+3. **SIOPS por UF:** troca pequena (o extrator já aceita lista), ~55 min para ~17 min; decidir como isolar a falha de uma cidade sem perder a regra "tudo ou nada" por cidade.
+4. **TCE-RJ em massa:** só depois de **medir o volume estadual** (uma varredura de um ano e um conjunto, somente leitura) para confirmar o ganho.
+5. **MSC:** sem via em massa; o que vale é decisão de intervalo mínimo e paralelismo (limite de taxa **NÃO VERIFICADO**) e, depois do primeiro carregamento, a carga incremental.
+6. **Emendas, farmácia e SIOPE:** sem mudança.
+
+**Total estimado para 92 cidades (medidos no lote 1, sem TCE-RJ, emendas, farmácia e SIOPE):** RGF 4,6 h + MSC 2,4 h + ObrasGov 2,6 h + SIOPS 0,9 h ≈ **10,5 h**. Com RGF, ObrasGov e SIOPS em massa: ~45 min + 2,4 h + ~15 min + ~17 min ≈ **3,7 h**, uma economia de ~6,8 h (**NÃO MEDIDO**: estimativa por contagem de chamadas). A MSC passa a ser o gargalo e só cai com decisão de intervalo mínimo ou paralelismo.
+
+### 13.6 Não verificado
+
+- Volume total estadual de contratos e licitações do TCE-RJ e o ganho real dessa fonte.
+- Tempo de ponta a ponta da varredura do ObrasGov (as páginas foram medidas de forma isolada).
+- Divisão do tempo do SIOPS entre TABNET e consulta por ano (inferida do código).
+- Limite de taxa das APIs do Tesouro e do ObrasGov com intervalo menor que o atual.
+- Existência de arquivo em massa do RGF ou da MSC fora da API (só se encontrou a API; o download por estado do Finbra cobre outras tabelas).
+- Reflexo imediato no extrato de uma retificação do RGF.
+
 ---
 
 ## Consultas (somente `SELECT`)
