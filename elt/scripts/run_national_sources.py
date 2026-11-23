@@ -39,7 +39,9 @@ LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 STATUS_OK = "ok"
 STATUS_NO_DATA = "no_data"
 STATUS_FAILED = "failed"
-COMPLETED_STATUSES = {STATUS_OK, STATUS_NO_DATA}
+# Carga concluída, mas o extrator registrou requests que falharam (o motivo fica em `error`).
+STATUS_PARTIAL = "partial"
+COMPLETED_STATUSES = {STATUS_OK, STATUS_NO_DATA, STATUS_PARTIAL}
 # O libpq dá prioridade a estes parâmetros da URL sobre o host do endereço.
 DATABASE_URL_HOST_OVERRIDES = {"host", "hostaddr", "service"}
 
@@ -134,10 +136,14 @@ def _read_log_entries(log_path: Path) -> list[dict]:
     return entries
 
 
-def read_completed(log_path: Path) -> set[tuple[str, str]]:
-    """(cidade, fonte) cuja última tentativa terminou bem: o que a retomada não repete."""
+def read_completed(log_path: Path, retry_partial: bool = False) -> set[tuple[str, str]]:
+    """(cidade, fonte) cuja última tentativa terminou: o que a retomada não repete.
+
+    `partial` conta como concluído, a menos que `retry_partial` peça para reprocessá-lo.
+    """
+    completed_statuses = COMPLETED_STATUSES - ({STATUS_PARTIAL} if retry_partial else set())
     last_status = {(entry["portal_slug"], entry["source"]): entry["status"] for entry in _read_log_entries(log_path)}
-    return {key for key, status in last_status.items() if status in COMPLETED_STATUSES}
+    return {key for key, status in last_status.items() if status in completed_statuses}
 
 
 def select_pending(
@@ -244,7 +250,7 @@ def run_source(
         if load.returncode != 0:
             return finish(STATUS_FAILED, rows_by_table, extractor_error or _tail(load))
         if extractor_error:
-            return finish(STATUS_FAILED, rows_by_table, extractor_error)
+            return finish(STATUS_PARTIAL, rows_by_table, extractor_error)
         return finish(STATUS_OK if sum(rows_by_table.values()) else STATUS_NO_DATA, rows_by_table)
     except Exception as err:  # a rodada segue para a próxima cidade e fonte
         return finish(STATUS_FAILED, error=f"{type(err).__name__}: {err}")
@@ -266,10 +272,11 @@ def run_round(
     limit: int | None = None,
     years: list[int] | None = None,
     force: bool = False,
+    retry_partial: bool = False,
     runner: CommandRunner = subprocess_runner,
     raw_runs_dir: Path = RAW_RUNS_DIR,
 ) -> list[Attempt]:
-    completed = set() if force else read_completed(log_path)
+    completed = set() if force else read_completed(log_path, retry_partial)
     plan = select_pending(portals, sources, completed, limit)
     by_key = {source.key: source for source in SOURCES}
     attempts: list[Attempt] = []
@@ -318,6 +325,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--years", nargs="+", type=int, help="anos a extrair (default: desde o ano inicial do portal)")
     parser.add_argument("--log", type=Path, default=DEFAULT_LOG_PATH, help="JSONL com uma linha por tentativa")
     parser.add_argument("--force", action="store_true", help="repete também o que já terminou bem")
+    parser.add_argument(
+        "--retry-partial", action="store_true", help="repete só o que terminou `partial` (requests que falharam)"
+    )
     parser.add_argument("--dry-run", action="store_true", help="mostra o plano sem executar nada")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -325,7 +335,7 @@ def main(argv: list[str] | None = None) -> int:
     portals = args.portal or list_portals_without_provider()
     sources = args.source or SOURCE_KEYS
     if args.dry_run:
-        completed = set() if args.force else read_completed(args.log)
+        completed = set() if args.force else read_completed(args.log, args.retry_partial)
         for portal_slug, missing in select_pending(portals, sources, completed, args.limit):
             print(f"{portal_slug}: {' '.join(missing)}")
         print("[dry-run: nada executado]")
@@ -338,7 +348,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"erro: {err}", file=sys.stderr)
         return 2
 
-    attempts = run_round(portals, sources, log_path=args.log, limit=args.limit, years=args.years, force=args.force)
+    attempts = run_round(
+        portals,
+        sources,
+        log_path=args.log,
+        limit=args.limit,
+        years=args.years,
+        force=args.force,
+        retry_partial=args.retry_partial,
+    )
     print(format_summary(attempts))
     return 1 if any(a.status == STATUS_FAILED for a in attempts) else 0
 

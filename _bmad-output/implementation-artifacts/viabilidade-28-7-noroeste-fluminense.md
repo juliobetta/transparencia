@@ -4,7 +4,7 @@
 **Banco:** local (5544), Regra 15. **Rodada:** início `____`, fim `____`. **Lote 1:** `____`. **Lote 2:** `____`.
 **Fonte dos números:** `data/rodadas/fontes-nacionais.jsonl` (tempo, linhas, falhas por cidade e fonte) e as consultas abaixo (só `SELECT`; rodar com um usuário somente leitura ou no `psql` local).
 
-Convenção das células: número = linhas carregadas; `sem dado` = a fonte respondeu vazia (não é erro); `erro:<código>` = falha da coleta; `n/a` = fonte não se aplica à cidade.
+Convenção das células: número = linhas carregadas; `sem dado` = a fonte respondeu vazia (não é erro); `erro:<código>` = falha da coleta; `n/a` = fonte não se aplica à cidade. `parcial` = carga feita, mas com requests que falharam (motivo na seção 11).
 
 ## 1. Resumo
 
@@ -49,6 +49,8 @@ Os slugs são previsão da spec; vale o que o `--dry-run` imprimiu.
 | `santo-antonio-de-padua-rj` | | | | | | | | | | |
 | `sao-jose-de-uba-rj` | | | | | | | | | | |
 | `varre-sai-rj` | | | | | | | | | | |
+
+**CNES e produção:** o log da rodada não traz linhas dessa fonte (`rows` nulo, script próprio); usar as consultas A (`saude_rede` e `saude_producao`) e J.
 
 **Notas por fonte:** `____` (ex.: farmácia sem estoque na base federal é "sem dado", nunca erro; Hórus vira e-SUS AF por volta de 15/12/2026).
 
@@ -147,6 +149,11 @@ Preencher com o que o dado mostrou. Lacuna de eixo = registrar, não inventar fi
 
 ## 11. Falhas e erros da rodada
 
+Incluir aqui as tentativas `partial` (carga ok com requests falhos, conta como concluída) e as `failed` (carga não ocorreu), com o `error` do log.
+
+
+Incluir aqui as tentativas `partial` (carga ok com requests falhos, conta como concluída) e as `failed` (carga não ocorreu), com o `error` do log.
+
 | Cidade | Fonte | Status | Erro | Causa e tratamento |
 |---|---|---|---|---|
 | | | | | |
@@ -205,6 +212,23 @@ union all
 select 'tcerj_contratos', portal_slug, count(*) from raw_tcerj.contratos group by portal_slug
 union all
 select 'farmacia_estoque', portal_slug, count(*) from raw_farmacia_sus.estoque_medicamentos group by portal_slug
+order by tabela_raw, portal_slug;
+```
+
+### J. Linhas da CNES, produção e população por cidade
+
+```sql
+select 'leitos_competencia' as tabela_raw, portal_slug, count(*) as linhas
+from raw_saude_rede.leitos_competencia
+group by portal_slug
+union all
+select 'profissionais_competencia', portal_slug, count(*) from raw_saude_rede.profissionais_competencia group by portal_slug
+union all
+select 'populacao_residente', portal_slug, count(*) from raw_saude_rede.populacao_residente group by portal_slug
+union all
+select 'sia_competencia', portal_slug, count(*) from raw_saude_rede.sia_competencia group by portal_slug
+union all
+select 'sih_competencia', portal_slug, count(*) from raw_saude_rede.sih_competencia group by portal_slug
 order by tabela_raw, portal_slug;
 ```
 

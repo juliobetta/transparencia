@@ -123,9 +123,9 @@ endif
 # Rodada de extract + load das fontes nacionais e estaduais dos tenants sem provedor municipal, por cidade e fonte.
 # Retomável (pula o que terminou), registra início, fim, linhas e falhas em data/rodadas/fontes-nacionais.jsonl.
 # Só roda com DATABASE_URL no localhost (Regra 15). PORTAIS="slug ..." escolhe as cidades; LIMIT=N faz um lote.
-# Uso: make elt/national-sources [PORTAIS="a-zz b-zz"] [LIMIT=3] [FONTES="siops siope ..."] [YEARS="2024 2025"] [LOG=arquivo] [FORCE=1] [DRY_RUN=1]
+# Uso: make elt/national-sources [PORTAIS="a-zz b-zz"] [LIMIT=3] [FONTES="siops siope ..."] [YEARS="2024 2025"] [LOG=arquivo] [FORCE=1] [RETRY_PARTIAL=1] [DRY_RUN=1]
 elt/national-sources:
-	PYTHONPATH=. uv run --project elt python elt/scripts/run_national_sources.py $(if $(PORTAIS),--portal $(PORTAIS)) $(if $(LIMIT),--limit $(LIMIT)) $(if $(FONTES),--source $(FONTES)) $(if $(YEARS),--years $(YEARS)) $(if $(LOG),--log $(LOG)) $(if $(FORCE),--force) $(if $(DRY_RUN),--dry-run)
+	PYTHONPATH=. uv run --project elt python elt/scripts/run_national_sources.py $(if $(PORTAIS),--portal $(PORTAIS)) $(if $(LIMIT),--limit $(LIMIT)) $(if $(FONTES),--source $(FONTES)) $(if $(YEARS),--years $(YEARS)) $(if $(LOG),--log $(LOG)) $(if $(FORCE),--force) $(if $(RETRY_PARTIAL),--retry-partial) $(if $(DRY_RUN),--dry-run)
 
 elt/farmacia-sus:
 	@for portal in $(if $(PORTAL),$(PORTAL),$$(ls elt/portals/*.yml | xargs -n1 basename | sed 's/\.yml$$//')); do \

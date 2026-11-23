@@ -146,18 +146,21 @@ def test_falha_na_carga_vira_failed_com_as_linhas_extraidas(raw_runs_dir, log_pa
     assert attempts[0].rows == 3
 
 
-def test_falha_registrada_pelo_extrator_em_failed_requests_vira_failed(raw_runs_dir, log_path):
-    class RunnerWithSoftFailure(FakeRunner):
-        def __call__(self, command):
-            result = super().__call__(command)
-            if command[command.index("python") + 1].endswith("extract/run.py"):
-                run_dir = max((self.raw_runs_dir / _arg(command, "--portal")).iterdir())
-                (run_dir / "failed_requests.csv").write_text(
-                    "timestamp,listagem,empresa,year,error,fonte,erro_codigo\nt,siops,1,0,timeout na API,siops,timeout\n",
-                    encoding="utf-8",
-                )
-            return result
+class RunnerWithSoftFailure(FakeRunner):
+    """O extrator registra um request que falhou em `failed_requests.csv`, mas termina com código 0."""
 
+    def __call__(self, command):
+        result = super().__call__(command)
+        if command[command.index("python") + 1].endswith("extract/run.py"):
+            run_dir = max((self.raw_runs_dir / _arg(command, "--portal")).iterdir())
+            (run_dir / "failed_requests.csv").write_text(
+                "timestamp,listagem,empresa,year,error,fonte,erro_codigo\nt,siops,1,0,timeout na API,siops,timeout\n",
+                encoding="utf-8",
+            )
+        return result
+
+
+def test_request_que_falhou_com_carga_ok_vira_partial_com_o_motivo(raw_runs_dir, log_path):
     attempts = rns.run_round(
         [SLUG_ALFA],
         ["siops"],
@@ -166,9 +169,70 @@ def test_falha_registrada_pelo_extrator_em_failed_requests_vira_failed(raw_runs_
         raw_runs_dir=raw_runs_dir,
     )
 
-    assert attempts[0].status == "failed"
+    assert attempts[0].status == "partial"
     assert "timeout na API" in attempts[0].error
     assert attempts[0].rows == 3  # a linha extraída segue contada para o relatório
+
+
+def test_request_que_falhou_com_carga_recusada_continua_failed(raw_runs_dir, log_path):
+    runner = RunnerWithSoftFailure(raw_runs_dir, failing_load={SLUG_ALFA})
+
+    attempts = rns.run_round([SLUG_ALFA], ["siops"], log_path=log_path, runner=runner, raw_runs_dir=raw_runs_dir)
+
+    assert attempts[0].status == "failed"
+    assert "timeout na API" in attempts[0].error
+
+
+def test_partial_conta_como_concluido_e_so_retry_partial_reprocessa(raw_runs_dir, log_path):
+    rns.run_round(
+        [SLUG_ALFA, SLUG_BETA],
+        ["siops"],
+        log_path=log_path,
+        runner=RunnerWithSoftFailure(raw_runs_dir),
+        raw_runs_dir=raw_runs_dir,
+    )
+    assert rns.read_completed(log_path) == {(SLUG_ALFA, "siops"), (SLUG_BETA, "siops")}
+
+    pula = rns.run_round(
+        [SLUG_ALFA], ["siops"], log_path=log_path, runner=FakeRunner(raw_runs_dir), raw_runs_dir=raw_runs_dir
+    )
+    refaz = rns.run_round(
+        [SLUG_ALFA],
+        ["siops"],
+        log_path=log_path,
+        retry_partial=True,
+        runner=FakeRunner(raw_runs_dir),
+        raw_runs_dir=raw_runs_dir,
+    )
+
+    assert pula == []
+    assert [(a.portal_slug, a.status) for a in refaz] == [(SLUG_ALFA, "ok")]
+    assert (SLUG_ALFA, "siops") in rns.read_completed(log_path, retry_partial=True)
+
+
+def test_retry_partial_nao_repete_o_que_terminou_ok(raw_runs_dir, log_path):
+    rns.run_round([SLUG_ALFA], ["siops"], log_path=log_path, runner=FakeRunner(raw_runs_dir), raw_runs_dir=raw_runs_dir)
+
+    attempts = rns.run_round(
+        [SLUG_ALFA],
+        ["siops"],
+        log_path=log_path,
+        retry_partial=True,
+        runner=FakeRunner(raw_runs_dir),
+        raw_runs_dir=raw_runs_dir,
+    )
+
+    assert attempts == []
+
+
+def test_partial_nao_faz_a_rodada_sair_com_erro(log_path, monkeypatch, capsys):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost:5544/postgres")
+    monkeypatch.setattr(rns, "load_dotenv", lambda: None)
+    partial = rns.Attempt(SLUG_ALFA, "siops", "partial", "t0", "t1", 1.0, 3, {"t": 3}, "timeout na API")
+    monkeypatch.setattr(rns, "run_round", lambda *_args, **_kwargs: [partial])
+
+    assert rns.main(["--portal", SLUG_ALFA, "--log", str(log_path)]) == 0
+    assert "partial" in capsys.readouterr().out
 
 
 def test_linha_truncada_no_log_e_ignorada_e_nao_quebra_a_retomada(raw_runs_dir, log_path, caplog):

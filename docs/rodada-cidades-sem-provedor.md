@@ -42,7 +42,18 @@ O cadastro mexe em `elt/transform/seeds/seed_portais.csv`, `elt/portals/<slug>.y
 
 Uma chamada por cidade e fonte, retomável. Fontes, na ordem: `obrasgov`, `emendas_federais`, `siops`, `siope`, `siconfi_rgf` (anexos 01, 02 e 06), `tce_estadual` (contratos e licitações), `farmacia_sus`, `siconfi_msc` (a maior), `saude_datasus` (CNES, produção, população).
 
-Cada tentativa vira uma linha em `data/rodadas/fontes-nacionais.jsonl` (`LOG=` troca o arquivo): `portal_slug`, `source`, `status` (`ok`, `no_data`, `failed`), `started_at`, `finished_at`, `duration_seconds`, `rows`, `rows_by_table`, `error`. `ok` e `no_data` contam como concluídos e são pulados na retomada; `failed` roda de novo. `--force` (`FORCE=1`) repete tudo.
+Cada tentativa vira uma linha em `data/rodadas/fontes-nacionais.jsonl` (`LOG=` troca o arquivo): `portal_slug`, `source`, `status`, `started_at`, `finished_at`, `duration_seconds`, `rows`, `rows_by_table`, `error`. Linha truncada no log (queda no meio da gravação) é ignorada com aviso e a retomada segue.
+
+| status | significado | na retomada |
+|---|---|---|
+| `ok` | extraiu e carregou, com linhas | concluído, pulado |
+| `no_data` | extraiu e carregou, zero linhas (a fonte respondeu vazia; não é erro) | concluído, pulado |
+| `partial` | a carga terminou com sucesso, mas o extrator registrou requests que falharam (o motivo fica em `error` e entra no relatório) | **concluído, pulado**; `RETRY_PARTIAL=1` reprocessa só esses |
+| `failed` | a extração ou a carga não ocorreu | pendente, roda de novo |
+
+`FORCE=1` repete tudo. Decisão: um request que falhou (por exemplo um 404 de um ano) não pode inflar o tempo da rodada reextraindo a fonte inteira, por isso `partial` conta como concluído. A reprocessagem é segura porque a carga é idempotente: `_upsert_raw` e os loaders do Siconfi fazem upsert pela chave primária, e os de TCE-RJ, emendas e farmácia trocam as linhas do próprio portal (e ano ou dia) antes de inserir.
+
+Atenção ao que o `load/run.py` faz hoje: quando o extrator registra uma falha para uma fonte, o loader **ignora aquela fonte naquela rodada** (preserva o dado anterior) e sai com código 1. Nesse caso o runner registra `failed`, não `partial`, e a fonte continua pendente. `partial` só aparece quando a carga é aceita (código 0) apesar de requests registrados como falhos.
 
 Ver o plano sem executar nada:
 
