@@ -36,6 +36,8 @@ class SiconfiApiClient:
         self.max_retries = max_retries
         self.timeout = timeout
         self._last_request_time: float = 0.0
+        # Requisições HTTP feitas (cada tentativa conta): mede o custo por cidade sem depender do relógio.
+        self.http_requests = 0
 
     def _wait_rate_limit(self) -> None:
         if self.min_interval_seconds <= 0:
@@ -49,8 +51,9 @@ class SiconfiApiClient:
         params: dict[str, str | int],
         descricao: str,
         session: requests.Session | None = None,
+        url: str | None = None,
     ) -> dict[str, Any]:
-        """GET com retry e backoff exponencial; 404 vira resposta vazia."""
+        """GET com retry e backoff exponencial; 404 vira resposta vazia. `url` troca o endpoint do cliente."""
         client = session or requests
         headers = {
             "User-Agent": self.user_agent,
@@ -64,8 +67,9 @@ class SiconfiApiClient:
             self._wait_rate_limit()
             try:
                 self._last_request_time = time.monotonic()
+                self.http_requests += 1
                 resp = client.get(
-                    self.base_url,
+                    url or self.base_url,
                     params=params,
                     headers=headers,
                     timeout=self.timeout,

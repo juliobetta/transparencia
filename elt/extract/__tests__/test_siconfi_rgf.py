@@ -230,3 +230,64 @@ def test_normalize_item_aplica_a_coluna_canonica_e_mantem_a_chave_estavel_entre_
         _item_anexo("RGF-Anexo 02", "Q", 3, "DividaConsolidada", "Valor", 1.0), ano=2024, ibge=IBGE
     )
     assert tuple(caixa_alta[c] for c in KEY_COLS) == tuple(caixa_mista[c] for c in KEY_COLS)
+
+
+def _entrega(entregavel: str, periodicidade: str, periodo: int, instituicao: str = "Prefeitura Municipal") -> dict:
+    return {
+        "exercicio": 2024,
+        "cod_ibge": IBGE,
+        "instituicao": instituicao,
+        "entregavel": entregavel,
+        "periodicidade": periodicidade,
+        "periodo": periodo,
+    }
+
+
+def test_fetch_extrato_envia_ente_e_exercicio_ao_endpoint_do_extrato():
+    extractor = SiconfiRgfExtractor(min_interval_seconds=0)
+    with patch("requests.get", return_value=_resp([_entrega("MSC Agregada", "M", 1)])) as mock_get:
+        itens = extractor.fetch_extrato(IBGE, 2024)
+
+    assert len(itens) == 1
+    assert mock_get.call_args.args[0].endswith("/tt/extrato_entregas")
+    assert mock_get.call_args.kwargs["params"]["id_ente"] == IBGE
+    assert mock_get.call_args.kwargs["params"]["an_referencia"] == "2024"
+    assert extractor.http_requests == 1
+
+
+def test_fetch_extrato_segue_as_paginas_ate_hasmore_falso():
+    extractor = SiconfiRgfExtractor(min_interval_seconds=0)
+    paginas = [
+        {"items": [_entrega("MSC Agregada", "M", 1)], "hasMore": True},
+        {"items": [_entrega("MSC Agregada", "M", 2)], "hasMore": False},
+    ]
+    respostas = [MagicMock(status_code=200, json=MagicMock(return_value=p)) for p in paginas]
+    with patch("requests.get", side_effect=respostas) as mock_get:
+        itens = extractor.fetch_extrato(IBGE, 2024, limit=1)
+
+    assert [i["periodo"] for i in itens] == [1, 2]
+    assert [c.kwargs["params"]["offset"] for c in mock_get.call_args_list] == [0, 1]
+
+
+def test_entregas_rgf_traduz_o_extrato_em_tipo_periodicidade_e_periodo():
+    extractor = SiconfiRgfExtractor(min_interval_seconds=0)
+    extrato = [
+        _entrega("Relatório de Gestão Fiscal", "Q", 1),
+        _entrega("Relatório de Gestão Fiscal", "Q", 3),
+        _entrega("Relatório de Gestão Fiscal", "Q", 3, instituicao="Câmara de Vereadores"),
+        _entrega("Relatório de Gestão Fiscal Simplificado", "S", 2),
+        _entrega("MSC Agregada", "M", 5),
+        _entrega("Relatório Resumido de Execução Orçamentária", "B", 1),
+        _entrega("Relatório de Gestão Fiscal", "Q", 4),
+        _entrega("Relatório de Gestão Fiscal", "X", 1),
+    ]
+    with patch("requests.get", return_value=_resp(extrato)):
+        entregas = extractor.entregas_rgf(IBGE, 2024)
+
+    assert entregas == [("RGF", "Q", 1), ("RGF", "Q", 3), ("RGF Simplificado", "S", 2)]
+
+
+def test_entregas_rgf_sem_relatorio_do_rgf_devolve_vazio():
+    extractor = SiconfiRgfExtractor(min_interval_seconds=0)
+    with patch("requests.get", return_value=_resp([_entrega("MSC Agregada", "M", 1)])):
+        assert extractor.entregas_rgf(IBGE, 2024) == []

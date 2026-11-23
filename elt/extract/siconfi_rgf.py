@@ -11,6 +11,7 @@ from elt.extract.siconfi_msc import SiconfiApiClient
 logger = logging.getLogger(__name__)
 
 SICONFI_RGF_URL = "https://apidatalake.tesouro.gov.br/ords/siconfi/tt/rgf"
+SICONFI_EXTRATO_URL = "https://apidatalake.tesouro.gov.br/ords/siconfi/tt/extrato_entregas"
 ANEXO_DESPESA_PESSOAL = "RGF-Anexo 01"
 ANEXO_DIVIDA_CONSOLIDADA = "RGF-Anexo 02"
 ANEXO_DEMONSTRATIVO_SIMPLIFICADO = "RGF-Anexo 06"
@@ -23,6 +24,11 @@ PERIODOS_POR_PERIODICIDADE: dict[str, int] = {"Q": 3, "S": 2}
 # Municípios pequenos podem entregar o RGF Simplificado (Anexo 01 com as mesmas contas e Anexo 06). O ente
 # entrega um dos dois tipos e a API devolve vazio para o outro.
 TIPOS_DEMONSTRATIVO = ("RGF", "RGF Simplificado")
+# Nome do relatório no extrato de entregas do ente -> tipo de demonstrativo da consulta ao RGF.
+TIPO_POR_ENTREGAVEL: dict[str, str] = {
+    "relatório de gestão fiscal": "RGF",
+    "relatório de gestão fiscal simplificado": "RGF Simplificado",
+}
 KEY_COLS = ["ano", "cod_ibge", "periodicidade", "periodo", "anexo", "cod_conta", "coluna", "rotulo"]
 # O mesmo conceito chega com nomes e caixas diferentes entre anexos ("Valor"/"VALOR", "% sobre a RCL Ajustada"/
 # "% SOBRE A RCL AJUSTADA"). Só estas colunas conhecidas viram a forma canônica (a que o Anexo 01 já grava); as
@@ -42,8 +48,43 @@ def normalizar_coluna(coluna: Any) -> str:
 class SiconfiRgfExtractor(SiconfiApiClient):
     """Extrai os Anexos 01, 02 e 06 do RGF do Executivo municipal; ente sem RGF publicado gera lista vazia."""
 
-    def __init__(self, base_url: str = SICONFI_RGF_URL, **kwargs: Any) -> None:
+    def __init__(self, base_url: str = SICONFI_RGF_URL, extrato_url: str = SICONFI_EXTRATO_URL, **kwargs: Any) -> None:
         super().__init__(base_url=base_url, **kwargs)
+        self.extrato_url = extrato_url
+
+    def fetch_extrato(
+        self, ibge: int, ano: int, limit: int = 5000, session: requests.Session | None = None
+    ) -> list[dict[str, Any]]:
+        """Extrato de entregas do ente no exercício (uma chamada): relatórios e matrizes que ele enviou ao Siconfi."""
+        offset = 0
+        itens: list[dict[str, Any]] = []
+        while True:
+            data = self._get_json(
+                {"id_ente": ibge, "an_referencia": str(ano), "offset": offset, "limit": limit},
+                f"extrato de entregas IBGE {ibge}, ano {ano}",
+                session,
+                url=self.extrato_url,
+            )
+            pagina = data.get("items", [])
+            itens.extend(pagina)
+            if not pagina or not data.get("hasMore"):
+                return itens
+            offset += len(pagina)
+
+    def entregas_rgf(self, ibge: int, ano: int, session: requests.Session | None = None) -> list[tuple[str, str, int]]:
+        """(tipo de demonstrativo, periodicidade, período) que o ente entregou no exercício, ordenados.
+
+        O extrato mistura Poder Executivo e Legislativo: a união é inofensiva, a consulta ao RGF filtra o poder e
+        devolve vazio para o que não existe. Entrega fora de periodicidade ou período conhecidos é ignorada.
+        """
+        entregas: set[tuple[str, str, int]] = set()
+        for item in self.fetch_extrato(ibge, ano, session=session):
+            tipo = TIPO_POR_ENTREGAVEL.get(" ".join(str(item.get("entregavel") or "").split()).casefold())
+            periodicidade = str(item.get("periodicidade") or "")
+            periodo = self._safe_int(item.get("periodo"), 0)
+            if tipo and 1 <= periodo <= PERIODOS_POR_PERIODICIDADE.get(periodicidade, 0):
+                entregas.add((tipo, periodicidade, periodo))
+        return sorted(entregas)
 
     def fetch_page(
         self,
