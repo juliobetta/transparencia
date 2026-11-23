@@ -178,7 +178,7 @@ Sem revisão humana: risco aceito conforme a orientação do projeto; registrar 
 
 | Fonte | Via em massa? | O que reduz | Ganho estimado para 92 cidades | Risco |
 |---|---|---|---|---|
-| `siconfi_rgf` | **Não** há arquivo nem filtro por UF; `id_ente` é obrigatório. **Há** como cortar ~85% das chamadas: `/extrato_entregas` diz quais períodos e tipo o ente entregou, e `no_anexo` é opcional | chamadas por cidade e ano: de 30 para ~4 | ~4,6 h para ~45 min (**NÃO MEDIDO**) | baixo |
+| `siconfi_rgf` | **Não** há arquivo nem filtro por UF; `id_ente` é obrigatório. **Há** como cortar ~85% das chamadas: `/extrato_entregas` diz quais períodos e tipo o ente entregou, e `no_anexo` é opcional | chamadas por cidade e ano: de 30 para ~4 | ~4,6 h para ~35 min (**MEDIDO**: seção 13.7; implementado) | baixo |
 | `siconfi_msc` | **Não**; `id_ente` obrigatório; só o extrato evita meses não entregues | poucas chamadas (os meses futuros e os não entregues) | desprezível no primeiro carregamento (~10%) | baixo |
 | `obrasgov` | **Sim**: `geometria` e `projeto-investimento` filtram por UF; as demais tabelas são pequenas e paginam sem filtro | de ~100 s por cidade para uma varredura única (~930 chamadas) | ~2,6 h para ~15 min (**NÃO MEDIDO**) | médio |
 | `siops` | **Já é em massa** para ano fechado (TABNET devolve os 5.568 municípios); o custo por cidade vem de repetir o TABNET a cada chamada | chamar o extrator com a lista de cidades da UF | ~55 min para ~17 min (**NÃO MEDIDO**, divisão inferida do código) | baixo a médio (tudo ou nada) |
@@ -221,6 +221,27 @@ Sem revisão humana: risco aceito conforme a orientação do projeto; registrar 
 - **Emendas federais:** já é em massa. O extrator baixa o zip nacional de ~47 MB do Portal da Transparência (`https://portaldatransparencia.gov.br/download-de-dados/emendas-parlamentares/UNICO`) uma vez por dia (cache em `data/cache/emendas_federais`) e filtra por cidade lendo cinco CSV em streaming. Não há ganho de rede; uma passada única para todas as cidades economiza só a releitura (tempo **NÃO MEDIDO**).
 - **Farmácia (BNAFAR e Hórus):** `https://apidadosabertos.saude.gov.br/daf/estoque-medicamentos-bnafar-horus` aceita `codigo_uf=33` (verificado: 1.000 linhas todas da UF 33, 2 s por página, 0,8 MB) e **sem nenhum filtro estoura 60 s**. Como as linhas do estado são a soma das linhas das cidades (~12 a 15 mil por cidade com estoque, ~15 páginas), consultar por UF não reduz chamadas. Sem mudança recomendada.
 - **SIOPE (FNDE):** `https://www.fnde.gov.br/siope/relatorioGerencialIndicador.do`. O corpo aceita listas em `codMuni`, mas **verificado**: com dois ou três municípios a resposta traz as mesmas 4 linhas com `codEnte: 0`, ou seja, o valor agregado dos municípios, sem abertura por município. Não serve para lote. Sobra o cache dos metadados dos indicadores (`resolver_indicadores`, ~0,5 s por grupo por cidade).
+
+### 13.7 RGF por extrato de entregas: implementado e medido
+
+**Decisão do Julio (2026-11-23):** o RGF em massa entra na 28.7; SIOPS e ObrasGov em massa ficam para a 28.12. A mudança está no `siconfi_rgf.py`: por cidade e exercício, uma chamada ao `/extrato_entregas` diz o tipo de demonstrativo, a periodicidade e os períodos que o ente entregou; para cada um, uma chamada ao RGF **sem `no_anexo`** traz os seis anexos, e o extrator guarda só o 01, o 02 e o 06. Colunas, chave primária, normalização das colunas e o campo do tipo (RGF ou RGF Simplificado) são os mesmos de antes: o raw gravado é idêntico.
+
+**Paridade, sem gravar nada** (`elt/scripts/conferir_rgf_com_raw.py`): extrai pela via nova (rede somente leitura, user agent e intervalo de 1 s do extrator) e compara, pela chave do raw, o conjunto de linhas com `raw_siconfi.siconfi_rgf` do banco local, lido em transação somente leitura. Compara também valor, conta e população; ignora só `data_extracao`. Anos 2021 a 2026, medido em 2026-11-23:
+
+| Portal | Periodicidade | Linhas do raw | Linhas da via nova | Diferenças | Requisições HTTP | Segundos |
+|---|---|---|---|---|---|---|
+| `itaperuna-rj` | Q | 4.312 | 4.312 | 0 | 23 | 23,1 |
+| `porciuncula_prefeitura` | Q | 4.137 | 4.137 | 0 | 23 | 23,2 |
+| `santo-antonio-de-padua-rj` | Q | 3.560 | 3.560 | 0 | 23 | 22,7 |
+| `varre-sai-rj` | Q | 3.776 | 3.776 | 0 | 23 | 22,7 |
+| `italva-rj` | S (simplificado) | 2.387 | 2.387 | 0 | 17 | 16,7 |
+| `natividade_prefeitura` | S (simplificado) | 2.483 | 2.483 | 0 | 17 | 17,0 |
+
+- **Resultado: idêntico nos seis portais** (20.655 linhas): nenhuma linha só de um lado, nenhum valor, conta ou população diferente. Cobre os dois perfis (quadrimestral e semestral simplificado).
+- **Ganho medido:** de 180 requisições e ~3 min por cidade (6 exercícios × 30) para **17 a 23 requisições e 17 a 23 s**, o que dá ~8 a 10 vezes menos chamadas e tempo. Para 92 cidades: de ~4,6 h para ~**35 min** (92 × ~23 s, com o intervalo de 1 s mantido). O ganho do relatório de ~85% de chamadas se confirmou.
+- **Uso do `/entes`:** não entrou. O cadastro já traz a população pelo censo do IBGE (tabela 4714), e o `/entes` seria uma segunda fonte para o mesmo dado; sem necessidade agora. Segue disponível se a lista dos 92 vier a ser conferida contra o Tesouro.
+- **Cuidados:** (a) linha sem `anexo` na resposta (não ocorreu nos seis portais) é descartada com aviso, pois sem `no_anexo` não há anexo pedido para assumir; (b) falha ao ler o extrato propaga como erro do ano (sem ele não dá para distinguir "não publicou" de "não sei"); (c) a paridade vale para o que o raw já tinha; cidade nova só se confirma depois da recarga.
+- **Recarga:** a recarga com a nova via é do Julio, depois do commit: `make elt/national-sources PORTAIS="<cidades>" FONTES="siconfi_rgf" FORCE=1`, no banco local. O load é idempotente (upsert pela chave), então repetir é seguro.
 
 ### 13.5 Recomendação
 
