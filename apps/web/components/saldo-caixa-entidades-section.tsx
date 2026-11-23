@@ -15,6 +15,7 @@ import {
   toTitleCase,
 } from "@transparencia/ui";
 import { AlertCircle, ExternalLink } from "lucide-react";
+import { composicaoDoCaixa } from "@/lib/composicao-caixa";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
 import { SaldoCaixaEvolucaoMensalChart } from "./saldo-caixa-evolucao-mensal-chart";
@@ -197,15 +198,13 @@ export function SaldoCaixaEntidadesSection({
     ? listaItens.some((item: EntidadeSaldoCaixaDTO) => item.saldoDescobertoFlag)
     : posicaoFinanceira.hasSaldoDescoberto;
 
-  const percentualLivresGeral = (() => {
-    if (totalCaixa <= 0) return 0;
-    return (totalLivres / totalCaixa) * 100;
-  })();
-
-  const percentualVinculadosGeral = (() => {
-    if (totalCaixa <= 0) return 0;
-    return (totalVinculados / totalCaixa) * 100;
-  })();
+  const composicao = composicaoDoCaixa(
+    totalCaixa,
+    totalLivres,
+    totalVinculados,
+  );
+  const percentualLivresGeral = composicao.percentualLivres;
+  const percentualVinculadosGeral = composicao.percentualVinculados;
 
   const tituloEntidades = isPrevidencia
     ? "Saldo de cada fundo previdenciário"
@@ -290,9 +289,9 @@ export function SaldoCaixaEntidadesSection({
         <Indicator
           label="Recursos livres"
           value={fmtCompact(totalLivres)}
-          tone={totalLivres < 0 ? "danger" : "default"}
+          tone="default"
           note={`Podem ser usados em qualquer despesa${
-            totalCaixa > 0
+            totalCaixa > 0 && percentualLivresGeral !== null
               ? ` (${fmtPercent(percentualLivresGeral, 0)} do total)`
               : ""
           }`}
@@ -304,12 +303,17 @@ export function SaldoCaixaEntidadesSection({
           value={fmtCompact(totalVinculados)}
           tone={totalVinculados < 0 ? "danger" : "default"}
           note={`Só podem ser usados na finalidade definida por lei${
-            totalCaixa > 0
+            totalCaixa > 0 && percentualVinculadosGeral !== null
               ? ` (${fmtPercent(percentualVinculadosGeral, 0)} do total)`
               : ""
           }`}
         />
       </IndicatorPanel>
+      {composicao.fraseVinculadosSuperam && (
+        <p data-testid="caixa-vinculados-superam">
+          {composicao.fraseVinculadosSuperam}
+        </p>
+      )}
 
       {evolucaoMensal && evolucaoMensal.pontos.length > 0 && (
         <div className="panel panel-brand space-y-5 rounded-md! border! p-4! sm:p-6!">

@@ -24,4 +24,21 @@ describe("BarraComposicaoSaldo", () => {
     expect(vinculados).toHaveClass(COR_SALDO_VINCULADO);
     expect(vinculados.style.width).toBe("70%");
   });
+
+  it("percentual fora de 0 a 100 ou nulo: não desenha a barra", () => {
+    const { container, rerender } = render(
+      <BarraComposicaoSaldo
+        percentualLivres={-272}
+        percentualVinculados={372}
+      />,
+    );
+    expect(container.firstChild).toBeNull();
+    rerender(
+      <BarraComposicaoSaldo
+        percentualLivres={null}
+        percentualVinculados={null}
+      />,
+    );
+    expect(container.firstChild).toBeNull();
+  });
 });
