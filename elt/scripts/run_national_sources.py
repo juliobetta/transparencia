@@ -52,12 +52,21 @@ class Source:
 
     `row_files`: arquivos JSON que contam como linhas da fonte (vazio = todos). Na farmácia só o estoque conta: o
     histórico de coletas é gravado mesmo quando a cidade não tem estoque, e contá-lo trocaria `no_data` por `ok`.
+
+    `scope`: `city` roda uma vez por cidade; `state` roda uma vez por UF para todas as cidades pendentes dela, depois
+    das fontes por cidade. A CNES lê os mesmos arquivos mensais da UF para qualquer município; chamá-la por cidade
+    baixaria tudo de novo a cada uma (cerca de 20 minutos cada).
     """
 
     key: str
     extract_key: str | None = None
     script: str | None = None
     row_files: tuple[str, ...] = ()
+    scope: str = "city"
+
+
+SCOPE_CITY = "city"
+SCOPE_STATE = "state"
 
 
 # Ordem da rodada: das fontes mais leves para as maiores (a MSC é a maior tabela federal).
@@ -70,8 +79,8 @@ SOURCES = [
     Source("tce_estadual", extract_key="tce_estadual"),
     Source("farmacia_sus", extract_key="farmacia_sus", row_files=("estoque_medicamentos.json",)),
     Source("siconfi_msc", extract_key="siconfi_msc"),
-    # CNES, produção e população: extrai e carrega no mesmo script.
-    Source("saude_datasus", script="elt/extract/saude_datasus.py"),
+    # CNES, produção e população: extrai e carrega no mesmo script, uma vez por UF.
+    Source("saude_datasus", script="elt/extract/saude_datasus.py", scope=SCOPE_STATE),
 ]
 SOURCE_KEYS = [source.key for source in SOURCES]
 
@@ -91,6 +100,8 @@ class Attempt:
     rows: int | None
     rows_by_table: dict[str, int]
     error: str | None = None
+    # Verdadeiro quando início, fim e duração são os da execução da UF, repartidos entre as cidades dela.
+    shared_run: bool = False
 
 
 class NonLocalDatabaseError(RuntimeError):
@@ -263,12 +274,68 @@ def run_source(
         return finish(STATUS_FAILED, error=f"{type(err).__name__}: {err}")
 
 
+def read_portal_uf(portal_slug: str, portals_dir: Path = PORTALS_DIR) -> str:
+    uf = (yaml.safe_load((portals_dir / f"{portal_slug}.yml").read_text(encoding="utf-8")) or {}).get("uf")
+    if not uf:
+        raise ValueError(f"portal {portal_slug} sem uf no yml")
+    return str(uf)
+
+
+def run_state_source(
+    portal_slugs: list[str],
+    source: Source,
+    *,
+    years: list[int] | None = None,
+    runner: CommandRunner = subprocess_runner,
+) -> list[Attempt]:
+    """Roda uma fonte de escopo UF uma única vez para as cidades da mesma UF; cada cidade ganha a sua linha de log.
+
+    O tempo registrado é o da execução inteira e fica marcado como compartilhado (`shared_run`). Nunca levanta.
+    """
+    started = datetime.now(timezone.utc)
+    year_args = ["--years", *(str(y) for y in years)] if years else []
+    try:
+        result = runner(python_command(str(source.script), "--portais", *portal_slugs, *year_args))
+        status, error = (STATUS_OK, None) if result.returncode == 0 else (STATUS_FAILED, _tail(result))
+    except Exception as err:  # a rodada segue para as outras UFs
+        status, error = STATUS_FAILED, f"{type(err).__name__}: {err}"
+    finished = datetime.now(timezone.utc)
+    return [
+        Attempt(
+            portal_slug=slug,
+            source=source.key,
+            status=status,
+            started_at=started.isoformat(),
+            finished_at=finished.isoformat(),
+            duration_seconds=round((finished - started).total_seconds(), 3),
+            rows=None,
+            rows_by_table={},
+            error=error,
+            shared_run=True,
+        )
+        for slug in portal_slugs
+    ]
+
+
 def append_attempt(log_path: Path, attempt: Attempt) -> None:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     # Depois de uma queda no meio do append o arquivo termina sem quebra de linha; sem ela o registro novo colaria nele.
     needs_newline = log_path.exists() and log_path.stat().st_size > 0 and not log_path.read_bytes().endswith(b"\n")
     with log_path.open("a", encoding="utf-8") as f:
         f.write(("\n" if needs_newline else "") + json.dumps(attempt.__dict__, ensure_ascii=False) + "\n")
+
+
+def _log_attempt(attempt: Attempt) -> None:
+    logger.info(
+        "%s / %s: %s em %.1fs%s, %s linhas%s",
+        attempt.portal_slug,
+        attempt.source,
+        attempt.status,
+        attempt.duration_seconds,
+        " (execução da UF)" if attempt.shared_run else "",
+        attempt.rows if attempt.rows is not None else "n/d",
+        f" ({attempt.error})" if attempt.error else "",
+    )
 
 
 def run_round(
@@ -282,26 +349,41 @@ def run_round(
     retry_partial: bool = False,
     runner: CommandRunner = subprocess_runner,
     raw_runs_dir: Path = RAW_RUNS_DIR,
+    portal_uf: Callable[[str], str] = read_portal_uf,
 ) -> list[Attempt]:
     completed = set() if force else read_completed(log_path, retry_partial)
     plan = select_pending(portals, sources, completed, limit)
     by_key = {source.key: source for source in SOURCES}
     attempts: list[Attempt] = []
+
+    def record(attempt: Attempt) -> None:
+        append_attempt(log_path, attempt)
+        _log_attempt(attempt)
+        attempts.append(attempt)
+
     for portal_slug, missing in plan:
-        for source_key in missing:
+        for source_key in (key for key in missing if by_key[key].scope == SCOPE_CITY):
             logger.info("%s / %s: iniciando", portal_slug, source_key)
-            attempt = run_source(portal_slug, by_key[source_key], years=years, runner=runner, raw_runs_dir=raw_runs_dir)
-            append_attempt(log_path, attempt)
-            logger.info(
-                "%s / %s: %s em %.1fs, %s linhas%s",
-                portal_slug,
-                source_key,
-                attempt.status,
-                attempt.duration_seconds,
-                attempt.rows if attempt.rows is not None else "n/d",
-                f" ({attempt.error})" if attempt.error else "",
-            )
-            attempts.append(attempt)
+            record(run_source(portal_slug, by_key[source_key], years=years, runner=runner, raw_runs_dir=raw_runs_dir))
+
+    # Fontes de UF por último: uma execução por UF cobre todas as cidades pendentes dela.
+    for source in (by_key[key] for key in sources if by_key[key].scope == SCOPE_STATE):
+        pending = [portal_slug for portal_slug, missing in plan if source.key in missing]
+        by_uf: dict[str, list[str]] = {}
+        for portal_slug in pending:
+            try:
+                by_uf.setdefault(portal_uf(portal_slug), []).append(portal_slug)
+            except Exception as err:  # yml sem uf ou ilegível: só essa cidade falha
+                now = datetime.now(timezone.utc).isoformat()
+                record(
+                    Attempt(
+                        portal_slug, source.key, STATUS_FAILED, now, now, 0.0, None, {}, f"{type(err).__name__}: {err}"
+                    )
+                )
+        for uf, slugs in sorted(by_uf.items()):
+            logger.info("%s / %s: iniciando (UF %s, %d cidade(s))", ", ".join(slugs), source.key, uf, len(slugs))
+            for attempt in run_state_source(slugs, source, years=years, runner=runner):
+                record(attempt)
     return attempts
 
 

@@ -40,7 +40,7 @@ O cadastro mexe em `elt/transform/seeds/seed_portais.csv`, `elt/portals/<slug>.y
 
 ## 2. Rodada das fontes nacionais
 
-Uma chamada por cidade e fonte, retomável. Fontes, na ordem: `obrasgov`, `emendas_federais`, `siops`, `siope`, `siconfi_rgf` (anexos 01, 02 e 06), `tce_estadual` (contratos e licitações), `farmacia_sus`, `siconfi_msc` (a maior), `saude_datasus` (CNES, produção, população).
+Uma chamada por cidade e fonte, retomável. Fontes, na ordem: `obrasgov`, `emendas_federais`, `siops`, `siope`, `siconfi_rgf` (anexos 01, 02 e 06), `tce_estadual` (contratos e licitações), `farmacia_sus`, `siconfi_msc` (a maior), `saude_datasus` (CNES, produção, população; roda **por UF**, depois de todas as fontes por cidade).
 
 Cada tentativa vira uma linha em `data/rodadas/fontes-nacionais.jsonl` (`LOG=` troca o arquivo): `portal_slug`, `source`, `status`, `started_at`, `finished_at`, `duration_seconds`, `rows`, `rows_by_table`, `error`. Linha truncada no log (queda no meio da gravação) é ignorada com aviso e a retomada segue.
 
@@ -85,9 +85,15 @@ Opções úteis: `FONTES="siops siope"` (só essas fontes), `YEARS="2024 2025"` 
 
 Para a farmácia o log conta **só as linhas do estoque** (`estoque_medicamentos.json`). A extração grava também o histórico de coletas, mesmo quando a cidade não tem estoque na base federal; sem essa regra a cidade sairia `ok` com uma ou duas linhas em vez de `no_data`, e o relatório perderia a distinção entre "sem dado" e "erro".
 
-### CNES, produção e população (`saude_datasus`)
+### CNES, produção e população (`saude_datasus`): uma execução por UF
 
-Essa fonte roda por script próprio, que extrai e carrega de uma vez, e **não informa linhas ao log** (`rows` fica `null`). A contagem vem do banco: o script registra a coleta em `raw_coletas.registro_coletas` (fontes `saude_rede` e `saude_producao`, com `total_linhas`) e as consultas A e J do relatório mostram o número por cidade.
+A CNES lê os mesmos arquivos mensais da UF (`.dbc`, DATASUS) para qualquer município; rodá-la por cidade baixava tudo de novo a cada uma (cerca de 20 minutos por cidade no lote 1). Por isso o runner a trata como fonte de **escopo UF**: depois de terminar as fontes por cidade, roda `saude_datasus.py --portais <cidades pendentes da UF>` **uma vez por UF**, e o tempo é o da UF (cerca de 20 minutos por UF, não por cidade).
+
+- Só as cidades pedidas na rodada entram (`--portais`); os portais antigos da UF não são reprocessados.
+- O log traz uma linha por cidade, com `shared_run: true` e o mesmo início, fim e duração da execução da UF. Para o tempo por fonte conte a execução uma vez (a consulta C do relatório já faz isso).
+- Retomável como as demais: cidade concluída é pulada; cidade nova da mesma UF roda sozinha. Se a execução da UF falhar, todas as cidades dela ficam `failed` e rodam de novo na próxima.
+- Não informa linhas ao log (`rows` fica `null`). A contagem vem do banco: o script registra a coleta em `raw_coletas.registro_coletas` (fontes `saude_rede` e `saude_producao`, com `total_linhas`) e as consultas A e J do relatório mostram o número por cidade.
+- Se a CNES do estado foi rodada fora do runner (por exemplo `make elt/saude-datasus`), o log não sabe. Rodar `make elt/national-sources` repetiria a CNES (idempotente, cerca de 20 minutos); use `FONTES` sem `saude_datasus` para pular.
 
 ## 3. dbt (banco local)
 

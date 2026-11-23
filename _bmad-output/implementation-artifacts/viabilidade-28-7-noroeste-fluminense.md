@@ -50,7 +50,7 @@ Os slugs são previsão da spec; vale o que o `--dry-run` imprimiu.
 | `sao-jose-de-uba-rj` | | | | | | | | | | |
 | `varre-sai-rj` | | | | | | | | | | |
 
-**CNES e produção:** o log da rodada não traz linhas dessa fonte (`rows` nulo, script próprio); usar as consultas A (`saude_rede` e `saude_producao`) e J.
+**CNES e produção:** o log da rodada não traz linhas dessa fonte (`rows` nulo, script próprio); usar as consultas A (`saude_rede` e `saude_producao`) e J. A fonte roda uma vez por UF (não por cidade) e o tempo no log é o da execução da UF.
 
 **Notas por fonte:** `____` (ex.: farmácia sem estoque na base federal é "sem dado", nunca erro; Hórus vira e-SUS AF por volta de 15/12/2026).
 
@@ -74,7 +74,7 @@ Do log da rodada (consulta C). O lote 1 dá a medida; o lote 2 confirma.
 | `siconfi_msc` | | | | |
 | `saude_datasus` | | | | |
 
-Tempo total por cidade (média): `__`. Limite de taxa ou erro de API visto: `____`.
+`saude_datasus`: tempo **por UF** (execução única, compartilhada pelas cidades; no lote 1, por cidade, eram ~19 a 20 minutos cada): `__`. Tempo total por cidade das demais fontes (média): `__`. Limite de taxa ou erro de API visto: `____`.
 
 ## 6. Periodicidade do RGF
 
@@ -232,10 +232,10 @@ order by tabela_raw, portal_slug;
 ### C. Tempo por fonte (do log da rodada, não do banco)
 
 ```bash
-jq -s 'group_by(.source) | map({source: .[0].source, minimo: (map(.duration_seconds) | min), maximo: (map(.duration_seconds) | max), cidades: length, falhas: (map(select(.status == "failed")) | length)})' data/rodadas/fontes-nacionais.jsonl
+jq -s 'map(select(.shared_run | not)) + (map(select(.shared_run)) | unique_by([.source, .started_at])) | group_by(.source) | map({source: .[0].source, execucoes: length, minimo: (map(.duration_seconds) | min), maximo: (map(.duration_seconds) | max), falhas: (map(select(.status == "failed")) | length)})' data/rodadas/fontes-nacionais.jsonl
 ```
 
-A mediana sai da planilha (ou de `jq` com `sort`); o log tem um registro por tentativa, então uma cidade repetida conta duas vezes.
+A mediana sai da planilha (ou de `jq` com `sort`); o log tem um registro por tentativa, então uma cidade repetida conta duas vezes. Linhas com `shared_run: true` (CNES) repetem o tempo da execução da UF para cada cidade; a consulta as conta uma vez por execução.
 
 ### D. Periodicidade do RGF por cidade e ano
 

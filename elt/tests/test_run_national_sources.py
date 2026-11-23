@@ -32,16 +32,20 @@ class FakeRunner:
         rows_by_source: dict[str, int] | None = None,
         failing_extract: set[tuple[str, str]] | None = None,
         failing_load: set[str] | None = None,
+        failing_state: bool = False,
     ):
         self.raw_runs_dir = raw_runs_dir
         self.rows_by_source = rows_by_source or {}
         self.failing_extract = failing_extract or set()  # {(slug, fonte)}
         self.failing_load = failing_load or set()  # {slug}
+        self.failing_state = failing_state
         self.commands: list[list[str]] = []
 
     def __call__(self, command: list[str]) -> subprocess.CompletedProcess:
         self.commands.append(command)
         script = command[command.index("python") + 1]
+        if script.endswith("saude_datasus.py"):
+            return _result(1, "ftp indisponível") if self.failing_state else _result()
         slug = _arg(command, "--portal")
         if script.endswith("extract/run.py"):
             source = _arg(command, "--only")
@@ -311,16 +315,131 @@ def test_farmacia_com_estoque_conta_so_as_linhas_do_estoque(raw_runs_dir, log_pa
     assert attempts[0].rows_by_table == {"farmacia_sus": 5}
 
 
-def test_fonte_de_script_proprio_roda_um_comando_so(raw_runs_dir, log_path):
-    runner = FakeRunner(raw_runs_dir)
+UF_DO_PORTAL = {SLUG_ALFA: "ZA", SLUG_BETA: "ZA", SLUG_GAMA: "ZB"}
 
-    attempts = rns.run_round(
-        [SLUG_ALFA], ["saude_datasus"], log_path=log_path, runner=runner, raw_runs_dir=raw_runs_dir
+
+def _round_with_state(raw_runs_dir, log_path, portals, sources, runner, **kwargs):
+    return rns.run_round(
+        portals,
+        sources,
+        log_path=log_path,
+        runner=runner,
+        raw_runs_dir=raw_runs_dir,
+        portal_uf=UF_DO_PORTAL.__getitem__,
+        **kwargs,
     )
 
-    assert attempts[0].status == "ok" and attempts[0].rows is None
-    assert len(runner.commands) == 1
-    assert "elt/extract/saude_datasus.py" in runner.commands[0]
+
+def test_fonte_de_uf_roda_uma_vez_por_uf_com_todas_as_cidades_pendentes_dela(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir)
+
+    attempts = _round_with_state(raw_runs_dir, log_path, [SLUG_ALFA, SLUG_BETA, SLUG_GAMA], ["saude_datasus"], runner)
+
+    commands = [command[command.index("--portais") :] for command in runner.commands]
+    assert commands == [["--portais", SLUG_ALFA, SLUG_BETA], ["--portais", SLUG_GAMA]]
+    assert [(a.portal_slug, a.status, a.rows) for a in attempts] == [
+        (SLUG_ALFA, "ok", None),
+        (SLUG_BETA, "ok", None),
+        (SLUG_GAMA, "ok", None),
+    ]
+
+
+def test_cada_cidade_da_uf_ganha_uma_linha_no_log_com_o_tempo_compartilhado(raw_runs_dir, log_path):
+    _round_with_state(raw_runs_dir, log_path, [SLUG_ALFA, SLUG_BETA], ["saude_datasus"], FakeRunner(raw_runs_dir))
+
+    entries = _log(log_path)
+    assert [e["portal_slug"] for e in entries] == [SLUG_ALFA, SLUG_BETA]
+    assert all(e["source"] == "saude_datasus" and e["shared_run"] is True for e in entries)
+    assert entries[0]["started_at"] == entries[1]["started_at"]
+    assert entries[0]["finished_at"] == entries[1]["finished_at"]
+    assert entries[0]["duration_seconds"] == entries[1]["duration_seconds"]
+
+
+def test_fonte_por_cidade_nao_e_marcada_como_compartilhada(raw_runs_dir, log_path):
+    rns.run_round([SLUG_ALFA], ["siops"], log_path=log_path, runner=FakeRunner(raw_runs_dir), raw_runs_dir=raw_runs_dir)
+
+    assert _log(log_path)[0]["shared_run"] is False
+
+
+def test_fonte_de_uf_roda_depois_de_todas_as_fontes_por_cidade(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir)
+
+    attempts = _round_with_state(
+        raw_runs_dir, log_path, [SLUG_ALFA, SLUG_BETA], ["saude_datasus", "siops", "obrasgov"], runner
+    )
+
+    assert [(a.portal_slug, a.source) for a in attempts] == [
+        (SLUG_ALFA, "siops"),
+        (SLUG_ALFA, "obrasgov"),
+        (SLUG_BETA, "siops"),
+        (SLUG_BETA, "obrasgov"),
+        (SLUG_ALFA, "saude_datasus"),
+        (SLUG_BETA, "saude_datasus"),
+    ]
+    assert "--portais" in runner.commands[-1]
+
+
+def test_falha_da_execucao_da_uf_marca_so_as_cidades_dela_e_a_retomada_repete(raw_runs_dir, log_path):
+    broken = FakeRunner(raw_runs_dir, failing_state=True)
+    attempts = _round_with_state(raw_runs_dir, log_path, [SLUG_ALFA, SLUG_BETA], ["saude_datasus"], broken)
+    assert [(a.portal_slug, a.status) for a in attempts] == [(SLUG_ALFA, "failed"), (SLUG_BETA, "failed")]
+    assert "ftp indisponível" in attempts[0].error
+
+    retry = FakeRunner(raw_runs_dir)
+    again = _round_with_state(raw_runs_dir, log_path, [SLUG_ALFA, SLUG_BETA], ["saude_datasus"], retry)
+
+    assert [a.status for a in again] == ["ok", "ok"]
+    assert len(retry.commands) == 1
+
+
+def test_retomada_pula_a_uf_concluida_e_roda_so_a_cidade_nova_dela(raw_runs_dir, log_path):
+    _round_with_state(raw_runs_dir, log_path, [SLUG_ALFA], ["saude_datasus"], FakeRunner(raw_runs_dir))
+
+    skipped = FakeRunner(raw_runs_dir)
+    nothing = _round_with_state(raw_runs_dir, log_path, [SLUG_ALFA], ["saude_datasus"], skipped)
+    new_city = FakeRunner(raw_runs_dir)
+    only_new = _round_with_state(raw_runs_dir, log_path, [SLUG_ALFA, SLUG_BETA], ["saude_datasus"], new_city)
+
+    assert nothing == [] and skipped.commands == []
+    assert [a.portal_slug for a in only_new] == [SLUG_BETA]
+    assert new_city.commands[0][new_city.commands[0].index("--portais") :] == ["--portais", SLUG_BETA]
+
+
+def test_anos_vao_para_a_execucao_da_uf(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir)
+
+    _round_with_state(raw_runs_dir, log_path, [SLUG_ALFA], ["saude_datasus"], runner, years=[2030])
+
+    assert _arg(runner.commands[0], "--years") == "2030"
+
+
+def test_portal_sem_uf_no_yml_falha_so_ele_e_a_outra_cidade_segue(raw_runs_dir, log_path):
+    def portal_uf(slug):
+        if slug == SLUG_ALFA:
+            raise ValueError("portal sem uf no yml")
+        return "ZB"
+
+    runner = FakeRunner(raw_runs_dir)
+    attempts = rns.run_round(
+        [SLUG_ALFA, SLUG_GAMA],
+        ["saude_datasus"],
+        log_path=log_path,
+        runner=runner,
+        raw_runs_dir=raw_runs_dir,
+        portal_uf=portal_uf,
+    )
+
+    assert [(a.portal_slug, a.status) for a in attempts] == [(SLUG_ALFA, "failed"), (SLUG_GAMA, "ok")]
+    assert "sem uf" in attempts[0].error
+
+
+def test_le_a_uf_do_yml_do_portal(tmp_path):
+    (tmp_path / "alfa-zz.yml").write_text("slug: alfa-zz\nuf: ZA\n", encoding="utf-8")
+    (tmp_path / "sem-uf-zz.yml").write_text("slug: sem-uf-zz\n", encoding="utf-8")
+
+    assert rns.read_portal_uf("alfa-zz", tmp_path) == "ZA"
+    with pytest.raises(ValueError, match="sem uf"):
+        rns.read_portal_uf("sem-uf-zz", tmp_path)
 
 
 def test_limit_pega_so_as_primeiras_cidades_pendentes_e_o_proximo_lote_segue_dali(raw_runs_dir, log_path):
