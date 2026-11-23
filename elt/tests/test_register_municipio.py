@@ -437,3 +437,49 @@ def test_main_em_lote_imprime_tabela_e_sai_com_erro_se_algum_falhou(capsys):
 def test_main_exige_codigo_ou_mesorregiao():
     with pytest.raises(SystemExit):
         rm.main([])
+
+
+def test_dry_run_marca_conflito_de_slug_entre_municipios_do_mesmo_lote(paths):
+    homonimo = 1100009
+    router = _roteador(
+        {**MUNICIPIOS, homonimo: "Cidade Alfa"},
+        mesorregiao=[COD_ALFA, homonimo, COD_BETA],
+        populacoes={},
+    )
+
+    resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, dry_run=True)
+
+    assert [(r.cod_ibge, r.status) for r in resultados] == [
+        (COD_ALFA, "a_criar"),
+        (homonimo, "conflito_slug"),
+        (COD_BETA, "a_criar"),
+    ]
+    assert f"código {COD_ALFA}" in resultados[1].detalhe
+
+
+def test_dry_run_marca_codigo_repetido_no_lote_e_grava_so_um_na_execucao_real(paths):
+    router = _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA, COD_ALFA], populacoes={})
+
+    dry, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, dry_run=True)
+    real, _ = _lote(
+        paths, _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA, COD_ALFA], populacoes={}), mesorregiao_id=MESORREGIAO_ID
+    )
+
+    assert [r.status for r in dry] == ["a_criar", "conflito_slug"]
+    assert "repetido no lote" in dry[1].detalhe
+    assert [r.status for r in real] == ["criado", "ja_cadastrado"]
+    assert [r["portal_slug"] for r in _seed_rows(paths)].count("cidade-alfa-zz") == 1
+
+
+def test_municipio_com_erro_nao_toma_o_slug_do_lote(paths):
+    homonimo = 1100009
+    router = _roteador(
+        {**MUNICIPIOS, homonimo: "Cidade Alfa"},
+        mesorregiao=[COD_ALFA, homonimo],
+        populacoes={},
+        wikidata_fora_para=frozenset({COD_ALFA}),
+    )
+
+    resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, dry_run=True)
+
+    assert [(r.cod_ibge, r.status) for r in resultados] == [(COD_ALFA, "erro"), (homonimo, "a_criar")]

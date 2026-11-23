@@ -416,11 +416,29 @@ def register_batch(
     resolvidos = [*da_mesorregiao, *(_resolver(c) for c in avulsos)]
     populacoes = fetch_populacoes([m.cod_ibge for m in resolvidos if isinstance(m, Municipio)])
 
+    # Slug e código já tomados por um município novo deste lote: no `--dry-run` nada é gravado, então o seed não
+    # os mostraria como ocupados e o repetido sairia `a_criar` duas vezes.
+    slug_do_lote: dict[str, int] = {}
+    codigos_do_lote: set[int] = set()
+
+    def _repetido_no_lote(item: Municipio) -> BatchResult | None:
+        dono_do_slug = slug_do_lote.get(item.slug)
+        detalhe = (
+            f"slug repetido no lote (código {dono_do_slug})"
+            if dono_do_slug is not None
+            else "código repetido no lote"
+            if item.cod_ibge in codigos_do_lote
+            else None
+        )
+        return (
+            BatchResult(item.cod_ibge, item.nome, item.slug, None, None, "conflito_slug", detalhe) if detalhe else None
+        )
+
     def _processar(item: Municipio | BatchResult) -> BatchResult:
         if isinstance(item, BatchResult):
             return item
-        pulado = _classify_existing(item, read_seed(seed_path))
         populacao = populacoes.get(item.cod_ibge)
+        pulado = _classify_existing(item, read_seed(seed_path)) or _repetido_no_lote(item)
         if pulado:
             return replace(pulado, populacao=populacao)
         try:
@@ -434,6 +452,8 @@ def register_batch(
             )
         except RegisterMunicipioError as err:
             return BatchResult(item.cod_ibge, item.nome, item.slug, populacao, None, "erro", str(err))
+        slug_do_lote[item.slug] = item.cod_ibge
+        codigos_do_lote.add(item.cod_ibge)
         return BatchResult(
             item.cod_ibge,
             item.nome,
