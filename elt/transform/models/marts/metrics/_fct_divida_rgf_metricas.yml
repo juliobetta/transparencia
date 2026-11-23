@@ -60,7 +60,7 @@ models:
       - name: percentual_do_limite
         description: Dívida líquida dividida pelo limite em reais do portal (derivado); nulo com dívida líquida negativa ou sem limite.
       - name: motivo_dado_a_conferir
-        description: Por que o período não recebe veredito (receita_ausente, receita_destoa_dos_vizinhos ou limite_siconfi_destoa); nulo quando consistente.
+        description: Por que o período não recebe veredito (receita_ausente, receita_destoa_dos_vizinhos ou limite_siconfi_destoa); nulo quando consistente. Com dívida líquida negativa só receita_destoa_dos_vizinhos vale, porque receita ausente e limite do Siconfi não aparecem sem percentual.
         tests:
           - accepted_values:
               values: ['receita_ausente', 'receita_destoa_dos_vizinhos', 'limite_siconfi_destoa']
@@ -80,7 +80,7 @@ models:
 
 unit_tests:
   - name: test_divida_rgf_metricas_status_e_isolamento_de_portais
-    description: Status pelo limite do seed (comparador estritamente maior), dívida negativa sem percentual, limite do Siconfi fora da tolerância vira dado a conferir, sem misturar portais com o mesmo período.
+    description: Status pelo limite do seed (comparador estritamente maior), dívida negativa sem percentual e sem veto de limite do Siconfi ou receita ausente, limite do Siconfi fora da tolerância vira dado a conferir só com dívida positiva, sem misturar portais com o mesmo período.
     model: fct_divida_rgf_metricas
     given:
       - input: ref('stg_siconfi__rgf_divida')
@@ -102,6 +102,10 @@ unit_tests:
           - { portal_slug: portal_g, ano: 2024, cod_ibge: 7, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: 60 }
           - { portal_slug: portal_g, ano: 2024, cod_ibge: 7, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 100 }
           - { portal_slug: portal_g, ano: 2024, cod_ibge: 7, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: limite_divida_siconfi, valor: 0 }
+          - { portal_slug: portal_h, ano: 2024, cod_ibge: 8, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: -10 }
+          - { portal_slug: portal_h, ano: 2024, cod_ibge: 8, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 100 }
+          - { portal_slug: portal_h, ano: 2024, cod_ibge: 8, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: limite_divida_siconfi, valor: 0 }
+          - { portal_slug: portal_i, ano: 2024, cod_ibge: 9, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: -10 }
       - input: ref('dim_portais')
         rows:
           - { portal_slug: portal_a, cod_ibge: 1 }
@@ -111,6 +115,8 @@ unit_tests:
           - { portal_slug: portal_e, cod_ibge: 5 }
           - { portal_slug: portal_f, cod_ibge: 6 }
           - { portal_slug: portal_g, cod_ibge: 7 }
+          - { portal_slug: portal_h, cod_ibge: 8 }
+          - { portal_slug: portal_i, cod_ibge: 9 }
       - input: ref('seed_constantes_fiscais')
         rows:
           - { dominio: divida, chave: lrf_limite_divida_consolidada_liquida_municipio, ano_inicio: 2016, ano_fim: 2099, valor_num: 120 }
@@ -126,6 +132,8 @@ unit_tests:
         - { portal_slug: portal_e, status_divida: divida_liquida_negativa, motivo_dado_a_conferir: null }
         - { portal_slug: portal_f, status_divida: dado_a_conferir, motivo_dado_a_conferir: limite_siconfi_destoa }
         - { portal_slug: portal_g, status_divida: dado_a_conferir, motivo_dado_a_conferir: limite_siconfi_destoa }
+        - { portal_slug: portal_h, status_divida: divida_liquida_negativa, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_i, status_divida: divida_liquida_negativa, motivo_dado_a_conferir: null }
 
   - name: test_divida_rgf_metricas_anexo_02_vence_e_simplificado_preenche
     description: Com Anexo 02 e Anexo 06 no mesmo período vale o Anexo 02; sem Anexo 02 o simplificado fornece dívida líquida, receita e limite.

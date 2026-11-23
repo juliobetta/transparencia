@@ -118,6 +118,34 @@ def test_limite_do_siconfi_fora_da_tolerancia_vira_dado_a_conferir(conn, portais
     assert status[(2024, 3)][2] == "acima_do_limite"
 
 
+def test_divida_negativa_nao_depende_do_limite_do_siconfi_nem_da_receita(conn, portais):
+    # Com dívida líquida negativa a tela não mostra percentual nem barra: limite do Siconfi zerado e receita ausente não vetam.
+    _quarterly_anexo_02(conn, portais[0], 2024, 1, -10.0, 100.0, 0.0)
+    _insert(conn, portais[1], "RGF-Anexo 02", 2024, "Q", 1, "DividaConsolidadaLiquida", "Até o 1º Quadrimestre", -10.0)
+    # Com dívida positiva, o mesmo limite zerado continua pedindo conferência.
+    _quarterly_anexo_02(conn, portais[0], 2025, 1, 10.0, 100.0, 0.0)
+
+    status_a = _status_por_periodo(conn, portais[0][0])
+    status_b = _status_por_periodo(conn, portais[1][0])
+
+    assert status_a[(2024, 1)][2:4] == ("divida_liquida_negativa", None)
+    assert status_a[(2024, 1)][4] is None
+    assert status_b[(2024, 1)][2:4] == ("divida_liquida_negativa", None)
+    assert status_a[(2025, 1)][2:4] == ("dado_a_conferir", "limite_siconfi_destoa")
+
+
+def test_divida_negativa_com_receita_que_foge_dos_vizinhos_continua_a_conferir(conn, portais):
+    # A receita errada mina o dado inteiro: o "credor líquido" não é afirmado em cima dela.
+    for ano, periodo, rcl in ((2024, 1, 470.0), (2024, 2, 480.0), (2024, 3, 80.0), (2025, 1, 490.0), (2025, 2, 500.0)):
+        _quarterly_anexo_02(conn, portais[0], ano, periodo, -50.0, rcl, rcl * 1.2)
+
+    status = _status_por_periodo(conn, portais[0][0])
+
+    assert status[(2024, 2)][2] == "divida_liquida_negativa"
+    assert status[(2024, 3)][2:4] == ("dado_a_conferir", "receita_destoa_dos_vizinhos")
+    assert status[(2025, 1)][2] == "divida_liquida_negativa"
+
+
 def test_sem_alerta_cadastrado_no_seed_a_divida_fica_sem_limite_cadastrado(conn, portais):
     # Sem o alerta, `percentual > null` seria nulo e cairia em "abaixo_do_alerta": o status nunca presume isso.
     _quarterly_anexo_02(conn, portais[0], 2024, 2, 640.0, 568.0, 568.0 * 1.2)
@@ -128,6 +156,10 @@ def test_sem_alerta_cadastrado_no_seed_a_divida_fica_sem_limite_cadastrado(conn,
     status = _status_por_periodo(conn, portais[0][0])
 
     assert status[(2024, 2)][2] == "sem_limite_cadastrado"
+
+
+def test_testes_unitarios_da_divida_passam_no_banco_efemero(pg):
+    _run_dbt(pg.url(), "test", "--select", "test_type:unit,fct_divida_rgf_metricas")
 
 
 def test_parametros_da_divida_e_da_qualidade_do_dado_estao_no_seed(pg):

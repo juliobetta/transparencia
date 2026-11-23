@@ -166,3 +166,13 @@ Os parâmetros do seed (limite, alerta, variação máxima e tolerância) têm t
 ## Revisão de textos (editor-cidadao + jurista-fiscal, 2026-11-22)
 
 Os textos finais da dívida vivem em `apps/web/lib/divida-lrf.ts` (`TEXTOS_DIVIDA`). Decisões: sem seção "ausente" (sem RGF no ano a seção não existe); dado a conferir nunca mostra sinal de menos (valor negativo usa a frase do credor); a régua diz "Limite: dívida de até X% da receita" com X vindo do seed; os links da lei levam o prefixo "O que a lei diz:"; sem nota sobre recursos vinculados.
+
+## Dívida líquida negativa e vetos do status (parecer do contador-publico no banco local, 2026-11-22)
+
+Cálculos conferidos nos dados reais: dívida líquida = dívida − deduções; limite = receita × 120%; percentual = dívida líquida ÷ limite; sem chaves repetidas; o gasto com pessoal marca exatamente os 3 períodos de Itaperuna.
+
+**Ajuste (decisão do Julio):** em `fct_divida_rgf_metricas`, com dívida líquida negativa a tela não mostra percentual nem barra, então receita ausente e limite do Siconfi fora da tolerância não entram no que aparece e **não** vetam mais: o status é `divida_liquida_negativa` e `motivo_dado_a_conferir` fica nulo. Dívida positiva com limite do Siconfi zero segue `dado_a_conferir`. **`receita_destoa_dos_vizinhos` continua vetando mesmo com dívida negativa**: a receita errada mina o dado inteiro e a afirmação de "credor líquido" não deve ficar em cima dela. Código mais simples escolhido: o `case` do motivo avalia primeiro `receita_destoa_dos_vizinhos`, depois zera o motivo quando a dívida é negativa, e só então olha receita ausente e limite do Siconfi; o `case` do status segue a ordem de sempre (sem limite cadastrado, motivo, dívida negativa, comparadores). Efeito esperado nos dados locais: deixam de ficar a conferir itaperuna-rj 2021 p1/p2, porciuncula_prefeitura 2022 p2/p3 e 2021 p1/p2 (todos com dívida negativa); itaperuna 2023 p2/p3 e 2024 p3 continuam a conferir.
+
+**Riscos aceitos (NÃO VERIFICÁVEL):**
+- Salto da dívida consolidada de Itaperuna em 2026 p2 (24,5 mi para 128,7 mi): a regra de sanidade só olha a receita, então um salto de dívida não é sinalizado; sem fonte para dizer se é real.
+- Deduções negativas em Natividade 2025 p1/p2 e Porciúncula 2025 p1-p3 (dívida líquida maior que a bruta): a conta confere com o relatório oficial, mas o significado contábil não foi verificado.

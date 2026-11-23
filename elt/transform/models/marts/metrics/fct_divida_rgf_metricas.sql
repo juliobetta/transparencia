@@ -92,9 +92,12 @@ com_motivo as (
 classificada as (
     select
         *,
+        -- Com dívida líquida negativa a tela não mostra percentual nem barra, então receita ausente e limite do Siconfi fora
+        -- da tolerância não entram no que aparece; só a receita que foge dos vizinhos mina o dado inteiro e continua a conferir.
         case
-            when receita_ausente then 'receita_ausente'
             when receita_destoa_dos_vizinhos then 'receita_destoa_dos_vizinhos'
+            when divida_consolidada_liquida < 0 then null
+            when receita_ausente then 'receita_ausente'
             when limite_siconfi_destoa then 'limite_siconfi_destoa'
         end as motivo_dado_a_conferir,
         case
