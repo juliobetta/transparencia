@@ -343,4 +343,47 @@ describe("OrcamentoPage", () => {
     expect(screen.getByText("Menor saldo do ano")).toBeInTheDocument();
     expect(screen.getByText("Queda desde o maior saldo")).toBeInTheDocument();
   });
+
+  it("mostra a dívida em #divida quando o RGF do ano existe e não mostra sem ele", async () => {
+    const divida = {
+      ano: 2024,
+      periodo: 2,
+      periodicidade: "quadrimestral",
+      origemAnexo: "divida_consolidada",
+      dividaConsolidada: 150_000_000,
+      deducoesDividaConsolidada: 90_000_000,
+      dividaConsolidadaLiquida: 60_000_000,
+      limiteDividaReais: 120_000_000,
+      limitePercentualReceita: 120,
+      alertaPercentualDoLimite: 90,
+      percentualDoLimite: 50,
+      statusDivida: "abaixo_do_alerta",
+      baseLegalLimite: null,
+    };
+    loadOrcamentoDataMock.mockResolvedValue(
+      makeRaw({
+        dividaPorAno: new Map([
+          [2024, { ano: 2024, rgf: divida, baseLegalLimite: null }],
+        ]),
+      }),
+    );
+    const { container } = render(await OrcamentoPage(props));
+
+    expect(
+      screen.getByRole("heading", {
+        name: "A Prefeitura deve mais do que tem?",
+      }),
+    ).toBeInTheDocument();
+    expect(container.querySelector("#divida")).toContainElement(
+      screen.getByTestId("divida-manchete"),
+    );
+  });
+
+  it("sem RGF da dívida no ano, a seção não aparece", async () => {
+    loadOrcamentoDataMock.mockResolvedValue(makeRaw());
+    const { container } = render(await OrcamentoPage(props));
+
+    expect(container.querySelector("#divida")).toBeNull();
+    expect(screen.queryByTestId("secao-divida")).not.toBeInTheDocument();
+  });
 });

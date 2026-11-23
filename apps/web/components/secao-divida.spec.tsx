@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { LrfDividaEntrada } from "@/lib/situacao-cidade";
-import { SecaoDividaLrf } from "./secao-divida-lrf";
+import type { LrfDividaEntrada } from "@/lib/divida-lrf";
+import { SecaoDivida } from "./secao-divida";
 
 const divida = (parcial: Partial<LrfDividaEntrada> = {}): LrfDividaEntrada => ({
   ano: 2031,
@@ -24,14 +24,17 @@ const divida = (parcial: Partial<LrfDividaEntrada> = {}): LrfDividaEntrada => ({
   ...parcial,
 });
 
-describe("SecaoDividaLrf", () => {
-  it("abre com a pergunta do cidadão e mostra a régua do limite com a base legal", () => {
-    render(<SecaoDividaLrf divida={divida()} />);
+describe("SecaoDivida", () => {
+  it("abre com a pergunta do cidadão, o percentual em destaque e a régua com a base legal", () => {
+    render(<SecaoDivida divida={divida()} />);
     expect(
       screen.getByRole("heading", {
-        name: "A dívida da Prefeitura passou do limite?",
+        name: "A Prefeitura deve mais do que tem?",
       }),
     ).toBeInTheDocument();
+    expect(screen.getByTestId("divida-manchete")).toHaveTextContent(
+      "50,00% do limite legal",
+    );
     expect(screen.getByRole("meter")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /Res\. SF 40\/2001 art\. 3º II/ }),
@@ -41,14 +44,16 @@ describe("SecaoDividaLrf", () => {
     ).toBeInTheDocument();
   });
 
-  it("com Anexo 02 há Ver detalhes com a composição; no simplificado não há seção vazia", () => {
-    const { unmount } = render(<SecaoDividaLrf divida={divida()} />);
+  it("com Anexo 02 há Ver detalhes com a composição; no simplificado não há", () => {
+    const { unmount } = render(<SecaoDivida divida={divida()} />);
     expect(screen.getByText("Ver detalhes")).toBeInTheDocument();
-    expect(screen.getByText("Dívida consolidada líquida")).toBeInTheDocument();
+    expect(
+      screen.getByText("Dinheiro em caixa e valores a receber"),
+    ).toBeInTheDocument();
     unmount();
 
     render(
-      <SecaoDividaLrf
+      <SecaoDivida
         divida={divida({
           origemAnexo: "simplificado",
           dividaConsolidada: null,
@@ -60,34 +65,28 @@ describe("SecaoDividaLrf", () => {
     expect(screen.getByText(/Relatório simplificado/)).toBeInTheDocument();
   });
 
-  it("sem dívida publicada diz que não há dado e nunca que está dentro do limite", () => {
-    render(<SecaoDividaLrf divida={null} />);
-    expect(
-      screen.getByText(/Ainda não temos a dívida deste período no Tesouro/),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("meter")).not.toBeInTheDocument();
-    expect(
-      screen.queryByText(/está dentro do limite/i),
-    ).not.toBeInTheDocument();
+  it("sem dívida publicada a seção não aparece", () => {
+    const { container } = render(<SecaoDivida divida={null} />);
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("dado a conferir mostra o aviso, sem barra e sem percentual sobre a receita", () => {
     render(
-      <SecaoDividaLrf
+      <SecaoDivida
         divida={divida({
           statusDivida: "dado_a_conferir",
           percentualDoLimite: null,
         })}
       />,
     );
-    expect(screen.getByText(/parece inconsistente/)).toBeInTheDocument();
+    expect(screen.getByText(/parecem inconsistentes/)).toBeInTheDocument();
     expect(screen.queryByRole("meter")).not.toBeInTheDocument();
     expect(screen.queryByText(/Cálculo do portal/)).not.toBeInTheDocument();
   });
 
-  it("dívida líquida negativa não mostra barra nem percentual do limite", () => {
+  it("credor líquido não mostra barra, sinal de menos nem percentual do limite", () => {
     render(
-      <SecaoDividaLrf
+      <SecaoDivida
         divida={divida({
           statusDivida: "divida_liquida_negativa",
           dividaConsolidadaLiquida: -5_000_000,
@@ -95,9 +94,10 @@ describe("SecaoDividaLrf", () => {
         })}
       />,
     );
-    expect(
-      screen.getByText(/tinha em caixa e a receber mais do que devia/),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("divida-manchete")).toHaveTextContent(
+      /a mais do que devia/,
+    );
+    expect(screen.getByTestId("divida-manchete")).not.toHaveTextContent(/-|−/);
     expect(screen.queryByRole("meter")).not.toBeInTheDocument();
   });
 });

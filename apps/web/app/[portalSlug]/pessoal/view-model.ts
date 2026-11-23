@@ -1,6 +1,6 @@
 import { getPartialYearPeriod } from "@transparencia/ui";
 import { CATEGORIA_REGIME_LABELS } from "@/lib/constants/pessoal";
-import { lrfDividaEntrada, NOTA_DADO_A_CONFERIR } from "@/lib/situacao-cidade";
+import { NOTA_DADO_A_CONFERIR } from "@/lib/situacao-cidade";
 import type { loadPessoalData } from "./loader";
 
 type PessoalRawData = Awaited<ReturnType<typeof loadPessoalData>>;
@@ -269,10 +269,6 @@ export function buildPessoalViewModel(raw: PessoalRawData) {
     percentualExibido,
     periodoRgfRotulo,
     rgf,
-    // A dívida também é do Executivo inteiro: com um órgão filtrado ela não se aplica.
-    divida: isEntidadeFiltrada
-      ? null
-      : lrfDividaEntrada(raw.dividaPorAno?.get(selectedYear)),
     notaFonteLrf: rgf
       ? `Relatório oficial da Prefeitura, ${periodoRgfRotulo}: gasto com pessoal nos últimos 12 meses em relação à receita.`
       : isEntidadeFiltrada

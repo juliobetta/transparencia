@@ -461,7 +461,7 @@ export async function loadVisaoGeralData(
     })
       .then((porAno) => porAno.get(selectedYear) ?? null)
       .catch(() => null),
-    // Dívida consolidada líquida do RGF, no mesmo card; sem dívida publicada ou com falha, o bloco some.
+    // Dívida consolidada líquida do RGF; na home só vira card em alerta. Sem dívida publicada ou com falha, nada aparece.
     getRgfDividaPorAno({
       years: [selectedYear],
       portalSlug: requirePortalSlug(portalSlug),

@@ -439,33 +439,4 @@ describe("buildPessoalViewModel", () => {
     expect(vm.barraLimitesLrf).toBeNull();
     expect(vm.folhaTrend).toBeUndefined();
   });
-
-  it("a dívida segue o ano escolhido e some com um órgão filtrado", () => {
-    const dividaPorAno = new Map([
-      [
-        2024,
-        {
-          ano: 2024,
-          rgf: { periodo: 3, statusDivida: "abaixo_do_alerta" },
-          baseLegalLimite: null,
-        },
-      ],
-    ]);
-    expect(
-      buildPessoalViewModel(makeRaw({ dividaPorAno })).divida?.periodo,
-    ).toBe(3);
-    expect(buildPessoalViewModel(makeRaw()).divida).toBeNull();
-    expect(
-      buildPessoalViewModel(
-        makeRaw({
-          dividaPorAno,
-          context: {
-            selectedYear: 2024,
-            isCurrentYear: false,
-            entidadesIds: ["1"],
-          },
-        }),
-      ).divida,
-    ).toBeNull();
-  });
 });

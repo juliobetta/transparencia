@@ -33,7 +33,7 @@ import {
   FarmaciaBuscaForm,
   type FarmaciaBuscaFormProps,
 } from "./farmacia/farmacia-busca-form";
-import { BlocoDivida, CLASSE_LINK_LEI, MedidorLimite } from "./medidor-limite";
+import { CLASSE_LINK_LEI, MedidorLimite } from "./medidor-limite";
 import type { ObraMiniMapMarker } from "./obras-resumo-card";
 
 export interface SituacaoCidadeSectionProps extends BuildSituacaoCidadeParams {
@@ -418,11 +418,7 @@ function SituacaoCard({
       </>
     ) : null;
   const temDetalhe = Boolean(
-    extrasSaude ||
-      extrasObras ||
-      card.apoio ||
-      card.medidorLimite ||
-      card.dividaCard,
+    extrasSaude || extrasObras || card.apoio || card.medidorLimite,
   );
 
   // Resposta à esquerda e detalhe (busca, barra, mapa, mínimo) à direita a
@@ -480,15 +476,6 @@ function SituacaoCard({
             )}
             {card.medidorLimite && (
               <MedidorLimite medidor={card.medidorLimite} />
-            )}
-            {card.dividaCard && (
-              <div
-                className={
-                  card.medidorLimite ? "border-line border-t pt-3" : undefined
-                }
-              >
-                <BlocoDivida divida={card.dividaCard} />
-              </div>
             )}
           </div>
         )}

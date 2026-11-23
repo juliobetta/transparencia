@@ -10,11 +10,11 @@ import {
   getPartialYearPeriod,
 } from "@transparencia/ui";
 import { env } from "@/env";
+import { lrfDividaEntrada } from "@/lib/divida-lrf";
 import { buildAlertaUrl } from "@/lib/radar-url";
-import {
-  type EmendasResumoEntrada,
-  type LrfPessoalEntrada,
-  lrfDividaEntrada,
+import type {
+  EmendasResumoEntrada,
+  LrfPessoalEntrada,
 } from "@/lib/situacao-cidade";
 import {
   buildRankingTrend,
@@ -652,6 +652,7 @@ export function buildVisaoGeralViewModel(raw: VisaoGeralRawData) {
     situacaoHome: raw.situacaoHome,
     lrfPessoal: buildLrfPessoalDaHome(raw.lrfPessoal, selectedYear),
     lrfDivida: lrfDividaEntrada(raw.lrfDivida),
+    orcamentoDividaUrl: `${routeUrl("/orcamento")}#divida`,
     lrfDetailUrl: routeUrl("/pessoal"),
     emendasResumo: buildEmendasResumoDaHome(raw.emendasFederais, selectedYear),
     emendasDetailUrl: routeUrl("/emendas"),

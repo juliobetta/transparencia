@@ -7,7 +7,6 @@ import {
   getPercentualChefiasEfetivasMetrics,
   getPessoalRegimeMetrics,
   getPortalConfig,
-  getRgfDividaPorAno,
   getServidoresDivergenciasCadastraisPessoal,
 } from "@transparencia/db";
 import { notFound } from "next/navigation";
@@ -90,7 +89,6 @@ async function fetchRawPessoalData(
     totalDivergencias,
     servidoresDivergentes,
     portalConfig,
-    dividaPorAno,
   ] = await Promise.all([
     getFolhaVsServicosMetrics({
       years: [selectedYear, previousYear],
@@ -108,10 +106,6 @@ async function fetchRawPessoalData(
       empresaIds,
     }),
     getPortalConfig(tenantSlug),
-    // Dívida do RGF; com falha da consulta, a seção diz que não há dado em vez de derrubar a página.
-    getRgfDividaPorAno({ years: [selectedYear], portalSlug: tenantSlug }).catch(
-      () => null,
-    ),
   ]);
 
   return {
@@ -120,7 +114,6 @@ async function fetchRawPessoalData(
       previousYear,
     },
     portalConfig,
-    dividaPorAno,
     folhaData,
     pctChefias,
     prevPctChefias,

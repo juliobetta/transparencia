@@ -6,7 +6,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 ## [Unreleased]
 
 ### ✨ Novas Funcionalidades (Added)
-* **Dívida da Prefeitura em `/pessoal` e na home:** a seção "A dívida da Prefeitura passou do limite?" mostra a dívida consolidada líquida do RGF (Siconfi) com a régua do limite (120% da receita corrente líquida, Resolução do Senado 40/2001) e alerta acima de 90% do limite (LRF art. 59 §1º III). O percentual do limite é cálculo do portal e a tela diz isso. Dívida líquida negativa aparece sem barra; sem dado, nunca "dentro do limite". Na home é o segundo bloco do card da LRF, sem veredito único.
+* **Dívida da Prefeitura em `/orcamento`:** a seção "A Prefeitura deve mais do que tem?" (`#divida`), logo depois do dinheiro em caixa e nos bancos, mostra o percentual do limite legal em destaque, a dívida consolidada líquida do RGF (Siconfi) e a régua do limite (120% da receita corrente líquida, Resolução do Senado 40/2001), com alerta acima de 90% do limite (LRF art. 59 §1º III). O percentual do limite é cálculo do portal e a tela diz isso. Credor líquido aparece como "R$ X a mais do que devia", sem barra; sem dado, a seção não aparece. "Ver detalhes" traz a composição. A home só ganha o card da dívida quando ela está perto ou acima do limite, com link para `/orcamento#divida`; o card de gasto com pessoal segue com um indicador só.
 * **Demonstrativo simplificado:** cidades que entregam o RGF Simplificado mostram só a dívida líquida e o limite.
 
 ### 🐛 Correções & Refinamentos (Fixed & Polish)

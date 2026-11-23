@@ -1,10 +1,13 @@
 import {
+  getRgfDividaPorAno,
   getSiconfiEvolucaoMensal,
   getSiconfiPosicaoFinanceira,
 } from "@transparencia/db";
 import { PageEyebrow } from "@/components/page-eyebrow";
 import { SaldoCaixaEntidadesSection } from "@/components/saldo-caixa-entidades-section";
+import { SecaoDivida } from "@/components/secao-divida";
 import { SecaoIndisponivel } from "@/components/secao-indisponivel";
+import { lrfDividaEntrada } from "@/lib/divida-lrf";
 import { parseOrcamentoContext } from "./loader";
 
 export interface OrcamentoSemProvedorProps {
@@ -18,10 +21,12 @@ export async function OrcamentoSemProvedor({
   searchParams,
 }: OrcamentoSemProvedorProps) {
   const { selectedYear } = parseOrcamentoContext(searchParams);
-  const [posicaoFinanceira, evolucaoMensal] = await Promise.all([
+  const [posicaoFinanceira, evolucaoMensal, dividaPorAno] = await Promise.all([
     getSiconfiPosicaoFinanceira(portalSlug, selectedYear).catch(() => null),
     getSiconfiEvolucaoMensal(portalSlug, selectedYear).catch(() => null),
+    getRgfDividaPorAno({ years: [selectedYear], portalSlug }).catch(() => null),
   ]);
+  const divida = lrfDividaEntrada(dividaPorAno?.get(selectedYear));
 
   if (!posicaoFinanceira || posicaoFinanceira.entidades.length === 0) {
     return <SecaoIndisponivel portalSlug={portalSlug} titulo="Orçamento" />;
@@ -38,6 +43,11 @@ export async function OrcamentoSemProvedor({
         evolucaoMensal={evolucaoMensal}
         ano={selectedYear}
       />
+      {divida && (
+        <div id="divida">
+          <SecaoDivida divida={divida} />
+        </div>
+      )}
       <p className="caption">
         Fonte: Siconfi (Tesouro Nacional), contas enviadas pela Prefeitura. A
         execução do orçamento (empenhado, liquidado, pago) vem do portal da
