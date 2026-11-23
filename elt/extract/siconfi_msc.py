@@ -19,6 +19,17 @@ DEFAULT_USER_AGENT = "TransparenciaPublica/1.0"
 DEFAULT_IBGE_PORCIUNCULA = 3304102
 
 
+def parse_competencias(valores: list[int]) -> list[tuple[int, int]]:
+    """Competências AAAAMM (o formato da CNES) em pares (ano, mês), ordenados e sem repetição; mês inválido é erro."""
+    pares: set[tuple[int, int]] = set()
+    for valor in valores:
+        ano, mes = divmod(int(valor), 100)
+        if not 1000 <= ano <= 9999 or not 1 <= mes <= 12:
+            raise ValueError(f"Competência inválida: {valor} (use AAAAMM, com mês de 01 a 12)")
+        pares.add((ano, mes))
+    return sorted(pares)
+
+
 class SiconfiApiClient:
     """Cliente HTTP comum da API SICONFI/STN: limite de taxa, retries com backoff e conversões seguras."""
 
@@ -206,6 +217,18 @@ class SiconfiMscExtractor(SiconfiApiClient):
                 logger.error("Erro ao extrair mês %s/%s: %s", mes, ano, err)
         return consolidated
 
+    def extract_competencias(
+        self,
+        ibge: int,
+        competencias: list[tuple[int, int]],
+        session: requests.Session | None = None,
+    ) -> list[dict[str, Any]]:
+        """Só os meses pedidos (1 requisição por mês), na mesma forma das linhas de `extract_ano`.
+
+        Diferente do ano inteiro, falha de um mês propaga: uma atualização mensal não pode virar mês ausente.
+        """
+        return [row for ano, mes in competencias for row in self.extract_mes(ibge, ano, mes, session=session)]
+
     @classmethod
     def normalize_item(
         cls,
@@ -252,8 +275,10 @@ def extract_and_load_siconfi(
     run_dir: Path | None = None,
     save_raw: bool = True,
     session: requests.Session | None = None,
+    months: list[int] | None = None,
 ) -> int:
-    """Extrai dados da MSC Patrimonial do SICONFI para os anos informados, salvando raw JSON e/ou inserindo no banco."""
+    """Extrai a MSC Patrimonial do SICONFI por ano, ou só pelas competências AAAAMM de `months`, salvando raw e/ou banco."""
+    competencias = parse_competencias(months) if months else []
     years = years or list(range(portal.ano_inicial, date.today().year + 1))
     extractor = SiconfiMscExtractor()
     total_loaded = 0
@@ -261,13 +286,21 @@ def extract_and_load_siconfi(
     if db is not None:
         ensure_siconfi_table(db)
 
-    for year in years:
-        logger.info("Extraindo SICONFI MSC Patrimonial para IBGE %s, ano %s...", portal.cod_ibge, year)
-        rows = extractor.extract_ano(portal.cod_ibge, year, session=session)
-        logger.info("Extraídos %d registros da MSC Patrimonial para %s", len(rows), year)
+    # Uma janela: cada competência vira um arquivo; sem competências, cada ano inteiro vira um arquivo.
+    janelas: list[tuple[str, int, int | None]] = [(f"{ano}_{mes:02d}", ano, mes) for ano, mes in competencias] or [
+        (str(year), year, None) for year in years
+    ]
+    for sufixo, year, mes in janelas:
+        logger.info("Extraindo SICONFI MSC Patrimonial para IBGE %s, %s...", portal.cod_ibge, sufixo)
+        rows = (
+            extractor.extract_competencias(portal.cod_ibge, [(year, mes)], session=session)
+            if mes
+            else extractor.extract_ano(portal.cod_ibge, year, session=session)
+        )
+        logger.info("Extraídos %d registros da MSC Patrimonial para %s", len(rows), sufixo)
 
         if save_raw and run_dir:
-            out_file = run_dir / "siconfi_msc_patrimonial" / f"{portal.cod_ibge}_{year}.json"
+            out_file = run_dir / "siconfi_msc_patrimonial" / f"{portal.cod_ibge}_{sufixo}.json"
             out_file.parent.mkdir(parents=True, exist_ok=True)
             out_file.write_text(json.dumps(rows, ensure_ascii=False, indent=2))
             logger.info("Arquivo raw salvo em %s", out_file)
@@ -288,6 +321,12 @@ def main() -> None:
     )
     parser.add_argument("--years", nargs="+", type=int, help="Anos a extrair (default: todos desde ano_inicial)")
     parser.add_argument(
+        "--months",
+        nargs="+",
+        type=int,
+        help="Competências AAAAMM a extrair (1 requisição por mês); no lugar do ano inteiro",
+    )
+    parser.add_argument(
         "--with-db",
         action="store_true",
         help="Também carrega no banco de dados após a extração (desaconselhado; prefira elt.load.run)",
@@ -298,6 +337,8 @@ def main() -> None:
     parser.add_argument("--load-only", action="store_true", help="Apenas carrega arquivos JSON já existentes no banco")
     parser.add_argument("--dir", help="Diretório customizado de saída ou entrada para raw JSON")
     args = parser.parse_args()
+    if args.months and args.years:
+        parser.error("use --months ou --years, não os dois")
 
     portal = PortalConfig.load(args.portal)
 
@@ -325,6 +366,7 @@ def main() -> None:
     total = extract_and_load_siconfi(
         portal=portal,
         years=args.years,
+        months=args.months,
         db=db_engine,
         run_dir=run_dir,
         save_raw=True,

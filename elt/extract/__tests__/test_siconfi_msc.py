@@ -3,6 +3,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+import requests
 from elt.extract.siconfi_msc import (
     DEFAULT_IBGE_PORCIUNCULA,
     KEY_COLS,
@@ -383,3 +384,127 @@ def test_load_run_siconfi(tmp_path):
         mock_ensure.assert_called_once()
         mock_load.assert_called_once_with(mock_engine.return_value, sample_rows, "porciuncula_prefeitura")
         mock_upsert_raw.assert_called_once()
+
+
+# --- Atualização mensal (--months): uma requisição por mês, mesmas linhas da carga anual ---
+
+IBGE_SINTETICO = 1234567
+
+
+def _item_mensal(mes: int, conta: str, valor: float) -> dict:
+    return {
+        "cod_ibge": IBGE_SINTETICO,
+        "an_referencia": 2024,
+        "me_referencia": mes,
+        "conta_contabil": conta,
+        "poder_orgao": "10131",
+        "fonte_recursos": "1500",
+        "valor": valor,
+        "natureza_conta": "D",
+        "tipo_valor": "ending_balance",
+    }
+
+
+def _api_por_mes(meses_com_dado: set[int]):
+    """`requests.get` falso: responde os itens do mês pedido; mês sem dado vem vazio."""
+
+    def fake_get(url, params, headers, timeout):
+        mes = int(params["me_referencia"])
+        itens = (
+            [_item_mensal(mes, "111110200", 100.0 + mes), _item_mensal(mes, "111110300", 200.0 + mes)]
+            if mes in meses_com_dado
+            else []
+        )
+        resposta = MagicMock()
+        resposta.status_code = 200
+        resposta.json.return_value = {"items": itens, "hasMore": False}
+        return resposta
+
+    return fake_get
+
+
+def _sem_data(rows: list[dict]) -> list[dict]:
+    return [{k: v for k, v in row.items() if k != "data_extracao"} for row in rows]
+
+
+@pytest.mark.parametrize(
+    ("valores", "esperado"),
+    [
+        ([202510], [(2025, 10)]),
+        ([202511, 202510, 202511], [(2025, 10), (2025, 11)]),
+        ([202412, 202501], [(2024, 12), (2025, 1)]),
+    ],
+)
+def test_parse_competencias_ordena_e_remove_repeticao(valores, esperado):
+    from elt.extract.siconfi_msc import parse_competencias
+
+    assert parse_competencias(valores) == esperado
+
+
+@pytest.mark.parametrize("invalido", [202513, 202500, 20251, 2025, 0, 2025100])
+def test_parse_competencias_recusa_mes_ou_formato_invalido(invalido):
+    from elt.extract.siconfi_msc import parse_competencias
+
+    with pytest.raises(ValueError, match="AAAAMM"):
+        parse_competencias([invalido])
+
+
+def test_um_mes_pedido_faz_uma_requisicao_e_igual_ao_mesmo_mes_da_carga_anual():
+    extractor = SiconfiMscExtractor(min_interval_seconds=0)
+    with patch("requests.get", side_effect=_api_por_mes(set(range(1, 13)))):
+        ano_inteiro = extractor.extract_ano(IBGE_SINTETICO, 2024)
+    requisicoes_do_ano = extractor.http_requests
+
+    mensal = SiconfiMscExtractor(min_interval_seconds=0)
+    with patch("requests.get", side_effect=_api_por_mes(set(range(1, 13)))):
+        so_o_mes = mensal.extract_competencias(IBGE_SINTETICO, [(2024, 10)])
+
+    assert requisicoes_do_ano == 12
+    assert mensal.http_requests == 1
+    do_mes_na_carga_anual = [row for row in ano_inteiro if row["mes_referencia"] == 10]
+    assert _sem_data(so_o_mes) == _sem_data(do_mes_na_carga_anual)
+    assert {row["mes_referencia"] for row in so_o_mes} == {10}
+
+
+def test_varios_meses_fazem_uma_requisicao_por_mes_e_mes_sem_dado_vem_vazio():
+    extractor = SiconfiMscExtractor(min_interval_seconds=0)
+    with patch("requests.get", side_effect=_api_por_mes({10})):
+        rows = extractor.extract_competencias(IBGE_SINTETICO, [(2024, 10), (2024, 11)])
+
+    assert extractor.http_requests == 2
+    assert {row["mes_referencia"] for row in rows} == {10}
+
+
+def test_falha_de_um_mes_propaga_em_vez_de_virar_mes_ausente():
+    extractor = SiconfiMscExtractor(min_interval_seconds=0, max_retries=1)
+    with patch("requests.get", side_effect=requests.ConnectionError("fora do ar")), pytest.raises(RuntimeError):
+        extractor.extract_competencias(IBGE_SINTETICO, [(2024, 10)])
+
+
+def test_extract_and_load_com_months_grava_um_arquivo_por_mes_e_so_carrega_esses_meses(tmp_path):
+    from elt.core.config import PortalConfig
+    from elt.extract.siconfi_msc import extract_and_load_siconfi
+
+    portal = PortalConfig(
+        slug="cidade-zz",
+        display_name="Prefeitura",
+        uf="ZZ",
+        portal_url="",
+        base_host="",
+        cidade_clean="CIDADE",
+        ano_inicial=2021,
+        empresa_padrao="",
+        assets={},
+        cod_ibge=IBGE_SINTETICO,
+        provider="",
+    )
+    extractor_args = {"min_interval_seconds": 0}
+    with (
+        patch("requests.get", side_effect=_api_por_mes(set(range(1, 13)))) as mock_get,
+        patch("elt.extract.siconfi_msc.SiconfiMscExtractor", lambda: SiconfiMscExtractor(**extractor_args)),
+    ):
+        extract_and_load_siconfi(portal, months=[202410, 202411], run_dir=tmp_path)
+
+    arquivos = sorted(p.name for p in (tmp_path / "siconfi_msc_patrimonial").iterdir())
+    assert arquivos == [f"{IBGE_SINTETICO}_2024_10.json", f"{IBGE_SINTETICO}_2024_11.json"]
+    assert mock_get.call_count == 2
