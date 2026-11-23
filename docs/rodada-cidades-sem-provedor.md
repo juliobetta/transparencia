@@ -2,7 +2,7 @@
 
 Cadastra os municípios de uma mesorregião do IBGE e roda, **só no banco local**, a extração e a carga das fontes nacionais e estaduais de cada um. A lista de cidades nunca fica no código: ela vem do argumento `MESORREGIAO` (API de localidades do IBGE) ou de `COD_IBGE`. O resultado alimenta o relatório `_bmad-output/implementation-artifacts/viabilidade-28-7-noroeste-fluminense.md`.
 
-**Regra 15:** nada daqui roda em produção. O alvo de rodada recusa executar se o `DATABASE_URL` não apontar para `localhost`. Não exporte esse `DATABASE_URL` junto de `make db/test/build`, `make test/ts` ou `pnpm test` (esses apagam o banco; ver a trava de `TEST_DATABASE_URL`, porta 5545).
+**Regra 15:** nada daqui roda em produção. O alvo de rodada recusa executar se o `DATABASE_URL` não apontar para `localhost`: também recusa URL com `host`, `hostaddr` ou `service` na query (o libpq os usa no lugar do host), com vários hosts e sem host. Os extratores, os loaders e o `run_dbt` só leem `DATABASE_URL` (conferido por busca no código; nenhum lê `PG*` nem outro DSN), então essa é a única variável a proteger. Não exporte esse `DATABASE_URL` junto de `make db/test/build`, `make test/ts` ou `pnpm test` (esses apagam o banco; ver a trava de `TEST_DATABASE_URL`, porta 5545).
 
 ## 0. Antes de começar
 

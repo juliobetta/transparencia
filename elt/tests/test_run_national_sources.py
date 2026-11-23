@@ -202,10 +202,31 @@ def test_lista_so_portais_sem_provider(tmp_path):
     assert rns.list_portals_without_provider(tmp_path) == ["sem-campo-zz", "sem-provedor-zz"]
 
 
-@pytest.mark.parametrize("url", [None, "", "postgresql://u:p@banco-remoto.invalid:5432/postgres"])
+@pytest.mark.parametrize(
+    "url",
+    [
+        None,
+        "",
+        "postgresql://u:p@banco-remoto.invalid:5432/postgres",
+        # O libpq usa estes parâmetros no lugar do host do endereço.
+        "postgresql://u:p@localhost:5544/postgres?host=banco-remoto.invalid",
+        "postgresql://u:p@localhost:5544/postgres?hostaddr=203.0.113.9",
+        "postgresql://u:p@localhost:5544/postgres?sslmode=require&service=remoto",
+        "postgresql://u:p@localhost:5544/postgres?HOST=banco-remoto.invalid",
+        # Vários hosts: o libpq tenta os seguintes quando o primeiro falha.
+        "postgresql://u:p@localhost:5544,banco-remoto.invalid:5432/postgres",
+        # Sem host no endereço o libpq cai em PGHOST ou no socket padrão.
+        "postgresql:///postgres",
+        "host=banco-remoto.invalid dbname=postgres",
+    ],
+)
 def test_recusa_banco_que_nao_e_local(url):
     with pytest.raises(rns.NonLocalDatabaseError):
         rns.assert_local_database(url)
+
+
+def test_aceita_parametros_que_nao_mudam_o_host():
+    rns.assert_local_database("postgresql://u:p@localhost:5544/postgres?sslmode=disable&connect_timeout=5")
 
 
 @pytest.mark.parametrize("host", ["localhost", "127.0.0.1"])
