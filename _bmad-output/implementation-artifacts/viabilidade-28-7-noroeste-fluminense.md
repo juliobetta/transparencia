@@ -243,6 +243,22 @@ Sem revisão humana: risco aceito conforme a orientação do projeto; registrar 
 - **Cuidados:** (a) linha sem `anexo` na resposta (não ocorreu nos seis portais) é descartada com aviso, pois sem `no_anexo` não há anexo pedido para assumir; (b) falha ao ler o extrato propaga como erro do ano (sem ele não dá para distinguir "não publicou" de "não sei"); (c) a paridade vale para o que o raw já tinha; cidade nova só se confirma depois da recarga.
 - **Recarga:** a recarga com a nova via é do Julio, depois do commit: `make elt/national-sources PORTAIS="<cidades>" FONTES="siconfi_rgf" FORCE=1`, no banco local. O load é idempotente (upsert pela chave), então repetir é seguro.
 
+### 13.8 MSC mensal e a janela das outras fontes por período
+
+**MSC (implementado, decisão do Julio em 2026-11-23).** `--months AAAAMM...` no `siconfi_msc.py`, no `extract/run.py` e no runner (`MONTHS=` no make). Com `--months`: 1 requisição por mês e por cidade, um arquivo raw por mês, e só esses meses são carregados; sem `--months`, o ano inteiro continua igual. O `load` é upsert pela chave (que inclui `mes_referencia`) e um teste confirma que reprocessar um mês não duplica nem apaga os demais.
+- **Paridade medida, sem gravar:** `italva-rj` 2026-09: 165 linhas pela via mensal, 165 no raw da carga anual, 0 diferenças (1 requisição, 0,1 s). `itaperuna-rj` 2025-12: 201 e 201, 0 diferenças (1 requisição, 1,5 s). Um teste sintético repete a conferência mês a mês contra `extract_ano`.
+- **Estimativa de tempo:** ~1,5 s por cidade por mês (a conta de 1 requisição mais o intervalo de 1 s); para 92 cidades, **2 a 3 min por mês** contra ~2,4 h da carga anual.
+
+**Diagnóstico: as outras fontes por período precisam de janela equivalente? Não implementado, só registrado.**
+
+| Fonte | Custo por cidade hoje | Janela existente | Conclusão |
+|---|---|---|---|
+| `siconfi_rgf` | com o extrato, ~4 chamadas por ano (1 extrato + 1 por período entregue); 17 a 23 por carga de 6 exercícios | `YEARS` (o `run.py` já itera `--years`) | **Não precisa de opção nova.** A atualização recorrente é `YEARS="<ano corrente>"`: ~4 chamadas e ~4 s por cidade, ~6 min para 92. Incluir o ano anterior se houver retificação. |
+| `siops` | `extrair_siops` por cidade: TABNET dos anos fechados (6 indicadores por ano) mais a consulta por ano | `YEARS` (o extrator só chama o TABNET para ano anterior ao corrente) | **Não precisa.** Com `YEARS="<ano corrente>"` não há chamada ao TABNET: só a consulta por bimestre (até 5 tentativas). O custo alto continua sendo o do TABNET repetido por cidade na carga completa (28.12, SIOPS por UF). |
+| `siope` | por cidade: metadados dos indicadores mais uma consulta anual e uma bimestral por grupo | `YEARS` | **Não precisa.** `YEARS="<ano corrente>"` limita a consulta; o ganho de um recorte mensal seria de poucas chamadas. |
+
+A MSC foi a exceção porque o ano é grosso demais para a periodicidade da fonte (12 meses por ano, publicados um a um); nas outras, a unidade de publicação já é o ano, o bimestre ou o quadrimestre, e `YEARS` já é um corte suficiente. Os custos recorrentes de SIOPS e SIOPE por cidade são **NÃO MEDIDOS** (inferidos do código).
+
 ### 13.5 Recomendação
 
 1. **RGF primeiro** (maior ganho com menor risco): mesma API e mesmos campos, só menos chamadas (extrato mais `no_anexo` omitido). ~4,6 h para ~45 min em 92 cidades. Aproveitar a `/entes` para listar as 92 cidades e as populações.
