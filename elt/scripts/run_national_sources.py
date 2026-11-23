@@ -1,0 +1,321 @@
+"""Rodada de extract + load das fontes nacionais e estaduais para os tenants sem portal municipal.
+
+Para cada cidade e cada fonte roda `extract/run.py --only <fonte>` e `load/run.py --dir <rodada>` (a CNES roda por
+`extract/saude_datasus.py`, que já carrega), em processo separado: a falha de uma cidade ou fonte não derruba as outras.
+Cada tentativa vira uma linha em um JSONL (início, fim, duração, linhas por tabela, status e erro), que é o insumo do
+relatório de viabilidade e o que torna a rodada retomável: o que já terminou (`ok` ou `no_data`) é pulado, o que falhou
+roda de novo.
+
+Só roda no banco local (Regra 15): `DATABASE_URL` precisa apontar para localhost, senão nada executa.
+
+Uso: PYTHONPATH=. uv run --project elt python elt/scripts/run_national_sources.py [--portal <slug> ...] [--limit N]
+         [--source <fonte> ...] [--years <ano> ...] [--log <arquivo>] [--force] [--dry-run]
+"""
+
+import argparse
+import csv
+import json
+import logging
+import os
+import subprocess
+import sys
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urlparse
+
+import yaml
+from dotenv import load_dotenv
+
+logger = logging.getLogger(__name__)
+
+ROOT = Path(__file__).resolve().parents[2]
+PORTALS_DIR = ROOT / "elt" / "portals"
+RAW_RUNS_DIR = Path("data/raw_runs")
+DEFAULT_LOG_PATH = Path("data/rodadas/fontes-nacionais.jsonl")
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+STATUS_OK = "ok"
+STATUS_NO_DATA = "no_data"
+STATUS_FAILED = "failed"
+COMPLETED_STATUSES = {STATUS_OK, STATUS_NO_DATA}
+
+
+@dataclass(frozen=True)
+class Source:
+    """`extract_key`: valor de `--only` em `extract/run.py`; `None` quando a fonte roda por script próprio."""
+
+    key: str
+    extract_key: str | None = None
+    script: str | None = None
+
+
+# Ordem da rodada: das fontes mais leves para as maiores (a MSC é a maior tabela federal).
+SOURCES = [
+    Source("obrasgov", extract_key="obrasgov"),
+    Source("emendas_federais", extract_key="emendas_federais"),
+    Source("siops", extract_key="siops"),
+    Source("siope", extract_key="siope"),
+    Source("siconfi_rgf", extract_key="siconfi_rgf"),
+    Source("tce_estadual", extract_key="tce_estadual"),
+    Source("farmacia_sus", extract_key="farmacia_sus"),
+    Source("siconfi_msc", extract_key="siconfi_msc"),
+    # CNES, produção e população: extrai e carrega no mesmo script.
+    Source("saude_datasus", script="elt/extract/saude_datasus.py"),
+]
+SOURCE_KEYS = [source.key for source in SOURCES]
+
+# (comando, saída padrão e erro padrão, código de saída)
+CommandResult = subprocess.CompletedProcess
+CommandRunner = Callable[[list[str]], CommandResult]
+
+
+@dataclass(frozen=True)
+class Attempt:
+    portal_slug: str
+    source: str
+    status: str
+    started_at: str
+    finished_at: str
+    duration_seconds: float
+    rows: int | None
+    rows_by_table: dict[str, int]
+    error: str | None = None
+
+
+class NonLocalDatabaseError(RuntimeError):
+    """`DATABASE_URL` ausente ou fora do localhost: a rodada recusa executar (Regra 15)."""
+
+
+def assert_local_database(database_url: str | None) -> None:
+    if not database_url:
+        raise NonLocalDatabaseError("DATABASE_URL não definido: a rodada só roda no banco local")
+    host = urlparse(database_url).hostname
+    if host not in LOCAL_HOSTS:
+        raise NonLocalDatabaseError(f"DATABASE_URL aponta para '{host}': a rodada só roda no banco local (Regra 15)")
+
+
+def list_portals_without_provider(portals_dir: Path = PORTALS_DIR) -> list[str]:
+    """Slugs dos portais cujo yml tem `provider` vazio, em ordem alfabética."""
+    return sorted(
+        path.stem
+        for path in portals_dir.glob("*.yml")
+        if not (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("provider")
+    )
+
+
+def read_completed(log_path: Path) -> set[tuple[str, str]]:
+    """(cidade, fonte) cuja última tentativa terminou bem: o que a retomada não repete."""
+    if not log_path.exists():
+        return set()
+    last_status = {
+        (entry["portal_slug"], entry["source"]): entry["status"]
+        for entry in (json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines() if line.strip())
+    }
+    return {key for key, status in last_status.items() if status in COMPLETED_STATUSES}
+
+
+def select_pending(
+    portals: list[str], sources: list[str], completed: set[tuple[str, str]], limit: int | None
+) -> list[tuple[str, list[str]]]:
+    """Cidades com fonte pendente (só as primeiras `limit`, para rodar em lotes) e as fontes que faltam em cada uma."""
+    pending = [
+        (portal, missing)
+        for portal in portals
+        if (missing := [source for source in sources if (portal, source) not in completed])
+    ]
+    return pending[:limit] if limit is not None else pending
+
+
+def count_rows_by_table(run_dir: Path) -> dict[str, int]:
+    """Linhas dos JSON da rodada, por pasta (tabela raw de destino)."""
+    counts: dict[str, int] = {}
+    for json_file in sorted(run_dir.rglob("*.json")):
+        data = json.loads(json_file.read_text(encoding="utf-8"))
+        if isinstance(data, list):
+            counts[json_file.parent.name] = counts.get(json_file.parent.name, 0) + len(data)
+    return counts
+
+
+def first_extractor_error(run_dir: Path) -> str | None:
+    failed_file = run_dir / "failed_requests.csv"
+    if not failed_file.exists():
+        return None
+    with failed_file.open(newline="", encoding="utf-8") as f:
+        row = next(csv.DictReader(f), None)
+    return f"{row.get('fonte') or row.get('listagem')}: {row.get('error')}" if row else None
+
+
+def _tail(result: CommandResult) -> str:
+    text = (result.stderr or result.stdout or "").strip().splitlines()
+    return text[-1] if text else f"código de saída {result.returncode}"
+
+
+def subprocess_runner(command: list[str]) -> CommandResult:
+    return subprocess.run(command, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": "."})
+
+
+def python_command(script: str, *args: str) -> list[str]:
+    return ["uv", "run", "--project", "elt", "python", script, *args]
+
+
+def _new_run_dir(portal_slug: str, before: set[Path], raw_runs_dir: Path) -> Path | None:
+    after = (
+        {d for d in (raw_runs_dir / portal_slug).glob("*") if d.is_dir()}
+        if (raw_runs_dir / portal_slug).exists()
+        else set()
+    )
+    created = sorted(after - before)
+    return created[-1] if created else None
+
+
+def run_source(
+    portal_slug: str,
+    source: Source,
+    *,
+    years: list[int] | None = None,
+    runner: CommandRunner = subprocess_runner,
+    raw_runs_dir: Path = RAW_RUNS_DIR,
+) -> Attempt:
+    """Extrai e carrega uma fonte de uma cidade; nunca levanta: a falha vira `Attempt` com status `failed`."""
+    started = datetime.now(timezone.utc)
+    year_args = ["--years", *(str(y) for y in years)] if years else []
+
+    def finish(status: str, rows_by_table: dict[str, int] | None = None, error: str | None = None) -> Attempt:
+        finished = datetime.now(timezone.utc)
+        return Attempt(
+            portal_slug=portal_slug,
+            source=source.key,
+            status=status,
+            started_at=started.isoformat(),
+            finished_at=finished.isoformat(),
+            duration_seconds=round((finished - started).total_seconds(), 3),
+            rows=sum(rows_by_table.values()) if rows_by_table is not None else None,
+            rows_by_table=rows_by_table or {},
+            error=error,
+        )
+
+    try:
+        if source.script:
+            result = runner(python_command(source.script, "--portal", portal_slug, *year_args))
+            return (
+                finish(STATUS_OK, error=None) if result.returncode == 0 else finish(STATUS_FAILED, error=_tail(result))
+            )
+
+        before = (
+            {d for d in (raw_runs_dir / portal_slug).glob("*") if d.is_dir()}
+            if (raw_runs_dir / portal_slug).exists()
+            else set()
+        )
+        extract = runner(
+            python_command("elt/extract/run.py", "--portal", portal_slug, "--only", str(source.extract_key), *year_args)
+        )
+        run_dir = _new_run_dir(portal_slug, before, raw_runs_dir)
+        if extract.returncode != 0 or run_dir is None:
+            return finish(STATUS_FAILED, error=_tail(extract) if extract.returncode != 0 else "extração sem diretório")
+        rows_by_table = count_rows_by_table(run_dir)
+        extractor_error = first_extractor_error(run_dir)
+        load = runner(python_command("elt/load/run.py", "--portal", portal_slug, "--dir", str(run_dir)))
+        if load.returncode != 0:
+            return finish(STATUS_FAILED, rows_by_table, extractor_error or _tail(load))
+        if extractor_error:
+            return finish(STATUS_FAILED, rows_by_table, extractor_error)
+        return finish(STATUS_OK if sum(rows_by_table.values()) else STATUS_NO_DATA, rows_by_table)
+    except Exception as err:  # a rodada segue para a próxima cidade e fonte
+        return finish(STATUS_FAILED, error=f"{type(err).__name__}: {err}")
+
+
+def append_attempt(log_path: Path, attempt: Attempt) -> None:
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    with log_path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(attempt.__dict__, ensure_ascii=False) + "\n")
+
+
+def run_round(
+    portals: list[str],
+    sources: list[str],
+    *,
+    log_path: Path = DEFAULT_LOG_PATH,
+    limit: int | None = None,
+    years: list[int] | None = None,
+    force: bool = False,
+    runner: CommandRunner = subprocess_runner,
+    raw_runs_dir: Path = RAW_RUNS_DIR,
+) -> list[Attempt]:
+    completed = set() if force else read_completed(log_path)
+    plan = select_pending(portals, sources, completed, limit)
+    by_key = {source.key: source for source in SOURCES}
+    attempts: list[Attempt] = []
+    for portal_slug, missing in plan:
+        for source_key in missing:
+            logger.info("%s / %s: iniciando", portal_slug, source_key)
+            attempt = run_source(portal_slug, by_key[source_key], years=years, runner=runner, raw_runs_dir=raw_runs_dir)
+            append_attempt(log_path, attempt)
+            logger.info(
+                "%s / %s: %s em %.1fs, %s linhas%s",
+                portal_slug,
+                source_key,
+                attempt.status,
+                attempt.duration_seconds,
+                attempt.rows if attempt.rows is not None else "n/d",
+                f" ({attempt.error})" if attempt.error else "",
+            )
+            attempts.append(attempt)
+    return attempts
+
+
+def format_summary(attempts: list[Attempt]) -> str:
+    headers = ("portal_slug", "source", "status", "rows", "seconds", "error")
+    rows = [
+        (
+            a.portal_slug,
+            a.source,
+            a.status,
+            "n/d" if a.rows is None else str(a.rows),
+            f"{a.duration_seconds:.1f}",
+            a.error or "",
+        )
+        for a in attempts
+    ]
+    widths = [max(len(h), *(len(row[i]) for row in rows)) for i, h in enumerate(headers)] if rows else []
+    return "\n".join(
+        "  ".join(cell.ljust(widths[i]) for i, cell in enumerate(line)).rstrip() for line in [headers, *rows]
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--portal", nargs="+", help="slugs (default: todos os portais sem provider)")
+    parser.add_argument("--limit", type=int, help="só as N primeiras cidades com fonte pendente (lote)")
+    parser.add_argument("--source", nargs="+", choices=SOURCE_KEYS, help=f"fontes (default: {' '.join(SOURCE_KEYS)})")
+    parser.add_argument("--years", nargs="+", type=int, help="anos a extrair (default: desde o ano inicial do portal)")
+    parser.add_argument("--log", type=Path, default=DEFAULT_LOG_PATH, help="JSONL com uma linha por tentativa")
+    parser.add_argument("--force", action="store_true", help="repete também o que já terminou bem")
+    parser.add_argument("--dry-run", action="store_true", help="mostra o plano sem executar nada")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+
+    portals = args.portal or list_portals_without_provider()
+    sources = args.source or SOURCE_KEYS
+    if args.dry_run:
+        completed = set() if args.force else read_completed(args.log)
+        for portal_slug, missing in select_pending(portals, sources, completed, args.limit):
+            print(f"{portal_slug}: {' '.join(missing)}")
+        print("[dry-run: nada executado]")
+        return 0
+
+    load_dotenv()
+    try:
+        assert_local_database(os.environ.get("DATABASE_URL"))
+    except NonLocalDatabaseError as err:
+        print(f"erro: {err}", file=sys.stderr)
+        return 2
+
+    attempts = run_round(portals, sources, log_path=args.log, limit=args.limit, years=args.years, force=args.force)
+    print(format_summary(attempts))
+    return 1 if any(a.status == STATUS_FAILED for a in attempts) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
