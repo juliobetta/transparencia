@@ -1,7 +1,11 @@
 """Integration tests for the federal amendments per beneficiary mart."""
 
+import subprocess
+
 import pytest
 from sqlalchemy import text
+
+from elt.conftest import _run_dbt
 
 PORTAL_A = "cidade-a"
 PORTAL_B = "cidade-b"
@@ -116,6 +120,35 @@ def test_unknown_legal_nature_keeps_the_name_hidden(conn, raw):
     raw("por_favorecido", PORTAL_A, [_payment("202511110001", "77.777.777/0001-77", "FULANO DE TAL", "Natureza Nova")])
 
     assert _mart(conn, PORTAL_A)[0].nome_favorecido is None
+
+
+def test_cooperative_is_a_known_legal_nature_and_keeps_the_name_hidden_until_it_is_decided(conn, raw, pg):
+    raw(
+        "por_favorecido",
+        PORTAL_A,
+        [_payment("202511110001", "12.345.678/0001-90", "COOPERATIVA EXEMPLO", "Cooperativa")],
+    )
+
+    row = conn.execute(
+        text(
+            "SELECT natureza_juridica_codigo, nome_favorecido FROM analytics.fct_emendas_federais_favorecido "
+            "WHERE portal_slug = :p"
+        ),
+        {"p": PORTAL_A},
+    ).one()
+    assert (row.natureza_juridica_codigo, row.nome_favorecido) == ("cooperativa", None)
+    try:
+        result = _run_dbt(
+            pg.url(),
+            "test",
+            "--select",
+            "fct_emendas_federais_favorecido,test_name:accepted_values",
+            "--vars",
+            '{"test_mode": true}',
+        )
+    except subprocess.CalledProcessError as err:
+        pytest.fail(f"accepted_values rejeitou a natureza cooperativa:\n{err.stdout}")
+    assert "ERROR=0" in result.stdout
 
 
 def test_private_entity_name_with_a_cpf_is_hidden(conn, raw):
