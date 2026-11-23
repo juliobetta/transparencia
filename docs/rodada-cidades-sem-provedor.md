@@ -1,0 +1,97 @@
+# Rodada de cidades só com dados federais e estaduais (runbook do Julio)
+
+Cadastra os municípios de uma mesorregião do IBGE e roda, **só no banco local**, a extração e a carga das fontes nacionais e estaduais de cada um. A lista de cidades nunca fica no código: ela vem do argumento `MESORREGIAO` (API de localidades do IBGE) ou de `COD_IBGE`. O resultado alimenta o relatório `_bmad-output/implementation-artifacts/viabilidade-28-7-noroeste-fluminense.md`.
+
+**Regra 15:** nada daqui roda em produção. O alvo de rodada recusa executar se o `DATABASE_URL` não apontar para `localhost`. Não exporte esse `DATABASE_URL` junto de `make db/test/build`, `make test/ts` ou `pnpm test` (esses apagam o banco; ver a trava de `TEST_DATABASE_URL`, porta 5545).
+
+## 0. Antes de começar
+
+```bash
+docker compose up -d postgres            # banco local, porta 5544
+export DATABASE_URL=postgresql://postgres:postgres@localhost:5544/postgres
+git status                               # árvore limpa na branch da rodada
+make db/backup                           # cópia dos schemas raw* do banco local antes de mexer
+```
+
+## 1. Cadastro (passo humano: confirmar a tabela)
+
+```bash
+make elt/register-municipios MESORREGIAO=3301 DRY_RUN=1   # só imprime
+```
+
+A tabela traz `slug`, `nome`, `cod_ibge`, `populacao`, `brasao` (sim/nao) e `status`:
+
+| status | significado |
+|---|---|
+| `a_criar` | cidade nova; será cadastrada na gravação |
+| `ja_cadastrado` | já existe com o mesmo slug; nada é regravado (nem brasão) |
+| `conflito_slug` | o código IBGE já está cadastrado com outro slug; pulado, o cadastro antigo não é tocado |
+| `erro` | falha daquela cidade (API, Wikidata); as outras seguem. Rodar de novo resolve falha transitória |
+
+Esperado para a mesorregião 3301: **10 `a_criar`**, 1 `ja_cadastrado` (Itaperuna) e 2 `conflito_slug` (as duas cidades com slug antigo). Conferir os slugs e quais ficam sem brasão (usam o selo neutro, sem curadoria). Se estiver certo:
+
+```bash
+make elt/register-municipios MESORREGIAO=3301            # grava seed_portais, elt/portals/*.yml e brasões
+make elt/register-municipios MESORREGIAO=3301 DRY_RUN=1  # repetir: tudo deve sair ja_cadastrado/conflito_slug
+git status                                                # revisar o que mudou antes de commitar
+```
+
+O cadastro mexe em `elt/transform/seeds/seed_portais.csv`, `elt/portals/<slug>.yml` e `apps/web/public/brasoes/`. Vários códigos avulsos também funcionam: `COD_IBGE="3300159 3302056"`.
+
+## 2. Rodada das fontes nacionais
+
+Uma chamada por cidade e fonte, retomável. Fontes, na ordem: `obrasgov`, `emendas_federais`, `siops`, `siope`, `siconfi_rgf` (anexos 01, 02 e 06), `tce_estadual` (contratos e licitações), `farmacia_sus`, `siconfi_msc` (a maior), `saude_datasus` (CNES, produção, população).
+
+Cada tentativa vira uma linha em `data/rodadas/fontes-nacionais.jsonl` (`LOG=` troca o arquivo): `portal_slug`, `source`, `status` (`ok`, `no_data`, `failed`), `started_at`, `finished_at`, `duration_seconds`, `rows`, `rows_by_table`, `error`. `ok` e `no_data` contam como concluídos e são pulados na retomada; `failed` roda de novo. `--force` (`FORCE=1`) repete tudo.
+
+Ver o plano sem executar nada:
+
+```bash
+make elt/national-sources PORTAIS="<slug> <slug> <slug>" DRY_RUN=1
+```
+
+### Lote 1: 3 cidades de perfis diferentes
+
+Antes da extração só se sabe o porte, então a sugestão é um de cada porte: uma das maiores, uma média e uma das menores (a lista da seção "Lista de cidades" da spec traz a população). Os eixos que dependem do dado (RGF Q ou S, com ou sem estoque de farmácia, com ou sem Anexo 02) só aparecem depois da extração; se faltar algum eixo, o lote 2 cobre.
+
+```bash
+make elt/national-sources PORTAIS="<grande> <media> <pequena>"
+```
+
+O tempo por fonte fica em `duration_seconds` (é o primeiro número medido; as estimativas da spec são por extrapolação). Falha de uma cidade ou fonte não derruba as outras; no fim a tabela-resumo sai no terminal e o código de saída é 1 se algo falhou. Repetir o mesmo comando retoma só o que falhou.
+
+### Lote 2: as demais
+
+```bash
+make elt/national-sources PORTAIS="<slug> <slug> ..."    # as outras cidades novas
+```
+
+Sem `PORTAIS`, a rodada pega todos os portais sem `provider` (inclui cidades que já têm carga); `LIMIT=N` limita a N cidades com fonte pendente, o que também serve para avançar em lotes.
+
+Opções úteis: `FONTES="siops siope"` (só essas fontes), `YEARS="2024 2025"` (só esses anos).
+
+## 3. dbt (banco local)
+
+```bash
+make dbt/seed
+make dbt/run
+make dbt/test
+```
+
+Esperado no `dbt test`: um **WARN** de `assert_raw_siconfi_cod_ibge_no_cadastro_do_slug` enquanto existir a carga órfã do código `3303401` em `siconfi_msc_patrimonial` (resíduo antigo, não contamina os marts). O teste só acusa; a limpeza é decisão sua e vem depois da rodada. Qualquer outro `cod_ibge` fora do cadastro aparece na mesma linha do teste.
+
+## 4. Relatório
+
+Preencher `viabilidade-28-7-noroeste-fluminense.md`: o log da rodada dá linhas e tempo por cidade e fonte; as consultas SQL (só `SELECT`) estão no próprio relatório.
+
+Resumo rápido do log (precisa de `jq`):
+
+```bash
+jq -r '[.portal_slug, .source, .status, (.rows // "n/d"), .duration_seconds, (.error // "")] | @tsv' data/rodadas/fontes-nacionais.jsonl
+```
+
+## O que a rodada não faz
+
+- Não toca produção, `5545` nem `db/test/build`.
+- Não cadastra UF nova: todas as cidades da mesorregião são da mesma UF do cadastro atual, então não há decisão pendente da Regra 28 (fonte de emendas estaduais).
+- Não valida a UI nem corrige layout: isso vem depois, com o relatório preenchido.
