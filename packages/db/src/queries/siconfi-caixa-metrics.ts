@@ -87,10 +87,7 @@ function agruparEntidades(
         saldoRecursosLivres: novoSaldoLivres,
         saldoRecursosVinculados: novoSaldoVinculados,
         mesReferencia: Math.max(existente.mesReferencia, mesRef),
-        dataReferencia:
-          dataRef > existente.dataReferencia
-            ? dataRef
-            : existente.dataReferencia,
+        dataReferencia: Math.max(dataRef, existente.dataReferencia),
         grupoDestinacao:
           existente.grupoDestinacao !== r.grupo_destinacao
             ? "multiplos"
@@ -116,6 +113,28 @@ function agruparEntidades(
     }
     return map;
   }, new Map());
+}
+
+/** Anos (do mais recente ao mais antigo) em que o portal tem caixa enviado ao Siconfi. */
+export async function getAnosComCaixaSiconfi(
+  portalSlug: string,
+): Promise<number[]> {
+  if (!portalSlug) return [];
+  const rows = await db
+    .selectFrom("fct_saldo_caixa_siconfi")
+    .select("ano")
+    .distinct()
+    .where("portal_slug", "=", portalSlug)
+    .orderBy("ano", "desc")
+    .execute();
+  return rows.map((r) => Number(r.ano));
+}
+
+/** Ano mais recente com caixa do Siconfi do portal; `null` quando não há nenhum. */
+export async function anoMaisRecenteComCaixa(
+  portalSlug: string,
+): Promise<number | null> {
+  return (await getAnosComCaixaSiconfi(portalSlug))[0] ?? null;
 }
 
 export async function getSiconfiPosicaoFinanceira(
@@ -233,8 +252,7 @@ export async function getSiconfiPosicaoFinanceira(
   );
 
   const dataHomologacao = todasEntidades.reduce(
-    (latest, ent) =>
-      ent.dataReferencia > latest ? ent.dataReferencia : latest,
+    (latest, ent) => Math.max(ent.dataReferencia, latest),
     "",
   );
 

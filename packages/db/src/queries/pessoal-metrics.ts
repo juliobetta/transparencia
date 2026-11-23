@@ -156,6 +156,28 @@ async function getLimitesLrfPessoalPorAno(
   );
 }
 
+/** Anos (do mais recente ao mais antigo) em que o portal tem RGF de despesa com pessoal publicado. */
+export async function getAnosComRgfPessoal(
+  portalSlug: string,
+): Promise<number[]> {
+  if (!portalSlug) return [];
+  const rows = await db
+    .selectFrom("fct_pessoal_rgf_metricas")
+    .select("ano")
+    .distinct()
+    .where("portal_slug", "=", portalSlug)
+    .orderBy("ano", "desc")
+    .execute();
+  return rows.map((r) => Number(r.ano));
+}
+
+/** Ano mais recente com RGF de pessoal do portal; `null` quando a cidade não tem nenhum. */
+export async function anoMaisRecenteComRgf(
+  portalSlug: string,
+): Promise<number | null> {
+  return (await getAnosComRgfPessoal(portalSlug))[0] ?? null;
+}
+
 export interface RgfPessoalAnoDTO {
   ano: number;
   rgf: PessoalRgfDTO | null;
