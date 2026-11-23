@@ -7,7 +7,12 @@ neutro da UF. O portal nasce sem `provider`: o município ainda não tem portal 
 
 Idempotente: rodar de novo não duplica nem rebaixa; o brasão só é baixado de novo se a fonte mudou ou o arquivo sumiu.
 
+Modo em lote (`--mesorregiao <id>` resolvido na API de localidades do IBGE e/ou vários `--cod-ibge`): município já
+cadastrado (mesmo slug) ou com o código sob outro slug é pulado sem regravar nada, a falha de um município não derruba
+os demais, e o resumo sai em tabela. A lista de cidades é sempre argumento de execução, nunca constante de código.
+
 Uso: PYTHONPATH=. uv run --project elt python elt/scripts/register_municipio.py --cod-ibge <código> [--dry-run]
+     PYTHONPATH=. uv run --project elt python elt/scripts/register_municipio.py --mesorregiao <id> --dry-run
 """
 
 import argparse
@@ -16,7 +21,7 @@ import logging
 import re
 import sys
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from urllib.parse import quote, unquote, urlparse
 
@@ -32,6 +37,9 @@ BRASOES_DIR = ROOT / "apps" / "web" / "public" / "brasoes"
 BRASAO_ASSET_DIR = "brasoes"
 
 IBGE_URL_MUNICIPIO = "https://servicodados.ibge.gov.br/api/v1/localidades/municipios/{cod_ibge}"
+IBGE_URL_MESORREGIAO_MUNICIPIOS = "https://servicodados.ibge.gov.br/api/v1/localidades/mesorregioes/{id}/municipios"
+# Censo: tabela 4714, variável 93 (população residente); `-1` pede o último período publicado.
+IBGE_URL_POPULACAO = "https://servicodados.ibge.gov.br/api/v3/agregados/4714/periodos/-1/variaveis/93"
 WIKIDATA_SPARQL_URL = "https://query.wikidata.org/sparql"
 COMMONS_FILE_PAGE_URL = "https://commons.wikimedia.org/wiki/File:{name}"
 COMMONS_FILE_PATH_URL = "https://commons.wikimedia.org/wiki/Special:FilePath/{name}"
@@ -115,20 +123,70 @@ def _find_uf(node) -> str | None:
     return None
 
 
-def fetch_municipio(cod_ibge: int, timeout: int = TIMEOUT_SECONDS) -> Municipio:
-    try:
-        resp = requests.get(IBGE_URL_MUNICIPIO.format(cod_ibge=cod_ibge), headers=HEADERS, timeout=timeout)
-    except requests.RequestException as err:
-        raise RegisterMunicipioError(f"API de localidades do IBGE indisponível: {err}") from err
-    if resp.status_code != 200:
-        raise RegisterMunicipioError(f"HTTP {resp.status_code} inesperado da API de localidades do IBGE")
-    body = resp.json()
-    item = body[0] if isinstance(body, list) and body else body
+def _parse_municipio(item, cod_ibge: int) -> Municipio | None:
     nome = item.get("nome") if isinstance(item, dict) else None
     uf = _find_uf(item)
-    if not nome or not uf:
+    return Municipio(cod_ibge=cod_ibge, nome=nome, uf=uf) if nome and uf else None
+
+
+def _get_ibge_json(url: str, params: dict[str, str] | None = None, timeout: int = TIMEOUT_SECONDS):
+    try:
+        resp = requests.get(url, params=params, headers=HEADERS, timeout=timeout)
+    except requests.RequestException as err:
+        raise RegisterMunicipioError(f"API do IBGE indisponível: {err}") from err
+    if resp.status_code != 200:
+        raise RegisterMunicipioError(f"HTTP {resp.status_code} inesperado da API do IBGE")
+    return resp.json()
+
+
+def fetch_municipio(cod_ibge: int, timeout: int = TIMEOUT_SECONDS) -> Municipio:
+    body = _get_ibge_json(IBGE_URL_MUNICIPIO.format(cod_ibge=cod_ibge), timeout=timeout)
+    item = body[0] if isinstance(body, list) and body else body
+    municipio = _parse_municipio(item, cod_ibge)
+    if municipio is None:
         raise RegisterMunicipioError(f"Código IBGE {cod_ibge} não existe no cadastro de municípios do IBGE")
-    return Municipio(cod_ibge=cod_ibge, nome=nome, uf=uf)
+    return municipio
+
+
+def fetch_municipios_da_mesorregiao(mesorregiao_id: int, timeout: int = TIMEOUT_SECONDS) -> list[Municipio]:
+    """Municípios da mesorregião, na ordem da API; mesorregião inexistente ou sem município é erro."""
+    body = _get_ibge_json(IBGE_URL_MESORREGIAO_MUNICIPIOS.format(id=mesorregiao_id), timeout=timeout)
+    municipios = [
+        m
+        for item in (body if isinstance(body, list) else [])
+        if isinstance(item, dict) and isinstance(item.get("id"), int)
+        if (m := _parse_municipio(item, item["id"]))
+    ]
+    if not municipios:
+        raise RegisterMunicipioError(f"Mesorregião {mesorregiao_id} não existe ou não tem municípios no IBGE")
+    return municipios
+
+
+def fetch_populacoes(cod_ibge_list: list[int], timeout: int = TIMEOUT_SECONDS) -> dict[int, int]:
+    """População residente (último Censo) por código; informativa: falha da API devolve `{}` sem derrubar o lote."""
+    if not cod_ibge_list:
+        return {}
+    try:
+        body = _get_ibge_json(
+            IBGE_URL_POPULACAO,
+            params={"localidades": f"N6[{','.join(str(c) for c in cod_ibge_list)}]"},
+            timeout=timeout,
+        )
+    except RegisterMunicipioError as err:
+        logger.warning("População indisponível (%s): a tabela sai sem ela", err)
+        return {}
+    series = [
+        serie
+        for variavel in (body if isinstance(body, list) else [])
+        for resultado in variavel.get("resultados", [])
+        for serie in resultado.get("series", [])
+    ]
+
+    def _valor(serie: dict) -> int | None:
+        valores = list((serie.get("serie") or {}).values())
+        return int(valores[-1]) if valores and str(valores[-1]).isdigit() else None
+
+    return {int(serie["localidade"]["id"]): valor for serie in series if (valor := _valor(serie)) is not None}
 
 
 def _sparql_query(cod_ibge: int) -> str:
@@ -225,9 +283,13 @@ def register(
     portals_dir: Path = PORTALS_DIR,
     seed_path: Path = SEED_PATH,
     brasoes_dir: Path = BRASOES_DIR,
+    municipio: Municipio | None = None,
 ) -> dict[str, str]:
-    """Cadastra (ou completa) o município e devolve um resumo `{slug, brasao_asset, brasao_fonte_url, acao}`."""
-    municipio = fetch_municipio(cod_ibge)
+    """Cadastra (ou completa) o município e devolve um resumo `{slug, brasao_asset, brasao_fonte_url, acao}`.
+
+    `municipio` já resolvido (o lote o traz da mesorregião) evita uma segunda chamada à API do IBGE.
+    """
+    municipio = municipio or fetch_municipio(cod_ibge)
     seed_rows = read_seed(seed_path)
 
     conflict = next(
@@ -298,23 +360,141 @@ def register(
     return summary
 
 
+@dataclass(frozen=True)
+class BatchResult:
+    """Uma linha do resumo do lote. `status`: a_criar (só dry-run), criado, ja_cadastrado, conflito_slug ou erro."""
+
+    cod_ibge: int
+    nome: str
+    slug: str
+    populacao: int | None
+    tem_brasao: bool | None
+    status: str
+    detalhe: str = ""
+
+
+def _classify_existing(municipio: Municipio, seed_rows: list[dict[str, str]]) -> BatchResult | None:
+    """Pula o que já tem cadastro: nada é regravado (protege os tenants antigos), nem o brasão."""
+    por_codigo = next((r for r in seed_rows if r["cod_ibge"] == str(municipio.cod_ibge)), None)
+    por_slug = next((r for r in seed_rows if r["portal_slug"] == municipio.slug), None)
+
+    def _skipped(status: str, detalhe: str, tem_brasao: bool | None = None) -> BatchResult:
+        return BatchResult(municipio.cod_ibge, municipio.nome, municipio.slug, None, tem_brasao, status, detalhe)
+
+    if por_codigo and por_codigo["portal_slug"] != municipio.slug:
+        return _skipped("conflito_slug", f"já cadastrado como '{por_codigo['portal_slug']}'")
+    if por_slug and por_slug["cod_ibge"] != str(municipio.cod_ibge):
+        return _skipped("conflito_slug", f"slug em uso pelo código {por_slug['cod_ibge']}")
+    if por_slug:
+        return _skipped("ja_cadastrado", "nada regravado", bool(por_slug["brasao_asset"]))
+    return None
+
+
+def register_batch(
+    *,
+    cod_ibge_list: list[int] | None = None,
+    mesorregiao_id: int | None = None,
+    dry_run: bool = False,
+    portals_dir: Path = PORTALS_DIR,
+    seed_path: Path = SEED_PATH,
+    brasoes_dir: Path = BRASOES_DIR,
+) -> list[BatchResult]:
+    """Cadastra vários municípios; a falha de um vira linha `erro` e os demais seguem.
+
+    Só a mesorregião inexistente ou a API do IBGE fora do ar na listagem inicial aborta (nada a processar).
+    """
+    da_mesorregiao = fetch_municipios_da_mesorregiao(mesorregiao_id) if mesorregiao_id is not None else []
+    ja_resolvidos = {m.cod_ibge for m in da_mesorregiao}
+    avulsos = [c for c in dict.fromkeys(cod_ibge_list or []) if c not in ja_resolvidos]
+
+    def _resolver(cod_ibge: int) -> Municipio | BatchResult:
+        try:
+            return fetch_municipio(cod_ibge)
+        except RegisterMunicipioError as err:
+            return BatchResult(cod_ibge, "", "", None, None, "erro", str(err))
+
+    resolvidos = [*da_mesorregiao, *(_resolver(c) for c in avulsos)]
+    populacoes = fetch_populacoes([m.cod_ibge for m in resolvidos if isinstance(m, Municipio)])
+
+    def _processar(item: Municipio | BatchResult) -> BatchResult:
+        if isinstance(item, BatchResult):
+            return item
+        pulado = _classify_existing(item, read_seed(seed_path))
+        populacao = populacoes.get(item.cod_ibge)
+        if pulado:
+            return replace(pulado, populacao=populacao)
+        try:
+            resumo = register(
+                item.cod_ibge,
+                dry_run=dry_run,
+                portals_dir=portals_dir,
+                seed_path=seed_path,
+                brasoes_dir=brasoes_dir,
+                municipio=item,
+            )
+        except RegisterMunicipioError as err:
+            return BatchResult(item.cod_ibge, item.nome, item.slug, populacao, None, "erro", str(err))
+        return BatchResult(
+            item.cod_ibge,
+            item.nome,
+            item.slug,
+            populacao,
+            bool(resumo["brasao_asset"]),
+            "a_criar" if dry_run else "criado",
+        )
+
+    return [_processar(item) for item in resolvidos]
+
+
+def format_batch_table(results: list[BatchResult]) -> str:
+    headers = ("slug", "nome", "cod_ibge", "populacao", "brasao", "status", "detalhe")
+    rows = [
+        (
+            r.slug or "-",
+            r.nome or "-",
+            str(r.cod_ibge),
+            f"{r.populacao:,}".replace(",", ".") if r.populacao is not None else "n/d",
+            "-" if r.tem_brasao is None else ("sim" if r.tem_brasao else "nao"),
+            r.status,
+            r.detalhe,
+        )
+        for r in results
+    ]
+    widths = [max(len(h), *(len(row[i]) for row in rows)) for i, h in enumerate(headers)] if rows else []
+    linhas = [headers, *rows]
+    return "\n".join("  ".join(cell.ljust(widths[i]) for i, cell in enumerate(linha)).rstrip() for linha in linhas)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--cod-ibge", type=int, required=True, help="código IBGE do município (7 dígitos)")
-    parser.add_argument("--dry-run", action="store_true", help="imprime slug e brasão sem gravar nada")
+    parser.add_argument("--cod-ibge", type=int, nargs="+", help="código(s) IBGE do município (7 dígitos)")
+    parser.add_argument("--mesorregiao", type=int, help="id da mesorregião no IBGE: cadastra todos os municípios dela")
+    parser.add_argument("--dry-run", action="store_true", help="imprime o que seria cadastrado sem gravar nada")
     args = parser.parse_args(argv)
+    if not args.cod_ibge and args.mesorregiao is None:
+        parser.error("informe --cod-ibge e/ou --mesorregiao")
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+
+    if args.mesorregiao is None and len(args.cod_ibge) == 1:
+        try:
+            summary = register(args.cod_ibge[0], dry_run=args.dry_run)
+        except RegisterMunicipioError as err:
+            print(f"erro: {err}", file=sys.stderr)
+            return 1
+        print(
+            f"slug={summary['slug']} acao={summary['acao']} "
+            f"brasao_asset={summary['brasao_asset'] or '(nenhum)'} brasao_fonte_url={summary['brasao_fonte_url'] or '(nenhuma)'}"
+            + (" [dry-run]" if args.dry_run else "")
+        )
+        return 0
+
     try:
-        summary = register(args.cod_ibge, dry_run=args.dry_run)
+        results = register_batch(cod_ibge_list=args.cod_ibge, mesorregiao_id=args.mesorregiao, dry_run=args.dry_run)
     except RegisterMunicipioError as err:
         print(f"erro: {err}", file=sys.stderr)
         return 1
-    print(
-        f"slug={summary['slug']} acao={summary['acao']} "
-        f"brasao_asset={summary['brasao_asset'] or '(nenhum)'} brasao_fonte_url={summary['brasao_fonte_url'] or '(nenhuma)'}"
-        + (" [dry-run]" if args.dry_run else "")
-    )
-    return 0
+    print(format_batch_table(results) + ("\n[dry-run: nada gravado]" if args.dry_run else ""))
+    return 1 if any(r.status == "erro" for r in results) else 0
 
 
 if __name__ == "__main__":

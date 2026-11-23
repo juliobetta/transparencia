@@ -219,3 +219,221 @@ def test_yml_ausente_com_seed_existente_e_recriado(paths):
     assert resumo["acao"] == "yml_recriado"
     yml = yaml.safe_load((paths["portals_dir"] / "cidade-exemplo-zz.yml").read_text(encoding="utf-8"))
     assert yml["assets"] == {"brasao": "brasoes/cidade-exemplo-zz.svg"}
+
+
+# --- Modo em lote (mesorregião e vários códigos), API do IBGE e Wikidata mockadas ---
+
+MESORREGIAO_ID = 9901
+COD_ALFA, COD_BETA, COD_GAMA = 1100001, 1100002, 1100003
+
+
+def _item_ibge(cod: int, nome: str) -> dict:
+    return {"id": cod, "nome": nome, "microrregiao": {"mesorregiao": {"UF": {"sigla": "ZZ"}}}}
+
+
+def _populacao_body(populacoes: dict[int, int]) -> list:
+    series = [{"localidade": {"id": str(cod)}, "serie": {"2000": str(pop)}} for cod, pop in populacoes.items()]
+    return [{"resultados": [{"series": series}]}]
+
+
+def _roteador(
+    municipios: dict[int, str],
+    *,
+    mesorregiao: list[int] | None = None,
+    populacoes: dict[int, int] | None = None,
+    sem_brasao: frozenset[int] = frozenset(),
+    wikidata_fora_para: frozenset[int] = frozenset(),
+):
+    """`requests.get` falso: roteia por URL e conta as chamadas por destino."""
+    chamadas: list[str] = []
+
+    def _get(url, params=None, **_kwargs):
+        chamadas.append(url)
+        if url.endswith(f"/mesorregioes/{MESORREGIAO_ID}/municipios"):
+            return _resp(json_body=[_item_ibge(c, municipios[c]) for c in (mesorregiao or [])])
+        if "/localidades/municipios/" in url:
+            cod = int(url.rsplit("/", 1)[-1])
+            return _resp(json_body=[_item_ibge(cod, municipios[cod])] if cod in municipios else [])
+        if "/agregados/" in url:
+            if populacoes is None:
+                return _resp(status=500)
+            return _resp(json_body=_populacao_body(populacoes))
+        if "wikidata" in url:
+            cod = next(int(c) for c in (params or {})["query"].split('"') if c.isdigit() and len(c) == 7)
+            if cod in wikidata_fora_para:
+                return _resp(status=503)
+            return _wikidata(None if cod in sem_brasao else f"Brasao_{cod}.svg")
+        return _resp(content=b"<svg/>")
+
+    return _get, chamadas
+
+
+MUNICIPIOS = {COD_ALFA: "Cidade Alfa", COD_BETA: "Cidade Beta", COD_GAMA: "Cidade Gama"}
+
+
+def _lote(paths: dict, router, **kwargs):
+    paths["portals_dir"].mkdir(exist_ok=True)
+    get, chamadas = router
+    with patch.object(rm.requests, "get", side_effect=get):
+        return rm.register_batch(**paths, **kwargs), chamadas
+
+
+def _por_slug(resultados: list) -> dict:
+    return {r.slug: r for r in resultados}
+
+
+def test_lote_por_mesorregiao_cadastra_todos_e_grava_seed_yml_e_brasao(paths):
+    router = _roteador(
+        MUNICIPIOS,
+        mesorregiao=[COD_ALFA, COD_BETA, COD_GAMA],
+        populacoes={COD_ALFA: 11034, COD_BETA: 101041, COD_GAMA: 7336},
+        sem_brasao={COD_GAMA},
+    )
+
+    resultados, chamadas = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID)
+
+    por_slug = _por_slug(resultados)
+    assert [r.status for r in resultados] == ["criado"] * 3
+    assert por_slug["cidade-alfa-zz"].populacao == 11034
+    assert por_slug["cidade-alfa-zz"].tem_brasao is True
+    assert por_slug["cidade-gama-zz"].tem_brasao is False
+    assert {r["portal_slug"] for r in _seed_rows(paths)} == {"antigo_prefeitura", *por_slug}
+    yml = yaml.safe_load((paths["portals_dir"] / "cidade-beta-zz.yml").read_text(encoding="utf-8"))
+    assert yml["cod_ibge"] == COD_BETA and yml["provider"] == ""
+    assert (paths["brasoes_dir"] / "cidade-alfa-zz.svg").exists()
+    # A mesorregião já traz nome e UF: nenhuma chamada municipio por municipio ao IBGE.
+    assert not [c for c in chamadas if "/localidades/municipios/" in c]
+
+
+def test_lote_dry_run_imprime_tudo_e_nao_grava(paths):
+    antes = paths["seed_path"].read_text(encoding="utf-8")
+    router = _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA, COD_BETA], populacoes={COD_ALFA: 10, COD_BETA: 20})
+
+    resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, dry_run=True)
+
+    assert [r.status for r in resultados] == ["a_criar", "a_criar"]
+    assert all(r.tem_brasao for r in resultados)
+    assert paths["seed_path"].read_text(encoding="utf-8") == antes
+    assert not paths["brasoes_dir"].exists()
+    assert not list(paths["portals_dir"].glob("*.yml"))
+
+
+def test_lote_repetido_pula_tudo_sem_regravar_nem_baixar_de_novo(paths):
+    router = _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA, COD_BETA], populacoes={})
+    _lote(paths, router, mesorregiao_id=MESORREGIAO_ID)
+    seed_depois_do_primeiro = paths["seed_path"].read_text(encoding="utf-8")
+    yml_antes = {p.name: p.read_text(encoding="utf-8") for p in paths["portals_dir"].glob("*.yml")}
+
+    segunda_rodada = _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA, COD_BETA], populacoes={})
+    resultados, chamadas = _lote(paths, segunda_rodada, mesorregiao_id=MESORREGIAO_ID)
+
+    assert [r.status for r in resultados] == ["ja_cadastrado"] * 2
+    assert paths["seed_path"].read_text(encoding="utf-8") == seed_depois_do_primeiro
+    assert {p.name: p.read_text(encoding="utf-8") for p in paths["portals_dir"].glob("*.yml")} == yml_antes
+    assert not [c for c in chamadas if "wikidata" in c or "Special:FilePath" in c]
+
+
+def test_lote_pula_codigo_ja_cadastrado_com_outro_slug_sem_tocar_no_cadastro(paths):
+    # O tenant antigo guarda o código sob outro slug (como os tenants anteriores à regra `nome-uf`).
+    texto = paths["seed_path"].read_text(encoding="utf-8").replace("7654321", str(COD_BETA))
+    paths["seed_path"].write_text(texto, encoding="utf-8")
+    router = _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA, COD_BETA], populacoes={})
+
+    resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID)
+
+    por_slug = _por_slug(resultados)
+    assert por_slug["cidade-beta-zz"].status == "conflito_slug"
+    assert "antigo_prefeitura" in por_slug["cidade-beta-zz"].detalhe
+    assert por_slug["cidade-alfa-zz"].status == "criado"
+    assert not (paths["portals_dir"] / "cidade-beta-zz.yml").exists()
+    assert "cidade-beta-zz" not in {r["portal_slug"] for r in _seed_rows(paths)}
+    antigo = next(r for r in _seed_rows(paths) if r["portal_slug"] == "antigo_prefeitura")
+    assert antigo["brasao_asset"] == "brasao-antigo.png"
+
+
+def test_lote_tolera_falha_parcial_e_continua_com_os_demais(paths):
+    router = _roteador(
+        MUNICIPIOS,
+        mesorregiao=[COD_ALFA, COD_BETA, COD_GAMA],
+        populacoes={},
+        wikidata_fora_para={COD_BETA},
+    )
+
+    resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID)
+
+    por_slug = _por_slug(resultados)
+    assert por_slug["cidade-beta-zz"].status == "erro"
+    assert "503" in por_slug["cidade-beta-zz"].detalhe
+    assert por_slug["cidade-alfa-zz"].status == por_slug["cidade-gama-zz"].status == "criado"
+    assert "cidade-beta-zz" not in {r["portal_slug"] for r in _seed_rows(paths)}
+
+
+def test_lote_com_varios_codigos_une_com_a_mesorregiao_sem_duplicar_e_marca_codigo_inexistente(paths):
+    router = _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA], populacoes={})
+
+    resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, cod_ibge_list=[COD_ALFA, COD_GAMA, 1999999])
+
+    assert [(r.cod_ibge, r.status) for r in resultados] == [
+        (COD_ALFA, "criado"),
+        (COD_GAMA, "criado"),
+        (1999999, "erro"),
+    ]
+    assert "não existe" in resultados[-1].detalhe
+
+
+def test_lote_so_com_codigos_nao_chama_a_mesorregiao(paths):
+    router = _roteador(MUNICIPIOS, populacoes={COD_BETA: 5})
+
+    resultados, chamadas = _lote(paths, router, cod_ibge_list=[COD_BETA])
+
+    assert resultados[0].populacao == 5
+    assert not [c for c in chamadas if "/mesorregioes/" in c]
+
+
+def test_populacao_indisponivel_nao_derruba_o_lote(paths):
+    router = _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA], populacoes=None)
+
+    resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID)
+
+    assert resultados[0].status == "criado"
+    assert resultados[0].populacao is None
+
+
+def test_mesorregiao_inexistente_aborta_sem_gravar(paths):
+    antes = paths["seed_path"].read_text(encoding="utf-8")
+    with patch.object(rm.requests, "get", return_value=_resp(json_body=[])):
+        with pytest.raises(rm.RegisterMunicipioError, match="Mesorregião"):
+            rm.register_batch(mesorregiao_id=MESORREGIAO_ID, **paths)
+    assert paths["seed_path"].read_text(encoding="utf-8") == antes
+
+
+def test_tabela_traz_slug_nome_codigo_populacao_brasao_e_status():
+    tabela = rm.format_batch_table(
+        [
+            rm.BatchResult(COD_ALFA, "Cidade Alfa", "cidade-alfa-zz", 11034, True, "a_criar"),
+            rm.BatchResult(COD_BETA, "Cidade Beta", "cidade-beta-zz", None, None, "conflito_slug", "já cadastrado"),
+        ]
+    )
+
+    cabecalho, primeira, segunda = tabela.splitlines()
+    assert cabecalho.split() == ["slug", "nome", "cod_ibge", "populacao", "brasao", "status", "detalhe"]
+    assert "cidade-alfa-zz" in primeira and "11.034" in primeira and "sim" in primeira and "a_criar" in primeira
+    assert "n/d" in segunda and "conflito_slug" in segunda
+
+
+def test_main_em_lote_imprime_tabela_e_sai_com_erro_se_algum_falhou(capsys):
+    resultados = [
+        rm.BatchResult(COD_ALFA, "Cidade Alfa", "cidade-alfa-zz", None, True, "criado"),
+        rm.BatchResult(COD_BETA, "", "", None, None, "erro", "falhou"),
+    ]
+    with patch.object(rm, "register_batch", return_value=resultados) as batch:
+        codigo = rm.main(["--mesorregiao", str(MESORREGIAO_ID), "--cod-ibge", "1", "2", "--dry-run"])
+
+    assert codigo == 1
+    assert batch.call_args.kwargs == {"cod_ibge_list": [1, 2], "mesorregiao_id": MESORREGIAO_ID, "dry_run": True}
+    assert "[dry-run: nada gravado]" in capsys.readouterr().out
+
+
+def test_main_exige_codigo_ou_mesorregiao():
+    with pytest.raises(SystemExit):
+        rm.main([])
