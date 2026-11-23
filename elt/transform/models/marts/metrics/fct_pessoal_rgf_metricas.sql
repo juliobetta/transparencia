@@ -33,12 +33,27 @@ publicada as (
 com_parametros as (
     select
         p.*,
-        variacao.valor_num as variacao_maxima_receita_percentual
+        variacao.valor_num as variacao_maxima_receita_percentual,
+        plausivel.valor_num as percentual_pessoal_maximo_plausivel
     from publicada p
     left join {{ ref('seed_constantes_fiscais') }} variacao
         on variacao.dominio = 'qualidade_dado'
         and variacao.chave = 'variacao_maxima_receita_vizinhos_percentual'
         and p.ano between coalesce(variacao.ano_inicio, p.ano) and variacao.ano_fim
+    left join {{ ref('seed_constantes_fiscais') }} plausivel
+        on plausivel.dominio = 'qualidade_dado'
+        and plausivel.chave = 'percentual_pessoal_maximo_plausivel'
+        and p.ano between coalesce(plausivel.ano_inicio, p.ano) and plausivel.ano_fim
+),
+
+com_conferencia as (
+    select
+        *,
+        {{ receita_destoa_dos_vizinhos('receita_corrente_liquida_ajustada', 'variacao_maxima_receita_percentual') }} as receita_destoa_dos_vizinhos,
+        -- Gasto com pessoal acima do teto de plausibilidade da receita (100%: gastar mais que a própria receita): o erro de
+        -- lançamento pode durar vários períodos seguidos, e então a regra dos vizinhos não o enxerga. `>` deixa 100% exato passar.
+        coalesce(percentual_despesa_pessoal > percentual_pessoal_maximo_plausivel, false) as despesa_pessoal_acima_do_plausivel
+    from com_parametros
 )
 
 select
@@ -50,9 +65,14 @@ select
     despesa_pessoal_12_meses,
     receita_corrente_liquida_ajustada,
     percentual_despesa_pessoal,
-    -- A receita que foge dos dois períodos vizinhos é erro do ente na fonte: o percentual sai oficial, mas sem veredito.
+    -- Receita que foge dos vizinhos ou gasto acima do plausível é erro do ente na fonte: o percentual sai oficial, mas
+    -- sem veredito. Os dois motivos podem coexistir; vale o primeiro (o dos vizinhos, que já existia).
     case
-        when {{ receita_destoa_dos_vizinhos('receita_corrente_liquida_ajustada', 'variacao_maxima_receita_percentual') }} then 'dado_a_conferir'
+        when receita_destoa_dos_vizinhos then 'receita_destoa_dos_vizinhos'
+        when despesa_pessoal_acima_do_plausivel then 'despesa_pessoal_acima_do_plausivel'
+    end as motivo_dado_a_conferir,
+    case
+        when receita_destoa_dos_vizinhos or despesa_pessoal_acima_do_plausivel then 'dado_a_conferir'
         else 'consistente'
     end as qualidade_dado
-from com_parametros
+from com_conferencia
