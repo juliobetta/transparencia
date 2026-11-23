@@ -87,6 +87,33 @@ SOURCES = [
 ]
 SOURCE_KEYS = [source.key for source in SOURCES]
 
+# Fontes em que vazio é suspeito quando o raw da cidade já tem linhas: tabela raw consultada (só leitura).
+RAW_TABLE_BY_SOURCE = {"siconfi_rgf": "raw_siconfi.siconfi_rgf"}
+
+
+def count_raw_rows(portal_slug: str, source_key: str) -> int:
+    """Linhas que o raw já tem da cidade para a fonte, em transação somente leitura; 0 se não der para consultar."""
+    table = RAW_TABLE_BY_SOURCE.get(source_key)
+    if not table:
+        return 0
+    try:
+        from elt.core.db import get_engine
+        from sqlalchemy import text
+
+        with get_engine().connect() as connection:
+            connection = connection.execution_options(postgresql_readonly=True)
+            return int(
+                connection.execute(
+                    text(f"SELECT count(*) FROM {table} WHERE portal_slug = :slug"), {"slug": portal_slug}
+                ).scalar_one()
+            )
+    except Exception as err:
+        logger.warning("%s / %s: não deu para conferir o raw (%s); vazio não foi checado", portal_slug, source_key, err)
+        return 0
+
+
+RawRowCounter = Callable[[str, str], int]
+
 # (comando, saída padrão e erro padrão, código de saída)
 CommandResult = subprocess.CompletedProcess
 CommandRunner = Callable[[list[str]], CommandResult]
@@ -241,6 +268,7 @@ def run_source(
     months: list[int] | None = None,
     runner: CommandRunner = subprocess_runner,
     raw_runs_dir: Path = RAW_RUNS_DIR,
+    raw_row_count: RawRowCounter = count_raw_rows,
 ) -> Attempt:
     """Extrai e carrega uma fonte de uma cidade; nunca levanta: a falha vira `Attempt` com status `failed`."""
     started = datetime.now(timezone.utc)
@@ -292,7 +320,15 @@ def run_source(
             return finish(STATUS_FAILED, rows_by_table, extractor_error or _tail(load))
         if extractor_error:
             return finish(STATUS_PARTIAL, rows_by_table, extractor_error)
-        return finish(STATUS_OK if sum(rows_by_table.values()) else STATUS_NO_DATA, rows_by_table)
+        if sum(rows_by_table.values()):
+            return finish(STATUS_OK, rows_by_table)
+        existing = raw_row_count(portal_slug, source.key) if source.key in RAW_TABLE_BY_SOURCE else 0
+        if existing:
+            # Sem linhas agora, mas o raw da cidade já tinha: pode ser extrato incompleto, não ausência de dado.
+            error = f"suspeito: veio vazio, mas o raw já tem {existing} linhas desta fonte; conferir o extrato"
+            logger.warning("%s / %s: %s", portal_slug, source.key, error)
+            return finish(STATUS_NO_DATA, rows_by_table, error)
+        return finish(STATUS_NO_DATA, rows_by_table)
     except Exception as err:  # a rodada segue para a próxima cidade e fonte
         return finish(STATUS_FAILED, error=f"{type(err).__name__}: {err}")
 
@@ -374,6 +410,7 @@ def run_round(
     runner: CommandRunner = subprocess_runner,
     raw_runs_dir: Path = RAW_RUNS_DIR,
     portal_uf: Callable[[str], str] = read_portal_uf,
+    raw_row_count: RawRowCounter = count_raw_rows,
 ) -> list[Attempt]:
     completed = set() if force else read_completed(log_path, retry_partial, window_of(months))
     plan = select_pending(portals, sources, completed, limit)
@@ -396,6 +433,7 @@ def run_round(
                     months=months,
                     runner=runner,
                     raw_runs_dir=raw_runs_dir,
+                    raw_row_count=raw_row_count,
                 )
             )
 

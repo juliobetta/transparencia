@@ -62,6 +62,12 @@ class FakeRunner:
         return _result()
 
 
+@pytest.fixture(autouse=True)
+def no_database(monkeypatch):
+    """Nenhum teste deste arquivo consulta banco: a contagem do raw é sempre injetada."""
+    monkeypatch.setattr(rns, "count_raw_rows", lambda *_args: 0)
+
+
 @pytest.fixture
 def raw_runs_dir(tmp_path: Path) -> Path:
     return tmp_path / "raw_runs"
@@ -607,3 +613,72 @@ def test_main_months_recusa_competencia_invalida_e_months_com_years():
         rns.main(["--portal", SLUG_ALFA, "--months", "202513", "--dry-run"])
     with pytest.raises(SystemExit):
         rns.main(["--portal", SLUG_ALFA, "--months", "202510", "--years", "2025", "--dry-run"])
+
+
+# --- vazio suspeito: sem linhas agora, mas o raw da cidade já tinha ---
+
+
+def test_rgf_vazio_com_raw_ja_preenchido_continua_no_data_mas_com_aviso_de_suspeito(raw_runs_dir, log_path, caplog):
+    runner = FakeRunner(raw_runs_dir, rows_by_source={"siconfi_rgf": 0})
+
+    with caplog.at_level("WARNING"):
+        attempts = rns.run_round(
+            [SLUG_ALFA],
+            ["siconfi_rgf"],
+            log_path=log_path,
+            runner=runner,
+            raw_runs_dir=raw_runs_dir,
+            raw_row_count=lambda _slug, _source: 4312,
+        )
+
+    assert (attempts[0].status, attempts[0].rows) == ("no_data", 0)
+    assert "suspeito" in attempts[0].error and "4312" in attempts[0].error
+    assert "suspeito" in caplog.text
+    assert _log(log_path)[0]["error"] == attempts[0].error
+
+
+def test_rgf_vazio_sem_nada_no_raw_e_ausencia_normal_sem_aviso(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir, rows_by_source={"siconfi_rgf": 0})
+
+    attempts = rns.run_round(
+        [SLUG_ALFA],
+        ["siconfi_rgf"],
+        log_path=log_path,
+        runner=runner,
+        raw_runs_dir=raw_runs_dir,
+        raw_row_count=lambda _slug, _source: 0,
+    )
+
+    assert (attempts[0].status, attempts[0].error) == ("no_data", None)
+
+
+def test_fonte_com_linhas_nao_consulta_o_raw(raw_runs_dir, log_path):
+    def nao_deveria_consultar(_slug, _source):
+        raise AssertionError("não deveria consultar o raw")
+
+    attempts = rns.run_round(
+        [SLUG_ALFA],
+        ["siconfi_rgf"],
+        log_path=log_path,
+        runner=FakeRunner(raw_runs_dir),
+        raw_runs_dir=raw_runs_dir,
+        raw_row_count=nao_deveria_consultar,
+    )
+
+    assert attempts[0].status == "ok"
+
+
+def test_so_o_rgf_tem_checagem_de_vazio_suspeito(raw_runs_dir, log_path):
+    def nao_deveria_consultar(_slug, _source):
+        raise AssertionError("siops não tem checagem de vazio suspeito")
+
+    attempts = rns.run_round(
+        [SLUG_ALFA],
+        ["siops"],
+        log_path=log_path,
+        runner=FakeRunner(raw_runs_dir, rows_by_source={"siops": 0}),
+        raw_runs_dir=raw_runs_dir,
+        raw_row_count=nao_deveria_consultar,
+    )
+
+    assert attempts[0].status == "no_data"
