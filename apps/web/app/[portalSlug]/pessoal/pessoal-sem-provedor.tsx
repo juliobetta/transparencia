@@ -1,12 +1,16 @@
-import { getRgfPessoalPorAno } from "@transparencia/db";
+import { getAnosComRgfPessoal, getRgfPessoalPorAno } from "@transparencia/db";
 import { fmtCompact, fmtPercent, ThresholdMeter } from "@transparencia/ui";
 import { ExternalLink } from "lucide-react";
+import { redirect } from "next/navigation";
 import { PageEyebrow } from "@/components/page-eyebrow";
-import { SecaoIndisponivel } from "@/components/secao-indisponivel";
+import {
+  SecaoIndisponivel,
+  SecaoSemDadoNoAno,
+} from "@/components/secao-indisponivel";
+import { resolverAnoDaSecao } from "@/lib/ano-padrao-secao";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
 import { NOTA_DADO_A_CONFERIR } from "@/lib/situacao-cidade";
-import { parsePessoalContext } from "./loader";
 
 export interface PessoalSemProvedorProps {
   portalSlug: string;
@@ -18,7 +22,31 @@ export async function PessoalSemProvedor({
   portalSlug,
   searchParams,
 }: PessoalSemProvedorProps) {
-  const { selectedYear } = parsePessoalContext(searchParams);
+  const anos = await getAnosComRgfPessoal(portalSlug).catch(() => []);
+  const escolha = resolverAnoDaSecao({
+    anoPedido: searchParams.ano,
+    anos,
+    anoCorrente: new Date().getFullYear(),
+  });
+  if (escolha.tipo === "sem_dado") {
+    return <SecaoIndisponivel portalSlug={portalSlug} titulo="Pessoal" />;
+  }
+  if (escolha.tipo === "redirecionar") {
+    redirect(`/${portalSlug}/pessoal?ano=${escolha.ano}`);
+  }
+  if (escolha.tipo === "sem_dado_no_ano") {
+    return (
+      <SecaoSemDadoNoAno
+        portalSlug={portalSlug}
+        titulo="Pessoal"
+        oQue="o relatório de gasto com pessoal"
+        ano={escolha.ano}
+        ultimoAno={escolha.ultimoAno}
+        caminho="pessoal"
+      />
+    );
+  }
+  const selectedYear = escolha.ano;
   const rgfPorAno = await getRgfPessoalPorAno({
     years: [selectedYear],
     portalSlug,

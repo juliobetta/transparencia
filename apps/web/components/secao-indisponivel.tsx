@@ -5,6 +5,7 @@ import {
   portalSemProvedorMunicipal,
 } from "@transparencia/db";
 import Link from "next/link";
+import { TEXTOS_SEM_DADO_NO_ANO } from "@/lib/ano-padrao-secao";
 import { AvisoDadosCidadeForm } from "./aviso-dados-cidade-form";
 import { PageEyebrow } from "./page-eyebrow";
 
@@ -26,6 +27,43 @@ export function SecaoIndisponivel({
       <p>O portal da Prefeitura ainda não está incluído neste site.</p>
       <p>
         <Link href={`/${portalSlug}`}>Voltar à página da cidade</Link>
+      </p>
+    </div>
+  );
+}
+
+export interface SecaoSemDadoNoAnoProps {
+  portalSlug: string;
+  titulo: string;
+  /** O que a Prefeitura não enviou, em linguagem comum (ex.: "o relatório de gasto com pessoal"). */
+  oQue: string;
+  ano: number;
+  ultimoAno: number;
+  /** Caminho da seção na cidade, sem barra inicial (ex.: "pessoal"). */
+  caminho: string;
+}
+
+/** Cidade incluída cuja Prefeitura ainda não enviou o dado do ano pedido, mas tem de outros anos. */
+export function SecaoSemDadoNoAno({
+  portalSlug,
+  titulo,
+  oQue,
+  ano,
+  ultimoAno,
+  caminho,
+}: SecaoSemDadoNoAnoProps) {
+  return (
+    <div className="space-y-2 pb-10">
+      <PageEyebrow>Dados desta cidade</PageEyebrow>
+      <h1>{titulo}</h1>
+      <p>{TEXTOS_SEM_DADO_NO_ANO.mensagem(oQue, ano)}</p>
+      <p>
+        <Link href={`/${portalSlug}/${caminho}?ano=${ultimoAno}`}>
+          {TEXTOS_SEM_DADO_NO_ANO.verUltimoAno(ultimoAno)}
+        </Link>
+      </p>
+      <p>
+        <Link href={`/${portalSlug}`}>{TEXTOS_SEM_DADO_NO_ANO.voltar}</Link>
       </p>
     </div>
   );

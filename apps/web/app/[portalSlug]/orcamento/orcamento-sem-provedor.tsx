@@ -1,14 +1,19 @@
 import {
+  getAnosComCaixaSiconfi,
   getRgfDividaPorAno,
   getSiconfiEvolucaoMensal,
   getSiconfiPosicaoFinanceira,
 } from "@transparencia/db";
+import { redirect } from "next/navigation";
 import { PageEyebrow } from "@/components/page-eyebrow";
 import { SaldoCaixaEntidadesSection } from "@/components/saldo-caixa-entidades-section";
 import { SecaoDivida } from "@/components/secao-divida";
-import { SecaoIndisponivel } from "@/components/secao-indisponivel";
+import {
+  SecaoIndisponivel,
+  SecaoSemDadoNoAno,
+} from "@/components/secao-indisponivel";
+import { resolverAnoDaSecao } from "@/lib/ano-padrao-secao";
 import { lrfDividaEntrada } from "@/lib/divida-lrf";
-import { parseOrcamentoContext } from "./loader";
 
 export interface OrcamentoSemProvedorProps {
   portalSlug: string;
@@ -20,7 +25,31 @@ export async function OrcamentoSemProvedor({
   portalSlug,
   searchParams,
 }: OrcamentoSemProvedorProps) {
-  const { selectedYear } = parseOrcamentoContext(searchParams);
+  const anos = await getAnosComCaixaSiconfi(portalSlug).catch(() => []);
+  const escolha = resolverAnoDaSecao({
+    anoPedido: searchParams.ano,
+    anos,
+    anoCorrente: new Date().getFullYear(),
+  });
+  if (escolha.tipo === "sem_dado") {
+    return <SecaoIndisponivel portalSlug={portalSlug} titulo="Orçamento" />;
+  }
+  if (escolha.tipo === "redirecionar") {
+    redirect(`/${portalSlug}/orcamento?ano=${escolha.ano}`);
+  }
+  if (escolha.tipo === "sem_dado_no_ano") {
+    return (
+      <SecaoSemDadoNoAno
+        portalSlug={portalSlug}
+        titulo="Orçamento"
+        oQue="as contas de caixa"
+        ano={escolha.ano}
+        ultimoAno={escolha.ultimoAno}
+        caminho="orcamento"
+      />
+    );
+  }
+  const selectedYear = escolha.ano;
   const [posicaoFinanceira, evolucaoMensal, dividaPorAno] = await Promise.all([
     getSiconfiPosicaoFinanceira(portalSlug, selectedYear).catch(() => null),
     getSiconfiEvolucaoMensal(portalSlug, selectedYear).catch(() => null),

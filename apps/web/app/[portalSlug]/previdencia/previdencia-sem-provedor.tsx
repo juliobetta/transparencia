@@ -1,11 +1,16 @@
 import {
+  getAnosComCaixaSiconfi,
   getPrevidenciaPatrimonioHistoricoMetrics,
   getSiconfiPosicaoFinanceira,
 } from "@transparencia/db";
+import { redirect } from "next/navigation";
 import { PrevidenciaPatrimonioHistoricoSection } from "@/components/previdencia-patrimonio-historico-section";
 import { PrevidenciaSaldoCaixaCard } from "@/components/previdencia-saldo-caixa-card";
-import { SecaoIndisponivel } from "@/components/secao-indisponivel";
-import { parsePrevidenciaContext } from "./loader";
+import {
+  SecaoIndisponivel,
+  SecaoSemDadoNoAno,
+} from "@/components/secao-indisponivel";
+import { resolverAnoDaSecao } from "@/lib/ano-padrao-secao";
 import { buildPatrimonioHistoricoBase } from "./view-model";
 
 export interface PrevidenciaSemProvedorProps {
@@ -18,7 +23,33 @@ export async function PrevidenciaSemProvedor({
   portalSlug,
   searchParams,
 }: PrevidenciaSemProvedorProps) {
-  const { selectedYear, isCurrentYear } = parsePrevidenciaContext(searchParams);
+  const anos = await getAnosComCaixaSiconfi(portalSlug).catch(() => []);
+  const anoCorrente = new Date().getFullYear();
+  const escolha = resolverAnoDaSecao({
+    anoPedido: searchParams.ano,
+    anos,
+    anoCorrente,
+  });
+  if (escolha.tipo === "sem_dado") {
+    return <SecaoIndisponivel portalSlug={portalSlug} titulo="Previdência" />;
+  }
+  if (escolha.tipo === "redirecionar") {
+    redirect(`/${portalSlug}/previdencia?ano=${escolha.ano}`);
+  }
+  if (escolha.tipo === "sem_dado_no_ano") {
+    return (
+      <SecaoSemDadoNoAno
+        portalSlug={portalSlug}
+        titulo="Previdência"
+        oQue="as contas de caixa do instituto de aposentadoria"
+        ano={escolha.ano}
+        ultimoAno={escolha.ultimoAno}
+        caminho="previdencia"
+      />
+    );
+  }
+  const selectedYear = escolha.ano;
+  const isCurrentYear = selectedYear === anoCorrente;
   const [posicaoFinanceira, patrimonioHistorico] = await Promise.all([
     getSiconfiPosicaoFinanceira(portalSlug, selectedYear).catch(() => null),
     getPrevidenciaPatrimonioHistoricoMetrics(portalSlug).catch(() => []),

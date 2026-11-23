@@ -19,6 +19,7 @@ vi.mock("./loader", () => ({
 vi.mock("@transparencia/db", () => ({
   portalSemProvedorMunicipal: (config: { baseHost: string }) =>
     config.baseHost.trim() === "",
+  getAnosComCaixaSiconfi: vi.fn().mockResolvedValue([new Date().getFullYear()]),
   getPrevidenciaPatrimonioHistoricoMetrics: vi.fn().mockResolvedValue([
     {
       ano: 2030,
