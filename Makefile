@@ -118,7 +118,7 @@ elt/registrar-municipios:
 ifeq ($(MESORREGIAO)$(COD_IBGE),)
 	$(error MESORREGIAO e/ou COD_IBGE e obrigatorio. Usage: make elt/registrar-municipios MESORREGIAO=<id> DRY_RUN=1)
 endif
-	PYTHONPATH=. uv run --project elt python elt/scripts/register_municipio.py $(if $(MESORREGIAO),--mesorregiao $(MESORREGIAO)) $(if $(COD_IBGE),--cod-ibge $(COD_IBGE)) $(if $(DRY_RUN),--dry-run)
+	PYTHONPATH=. uv run --project elt python elt/scripts/registrar_municipio.py $(if $(MESORREGIAO),--mesorregiao $(MESORREGIAO)) $(if $(COD_IBGE),--cod-ibge $(COD_IBGE)) $(if $(DRY_RUN),--dry-run)
 
 # Rodada de extract + load das fontes nacionais e estaduais dos tenants sem provedor municipal, por cidade e fonte.
 # Retomável (pula o que terminou), registra início, fim, linhas e falhas em data/rodadas/fontes-nacionais.jsonl.

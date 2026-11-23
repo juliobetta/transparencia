@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from elt.core.config import PortalConfig, resolve_raw_schema
-from elt.scripts import register_municipio as rm
+from elt.scripts import registrar_municipio as rm
 
 COD_IBGE = 1234567
 PAGINA_COMMONS = "https://commons.wikimedia.org/wiki/File:Brasao_exemplo.svg"
@@ -50,7 +50,7 @@ def _run(paths: dict, *, ibge=None, wikidata=None, download=b"<svg/>", dry_run=F
         responses.append(_resp(content=download))
     (paths["portals_dir"]).mkdir(exist_ok=True)
     with patch.object(rm.requests, "get", side_effect=responses) as get:
-        summary = rm.register(COD_IBGE, dry_run=dry_run, **paths)
+        summary = rm.registrar(COD_IBGE, dry_run=dry_run, **paths)
     return {**summary, "calls": get.call_count}
 
 
@@ -165,19 +165,19 @@ def test_dry_run_nao_grava_nada(paths):
 def test_codigo_inexistente_nao_grava_e_falha(paths):
     antes = paths["seed_path"].read_text(encoding="utf-8")
     with patch.object(rm.requests, "get", return_value=_resp(json_body=[])):
-        with pytest.raises(rm.RegisterMunicipioError, match="não existe"):
-            rm.register(COD_IBGE, **paths)
+        with pytest.raises(rm.ErroRegistroMunicipio, match="não existe"):
+            rm.registrar(COD_IBGE, **paths)
     assert paths["seed_path"].read_text(encoding="utf-8") == antes
 
 
 def test_api_do_ibge_fora_do_ar_falha_sem_gravar(paths):
     with patch.object(rm.requests, "get", return_value=_resp(status=503)):
-        with pytest.raises(rm.RegisterMunicipioError, match="503"):
-            rm.register(COD_IBGE, **paths)
+        with pytest.raises(rm.ErroRegistroMunicipio, match="503"):
+            rm.registrar(COD_IBGE, **paths)
 
 
 def test_main_devolve_saida_diferente_de_zero_em_erro(capsys):
-    with patch.object(rm, "register", side_effect=rm.RegisterMunicipioError("falhou")):
+    with patch.object(rm, "registrar", side_effect=rm.ErroRegistroMunicipio("falhou")):
         assert rm.main(["--cod-ibge", "1"]) == 1
     assert "falhou" in capsys.readouterr().err
 
@@ -186,8 +186,8 @@ def test_codigo_ja_cadastrado_com_outro_slug_e_recusado(paths):
     texto = paths["seed_path"].read_text(encoding="utf-8").replace("7654321", str(COD_IBGE))
     paths["seed_path"].write_text(texto, encoding="utf-8")
     with patch.object(rm.requests, "get", side_effect=[_ibge(), _wikidata()]):
-        with pytest.raises(rm.RegisterMunicipioError, match="antigo_prefeitura"):
-            rm.register(COD_IBGE, **paths)
+        with pytest.raises(rm.ErroRegistroMunicipio, match="antigo_prefeitura"):
+            rm.registrar(COD_IBGE, **paths)
 
 
 def test_portal_sem_provider_carrega_e_nao_tem_schema_raw(tmp_path):
@@ -275,7 +275,7 @@ def _lote(paths: dict, router, **kwargs):
     paths["portals_dir"].mkdir(exist_ok=True)
     get, chamadas = router
     with patch.object(rm.requests, "get", side_effect=get):
-        return rm.register_batch(**paths, **kwargs), chamadas
+        return rm.registrar_lote(**paths, **kwargs), chamadas
 
 
 def _por_slug(resultados: list) -> dict:
@@ -402,8 +402,8 @@ def test_populacao_indisponivel_nao_derruba_o_lote(paths):
 def test_mesorregiao_inexistente_aborta_sem_gravar(paths):
     antes = paths["seed_path"].read_text(encoding="utf-8")
     with patch.object(rm.requests, "get", return_value=_resp(json_body=[])):
-        with pytest.raises(rm.RegisterMunicipioError, match="Mesorregião"):
-            rm.register_batch(mesorregiao_id=MESORREGIAO_ID, **paths)
+        with pytest.raises(rm.ErroRegistroMunicipio, match="Mesorregião"):
+            rm.registrar_lote(mesorregiao_id=MESORREGIAO_ID, **paths)
     assert paths["seed_path"].read_text(encoding="utf-8") == antes
 
 
@@ -426,7 +426,7 @@ def test_main_em_lote_imprime_tabela_e_sai_com_erro_se_algum_falhou(capsys):
         rm.BatchResult(COD_ALFA, "Cidade Alfa", "cidade-alfa-zz", None, True, "criado"),
         rm.BatchResult(COD_BETA, "", "", None, None, "erro", "falhou"),
     ]
-    with patch.object(rm, "register_batch", return_value=resultados) as batch:
+    with patch.object(rm, "registrar_lote", return_value=resultados) as batch:
         codigo = rm.main(["--mesorregiao", str(MESORREGIAO_ID), "--cod-ibge", "1", "2", "--dry-run"])
 
     assert codigo == 1

@@ -87,7 +87,7 @@ Volume total novo: da ordem de 250 mil linhas de raw (estimativa por extrapolaç
 
 | Passo | Hoje | Proposta (mínimo viável) | Bloqueia a entrega? |
 |---|---|---|---|
-| Cadastro (yml + linha de `seed_portais` + brasão) | `register_municipio.py --cod-ibge N`, uma cidade por vez; sem brasão vira selo neutro (RJ: 92 de 92 têm brasão no Wikidata) | aceitar `--mesorregiao <id>` e/ou vários `--cod-ibge`, pulando conflitos de slug; relatório de resumo | não |
+| Cadastro (yml + linha de `seed_portais` + brasão) | `registrar_municipio.py --cod-ibge N`, uma cidade por vez; sem brasão vira selo neutro (RJ: 92 de 92 têm brasão no Wikidata) | aceitar `--mesorregiao <id>` e/ou vários `--cod-ibge`, pulando conflitos de slug; relatório de resumo | não |
 | Entidade no TCE-RJ | automática: `cidade_clean` vem do cadastro (conferido nas 10) | nada; teste de contrato que o nome derivado traz dados | não |
 | Unidade gestora → área (`seed_unidade_gestora_area`) | seed **global** com 2 padrões (`FUNDO MUN SAUDE%`, `FUNDO MUN EDUCACAO%`), usado só em `fct_tcerj_licitacoes`; contrato sem padrão fica de fora (decisão b da Mary) | **não** criar linha por cidade (Regra 23). Medir, por cidade, quantos contratos/licitações caem em área e quantos ficam de fora; se um padrão novo for genérico (ex.: "SECRETARIA MUNICIPAL DE SAUDE"), entra no seed global | não; achado vira OQ 5 |
 | Cobertura por seção | seed global `seed_cobertura_secoes` já vale para todos (`aplica_a`) | nada por cidade; conferir que a tela da cidade nova mostra "cobre / não cobre" correto | não |
@@ -99,7 +99,7 @@ Volume total novo: da ordem de 250 mil linhas de raw (estimativa por extrapolaç
 
 ## Code Map (a confirmar na implementação; leitura cirúrgica já feita)
 
-- `elt/scripts/register_municipio.py` -- cadastro idempotente; recusa `cod_ibge` já cadastrado com outro slug (é o que protege as duas cidades antigas).
+- `elt/scripts/registrar_municipio.py` -- cadastro idempotente; recusa `cod_ibge` já cadastrado com outro slug (é o que protege as duas cidades antigas).
 - `elt/extract/run.py` -- portal sem `provider` roda só fontes nacionais; TCE-RJ só para portal sem provedor e UF servida; emendas por `cod_ibge`.
 - `elt/extract/siconfi_rgf.py` -- consulta Q (3 períodos) e S (2 períodos) e usa o que a API devolve.
 - `Makefile` -- `elt/farmacia-sus` já percorre `elt/portals/*.yml`; as demais fontes são por `PORTAL`.
@@ -109,7 +109,7 @@ Volume total novo: da ordem de 250 mil linhas de raw (estimativa por extrapolaç
 
 ## Plano de implementação (depois das decisões)
 
-1. **Cadastro em lote:** `register_municipio.py` aceita `--mesorregiao` ou lista de `--cod-ibge`; `--dry-run` imprime tabela (slug, nome, população, brasão sim/não, pulado por conflito). Testes: lote com conflito, repetição, API do IBGE mockada. Julio confirma a tabela antes de gravar.
+1. **Cadastro em lote:** `registrar_municipio.py` aceita `--mesorregiao` ou lista de `--cod-ibge`; `--dry-run` imprime tabela (slug, nome, população, brasão sim/não, pulado por conflito). Testes: lote com conflito, repetição, API do IBGE mockada. Julio confirma a tabela antes de gravar.
 2. **Runbook e alvo de rodada:** alvo `make` (ou script) que, para cada tenant sem provedor, roda as fontes nacionais da 28.3 a 28.6 e a LRF e registra início, fim, linhas e falhas por cidade e fonte (insumo do relatório). Banco local apenas.
 3. **Rodada local pelo Julio** (Regra 15): extract + load das 10 cidades, `dbt seed`, `dbt run`, `dbt test`.
 4. **Relatório de viabilidade** em `_bmad-output/implementation-artifacts/viabilidade-28-7-noroeste-fluminense.md`: por cidade × fonte (SIOPS, SIOPE, CNES, Siconfi RREO/RGF/MSC, obras, emendas CGU/Transferegov, farmácia, TCE-RJ): linhas, anos cobertos, defasagem, "sem dado" vs "erro"; tempo por fonte; volume do raw; periodicidade do RGF; contagem de contratos sem área (unidade gestora).

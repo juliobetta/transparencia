@@ -63,7 +63,7 @@ context:
 - `Makefile:76-123` -- `elt/siconfi`, `siconfi-rgf`, `siope`, `siops`, `farmacia-sus` (percorre `elt/portals/*.yml`; `elt/farmacia-sus` roda dbt no fim); `elt/saude-datasus` já iterava portais sem provedor.
 - `elt/extract/farmacia_sus.py` -- `codigo_ibge6`, `coleta_com_falha`, `sigla_sistema_origem`; `elt/load/farmacia_sus.py` -- carga e coleta.
 - `elt/extract/siops.py:49-64` -- `INDICADORES_TELA` (2.1, 3.1, 3.2) e `INDICADOR_MINIMO = "3.2"`; `consulta_ano` lê a mesma tela do SIOPS.
-- `elt/scripts/register_municipio.py` -- cadastra o portal sem provedor (28.1); reaproveitar nos testes.
+- `elt/scripts/registrar_municipio.py` -- cadastra o portal sem provedor (28.1); reaproveitar nos testes.
 - `elt/transform/models/marts/fct_farmacia_estoque*.sql`, `fct_cobertura_secao.sql` (28.2) -- onde o indicador e a cobertura se apoiam; `packages/db/src/queries/{farmacia,cobertura-secao}.ts`.
 - Testes: `elt/extract/__tests__/test_run_siope_siops.py`, `test_farmacia_sus.py`, `elt/load/__tests__/test_farmacia_sus_loader.py`, `elt/tests/test_multitenant_integrity.py`.
 
