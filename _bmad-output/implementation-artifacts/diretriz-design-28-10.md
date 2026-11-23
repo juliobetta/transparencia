@@ -1,30 +1,39 @@
-# Diretriz de design da Story 28.10 (Sally, 2026-11-22)
+# Diretriz de design da Story 28.10 (Sally, revisada em 2026-11-22)
 
-Régua: `DESIGN.md`, `EXPERIENCE.md`, `diretriz-design-28-9.md`. Elemento nu e papéis (`eyebrow`, `caption`, `stat-value`); sem `text-xs`/`uppercase`/`tracking` soltos, sem `slate-*`/`gray-*`, sem componente novo quando o padrão existe. Escopo: só **dívida consolidada líquida**; crédito e garantias ficam fora. Cada bloco abre com a pergunta do cidadão (Regra 27); o percentual é derivado e diz que é cálculo. Sem "descumpre", sem "irregular" (indício, não acusação).
+Régua: `DESIGN.md`, `EXPERIENCE.md`, `diretriz-design-28-9.md`. Elemento nu e papéis (`eyebrow`, `caption`, `stat-value`); sem `text-xs`/`uppercase`/`tracking` soltos, sem `slate-*`/`gray-*`, sem componente novo quando o padrão existe. Escopo: só **dívida consolidada líquida**; crédito e garantias ficam fora. Cada bloco abre com a pergunta do cidadão (Regra 27); o percentual é derivado e diz que é cálculo. Sem "descumpre", sem "irregular" (indício, não acusação). Sem veredito único.
 
-## 1. Seção de dívida em `/pessoal`
-- Pergunta: "A Prefeitura deve mais do que a lei permite?" (`h2`). Vai **depois** do limite de gasto com pessoal e antes das seções para especialista, na mesma `pessoal-sem-provedor.tsx` (hero em `:38-49`, régua em `:81`) e na `/pessoal` com portal logo abaixo do bloco do RGF.
-- Régua: reaproveitar `MedidorLimite` (`apps/web/components/situacao-cidade-section.tsx:109-135`), com o par "Dívida: X% do limite / Limite legal: Y% da receita", traço no limite, `ThresholdMeter` (`:117`) e link da base legal como `caption` (`CLASSE_LINK_LEI`, `target="_blank"`, `rel="noopener noreferrer"`, regra web §20). Mover o componente para um arquivo próprio (hoje é interno do card) em vez de copiar.
-- `caption` fixo: "O percentual é calculado por nós: dívida consolidada líquida dividida pelo limite em reais que a Prefeitura informou ao Tesouro. Fonte: Siconfi (RGF)." Período no texto vem do dado (quadrimestre ou semestre, sem ano fixo).
-- "Ver detalhes" (`CollapsibleSection`, mesmo padrão de `MaisDetalhesSection`): composição em **tabela nua** (`table`, sem `DenseTable`, são 3 linhas): dívida consolidada, deduções (disponibilidades e valores a receber), dívida consolidada líquida; coluna "Período" para o RGF semestral ou quadrimestral. Percentual sobre a receita só aqui e só depois da conferência do contador-publico.
-- Simplificado: mostra só a linha da dívida líquida e do limite; "Ver detalhes" não existe (sem composição, sem seção vazia).
+## O que MUDA nesta revisão (decisão do Julio, 2026-11-22)
+Feedback: a dívida dentro de "Gasto com pessoal" não fazia sentido (dívida é estoque, não gasto) e o card ficou desbalanceado, com o número-chave sem destaque. Decisão: a dívida **sai** de `/pessoal` e do card de pessoal da home e passa a viver em `/orcamento`, ao lado do caixa, porque a dívida líquida é dívida menos caixa e valores a receber.
 
-## 2. Card da home com dois indicadores
-- Hoje o card "Gasto com pessoal" usa a coluna direita para `MedidorLimite` (`situacao-cidade-section.tsx:~470`, 28.9). **Não** criar segundo card (o cidadão leria dois vereditos). Mesmo `SituacaoCard`, mesma pergunta-título do indicador de pessoal.
-- Layout: coluna esquerda (resposta) fica com o gasto com pessoal; a coluna direita empilha dois blocos separados por `border-t border-line pt-3` (como `LinhaApoioMinimo`, `:74`): barra de pessoal e, abaixo, barra da dívida com `p.eyebrow` "Dívida da Prefeitura". No celular tudo empilha na ordem de leitura.
-- Sem dívida (sem dado ou anexo ainda não publicado): o bloco da dívida **não aparece**, o de pessoal segue sozinho. Sem pessoal e com dívida: a barra da dívida sobe e o card segue em duas colunas. Nunca "dentro do limite" sem dado.
-- Sem veredito único: não somar nem resumir os dois ("tudo certo"). Cada barra diz o seu.
-- Tom da barra: `brand` até o limite de alerta; `warn` acima do limite de alerta ("Perto do limite") e acima do limite legal ("Acima do limite legal"); texto factual, sem "descumpre".
+**Amelia remove:**
+- o bloco "Dívida da Prefeitura" do card de pessoal em `situacao-cidade-section.tsx` (o `border-t border-line pt-3` e o texto da dívida): o card volta ao layout da 28.9 (esquerda: número, limite, fonte; direita: `MedidorLimite` + linha em reais), sem segundo indicador;
+- a seção da dívida em `/pessoal`, nos dois caminhos (`pessoal-sem-provedor.tsx` e a `/pessoal` com portal);
+- o texto "A dívida da Prefeitura passou do limite?" nessas páginas e seus testes.
+Mantém: mart, consultas (`getRgfDividaPorAno`), regra de sanidade, `medidor-limite.tsx`, a nota de dado a conferir do pessoal.
 
-## 3. Estados da dívida (rótulos em linguagem comum)
-- Abaixo do alerta: "X% do limite legal".
-- Alerta: "Perto do limite: X% do limite legal." (`warn`).
-- Acima: "Acima do limite legal: X% do limite." (`warn`), com `caption` "Merece atenção; vale conferir o relatório no Siconfi".
-- Dívida líquida negativa (credor líquido): **sem barra e sem "x% do limite"**. Texto: "A Prefeitura tinha mais dinheiro e valores a receber do que dívidas." em `p` normal, com a linha de fonte; o detalhe mostra a tabela.
-- Ausente: some no card; em `/pessoal`, `caption` "A Prefeitura ainda não enviou o RGF com a dívida deste período."
+## 1. Seção de dívida em `/orcamento`
+- Pergunta (`h2`/`SectionHeader`, descrição curta): **"A Prefeitura deve mais do que tem?"**, com a descrição "Quanto a Prefeitura deve, descontado o dinheiro e os valores a receber, comparado ao limite da lei."
+- Lugar: **logo depois** de "Quanto dinheiro a Prefeitura tem em caixa e bancos?" (`orcamento/page.tsx:~159`, `<div id="disponibilidade-caixa">`), em `<div id="divida">`. No caminho sem provedor, depois de `SaldoCaixaEntidadesSection` e antes da linha de fonte (`orcamento-sem-provedor.tsx:~36`). Só aparece quando o ente tem RGF da dívida.
+- Número-chave em destaque (`stat-value`): o percentual do limite ("38% do limite legal"), com a linha em reais abaixo ("Dívida líquida de R$ X mi no fim do 2º quadrimestre de 2026"). Abaixo, `MedidorLimite` (`components/medidor-limite.tsx`) com o par "Dívida: X% do limite / Limite legal: 120% da receita", traço no limite e link da base legal como `caption` (`CLASSE_LINK_LEI`, `target="_blank"`, `rel="noopener noreferrer"`, regra web §20).
+- Um só bloco, sem segunda coluna de texto: número, régua, uma linha de fonte. O texto longo vai para "Ver detalhes".
+- `caption` fixo: "O percentual é calculado por nós: dívida líquida dividida pelo limite em reais. Fonte: Siconfi (RGF)." Período vem do dado (quadrimestre ou semestre).
+- "Ver detalhes" (`CollapsibleSection`, mesmo padrão de `MaisDetalhesSection`): tabela nua com dívida consolidada, deduções ("Dinheiro em caixa e valores a receber") e **dívida consolidada líquida** (aqui o termo técnico aparece, com a frase: "dívida menos o dinheiro e os valores a receber"). Só com Anexo 02; simplificado mostra só o número e o limite, sem "Ver detalhes".
+
+## 2. Home: a dívida não entra no card de pessoal
+- Card de pessoal: layout da 28.9, um indicador só (esquerda resposta, direita barra e linha em reais).
+- Card próprio da dívida na home: **só quando a dívida está em "perto do limite" ou "acima do limite"**. Justificativa: é notícia só em alerta; em situação normal ou credor líquido, o card seria ruído e quebraria o equilíbrio da grade. Pergunta no card: "A Prefeitura deve mais do que tem?", `stat-value` com o percentual, `MedidorLimite` e link "Ver detalhes" para `/orcamento#divida`. Nos demais casos a home não mostra a dívida (ela segue em `/orcamento`).
+- Um indicador por card; nunca dois vereditos no mesmo card.
+
+## 3. Estados da dívida (linguagem comum, sem "dívida líquida" fora do detalhe)
+- Abaixo do alerta: "X% do limite legal" (`brand`).
+- Perto do limite (>90% do limite): "Perto do limite: X% do limite legal." (`warn`).
+- Acima: "Acima do limite legal: X% do limite." (`warn`), `caption`: "Merece atenção; vale conferir o relatório no Siconfi".
+- Credor líquido (sem barra, sem sinal de menos, sem "x% do limite"): `stat-value` "R$ 53 mi a mais do que devia" e `p`: "No fim do período, a Prefeitura tinha mais dinheiro e valores a receber do que dívidas." Sem repetir o número.
+- Dado a conferir: mostra os valores oficiais, sem barra e sem "acima do limite", com `caption`: "Esses valores parecem inconsistentes com os períodos vizinhos. Vale conferir no Siconfi." Sem "erro" nem "irregular".
+- Ausente: `caption` "A Prefeitura ainda não enviou o RGF com a dívida deste período." (só em `/orcamento`; some na home).
 
 ## 4. Linguagem e termos
-- "Dívida da Prefeitura" no card; "dívida consolidada líquida" só em "Ver detalhes", explicada em uma frase: "dívida menos o dinheiro e os valores a receber que a Prefeitura tem".
-- Sem sigla solta: "RCL" só com "receita corrente líquida" por extenso. Lei citada (Resolução do Senado e LRF) com link oficial; jurista-fiscal confirma o texto.
-- Vocabulário da regra 24: "Ver detalhes", "Compartilhar", `eyebrow` e `caption` existentes; nada de "painel de risco" nem termo novo.
-- "Como atualizamos": só cita a dívida quando o mart tiver linhas (sem descrição fixa).
+- "Dívida da Prefeitura" fora do detalhe; "dívida consolidada líquida" só em "Ver detalhes". "Receita corrente líquida" por extenso, sem "RCL" solta.
+- Lei citada (Resolução do Senado nº 40/2001 e LRF art. 59, art. 31) com link oficial; jurista-fiscal confirma o texto.
+- Vocabulário da regra 24: "Ver detalhes", `eyebrow`, `caption`; nada de termo novo.
+- "Como atualizamos": só cita a dívida quando o mart tiver linhas.
