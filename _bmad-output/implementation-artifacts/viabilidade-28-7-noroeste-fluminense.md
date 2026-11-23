@@ -311,6 +311,29 @@ Resultado do `dbt test` do Julio no banco local (5544) depois do lote 1: 5 aviso
 
 **Resumo:** dos 5 avisos, 3 são só pré-existentes (STN pendente, STN ausente e receita), 1 é a carga órfã esperada e 1 mistura os dois (SIOPS, com 5 linhas das cidades novas). Nenhum vem de falha das cidades novas na extração.
 
+## 15. Achado do lote 2: HTTP 422 do TCE-RJ
+
+**Sintoma (rodada do Julio, 2026-11-23):** 2 falhas em `tce_estadual`, ambas HTTP 422: `bom-jesus-do-itabapoana-rj` (`contratos_municipio`, ano 2024) e `itaocara-rj` (`licitacoes`, ano 2021). As outras cinco cidades novas passaram.
+
+**Causa (reproduzida, só leitura):** o 422 não tem relação com o nome do município nem com o ano. O corpo é de validação da **resposta** da própria API (`{"detail": [{"loc": ["response", "Contratos", 93, "CNPJCPFContratado"], "msg": "none is not an allowed value"}]}`): um único registro da fonte tem um campo nulo que o modelo de saída da API não aceita, e ela recusa a página inteira.
+- **Determinístico:** repetido três vezes (a rodada do Julio e duas minhas), com o mesmo resultado. Nome e acentuação batem: os registros devolvidos são do ente certo (a spec 28.7 conferiu os nomes em um ano; os nomes estão certos nos outros).
+- **Alcance:** exatamente um ano de uma consulta por cidade. Verificados os 6 exercícios (2021 a 2026) dos dois conjuntos das duas cidades: só `contratos_municipio` 2024 de Bom Jesus (campo `CNPJCPFContratado`) e `licitacoes` 2021 de Itaocara (campo `NumeroEdital`) falham; os outros 22 anos respondem 200. É o mesmo comportamento que um registro novo pode causar em qualquer cidade, a qualquer momento.
+- **O registro ruim é um só e "muda de posição":** no Itaocara 2021 o 422 apontou as posições 33, 22, 12, 26, 43, 54 e 60 conforme o `limite` pedido, mas o ano inteiro (90 linhas) tem **1** `NumeroEdital` nulo. A API devolve a ordem das linhas de forma diferente a cada tamanho de página. Por isso a ideia de pular a posição apontada foi descartada: ela jogaria fora linhas boas.
+
+**Correção (`fetch_year` do `tcerj.py`):** quando o 422 tem exatamente o formato de recusa de resposta (todos os itens com `loc` começando por `response`), a extração lê o **ano inteiro** daquele conjunto com `jsonfull=true`, que ignora a paginação e traz todas as linhas, inclusive a do campo nulo (Bom Jesus 2024: 843 linhas; Itaocara 2021: 90 linhas; ~2 s). O fallback é registrado em aviso e em `full_year_fallbacks`. Qualquer outro 422 (corpo desconhecido, parâmetro inválido, ou misturado com erro de parâmetro) continua sendo erro real, sem fallback; erro no próprio `jsonfull` também propaga. O `jsonfull` vem com BOM UTF-8, tratado na leitura. O loader grava tudo como texto e substitui o ano numa transação, então a carga segue idempotente. As datas do `jsonfull` vêm com `T00:00:00.000`; o staging já usa `left(..., 10)`.
+
+**A paginação em si não é estável (achado extra):** a ordem das linhas depende do `limite`, mesmo em ano sem erro (Itaocara 2022: páginas de 20 não reproduzem o conjunto da página de 1.000). Anos com até 1.000 linhas vêm numa consulta só e não são afetados. Medi os anos com mais de 1.000 linhas de Bom Jesus (contratos), comparando a leitura paginada (1.000 por página) com o `jsonfull`, depois de normalizar datas e números:
+
+| Ano | Linhas (paginado) | Linhas (`jsonfull`) | Linhas diferentes (multiconjunto) |
+|---|---|---|---|
+| 2021 | 2.233 | 2.233 | 3 |
+| 2022 | 2.309 | 2.309 | 0 |
+| 2023 | 1.552 | 1.552 | 0 |
+| 2025 | 1.215 | 1.215 | 0 |
+| 2026 | 1.386 | 1.386 | 0 |
+
+Os totais batem em todos os anos e só 3 de 2.233 linhas de 2021 diferem, então a perda observada é pequena, não grande; a API repete linhas idênticas (por isso os "distintos" são bem menos que as linhas), o que o mart já trata. **Recomendação (decisão do Julio): ler todo ano pelo `jsonfull`**, não só no 422: é uma chamada em vez de 2 a 3, determinística e sem a ordem instável. Não implementei, porque muda a via de leitura de todas as cidades; o teste de paridade seria o mesmo da medição acima, aplicado aos anos já carregados.
+
 ---
 
 ## Consultas (somente `SELECT`)
