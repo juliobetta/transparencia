@@ -243,6 +243,26 @@ describe("pessoal-metrics", () => {
     expect(porAno.get(2025)?.rgf).toBeNull();
   });
 
+  it("deve tirar o veredito do RGF de pessoal quando o dado é a conferir", async () => {
+    await seedPessoalRgf({
+      portalSlug: PORTAL,
+      ano: 2024,
+      periodo: 3,
+      despesaPessoal12Meses: 256_000_000,
+      receitaCorrenteLiquidaAjustada: 189_000_000,
+      percentualDespesaPessoal: 135.21,
+      qualidadeDado: "dado_a_conferir",
+    });
+
+    const rgf = (
+      await getRgfPessoalPorAno({ years: [2024], portalSlug: PORTAL })
+    ).get(2024)?.rgf;
+
+    expect(rgf?.percentualDespesaPessoal).toBe(135.21);
+    expect(rgf?.dadoAConferir).toBe(true);
+    expect(rgf?.statusLrf).toBeNull();
+  });
+
   it("deve omitir a comparação anual quando o ano anterior não tem o mesmo período", async () => {
     await seedPessoalRgf({
       portalSlug: PORTAL,

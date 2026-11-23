@@ -416,4 +416,27 @@ describe("buildPessoalViewModel", () => {
     expect(vm.chefiasTrend).toBeUndefined();
     expect(vm.totalFolhaTrend).toBeUndefined();
   });
+
+  it("dado a conferir: mostra o número oficial com o aviso, sem barra, sem alerta e sem comparação", () => {
+    const vm = buildPessoalViewModel(
+      makeRaw({
+        folhaData: [
+          {
+            totalFolha: 1000,
+            totalPago: 900,
+            receitaCorrenteLiquida: 2000,
+            percentualFolha: 45,
+            rgf: { ...rgfDe(null, 150.89), dadoAConferir: true },
+            rgfAnoAnteriorMesmoPeriodo: rgfDe("normal", 45),
+            limitesLrf: LIMITES_LRF,
+          },
+        ],
+      }),
+    );
+    expect(vm.percentualExibido).toBe(150.89);
+    expect(vm.folhaKpi.subtext).toMatch(/parece inconsistente/);
+    expect(vm.folhaKpi.alert).toBe(false);
+    expect(vm.barraLimitesLrf).toBeNull();
+    expect(vm.folhaTrend).toBeUndefined();
+  });
 });

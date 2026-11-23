@@ -27,6 +27,7 @@ import {
   getResumoEducacao,
   getResumoFarmaciaSus,
   getResumoObrasPorPortal,
+  getRgfDividaPorAno,
   getRgfPessoalPorAno,
   getSaudeMinimoConstitucional,
   getSiconfiPosicaoFinanceira,
@@ -447,7 +448,7 @@ export async function loadVisaoGeralData(
   searchParams: PortalRouteSearchParams,
 ) {
   const { selectedYear } = parsePortalRouteContext(searchParams);
-  const [dados, emendasFederais, lrfPessoal] = await Promise.all([
+  const [dados, emendasFederais, lrfPessoal, lrfDivida] = await Promise.all([
     loadVisaoGeralDataCached(portalSlug, searchParams),
     // Emendas federais no fim da home, de qualquer cidade: sem linha no mart ou com falha, a seção some.
     carregarEmendasDaHome(requirePortalSlug(portalSlug), selectedYear).catch(
@@ -460,6 +461,13 @@ export async function loadVisaoGeralData(
     })
       .then((porAno) => porAno.get(selectedYear) ?? null)
       .catch(() => null),
+    // Dívida consolidada líquida do RGF; na home só vira card em alerta. Sem dívida publicada ou com falha, nada aparece.
+    getRgfDividaPorAno({
+      years: [selectedYear],
+      portalSlug: requirePortalSlug(portalSlug),
+    })
+      .then((porAno) => porAno.get(selectedYear) ?? null)
+      .catch(() => null),
   ]);
-  return { ...dados, emendasFederais, lrfPessoal };
+  return { ...dados, emendasFederais, lrfPessoal, lrfDivida };
 }

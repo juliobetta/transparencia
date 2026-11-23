@@ -10,6 +10,7 @@ import {
   getPartialYearPeriod,
 } from "@transparencia/ui";
 import { env } from "@/env";
+import { lrfDividaEntrada } from "@/lib/divida-lrf";
 import { buildAlertaUrl } from "@/lib/radar-url";
 import type {
   EmendasResumoEntrada,
@@ -259,6 +260,7 @@ function buildLrfPessoalDaHome(
     receitaCorrenteLiquidaAjustada: lrf.rgf.receitaCorrenteLiquidaAjustada,
     statusLrf: lrf.rgf.statusLrf,
     limites: lrf.limitesLrf,
+    dadoAConferir: lrf.rgf.dadoAConferir,
   };
 }
 
@@ -649,6 +651,8 @@ export function buildVisaoGeralViewModel(raw: VisaoGeralRawData) {
     minimoEducacao: raw.minimoEducacao,
     situacaoHome: raw.situacaoHome,
     lrfPessoal: buildLrfPessoalDaHome(raw.lrfPessoal, selectedYear),
+    lrfDivida: lrfDividaEntrada(raw.lrfDivida),
+    orcamentoDividaUrl: `${routeUrl("/orcamento")}#divida`,
     lrfDetailUrl: routeUrl("/pessoal"),
     emendasResumo: buildEmendasResumoDaHome(raw.emendasFederais, selectedYear),
     emendasDetailUrl: routeUrl("/emendas"),

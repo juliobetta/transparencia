@@ -5,6 +5,7 @@ import { PageEyebrow } from "@/components/page-eyebrow";
 import { SecaoIndisponivel } from "@/components/secao-indisponivel";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
+import { NOTA_DADO_A_CONFERIR } from "@/lib/situacao-cidade";
 import { parsePessoalContext } from "./loader";
 
 export interface PessoalSemProvedorProps {
@@ -77,7 +78,7 @@ export async function PessoalSemProvedor({
             </p>
           </div>
         </div>
-        {limites ? (
+        {limites && !rgf.dadoAConferir ? (
           <ThresholdMeter
             value={rgf.percentualDespesaPessoal}
             max={Math.ceil(limites.maximo / 10) * 10}
@@ -89,6 +90,9 @@ export async function PessoalSemProvedor({
             label="Gasto com pessoal sobre a receita"
             valueText={`${fmtPercent(rgf.percentualDespesaPessoal)} da receita; teto de ${fmtPercent(limites.maximo)}`}
           />
+        ) : null}
+        {rgf.dadoAConferir ? (
+          <p className="caption">{NOTA_DADO_A_CONFERIR}</p>
         ) : null}
         <p className="caption">
           Este é o número oficial do RGF ({periodo}) enviado pela Prefeitura ao

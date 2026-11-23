@@ -5,6 +5,14 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Unreleased]
 
+### ✨ Novas Funcionalidades (Added)
+* **Dívida da Prefeitura em `/orcamento`:** a seção "A Prefeitura deve mais do que tem?" (`#divida`), logo depois do dinheiro em caixa e nos bancos, mostra o percentual do limite legal em destaque, a dívida consolidada líquida do RGF (Siconfi) e a régua do limite (120% da receita corrente líquida, Resolução do Senado 40/2001), com alerta acima de 90% do limite (LRF art. 59 §1º III). O percentual do limite é cálculo do portal e a tela diz isso. Credor líquido aparece como "R$ X a mais do que devia", sem barra; sem dado, a seção não aparece. "Ver detalhes" traz a composição. A home só ganha o card da dívida quando ela está perto ou acima do limite, com link para `/orcamento#divida`; o card de gasto com pessoal segue com um indicador só.
+* **Demonstrativo simplificado:** cidades que entregam o RGF Simplificado mostram só a dívida líquida e o limite.
+
+### 🐛 Correções & Refinamentos (Fixed & Polish)
+* **Card "Gasto com pessoal" da home no mesmo padrão de Saúde e Educação:** a régua abre com a pergunta ("O gasto com pessoal passou do limite?") e uma linha de status com "Em andamento" quando o período ainda não é o último do ano; o par "Aplicado / Limite legal" saiu por repetir essa linha, e os dois valores em reais ficam em destaque.
+* **Receita informada que foge dos períodos vizinhos não gera mais "acima do limite":** quando a receita corrente líquida de um período destoa dos dois vizinhos (erro de lançamento na fonte), o portal mostra o valor oficial sem barra e sem veredito, com o aviso de que parece inconsistente. Vale para a dívida e para o gasto com pessoal (que chegava a exibir 150% por causa da receita errada).
+
 ## [2.1.0] - 2026-11-18
 
 ### 🌟 Destaques da Versão (13º salário com régua do ano anterior e regras da Farmácia SUS)

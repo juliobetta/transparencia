@@ -184,7 +184,7 @@ def main() -> None:
     if not only or only & siconfi_rgf_keys:
         from elt.extract.siconfi_rgf import SiconfiRgfExtractor
 
-        logger.info("Extracting SICONFI RGF Anexo 01 for IBGE %s...", portal.cod_ibge)
+        logger.info("Extracting SICONFI RGF (Anexos 01, 02 e 06) for IBGE %s...", portal.cod_ibge)
         rgf_extractor = SiconfiRgfExtractor()
         for year in years:
             try:

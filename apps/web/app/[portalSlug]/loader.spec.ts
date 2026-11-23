@@ -7,6 +7,7 @@ const {
   getRadarCivicoAlertasMock,
   getResumoEducacaoMock,
   getRgfPessoalPorAnoMock,
+  getRgfDividaPorAnoMock,
   getFarmaciaSentinelasMock,
   getResumoFarmaciaSusMock,
   getExecucaoAnoAnteriorMock,
@@ -26,6 +27,7 @@ const {
   getRadarCivicoAlertasMock: vi.fn(),
   getResumoEducacaoMock: vi.fn(),
   getRgfPessoalPorAnoMock: vi.fn(),
+  getRgfDividaPorAnoMock: vi.fn(),
   getFarmaciaSentinelasMock: vi.fn(),
   getResumoFarmaciaSusMock: vi.fn().mockResolvedValue(null),
   getExecucaoAnoAnteriorMock: vi.fn(),
@@ -68,6 +70,7 @@ vi.mock("@transparencia/db", () => ({
   getResumoObrasPorPortal: getResumoObrasPorPortalMock,
   getResumoEducacao: getResumoEducacaoMock,
   getRgfPessoalPorAno: getRgfPessoalPorAnoMock,
+  getRgfDividaPorAno: getRgfDividaPorAnoMock,
   getFarmaciaSentinelas: getFarmaciaSentinelasMock,
   getResumoFarmaciaSus: getResumoFarmaciaSusMock,
   getLicitacoesEmAndamentoMetrics: vi.fn().mockResolvedValue([]),
@@ -95,6 +98,7 @@ describe("loadVisaoGeralData", () => {
     notFoundMock.mockClear();
     loadEmendasMock.mockReset().mockRejectedValue(new Error("sem emendas"));
     getRgfPessoalPorAnoMock.mockReset().mockResolvedValue(new Map());
+    getRgfDividaPorAnoMock.mockReset().mockResolvedValue(new Map());
     getPortalConfigMock.mockResolvedValue(null);
     portalSemProvedorMunicipalMock.mockReturnValue(false);
     getExecucaoAnoAnteriorMock
@@ -200,6 +204,26 @@ describe("loadVisaoGeralData", () => {
     getRgfPessoalPorAnoMock.mockRejectedValue(new Error("falha"));
     const falha = await loadVisaoGeralData("porciuncula", { ano: "2025" });
     expect(falha.lrfPessoal).toBeNull();
+  });
+
+  it("dívida da home: entrega a dívida do ano escolhido e a falha vira nulo", async () => {
+    getEntidadesMock.mockResolvedValue([{ id: "empresa-1" }]);
+    getPosicaoFiscalMetricsMock.mockResolvedValue(null);
+    getRadarCivicoAlertasMock.mockResolvedValue([]);
+    const doAno = { ano: 2025, rgf: { periodo: 3 }, baseLegalLimite: null };
+    getRgfDividaPorAnoMock.mockResolvedValue(new Map([[2025, doAno]]));
+
+    const result = await loadVisaoGeralData("porciuncula", { ano: "2025" });
+
+    expect(getRgfDividaPorAnoMock).toHaveBeenCalledWith({
+      years: [2025],
+      portalSlug: "porciuncula",
+    });
+    expect(result.lrfDivida).toBe(doAno);
+
+    getRgfDividaPorAnoMock.mockRejectedValue(new Error("falha"));
+    const falha = await loadVisaoGeralData("porciuncula", { ano: "2025" });
+    expect(falha.lrfDivida).toBeNull();
   });
 
   it("loads radar civic alerts with year and limit for a valid portal", async () => {

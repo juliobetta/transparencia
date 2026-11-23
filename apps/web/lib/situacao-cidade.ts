@@ -11,9 +11,20 @@ import {
   type FonteOficial,
 } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
+import {
+  type LrfDividaEntrada,
+  montarSecaoDivida,
+  TEXTOS_DIVIDA,
+} from "@/lib/divida-lrf";
 import { temEducacaoDestaque } from "@/lib/educacao-destaque";
 
-export type AreaSituacao = "saude" | "obras" | "educacao" | "lrf" | "emendas";
+export type AreaSituacao =
+  | "saude"
+  | "obras"
+  | "educacao"
+  | "lrf"
+  | "divida"
+  | "emendas";
 export type StatusFarmaciaCard = "conforme" | "apagao" | "indisponivel";
 export type TomCardSituacao = "neutro" | "atencao";
 export type EstadoApoioMinimo = "normal" | "parcial" | "abaixo";
@@ -65,7 +76,19 @@ export interface LrfPessoalEntrada {
   receitaCorrenteLiquidaAjustada: number;
   statusLrf: "normal" | "alerta" | "prudencial" | "excedido" | null;
   limites: { maximo: number; prudencial: number; alerta: number } | null;
+  /** A receita do período foge dos períodos vizinhos (indício de erro do ente na fonte): sem barra e sem veredito. */
+  dadoAConferir?: boolean;
 }
+
+/** Trecho de texto corrido; `destaque` marca os valores-chave (a tela os desenha com `strong`). */
+export interface SegmentoTexto {
+  texto: string;
+  destaque?: boolean;
+}
+
+/** Texto sem destaque, para quem só precisa da frase inteira (ex.: linha de card que não destaca valores). */
+export const juntarSegmentos = (segmentos: SegmentoTexto[]): string =>
+  segmentos.map((segmento) => segmento.texto).join("");
 
 /** Barra do limite máximo (ex.: gasto com pessoal): o par "Aplicado / Limite legal" e os valores em reais que a sustentam. */
 export interface MedidorLimiteModel {
@@ -75,12 +98,23 @@ export interface MedidorLimiteModel {
   limiteTexto: string;
   barraPercentual: number;
   tracoLimitePercentual: number;
-  /** Acima do limite legal a barra muda de tom; abaixo, segue neutra. */
-  acimaDoLimite: boolean;
-  /** Valores em reais do mesmo RGF, em uma frase; `null` quando não há. */
-  valoresTexto: string | null;
+  /** Acima do limite legal, ou perto dele no caso da dívida, a barra muda de tom; abaixo, segue neutra. */
+  emAlerta: boolean;
+  /** Pergunta do indicador em `eyebrow`, acima da régua, como nos mínimos de saúde e educação; `null` = sem. */
+  eyebrow: string | null;
+  /** Linha de status da régua (ex.: "Em andamento: …"), em `text-sm`; `null` = sem. */
+  linhaStatus: string | null;
+  /** O par "Aplicado / Limite legal" acima da barra; fora quando a linha de status já diz os dois números. */
+  exibirPar: boolean;
+  /** Rótulo do valor à esquerda da barra; `null` = "Aplicado". */
+  rotuloAplicado: string | null;
+  /** Rótulo do valor à direita da barra; `null` = "Limite legal". */
+  rotuloLimite: string | null;
+  /** Valores em reais do mesmo RGF, em uma frase em partes (os valores vêm com `destaque`); `null` quando não há. */
+  valoresSegmentos: SegmentoTexto[] | null;
   baseLegal: string;
-  urlBaseLegal: string;
+  /** `null` quando o seed não traz o link da base legal; a tela mostra só o nome. */
+  urlBaseLegal: string | null;
 }
 
 export interface SituacaoCidadeCardModel {
@@ -127,6 +161,10 @@ export interface BuildSituacaoCidadeParams {
   educacaoDetailUrl: string;
   /** Sem RGF no ano, o card da LRF não existe. */
   lrfPessoal?: LrfPessoalEntrada | null;
+  /** Sem dívida publicada no ano, o bloco da dívida não aparece (nunca "dentro do limite" sem dado). */
+  lrfDivida?: LrfDividaEntrada | null;
+  /** Destino do "Ver detalhes" do card da dívida (`/orcamento#divida`). */
+  orcamentoDividaUrl?: string;
   lrfDetailUrl?: string;
   /** Sem emendas federais para a cidade (ou consulta que falhou), o card não existe. */
   emendasResumo?: EmendasResumoEntrada | null;
@@ -211,6 +249,8 @@ const FONTES_EDUCACAO: FonteOficial[] = [
 const PERGUNTA_SAUDE = "Tem remédio no posto de saúde?";
 const PERGUNTA_OBRAS = "As obras da cidade estão andando?";
 const PERGUNTA_EDUCACAO = "A educação da cidade está melhorando?";
+/** Pergunta da régua do gasto com pessoal; a do card (`h3`) é `PERGUNTA_LRF`. */
+const PERGUNTA_LIMITE_PESSOAL = "O gasto com pessoal passou do limite?";
 const PERGUNTA_LRF = "A Prefeitura respeita o limite de gasto com pessoal?";
 const PERGUNTA_EMENDAS = "Quanto dinheiro de emendas federais chegou à cidade?";
 
@@ -408,6 +448,7 @@ const montarCardEducacao = (
 
 const textoSituacaoLrf = (lrf: LrfPessoalEntrada): string | null => {
   const { limites, statusLrf } = lrf;
+  if (lrf.dadoAConferir) return NOTA_DADO_A_CONFERIR;
   if (!limites) return null;
   const maximo = fmtPercent(limites.maximo);
   if (statusLrf === "excedido") return `Acima do limite legal de ${maximo}.`;
@@ -419,32 +460,58 @@ const textoSituacaoLrf = (lrf: LrfPessoalEntrada): string | null => {
   return null;
 };
 
-const periodoLrf = (lrf: LrfPessoalEntrada): string =>
+const periodoLrf = (lrf: {
+  periodo: number;
+  periodicidade: "quadrimestral" | "semestral";
+  ano: number;
+}): string =>
   `${lrf.periodo}º ${lrf.periodicidade === "semestral" ? "semestre" : "quadrimestre"} de ${lrf.ano}`;
 
+/** Aviso quando a receita do período foge dos vizinhos: mostra o valor oficial, sem barra e sem veredito. */
+export const NOTA_DADO_A_CONFERIR =
+  "O valor informado pela Prefeitura ao Tesouro para este período parece inconsistente com os períodos vizinhos. Por isso não o comparamos com o limite. Vale conferir o relatório no Siconfi.";
+
 /** Barra do limite legal com os valores do RGF; sem limite do ano cadastrado, não há régua e a barra some. */
+/** Último período do ano no RGF: o 3º quadrimestre ou o 2º semestre. */
+const ultimoPeriodoDoAno = (lrf: LrfPessoalEntrada): boolean =>
+  lrf.periodo === (lrf.periodicidade === "semestral" ? 2 : 3);
+
 const montarMedidorLimiteLrf = (
   lrf: LrfPessoalEntrada,
 ): MedidorLimiteModel | null => {
   const { limites, percentualDespesaPessoal } = lrf;
-  if (!limites) return null;
+  if (!limites || lrf.dadoAConferir) return null;
   const aplicadoTexto = fmtPercent(percentualDespesaPessoal, 2);
   const limiteTexto = fmtPercent(limites.maximo, 2);
+  const andamento = ultimoPeriodoDoAno(lrf) ? "" : "Em andamento: ";
+  const linhaStatus = `${andamento}${aplicadoTexto} da receita nos 12 meses até o fim do ${periodoLrf(lrf)} (limite de ${limiteTexto}).`;
   return {
     pergunta: PERGUNTA_LRF,
-    texto: `${aplicadoTexto} da receita em gasto com pessoal; limite legal de ${limiteTexto}.`,
+    texto: linhaStatus,
     aplicadoTexto,
     limiteTexto,
     barraPercentual: Math.min(Math.max(percentualDespesaPessoal, 0), 100),
     tracoLimitePercentual: Math.min(Math.max(limites.maximo, 0), 100),
-    acimaDoLimite: percentualDespesaPessoal > limites.maximo,
-    valoresTexto: `${fmtCompact(lrf.despesaPessoal12Meses)} em gasto com pessoal nos 12 meses até o fim do ${periodoLrf(lrf)}, para uma receita corrente líquida de ${fmtCompact(lrf.receitaCorrenteLiquidaAjustada)}. Valores oficiais do RGF.`,
+    emAlerta: percentualDespesaPessoal > limites.maximo,
+    eyebrow: PERGUNTA_LIMITE_PESSOAL,
+    linhaStatus,
+    exibirPar: false,
+    rotuloAplicado: null,
+    rotuloLimite: null,
+    valoresSegmentos: [
+      { texto: fmtCompact(lrf.despesaPessoal12Meses), destaque: true },
+      {
+        texto: " em gasto com pessoal, para uma receita corrente líquida de ",
+      },
+      { texto: fmtCompact(lrf.receitaCorrenteLiquidaAjustada), destaque: true },
+      { texto: ". Valores oficiais do RGF." },
+    ],
     baseLegal: "Lei de Responsabilidade Fiscal, art. 20",
     urlBaseLegal: urlLegislacao("lrf", "art20"),
   };
 };
 
-/** Card da LRF: o percentual oficial do RGF (Siconfi), nunca recalculado aqui. */
+/** Card da LRF: o percentual oficial do RGF (Siconfi) de pessoal, nunca recalculado aqui. */
 const montarCardLrf = (
   params: BuildSituacaoCidadeParams,
 ): SituacaoCidadeCardModel | null => {
@@ -468,6 +535,33 @@ const montarCardLrf = (
     tom: "neutro",
     detailUrl: lrfDetailUrl,
     ancora: "limite-pessoal",
+  };
+};
+
+/** Card da dívida na home: só em alerta (perto ou acima do limite); em situação normal a dívida fica em `/orcamento`. */
+const montarCardDividaHome = (
+  params: BuildSituacaoCidadeParams,
+): SituacaoCidadeCardModel | null => {
+  const { lrfDivida, orcamentoDividaUrl } = params;
+  const secao = montarSecaoDivida(lrfDivida);
+  if (!secao?.emAlerta || !orcamentoDividaUrl) return null;
+  return {
+    area: "divida",
+    eyebrow: TEXTOS_DIVIDA.eyebrow,
+    pergunta: TEXTOS_DIVIDA.pergunta,
+    manchete: secao.manchete,
+    complemento: null,
+    sentidoComplemento: null,
+    fontes: FONTES_LRF,
+    notaOrigem: secao.notaPercentual,
+    linhaComplementar: secao.linhaReais && juntarSegmentos(secao.linhaReais),
+    notaPeriodo: null,
+    apoio: null,
+    medidorLimite: secao.medidor,
+    motivoAtencao: null,
+    tom: "neutro",
+    detailUrl: orcamentoDividaUrl,
+    ancora: "divida",
   };
 };
 
@@ -523,6 +617,7 @@ export function buildSituacaoCidadeCards(
     montarCardObras(params),
     montarCardEducacao(params),
     montarCardLrf(params),
+    montarCardDividaHome(params),
     montarCardEmendas(params),
   ].filter((card): card is SituacaoCidadeCardModel => card !== null);
 }

@@ -256,17 +256,23 @@ describe("SituacaoCidadeSection limite de gasto com pessoal e coluna única", ()
 
   it("LRF preenche a direita com a barra do limite legal, a lei e os valores do RGF", () => {
     render(<SituacaoCidadeSection {...comCards} />);
-    expect(screen.getByText(/Aplicado: 37,65%/)).toBeInTheDocument();
-    expect(screen.getByText(/Limite legal: 54,00%/)).toBeInTheDocument();
+    expect(
+      screen.getByText("O gasto com pessoal passou do limite?"),
+    ).toHaveClass("eyebrow");
+    expect(
+      screen.getByText(
+        /^Em andamento: 37,65% da receita nos 12 meses até o fim do 2º quadrimestre de 2024 \(limite de 54,00%\)\.$/,
+      ),
+    ).toBeInTheDocument();
+    // O par aplicado / limite não repete a linha de status.
+    expect(screen.queryByText(/^Aplicado:/)).not.toBeInTheDocument();
     expect(
       screen.getByRole("link", {
         name: "Lei de Responsabilidade Fiscal, art. 20",
       }),
     ).toHaveAttribute("href", expect.stringContaining("lcp101.htm#art20"));
     expect(
-      screen.getByText(
-        /em gasto com pessoal nos 12 meses até o fim do 2º quadrimestre de 2024/,
-      ),
+      screen.getByText(/em gasto com pessoal, para uma receita/),
     ).toBeInTheDocument();
     expect(gradeDoCard("Gasto com pessoal")?.className).toContain(
       "md:grid-cols-2",

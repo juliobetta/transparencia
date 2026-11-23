@@ -5,6 +5,7 @@ import { FunnelExecucaoHorizontal } from "@/components/funil-execucao-horizontal
 import { GastoPorFuncaoBars } from "@/components/gasto-por-funcao-bars";
 import { PageEyebrow } from "@/components/page-eyebrow";
 import { SaldoCaixaEntidadesSection } from "@/components/saldo-caixa-entidades-section";
+import { SecaoDivida } from "@/components/secao-divida";
 import { cidadeSemProvedorMunicipal } from "@/components/secao-indisponivel";
 import { createSecaoMunicipalMetadata } from "@/lib/metadata";
 import { loadOrcamentoData } from "./loader";
@@ -65,6 +66,7 @@ export default async function OrcamentoPage({
     funcItems,
     execucaoAnoAnterior,
     restosPagosNoAno,
+    divida,
   } = viewModel;
 
   const temOrcamento = totalDotacao > 0;
@@ -165,6 +167,12 @@ export default async function OrcamentoPage({
             portalSlug={portalSlug}
             hasEntityFilter={viewModel.hasEntityFilter}
           />
+        </div>
+      )}
+
+      {divida && (
+        <div id="divida">
+          <SecaoDivida divida={divida} />
         </div>
       )}
     </div>

@@ -1,4 +1,5 @@
 import { db } from "../client";
+import { ultimoPeriodoDoAno } from "./rgf-periodo";
 
 export type StatusLrfPessoal = "normal" | "alerta" | "prudencial" | "excedido";
 
@@ -12,8 +13,10 @@ export interface PessoalRgfDTO {
   despesaPessoal12Meses: number;
   receitaCorrenteLiquidaAjustada: number;
   percentualDespesaPessoal: number;
-  /** Comparação com os limites do seed; `null` quando o ano não tem os três limites cadastrados. */
+  /** Comparação com os limites do seed; `null` quando o ano não tem os três limites cadastrados ou quando o dado é a conferir. */
   statusLrf: StatusLrfPessoal | null;
+  /** A RCL ajustada do período foge dos períodos vizinhos (indício de erro do ente na fonte): sem veredito e sem barra. */
+  dadoAConferir: boolean;
 }
 
 export interface FolhaVsServicosMetricsDTO {
@@ -189,27 +192,19 @@ export async function getRgfPessoalPorAno({
         "despesa_pessoal_12_meses",
         "receita_corrente_liquida_ajustada",
         "percentual_despesa_pessoal",
+        "qualidade_dado",
       ])
       .where("portal_slug", "=", portalSlug)
       .where("ano", "in", anosRgf)
       .execute(),
   ]);
 
-  const periodosPorPeriodicidade = { quadrimestral: 3, semestral: 2 } as const;
-  const andamentoDoAno = (r: {
-    periodicidade: string;
-    periodo: number | string;
-  }) =>
-    Number(r.periodo) /
-    (periodosPorPeriodicidade[
-      r.periodicidade as keyof typeof periodosPorPeriodicidade
-    ] ?? Number.POSITIVE_INFINITY);
-
   const paraRgfDto = (
     r: (typeof rgfRows)[number],
     limites: LimitesLrfPessoal | null,
   ): PessoalRgfDTO => {
     const percentualDespesaPessoal = parseFloat(r.percentual_despesa_pessoal);
+    const dadoAConferir = r.qualidade_dado === "dado_a_conferir";
     return {
       periodicidade: r.periodicidade as PessoalRgfDTO["periodicidade"],
       periodo: Number(r.periodo),
@@ -218,26 +213,17 @@ export async function getRgfPessoalPorAno({
         r.receita_corrente_liquida_ajustada,
       ),
       percentualDespesaPessoal,
-      statusLrf: classificarStatusLrfPessoal(percentualDespesaPessoal, limites),
+      statusLrf: dadoAConferir
+        ? null
+        : classificarStatusLrfPessoal(percentualDespesaPessoal, limites),
+      dadoAConferir,
     };
   };
-
-  // O ente publica em uma só periodicidade por ano; Q3 e S2 empatariam em 1,0, então a ordem só importa se ele trocar no meio do ano.
-  const ultimoRgfDoAno = (ano: number) =>
-    rgfRows
-      .filter((r) => Number(r.ano) === ano)
-      .reduce<(typeof rgfRows)[number] | null>(
-        (maisRecente, r) =>
-          !maisRecente || andamentoDoAno(r) > andamentoDoAno(maisRecente)
-            ? r
-            : maisRecente,
-        null,
-      );
 
   return new Map(
     validYears.map((year) => {
       const limites = limitesPorAno.get(year) ?? null;
-      const rgfDoAno = ultimoRgfDoAno(year);
+      const rgfDoAno = ultimoPeriodoDoAno(rgfRows, year);
       const rgfAnterior = rgfDoAno
         ? rgfRows.find(
             (r) =>

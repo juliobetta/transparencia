@@ -5,6 +5,7 @@ import {
   getOrcamentoFuncionalMetrics,
   getPortalConfig,
   getPosicaoFiscalMetrics,
+  getRgfDividaPorAno,
   getSiconfiEvolucaoMensal,
   getSiconfiPosicaoFinanceira,
 } from "@transparencia/db";
@@ -140,6 +141,7 @@ async function fetchRawOrcamentoData(
     evolucaoMensal,
     execucaoAnoAnterior,
     posicaoFiscal,
+    dividaPorAno,
   ] = await Promise.all([
     getExecucaoOrcamentariaMetrics(tenantSlug, selectedYear, empresaIds),
     getOrcamentoFuncionalMetrics(tenantSlug, selectedYear, empresaIds),
@@ -148,6 +150,10 @@ async function fetchRawOrcamentoData(
     getSiconfiEvolucaoMensal(tenantSlug, selectedYear),
     getExecucaoAnoAnterior(tenantSlug, selectedYear, empresaIds),
     getPosicaoFiscalMetrics(tenantSlug, selectedYear, empresaIds),
+    // Dívida do RGF (Siconfi), de qualquer cidade; sem dívida publicada ou com falha, a seção não aparece.
+    getRgfDividaPorAno({ years: [selectedYear], portalSlug: tenantSlug }).catch(
+      () => null,
+    ),
   ]);
 
   const items = mapExecucaoMetricsToLegacyItems(execucaoMetrics);
@@ -163,6 +169,7 @@ async function fetchRawOrcamentoData(
     restosPagosNoAno: posicaoFiscal?.restosPagosNoAno ?? 0,
     posicaoFinanceira,
     evolucaoMensal,
+    dividaPorAno,
   };
 }
 

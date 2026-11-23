@@ -72,6 +72,34 @@ describe("PrevidenciaSaldoCaixaCard", () => {
     expect(screen.getByText(/posição:\s*dezembro\/2024/i)).toBeInTheDocument();
   });
 
+  it("a legenda segue a ordem e a cor dos segmentos da barra: livres primeiro", () => {
+    render(
+      <PrevidenciaSaldoCaixaCard
+        posicaoFinanceira={samplePosicao}
+        ano={2024}
+      />,
+    );
+    const barra = screen.getByRole("progressbar");
+    expect(barra).toHaveClass("gap-0.5");
+    const [segmentoLivre, segmentoVinculado] = Array.from(barra.children);
+    const rotuloLivres = screen.getByText(/Recursos Ordinários \/ Livres/);
+    const rotuloVinculados = screen.getByText(/Recursos Vinculados \(RPPS\)/);
+    // Na legenda, o rótulo dos livres vem antes do dos vinculados, como na barra.
+    expect(
+      rotuloLivres.compareDocumentPosition(rotuloVinculados) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // E cada um leva a cor do seu segmento.
+    expect(rotuloLivres.previousElementSibling?.className).toContain(
+      segmentoLivre.className
+        .split(" ")
+        .find((c) => c.startsWith("bg-") && c !== "bg-track"),
+    );
+    expect(rotuloVinculados.previousElementSibling?.className).toContain(
+      segmentoVinculado.className.split(" ").find((c) => c.startsWith("bg-")),
+    );
+  });
+
   it("renderiza variação percentual anual negativa corretamente", () => {
     const posicaoQueda: SiconfiPosicaoFinanceiraDTO = {
       ...samplePosicao,

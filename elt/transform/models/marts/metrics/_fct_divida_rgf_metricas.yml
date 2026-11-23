@@ -1,0 +1,200 @@
+version: 2
+
+models:
+  - name: fct_divida_rgf_metricas
+    description: Dívida consolidada líquida do Executivo por período do RGF (SICONFI), com o limite legal vindo do seed (limite em reais derivado da RCL ajustada para endividamento) e o status calculado aqui. O limite em reais e o percentual do Siconfi só conferem. Uma linha por portal, ano e período com dívida líquida publicada.
+    columns:
+      - name: divida_rgf_metricas_id
+        description: Chave substituta de portal_slug, ano, periodicidade e periodo.
+        tests:
+          - unique
+          - not_null
+      - name: portal_slug
+        description: Identificador do portal tenant.
+        tests:
+          - not_null
+      - name: ano
+        description: Exercício do RGF.
+        tests:
+          - not_null
+      - name: periodicidade
+        description: Periodicidade em que o ente publica o RGF.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['quadrimestral', 'semestral']
+      - name: periodo
+        description: Número do período dentro do exercício.
+        tests:
+          - not_null
+      - name: origem_anexo
+        description: divida_consolidada quando a dívida líquida veio do Anexo 02, simplificado quando só o Anexo 06 a trouxe.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['divida_consolidada', 'simplificado']
+      - name: divida_consolidada
+        description: Dívida consolidada bruta (Anexo 02); nulo no demonstrativo simplificado.
+      - name: deducoes_divida_consolidada
+        description: Deduções (disponibilidades e valores a receber) da dívida consolidada (Anexo 02); nulo no simplificado.
+      - name: divida_consolidada_liquida
+        description: Dívida consolidada líquida do período. Negativa quando as deduções superam a dívida.
+        tests:
+          - not_null
+      - name: receita_corrente_liquida_ajustada
+        description: Receita corrente líquida ajustada para cálculo dos limites de endividamento, na coluna do próprio período.
+      - name: percentual_divida_liquida_siconfi
+        description: Percentual da dívida líquida sobre a RCL ajustada informado pelo Siconfi; só confere o cálculo do portal.
+      - name: percentual_divida_liquida_receita
+        description: Dívida líquida dividida pela RCL ajustada (derivado; é o percentual da lei, a exibir só em Ver detalhes).
+      - name: limite_divida_siconfi
+        description: Limite em reais informado pelo Siconfi. Pouco confiável (já veio zero ou 2,4 vezes a RCL); só confere o limite legal.
+      - name: limite_alerta_divida_siconfi
+        description: Limite de alerta em reais informado pelo Siconfi; só confere.
+      - name: limite_percentual_receita
+        description: Limite legal da dívida líquida em percentual da RCL ajustada, vindo do seed (nulo se o ano não tem limite cadastrado).
+      - name: alerta_percentual_do_limite
+        description: Percentual do limite a partir do qual a dívida está perto do limite (seed).
+      - name: limite_divida_reais
+        description: Limite legal em reais = RCL ajustada x limite percentual do seed (derivado).
+      - name: percentual_do_limite
+        description: Dívida líquida dividida pelo limite em reais do portal (derivado); nulo com dívida líquida negativa ou sem limite.
+      - name: motivo_dado_a_conferir
+        description: Por que o período não recebe veredito (receita_ausente, receita_destoa_dos_vizinhos ou limite_siconfi_destoa); nulo quando consistente. Com dívida líquida negativa só receita_destoa_dos_vizinhos vale, porque receita ausente e limite do Siconfi não aparecem sem percentual.
+        tests:
+          - accepted_values:
+              values: ['receita_ausente', 'receita_destoa_dos_vizinhos', 'limite_siconfi_destoa']
+      - name: status_divida
+        description: sem_limite_cadastrado, dado_a_conferir, divida_liquida_negativa, acima_do_limite (dívida estritamente maior que o limite), perto_do_limite (acima de 90% do limite, art. 59 §1º III da LRF) ou abaixo_do_alerta.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['sem_limite_cadastrado', 'dado_a_conferir', 'divida_liquida_negativa', 'acima_do_limite', 'perto_do_limite', 'abaixo_do_alerta']
+    tests:
+      - dbt_utils.expression_is_true:
+          name: fct_divida_rgf_metricas_liquida_confere_com_bruta_menos_deducoes
+          expression: "abs(divida_consolidada_liquida - (divida_consolidada - deducoes_divida_consolidada)) < 1"
+          config:
+            where: "origem_anexo = 'divida_consolidada' and divida_consolidada is not null and deducoes_divida_consolidada is not null"
+            severity: warn
+
+unit_tests:
+  - name: test_divida_rgf_metricas_status_e_isolamento_de_portais
+    description: Status pelo limite do seed (comparador estritamente maior), dívida negativa sem percentual e sem veto de limite do Siconfi ou receita ausente, limite do Siconfi fora da tolerância vira dado a conferir só com dívida positiva, sem misturar portais com o mesmo período.
+    model: fct_divida_rgf_metricas
+    given:
+      - input: ref('stg_siconfi__rgf_divida')
+        rows:
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: 60 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 100 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: limite_divida_siconfi, valor: 120 }
+          - { portal_slug: portal_b, ano: 2024, cod_ibge: 2, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: 114 }
+          - { portal_slug: portal_b, ano: 2024, cod_ibge: 2, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 100 }
+          - { portal_slug: portal_c, ano: 2024, cod_ibge: 3, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: 120 }
+          - { portal_slug: portal_c, ano: 2024, cod_ibge: 3, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 100 }
+          - { portal_slug: portal_d, ano: 2024, cod_ibge: 4, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: 126 }
+          - { portal_slug: portal_d, ano: 2024, cod_ibge: 4, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 100 }
+          - { portal_slug: portal_e, ano: 2024, cod_ibge: 5, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: -10 }
+          - { portal_slug: portal_e, ano: 2024, cod_ibge: 5, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 100 }
+          - { portal_slug: portal_f, ano: 2024, cod_ibge: 6, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: 60 }
+          - { portal_slug: portal_f, ano: 2024, cod_ibge: 6, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 100 }
+          - { portal_slug: portal_f, ano: 2024, cod_ibge: 6, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: limite_divida_siconfi, valor: 240 }
+          - { portal_slug: portal_g, ano: 2024, cod_ibge: 7, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: 60 }
+          - { portal_slug: portal_g, ano: 2024, cod_ibge: 7, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 100 }
+          - { portal_slug: portal_g, ano: 2024, cod_ibge: 7, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: limite_divida_siconfi, valor: 0 }
+          - { portal_slug: portal_h, ano: 2024, cod_ibge: 8, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: -10 }
+          - { portal_slug: portal_h, ano: 2024, cod_ibge: 8, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 100 }
+          - { portal_slug: portal_h, ano: 2024, cod_ibge: 8, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: limite_divida_siconfi, valor: 0 }
+          - { portal_slug: portal_i, ano: 2024, cod_ibge: 9, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: -10 }
+      - input: ref('dim_portais')
+        rows:
+          - { portal_slug: portal_a, cod_ibge: 1 }
+          - { portal_slug: portal_b, cod_ibge: 2 }
+          - { portal_slug: portal_c, cod_ibge: 3 }
+          - { portal_slug: portal_d, cod_ibge: 4 }
+          - { portal_slug: portal_e, cod_ibge: 5 }
+          - { portal_slug: portal_f, cod_ibge: 6 }
+          - { portal_slug: portal_g, cod_ibge: 7 }
+          - { portal_slug: portal_h, cod_ibge: 8 }
+          - { portal_slug: portal_i, cod_ibge: 9 }
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: divida, chave: lrf_limite_divida_consolidada_liquida_municipio, ano_inicio: 2016, ano_fim: 2099, valor_num: 120 }
+          - { dominio: divida, chave: lrf_alerta_divida_percentual_do_limite, ano_inicio: 2000, ano_fim: 2099, valor_num: 90 }
+          - { dominio: qualidade_dado, chave: variacao_maxima_receita_vizinhos_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 30 }
+          - { dominio: qualidade_dado, chave: tolerancia_limite_siconfi_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 2 }
+    expect:
+      rows:
+        - { portal_slug: portal_a, status_divida: abaixo_do_alerta, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_b, status_divida: perto_do_limite, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_c, status_divida: perto_do_limite, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_d, status_divida: acima_do_limite, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_e, status_divida: divida_liquida_negativa, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_f, status_divida: dado_a_conferir, motivo_dado_a_conferir: limite_siconfi_destoa }
+        - { portal_slug: portal_g, status_divida: dado_a_conferir, motivo_dado_a_conferir: limite_siconfi_destoa }
+        - { portal_slug: portal_h, status_divida: divida_liquida_negativa, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_i, status_divida: divida_liquida_negativa, motivo_dado_a_conferir: null }
+
+  - name: test_divida_rgf_metricas_anexo_02_vence_e_simplificado_preenche
+    description: Com Anexo 02 e Anexo 06 no mesmo período vale o Anexo 02; sem Anexo 02 o simplificado fornece dívida líquida, receita e limite.
+    model: fct_divida_rgf_metricas
+    given:
+      - input: ref('stg_siconfi__rgf_divida')
+        rows:
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: 40 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, origem_anexo: simplificado, conta_divida: divida_consolidada_liquida, valor: 45 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 100 }
+          - { portal_slug: portal_b, ano: 2024, cod_ibge: 2, periodicidade: semestral, periodo: 2, origem_anexo: simplificado, conta_divida: divida_consolidada_liquida, valor: 30 }
+          - { portal_slug: portal_b, ano: 2024, cod_ibge: 2, periodicidade: semestral, periodo: 2, origem_anexo: simplificado, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 200 }
+          - { portal_slug: portal_b, ano: 2024, cod_ibge: 2, periodicidade: semestral, periodo: 2, origem_anexo: simplificado, conta_divida: limite_divida_siconfi, valor: 240 }
+      - input: ref('dim_portais')
+        rows:
+          - { portal_slug: portal_a, cod_ibge: 1 }
+          - { portal_slug: portal_b, cod_ibge: 2 }
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: divida, chave: lrf_limite_divida_consolidada_liquida_municipio, ano_inicio: 2016, ano_fim: 2099, valor_num: 120 }
+          - { dominio: divida, chave: lrf_alerta_divida_percentual_do_limite, ano_inicio: 2000, ano_fim: 2099, valor_num: 90 }
+          - { dominio: qualidade_dado, chave: variacao_maxima_receita_vizinhos_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 30 }
+          - { dominio: qualidade_dado, chave: tolerancia_limite_siconfi_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 2 }
+    expect:
+      rows:
+        - { portal_slug: portal_a, origem_anexo: divida_consolidada, divida_consolidada_liquida: 40, divida_consolidada: null, status_divida: abaixo_do_alerta, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_b, origem_anexo: simplificado, divida_consolidada_liquida: 30, divida_consolidada: null, status_divida: abaixo_do_alerta, motivo_dado_a_conferir: null }
+
+  - name: test_divida_rgf_metricas_receita_destoa_sem_veredito
+    description: Receita que destoa dos dois períodos vizinhos da mesma série vira dado_a_conferir, mesmo com dívida acima do limite; a série de outro portal não interfere.
+    model: fct_divida_rgf_metricas
+    given:
+      - input: ref('stg_siconfi__rgf_divida')
+        rows:
+          - { portal_slug: portal_a, ano: 2022, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: 100 }
+          - { portal_slug: portal_a, ano: 2022, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 465 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: 100 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 470 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: 100 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 80 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: 100 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 480 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: 100 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 475 }
+          - { portal_slug: portal_b, ano: 2023, cod_ibge: 2, periodicidade: quadrimestral, periodo: 2, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: 100 }
+          - { portal_slug: portal_b, ano: 2023, cod_ibge: 2, periodicidade: quadrimestral, periodo: 2, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 80 }
+      - input: ref('dim_portais')
+        rows:
+          - { portal_slug: portal_a, cod_ibge: 1 }
+          - { portal_slug: portal_b, cod_ibge: 2 }
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: divida, chave: lrf_limite_divida_consolidada_liquida_municipio, ano_inicio: 2016, ano_fim: 2099, valor_num: 120 }
+          - { dominio: divida, chave: lrf_alerta_divida_percentual_do_limite, ano_inicio: 2000, ano_fim: 2099, valor_num: 90 }
+          - { dominio: qualidade_dado, chave: variacao_maxima_receita_vizinhos_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 30 }
+          - { dominio: qualidade_dado, chave: tolerancia_limite_siconfi_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 2 }
+    expect:
+      rows:
+        - { portal_slug: portal_a, ano: 2022, periodo: 3, status_divida: abaixo_do_alerta, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_a, ano: 2023, periodo: 1, status_divida: abaixo_do_alerta, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_a, ano: 2023, periodo: 2, status_divida: dado_a_conferir, motivo_dado_a_conferir: receita_destoa_dos_vizinhos }
+        - { portal_slug: portal_a, ano: 2023, periodo: 3, status_divida: abaixo_do_alerta, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_a, ano: 2024, periodo: 1, status_divida: abaixo_do_alerta, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_b, ano: 2023, periodo: 2, status_divida: acima_do_limite, motivo_dado_a_conferir: null }

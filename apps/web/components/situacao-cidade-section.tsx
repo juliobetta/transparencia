@@ -18,7 +18,6 @@ import {
   type ApoioMinimoModel,
   type BuildSituacaoCidadeParams,
   buildSituacaoCidadeCards,
-  type MedidorLimiteModel,
   ROTULO_SENTIDO,
   type SentidoVariacao,
   type SituacaoCidadeCardModel,
@@ -34,6 +33,7 @@ import {
   FarmaciaBuscaForm,
   type FarmaciaBuscaFormProps,
 } from "./farmacia/farmacia-busca-form";
+import { CLASSE_LINK_LEI, MedidorLimite } from "./medidor-limite";
 import type { ObraMiniMapMarker } from "./obras-resumo-card";
 
 export interface SituacaoCidadeSectionProps extends BuildSituacaoCidadeParams {
@@ -57,9 +57,6 @@ const CLASSE_BORDA_POR_TOM = {
   neutro: "",
   atencao: "panel-warn",
 } as const;
-
-const CLASSE_LINK_LEI =
-  "font-medium underline underline-offset-2 hover:text-ink";
 
 function LinhaApoioMinimo({
   apoio,
@@ -102,35 +99,6 @@ function LinhaApoioMinimo({
           {apoio.baseLegal}
         </a>
       )}
-    </div>
-  );
-}
-
-/** Barra do limite legal máximo (gasto com pessoal): par "Aplicado / Limite legal", traço no limite e os valores do RGF. */
-function MedidorLimite({ medidor }: { medidor: MedidorLimiteModel }) {
-  return (
-    <div className="space-y-1.5">
-      <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm font-semibold tabular-nums">
-        <span>Aplicado: {medidor.aplicadoTexto}</span>
-        <span>Limite legal: {medidor.limiteTexto}</span>
-      </p>
-      <ThresholdMeter
-        value={medidor.barraPercentual}
-        threshold={medidor.tracoLimitePercentual}
-        label={medidor.pergunta}
-        valueText={medidor.texto}
-        tone={medidor.acimaDoLimite ? "warn" : "brand"}
-        className="my-2"
-      />
-      <a
-        href={medidor.urlBaseLegal}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={`caption ${CLASSE_LINK_LEI}`}
-      >
-        {medidor.baseLegal}
-      </a>
-      {medidor.valoresTexto && <p>{medidor.valoresTexto}</p>}
     </div>
   );
 }
@@ -507,7 +475,9 @@ function SituacaoCard({
               />
             )}
             {card.medidorLimite && (
-              <MedidorLimite medidor={card.medidorLimite} />
+              <div className="border-line border-t pt-3 md:first:border-t-0 md:first:pt-0">
+                <MedidorLimite medidor={card.medidorLimite} />
+              </div>
             )}
           </div>
         )}
