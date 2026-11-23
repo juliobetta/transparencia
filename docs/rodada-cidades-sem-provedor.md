@@ -109,7 +109,9 @@ A CNES lê os mesmos arquivos mensais da UF (`.dbc`, DATASUS) para qualquer muni
 
 - Só as cidades pedidas na rodada entram (`--portais`); os portais antigos da UF não são reprocessados.
 - O log traz uma linha por cidade, com `shared_run: true` e o mesmo início, fim e duração da execução da UF. Para o tempo por fonte conte a execução uma vez (a consulta C do relatório já faz isso).
-- Retomável como as demais: cidade concluída é pulada; cidade nova da mesma UF roda sozinha. Se a execução da UF falhar, todas as cidades dela ficam `failed` e rodam de novo na próxima.
+- Retomável como as demais: cidade concluída é pulada; cidade nova da mesma UF roda sozinha.
+- **Se a execução da UF falhar** (FTP fora do ar, arquivo do mês ainda não publicado, queda no meio), **todas as cidades daquela UF ficam `failed`** com o mesmo erro, porque a execução é uma só. Repetir o mesmo comando roda a UF de novo (cerca de 20 minutos) e é seguro: o `load` é idempotente (upsert pela chave), então reprocessar não duplica nem apaga linhas.
+- **UF sem fonte do DATASUS** (fora de `fontes` em `elt/fontes/saude_datasus.yml`, ou declarada em `ufs_sem_fonte`): o extrator só avisa e sai com código 0, então o runner confere a configuração antes e registra as cidades como `no_data` com o motivo "não coberto" (nunca `ok`); o extrator nem é chamado. Isso entra no relatório como lacuna de cobertura, não como erro.
 - Não informa linhas ao log (`rows` fica `null`). A contagem vem do banco: o script registra a coleta em `raw_coletas.registro_coletas` (fontes `saude_rede` e `saude_producao`, com `total_linhas`) e as consultas A e J do relatório mostram o número por cidade.
 - Se a CNES do estado foi rodada fora do runner (por exemplo `make elt/saude-datasus`), o log não sabe. Rodar `make elt/national-sources` repetiria a CNES (idempotente, cerca de 20 minutos); use `FONTES` sem `saude_datasus` para pular.
 
