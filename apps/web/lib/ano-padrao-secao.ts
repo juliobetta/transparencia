@@ -4,13 +4,13 @@ export const TEXTOS_SEM_DADO_NO_ANO = {
   pessoal: (ano: number) =>
     `O relatório de gasto com pessoal de ${ano} ainda não está disponível no Tesouro.`,
   saude: (ano: number) =>
-    `Os indicadores de saúde de ${ano} ainda não estão disponíveis na fonte (SIOPS).`,
+    `Os dados de saúde de ${ano} ainda não estão disponíveis no sistema do Ministério da Saúde (SIOPS). Isso não quer dizer que a cidade não aplicou em saúde.`,
   educacao: (ano: number) =>
-    `Os indicadores de educação de ${ano} ainda não estão disponíveis na fonte (SIOPE).`,
+    `Os dados de educação de ${ano} ainda não estão disponíveis no sistema do FNDE (SIOPE). Isso não quer dizer que a cidade não aplicou em educação.`,
   caixa: (ano: number) =>
-    `As contas de caixa de ${ano} ainda não estão disponíveis no Tesouro.`,
+    `O saldo em caixa e nos bancos de ${ano} ainda não está disponível no Tesouro.`,
   caixaPrevidencia: (ano: number) =>
-    `As contas de caixa do instituto de aposentadoria de ${ano} ainda não estão disponíveis no Tesouro.`,
+    `O saldo em caixa do fundo de aposentadoria de ${ano} ainda não está disponível no Tesouro.`,
   verUltimoAno: (ano: number) => `Ver o último ano com dado (${ano})`,
   voltar: "Voltar à página da cidade",
 } as const;

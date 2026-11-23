@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolverAnoDaSecao } from "./ano-padrao-secao";
+import { resolverAnoDaSecao, TEXTOS_SEM_DADO_NO_ANO } from "./ano-padrao-secao";
 
 const anoCorrente = 2031;
 
@@ -51,5 +51,28 @@ describe("resolverAnoDaSecao", () => {
     expect(
       resolverAnoDaSecao({ anos: [2030], anoCorrente, anoPedido: "abc" }),
     ).toEqual({ tipo: "redirecionar", ano: 2030 });
+  });
+});
+
+describe("TEXTOS_SEM_DADO_NO_ANO", () => {
+  it("frases aprovadas de cada seção", () => {
+    expect(TEXTOS_SEM_DADO_NO_ANO.saude(2031)).toBe(
+      "Os dados de saúde de 2031 ainda não estão disponíveis no sistema do Ministério da Saúde (SIOPS). Isso não quer dizer que a cidade não aplicou em saúde.",
+    );
+    expect(TEXTOS_SEM_DADO_NO_ANO.educacao(2031)).toBe(
+      "Os dados de educação de 2031 ainda não estão disponíveis no sistema do FNDE (SIOPE). Isso não quer dizer que a cidade não aplicou em educação.",
+    );
+    expect(TEXTOS_SEM_DADO_NO_ANO.pessoal(2031)).toBe(
+      "O relatório de gasto com pessoal de 2031 ainda não está disponível no Tesouro.",
+    );
+    expect(TEXTOS_SEM_DADO_NO_ANO.caixa(2031)).toBe(
+      "O saldo em caixa e nos bancos de 2031 ainda não está disponível no Tesouro.",
+    );
+    expect(TEXTOS_SEM_DADO_NO_ANO.caixaPrevidencia(2031)).toBe(
+      "O saldo em caixa do fundo de aposentadoria de 2031 ainda não está disponível no Tesouro.",
+    );
+    expect(TEXTOS_SEM_DADO_NO_ANO.verUltimoAno(2030)).toBe(
+      "Ver o último ano com dado (2030)",
+    );
   });
 });
