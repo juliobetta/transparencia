@@ -273,9 +273,19 @@ def test_testes_unitarios_do_pessoal_passam_no_banco_efemero(pg):
         pytest.fail(f"dbt test falhou:\n{err.stdout}")
 
 
-def _pessoal(conn, portal, ano, periodo, percentual, rcl):
+def _pessoal(conn, portal, ano, periodo, percentual, rcl, despesa=None):
     """Um período do Anexo 01; `rcl` nulo não grava a conta da receita (o período nem entra no mart)."""
-    _insert(conn, portal, "RGF-Anexo 01", ano, "Q", periodo, "DespesaComPessoalTotal", "Valor", percentual)
+    _insert(
+        conn,
+        portal,
+        "RGF-Anexo 01",
+        ano,
+        "Q",
+        periodo,
+        "DespesaComPessoalTotal",
+        "Valor",
+        percentual if despesa is None else despesa,
+    )
     _insert(
         conn, portal, "RGF-Anexo 01", ano, "Q", periodo, "DespesaComPessoalTotal", "% sobre a RCL Ajustada", percentual
     )
@@ -340,3 +350,36 @@ def test_portal_so_e_marcado_pelo_proprio_gasto_sem_cruzar_com_outro_portal(conn
 
     assert _qualidade_pessoal(conn, portais[0][0])[(2023, 1)][0] == "dado_a_conferir"
     assert _qualidade_pessoal(conn, portais[1][0])[(2023, 1)] == ("consistente", None)
+
+
+def test_a_receita_de_cada_demonstrativo_vale_por_si_quando_a_do_pessoal_e_a_da_divida_diferem(conn, portais):
+    # Portal 0: a receita do pessoal está certa (700) e a da dívida está errada (100): só a dívida é marcada.
+    _pessoal(conn, portais[0], 2024, 1, 50.0, 700.0, despesa=350.0)
+    _quarterly_anexo_02(conn, portais[0], 2024, 1, 10.0, 100.0, 120.0)
+    # Portal 1: a receita do pessoal está errada (13) e a da dívida está certa (80): só o pessoal é marcado.
+    _pessoal(conn, portais[1], 2024, 1, 307.7, 13.0, despesa=40.0)
+    _quarterly_anexo_02(conn, portais[1], 2024, 1, 10.0, 80.0, 96.0)
+
+    divida_0 = _status_por_periodo(conn, portais[0][0])[(2024, 1)]
+    divida_1 = _status_por_periodo(conn, portais[1][0])[(2024, 1)]
+
+    assert (divida_0[2], divida_0[3]) == ("dado_a_conferir", "despesa_pessoal_acima_do_plausivel")
+    assert (divida_1[2], divida_1[3]) == ("abaixo_do_alerta", None)
+    assert _qualidade_pessoal(conn, portais[0][0])[(2024, 1)] == ("consistente", None)
+    assert _qualidade_pessoal(conn, portais[1][0])[(2024, 1)] == (
+        "dado_a_conferir",
+        "despesa_pessoal_acima_do_plausivel",
+    )
+
+
+def test_divida_sem_pessoal_publicado_no_periodo_nao_e_marcada_por_esse_motivo(conn, portais):
+    _quarterly_anexo_02(conn, portais[0], 2024, 1, 10.0, 100.0, 120.0)
+
+    assert _status_por_periodo(conn, portais[0][0])[(2024, 1)][2] == "abaixo_do_alerta"
+
+
+def test_pessoal_de_um_portal_nao_marca_a_divida_de_outro_com_o_mesmo_periodo(conn, portais):
+    _pessoal(conn, portais[0], 2024, 1, 366.1, 100.0, despesa=366.0)
+    _quarterly_anexo_02(conn, portais[1], 2024, 1, 10.0, 100.0, 120.0)
+
+    assert _status_por_periodo(conn, portais[1][0])[(2024, 1)][2] == "abaixo_do_alerta"

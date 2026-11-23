@@ -48,7 +48,9 @@ com_parametros as (
         limite.valor_num as limite_percentual_receita,
         alerta.valor_num as alerta_percentual_do_limite,
         variacao.valor_num as variacao_maxima_receita_percentual,
-        tolerancia.valor_num as tolerancia_limite_siconfi_percentual
+        tolerancia.valor_num as tolerancia_limite_siconfi_percentual,
+        plausivel.valor_num as percentual_pessoal_maximo_plausivel,
+        pessoal.despesa_pessoal_12_meses
     from por_periodo d
     left join {{ ref('seed_constantes_fiscais') }} limite
         on limite.dominio = 'divida'
@@ -66,13 +68,29 @@ com_parametros as (
         on tolerancia.dominio = 'qualidade_dado'
         and tolerancia.chave = 'tolerancia_limite_siconfi_percentual'
         and d.ano between coalesce(tolerancia.ano_inicio, d.ano) and tolerancia.ano_fim
+    left join {{ ref('seed_constantes_fiscais') }} plausivel
+        on plausivel.dominio = 'qualidade_dado'
+        and plausivel.chave = 'percentual_pessoal_maximo_plausivel'
+        and d.ano between coalesce(plausivel.ano_inicio, d.ano) and plausivel.ano_fim
+    -- Despesa com pessoal do mesmo período e portal (chave única no mart de pessoal): sem pessoal publicado, não há o que cruzar.
+    left join {{ ref('fct_pessoal_rgf_metricas') }} pessoal
+        on pessoal.portal_slug = d.portal_slug
+        and pessoal.ano = d.ano
+        and pessoal.periodicidade = d.periodicidade
+        and pessoal.periodo = d.periodo
 ),
 
 com_conferencia as (
     select
         *,
         receita_corrente_liquida_ajustada * limite_percentual_receita / 100 as limite_divida_reais,
-        {{ receita_destoa_dos_vizinhos('receita_corrente_liquida_ajustada', 'variacao_maxima_receita_percentual') }} as receita_destoa_dos_vizinhos
+        {{ receita_destoa_dos_vizinhos('receita_corrente_liquida_ajustada', 'variacao_maxima_receita_percentual') }} as receita_destoa_dos_vizinhos,
+        -- A despesa com pessoal do mesmo período não pode passar do teto de plausibilidade da receita usada aqui (100%):
+        -- a receita do Anexo 02 pode estar errada mesmo quando a do pessoal está certa, e vale a de cada demonstrativo.
+        coalesce(
+            despesa_pessoal_12_meses / nullif(receita_corrente_liquida_ajustada, 0) * 100 > percentual_pessoal_maximo_plausivel,
+            false
+        ) as despesa_pessoal_acima_do_plausivel
     from com_parametros
 ),
 
@@ -93,9 +111,11 @@ classificada as (
     select
         *,
         -- Com dívida líquida negativa a tela não mostra percentual nem barra, então receita ausente e limite do Siconfi fora
-        -- da tolerância não entram no que aparece; só a receita que foge dos vizinhos mina o dado inteiro e continua a conferir.
+        -- da tolerância não entram no que aparece; só a receita que foge dos vizinhos, ou implausível pelo gasto com pessoal do mesmo
+        -- período, mina o dado inteiro e continua a conferir.
         case
             when receita_destoa_dos_vizinhos then 'receita_destoa_dos_vizinhos'
+            when despesa_pessoal_acima_do_plausivel then 'despesa_pessoal_acima_do_plausivel'
             when divida_consolidada_liquida < 0 then null
             when receita_ausente then 'receita_ausente'
             when limite_siconfi_destoa then 'limite_siconfi_destoa'
