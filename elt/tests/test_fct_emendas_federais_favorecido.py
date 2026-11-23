@@ -122,7 +122,7 @@ def test_unknown_legal_nature_keeps_the_name_hidden(conn, raw):
     assert _mart(conn, PORTAL_A)[0].nome_favorecido is None
 
 
-def test_cooperative_is_a_known_legal_nature_and_keeps_the_name_hidden_until_it_is_decided(conn, raw, pg):
+def test_cooperative_is_a_known_legal_nature_and_shows_the_name(conn, raw, pg):
     raw(
         "por_favorecido",
         PORTAL_A,
@@ -136,7 +136,7 @@ def test_cooperative_is_a_known_legal_nature_and_keeps_the_name_hidden_until_it_
         ),
         {"p": PORTAL_A},
     ).one()
-    assert (row.natureza_juridica_codigo, row.nome_favorecido) == ("cooperativa", None)
+    assert (row.natureza_juridica_codigo, row.nome_favorecido) == ("cooperativa", "COOPERATIVA EXEMPLO")
     try:
         result = _run_dbt(
             pg.url(),
@@ -149,6 +149,16 @@ def test_cooperative_is_a_known_legal_nature_and_keeps_the_name_hidden_until_it_
     except subprocess.CalledProcessError as err:
         pytest.fail(f"accepted_values rejeitou a natureza cooperativa:\n{err.stdout}")
     assert "ERROR=0" in result.stdout
+
+
+def test_cooperative_name_with_a_cpf_stays_hidden(conn, raw):
+    raw(
+        "por_favorecido",
+        PORTAL_A,
+        [_payment("202511110001", "12.345.678/0001-90", "COOPERATIVA DE 123.456.789-09", "Cooperativa")],
+    )
+
+    assert _mart(conn, PORTAL_A)[0].nome_favorecido is None
 
 
 def test_private_entity_name_with_a_cpf_is_hidden(conn, raw):
