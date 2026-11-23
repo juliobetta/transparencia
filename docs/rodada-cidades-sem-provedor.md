@@ -81,6 +81,10 @@ Sem `PORTAIS`, a rodada pega todos os portais sem `provider` (inclui cidades que
 
 Opções úteis: `FONTES="siops siope"` (só essas fontes), `YEARS="2024 2025"` (só esses anos).
 
+### CNES, produção e população (`saude_datasus`)
+
+Essa fonte roda por script próprio, que extrai e carrega de uma vez, e **não informa linhas ao log** (`rows` fica `null`). A contagem vem do banco: o script registra a coleta em `raw_coletas.registro_coletas` (fontes `saude_rede` e `saude_producao`, com `total_linhas`) e as consultas A e J do relatório mostram o número por cidade.
+
 ## 3. dbt (banco local)
 
 ```bash

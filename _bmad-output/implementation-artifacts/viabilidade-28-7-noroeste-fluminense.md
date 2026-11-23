@@ -151,9 +151,6 @@ Preencher com o que o dado mostrou. Lacuna de eixo = registrar, não inventar fi
 
 Incluir aqui as tentativas `partial` (carga ok com requests falhos, conta como concluída) e as `failed` (carga não ocorreu), com o `error` do log.
 
-
-Incluir aqui as tentativas `partial` (carga ok com requests falhos, conta como concluída) e as `failed` (carga não ocorreu), com o `error` do log.
-
 | Cidade | Fonte | Status | Erro | Causa e tratamento |
 |---|---|---|---|---|
 | | | | | |
