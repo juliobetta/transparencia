@@ -374,6 +374,22 @@ Consulta pública do estoque de medicamentos das unidades de saúde do municípi
 
 ---
 
+### 1.7.1.2. Emendas Parlamentares Federais (`/[portalSlug]/emendas`)
+
+Emendas parlamentares federais que chegaram ao município, segundo o Portal da Transparência da União (Controladoria-Geral da União). O exercício vem do seletor do cabeçalho (`?ano=`).
+
+- **Lista:** número da emenda, autor da emenda, finalidade, tipo e valor recebido (pela Prefeitura e pelos fundos municipais); rodapé com o total. Com busca por número, autor, finalidade ou tipo. Clicar na linha expande o detalhe: finalidade registrada pela União, programa, área detalhada, autor, ano, valor pago segundo a União, objeto segundo o plano de trabalho, convênios e parcerias e quem recebeu (empresas e entidades, nunca o nome de pessoa física).
+- **Tipos de emenda (rótulos):** "Individual, destino definido", "Individual, repasse direto" (a transferência especial: o dinheiro vai direto à Prefeitura, sem destino fixado), "De comissão", "De bancada", "De relator" e "Tipo não informado".
+- **Autor e finalidade só aparecem com a execução:** na fonte que o portal usa, autor e finalidade costumam aparecer só depois que a emenda começa a ser executada. Até lá, a lista mostra o valor indicado para a cidade e, no lugar do dado, um texto conforme o tipo. Isso não quer dizer que a emenda seja secreta nem que o dinheiro tenha sumido.
+  - Individual e transferência especial sem execução: "Autor ainda não registrado. Ele aparece quando a emenda começa a ser executada."
+  - Comissão: "Emenda de uma comissão do Congresso, não de um parlamentar só."
+  - Bancada: "Emenda de uma bancada, um grupo de parlamentares do estado."
+  - Relator: o tipo não identifica quem pediu o dinheiro; o [Supremo Tribunal Federal julgou esse modelo inconstitucional em 2022, por falta de transparência](https://portal.stf.jus.br/noticias/verNoticiaDetalhe.asp?idConteudo=499330&ori=1).
+  - Finalidade sem registro: "Uso ainda não registrado. Aparece quando a emenda começa a ser executada."; na transferência especial, "Repasse direto, sem destino fixado. A Prefeitura informa o uso depois, no plano de trabalho."
+- **Finalidade é o uso previsto**, segundo o registro da União; o portal não confere se o dinheiro foi gasto nisso.
+
+---
+
 ### 1.7.2. Obras Públicas e Impacto Urbano (`/[portalSlug]/obras`)
 
 Mapeamento cartográfico e fiscalização das obras públicas municipais em execução, paralisadas ou concluídas no território da cidade:
