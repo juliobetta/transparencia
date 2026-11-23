@@ -171,6 +171,34 @@ def test_falha_registrada_pelo_extrator_em_failed_requests_vira_failed(raw_runs_
     assert attempts[0].rows == 3  # a linha extraída segue contada para o relatório
 
 
+def test_linha_truncada_no_log_e_ignorada_e_nao_quebra_a_retomada(raw_runs_dir, log_path, caplog):
+    rns.run_round([SLUG_ALFA], ["siops"], log_path=log_path, runner=FakeRunner(raw_runs_dir), raw_runs_dir=raw_runs_dir)
+    with log_path.open("a", encoding="utf-8") as f:
+        f.write('{"portal_slug": "beta-zz", "source": "siop')  # queda no meio do append
+
+    with caplog.at_level("WARNING"):
+        completed = rns.read_completed(log_path)
+
+    assert completed == {(SLUG_ALFA, "siops")}
+    assert "linha inválida" in caplog.text
+
+
+def test_registro_sem_campos_obrigatorios_e_ignorado(log_path):
+    log_path.parent.mkdir(parents=True)
+    log_path.write_text('{"portal_slug": "alfa-zz"}\n[1, 2]\n', encoding="utf-8")
+
+    assert rns.read_completed(log_path) == set()
+
+
+def test_registro_novo_depois_de_linha_truncada_nao_cola_nela(raw_runs_dir, log_path):
+    log_path.parent.mkdir(parents=True)
+    log_path.write_text('{"portal_slug": "beta-zz", "source": "siop', encoding="utf-8")
+
+    rns.run_round([SLUG_ALFA], ["siops"], log_path=log_path, runner=FakeRunner(raw_runs_dir), raw_runs_dir=raw_runs_dir)
+
+    assert rns.read_completed(log_path) == {(SLUG_ALFA, "siops")}
+
+
 def test_fonte_de_script_proprio_roda_um_comando_so(raw_runs_dir, log_path):
     runner = FakeRunner(raw_runs_dir)
 

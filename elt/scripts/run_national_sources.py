@@ -114,14 +114,29 @@ def list_portals_without_provider(portals_dir: Path = PORTALS_DIR) -> list[str]:
     )
 
 
+def _read_log_entries(log_path: Path) -> list[dict]:
+    """Linhas válidas do JSONL; uma linha truncada (queda no meio do append) é ignorada com aviso."""
+    if not log_path.exists():
+        return []
+    entries: list[dict] = []
+    for number, line in enumerate(log_path.read_text(encoding="utf-8").splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError:
+            logger.warning("%s:%d: linha inválida no log da rodada, ignorada", log_path, number)
+            continue
+        if isinstance(entry, dict) and {"portal_slug", "source", "status"} <= entry.keys():
+            entries.append(entry)
+        else:
+            logger.warning("%s:%d: registro sem portal_slug, source e status, ignorado", log_path, number)
+    return entries
+
+
 def read_completed(log_path: Path) -> set[tuple[str, str]]:
     """(cidade, fonte) cuja última tentativa terminou bem: o que a retomada não repete."""
-    if not log_path.exists():
-        return set()
-    last_status = {
-        (entry["portal_slug"], entry["source"]): entry["status"]
-        for entry in (json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines() if line.strip())
-    }
+    last_status = {(entry["portal_slug"], entry["source"]): entry["status"] for entry in _read_log_entries(log_path)}
     return {key for key, status in last_status.items() if status in COMPLETED_STATUSES}
 
 
@@ -237,8 +252,10 @@ def run_source(
 
 def append_attempt(log_path: Path, attempt: Attempt) -> None:
     log_path.parent.mkdir(parents=True, exist_ok=True)
+    # Depois de uma queda no meio do append o arquivo termina sem quebra de linha; sem ela o registro novo colaria nele.
+    needs_newline = log_path.exists() and log_path.stat().st_size > 0 and not log_path.read_bytes().endswith(b"\n")
     with log_path.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(attempt.__dict__, ensure_ascii=False) + "\n")
+        f.write(("\n" if needs_newline else "") + json.dumps(attempt.__dict__, ensure_ascii=False) + "\n")
 
 
 def run_round(
