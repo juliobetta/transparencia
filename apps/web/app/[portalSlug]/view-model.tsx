@@ -639,6 +639,8 @@ export function buildVisaoGeralViewModel(raw: VisaoGeralRawData) {
     radarCivicoFeed,
     licitacoesEmAndamentoCount: raw.licitacoesEmAndamentoCount ?? 0,
     orcamentoDetailUrl: routeUrl("/orcamento"),
+    /** Seção do caixa na página de orçamento, com o ano escolhido preservado. */
+    caixaDetailUrl: `${routeUrl("/orcamento")}#disponibilidade-caixa`,
     receitasDetailUrl: routeUrl("/receitas"),
     obrasDetailUrl: buildNavUrl({
       path: "/obras",

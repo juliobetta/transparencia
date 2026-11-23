@@ -683,6 +683,17 @@ describe("VisaoGeralPage", () => {
       ).toBeTruthy();
     });
 
+    it("a seção do caixa termina com Ver detalhes para a seção do caixa em orçamento", async () => {
+      const { container } = await renderSoFederalEstadual();
+      const secao = container.querySelector("#caixa-bancos") as HTMLElement;
+      const href = within(secao)
+        .getByRole("link", { name: /Ver detalhes/ })
+        .getAttribute("href");
+      expect(href).toMatch(
+        /^\/[^/]+\/orcamento\?ano=\d{4}#disponibilidade-caixa$/,
+      );
+    });
+
     it("sem dado de caixa ou com falha: a seção não existe", async () => {
       const { container } = await renderSoFederalEstadual({
         posicaoFinanceira: null,

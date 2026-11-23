@@ -69,11 +69,13 @@ export async function OrcamentoSemProvedor({
         <PageEyebrow>Administrativo · Exercício {selectedYear}</PageEyebrow>
         <h1>Quanto dinheiro a Prefeitura tem em caixa e nos bancos?</h1>
       </div>
-      <SaldoCaixaEntidadesSection
-        posicaoFinanceira={posicaoFinanceira}
-        evolucaoMensal={evolucaoMensal}
-        ano={selectedYear}
-      />
+      <div id="disponibilidade-caixa">
+        <SaldoCaixaEntidadesSection
+          posicaoFinanceira={posicaoFinanceira}
+          evolucaoMensal={evolucaoMensal}
+          ano={selectedYear}
+        />
+      </div>
       {divida && (
         <div id="divida">
           <SecaoDivida divida={divida} />
