@@ -63,6 +63,9 @@ unit_tests:
         rows:
           - { portal_slug: portal_a, cod_ibge: 1 }
           - { portal_slug: portal_b, cod_ibge: 2 }
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: qualidade_dado, chave: variacao_maxima_receita_vizinhos_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 30 }
     expect:
       rows:
         - { portal_slug: portal_a, ano: 2024, periodicidade: quadrimestral, periodo: 3, despesa_pessoal_12_meses: 70, receita_corrente_liquida_ajustada: 140, percentual_despesa_pessoal: 50 }

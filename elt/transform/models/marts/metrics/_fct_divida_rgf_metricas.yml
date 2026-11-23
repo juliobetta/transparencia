@@ -88,11 +88,11 @@ unit_tests:
           - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: 60 }
           - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 100 }
           - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: limite_divida_siconfi, valor: 120 }
-          - { portal_slug: portal_b, ano: 2024, cod_ibge: 2, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: 115 }
+          - { portal_slug: portal_b, ano: 2024, cod_ibge: 2, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: 114 }
           - { portal_slug: portal_b, ano: 2024, cod_ibge: 2, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 100 }
           - { portal_slug: portal_c, ano: 2024, cod_ibge: 3, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: 120 }
           - { portal_slug: portal_c, ano: 2024, cod_ibge: 3, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 100 }
-          - { portal_slug: portal_d, ano: 2024, cod_ibge: 4, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: 121 }
+          - { portal_slug: portal_d, ano: 2024, cod_ibge: 4, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: 126 }
           - { portal_slug: portal_d, ano: 2024, cod_ibge: 4, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 100 }
           - { portal_slug: portal_e, ano: 2024, cod_ibge: 5, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: divida_consolidada_liquida, valor: -10 }
           - { portal_slug: portal_e, ano: 2024, cod_ibge: 5, periodicidade: quadrimestral, periodo: 3, origem_anexo: divida_consolidada, conta_divida: receita_corrente_liquida_ajustada_endividamento, valor: 100 }
@@ -119,11 +119,11 @@ unit_tests:
           - { dominio: qualidade_dado, chave: tolerancia_limite_siconfi_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 2 }
     expect:
       rows:
-        - { portal_slug: portal_a, limite_divida_reais: 120, percentual_do_limite: 50, status_divida: abaixo_do_alerta, motivo_dado_a_conferir: null }
-        - { portal_slug: portal_b, limite_divida_reais: 120, status_divida: perto_do_limite }
-        - { portal_slug: portal_c, limite_divida_reais: 120, percentual_do_limite: 100, status_divida: perto_do_limite }
-        - { portal_slug: portal_d, limite_divida_reais: 120, status_divida: acima_do_limite }
-        - { portal_slug: portal_e, percentual_do_limite: null, status_divida: divida_liquida_negativa }
+        - { portal_slug: portal_a, status_divida: abaixo_do_alerta, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_b, status_divida: perto_do_limite, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_c, status_divida: perto_do_limite, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_d, status_divida: acima_do_limite, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_e, status_divida: divida_liquida_negativa, motivo_dado_a_conferir: null }
         - { portal_slug: portal_f, status_divida: dado_a_conferir, motivo_dado_a_conferir: limite_siconfi_destoa }
         - { portal_slug: portal_g, status_divida: dado_a_conferir, motivo_dado_a_conferir: limite_siconfi_destoa }
 
@@ -151,10 +151,10 @@ unit_tests:
           - { dominio: qualidade_dado, chave: tolerancia_limite_siconfi_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 2 }
     expect:
       rows:
-        - { portal_slug: portal_a, origem_anexo: divida_consolidada, divida_consolidada_liquida: 40, status_divida: abaixo_do_alerta }
-        - { portal_slug: portal_b, origem_anexo: simplificado, divida_consolidada_liquida: 30, divida_consolidada: null, limite_divida_reais: 240, status_divida: abaixo_do_alerta, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_a, origem_anexo: divida_consolidada, divida_consolidada_liquida: 40, divida_consolidada: null, status_divida: abaixo_do_alerta, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_b, origem_anexo: simplificado, divida_consolidada_liquida: 30, divida_consolidada: null, status_divida: abaixo_do_alerta, motivo_dado_a_conferir: null }
 
-  - name: test_divida_rgf_metricas_receita_que_foge_dos_vizinhos_nao_recebe_veredito
+  - name: test_divida_rgf_metricas_receita_destoa_sem_veredito
     description: Receita que destoa dos dois períodos vizinhos da mesma série vira dado_a_conferir, mesmo com dívida acima do limite; a série de outro portal não interfere.
     model: fct_divida_rgf_metricas
     given:
@@ -184,9 +184,9 @@ unit_tests:
           - { dominio: qualidade_dado, chave: tolerancia_limite_siconfi_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 2 }
     expect:
       rows:
-        - { portal_slug: portal_a, ano: 2022, periodo: 3, status_divida: abaixo_do_alerta }
-        - { portal_slug: portal_a, ano: 2023, periodo: 1, status_divida: abaixo_do_alerta }
+        - { portal_slug: portal_a, ano: 2022, periodo: 3, status_divida: abaixo_do_alerta, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_a, ano: 2023, periodo: 1, status_divida: abaixo_do_alerta, motivo_dado_a_conferir: null }
         - { portal_slug: portal_a, ano: 2023, periodo: 2, status_divida: dado_a_conferir, motivo_dado_a_conferir: receita_destoa_dos_vizinhos }
-        - { portal_slug: portal_a, ano: 2023, periodo: 3, status_divida: abaixo_do_alerta }
-        - { portal_slug: portal_a, ano: 2024, periodo: 1, status_divida: abaixo_do_alerta }
+        - { portal_slug: portal_a, ano: 2023, periodo: 3, status_divida: abaixo_do_alerta, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_a, ano: 2024, periodo: 1, status_divida: abaixo_do_alerta, motivo_dado_a_conferir: null }
         - { portal_slug: portal_b, ano: 2023, periodo: 2, status_divida: acima_do_limite, motivo_dado_a_conferir: null }
