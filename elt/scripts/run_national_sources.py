@@ -340,6 +340,29 @@ def read_portal_uf(portal_slug: str, portals_dir: Path = PORTALS_DIR) -> str:
     return str(uf)
 
 
+DATASUS_CONFIG_PATH = ROOT / "elt" / "fontes" / "saude_datasus.yml"
+
+
+def datasus_gap(uf: str, config_path: Path = DATASUS_CONFIG_PATH) -> str | None:
+    """Motivo de a UF não ter fonte do DATASUS configurada; `None` quando tem.
+
+    O extrator só avisa e sai com código 0 para UF sem fonte, então o runner confere a configuração antes de chamar:
+    sem isso as cidades da UF sairiam `ok` sem nenhuma linha.
+    """
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+    if uf in {str(fonte.get("uf")) for fonte in config.get("fontes") or []}:
+        return None
+    declarada = next(
+        (item for item in config.get("ufs_sem_fonte") or [] if isinstance(item, dict) and item.get("uf") == uf), None
+    )
+    motivo = f": {declarada['motivo']}" if declarada and declarada.get("motivo") else ""
+    return f"UF {uf} sem fonte do DATASUS configurada (ufs_sem_fonte): não coberto{motivo}"
+
+
+# Fontes de escopo UF que só cobrem as UFs configuradas: fonte -> verificação (motivo da lacuna, ou `None`).
+STATE_COVERAGE_CHECKS: dict[str, Callable[[str], str | None]] = {"saude_datasus": datasus_gap}
+
+
 def run_state_source(
     portal_slugs: list[str],
     source: Source,
@@ -411,7 +434,9 @@ def run_round(
     raw_runs_dir: Path = RAW_RUNS_DIR,
     portal_uf: Callable[[str], str] = read_portal_uf,
     raw_row_count: RawRowCounter = count_raw_rows,
+    state_coverage: dict[str, Callable[[str], str | None]] | None = None,
 ) -> list[Attempt]:
+    coverage_checks = STATE_COVERAGE_CHECKS if state_coverage is None else state_coverage
     completed = set() if force else read_completed(log_path, retry_partial, window_of(months))
     plan = select_pending(portals, sources, completed, limit)
     by_key = {source.key: source for source in SOURCES}
@@ -452,6 +477,15 @@ def run_round(
                     )
                 )
         for uf, slugs in sorted(by_uf.items()):
+            check = coverage_checks.get(source.key)
+            gap = check(uf) if check else None
+            if gap:
+                # Não coberto não é erro nem sucesso: nada foi chamado e a cidade fica registrada como sem dado.
+                logger.warning("%s / %s: %s", ", ".join(slugs), source.key, gap)
+                now = datetime.now(timezone.utc).isoformat()
+                for slug in slugs:
+                    record(Attempt(slug, source.key, STATUS_NO_DATA, now, now, 0.0, None, {}, gap))
+                continue
             logger.info("%s / %s: iniciando (UF %s, %d cidade(s))", ", ".join(slugs), source.key, uf, len(slugs))
             for attempt in run_state_source(slugs, source, years=years, runner=runner):
                 record(attempt)

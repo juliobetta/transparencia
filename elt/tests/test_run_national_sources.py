@@ -66,6 +66,8 @@ class FakeRunner:
 def no_database(monkeypatch):
     """Nenhum teste deste arquivo consulta banco: a contagem do raw é sempre injetada."""
     monkeypatch.setattr(rns, "count_raw_rows", lambda *_args: 0)
+    # UFs destes testes são fictícias: sem verificação de cobertura, a menos que o teste injete a sua.
+    monkeypatch.setattr(rns, "STATE_COVERAGE_CHECKS", {})
 
 
 @pytest.fixture
@@ -682,3 +684,59 @@ def test_so_o_rgf_tem_checagem_de_vazio_suspeito(raw_runs_dir, log_path):
     )
 
     assert attempts[0].status == "no_data"
+
+
+# --- UF sem fonte do DATASUS: não coberto, nunca ok ---
+
+
+def _sem_fonte_em_zb(uf: str) -> str | None:
+    return None if uf == "ZA" else f"UF {uf} sem fonte do DATASUS configurada (ufs_sem_fonte): não coberto"
+
+
+def test_uf_sem_fonte_do_datasus_vira_no_data_com_o_motivo_e_nao_chama_o_extrator(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir)
+
+    attempts = rns.run_round(
+        [SLUG_ALFA, SLUG_GAMA],
+        ["saude_datasus"],
+        log_path=log_path,
+        runner=runner,
+        raw_runs_dir=raw_runs_dir,
+        portal_uf=UF_DO_PORTAL.__getitem__,
+        state_coverage={"saude_datasus": _sem_fonte_em_zb},
+    )
+
+    por_slug = {a.portal_slug: a for a in attempts}
+    assert por_slug[SLUG_ALFA].status == "ok"
+    assert por_slug[SLUG_GAMA].status == "no_data"
+    assert "não coberto" in por_slug[SLUG_GAMA].error and "ZB" in por_slug[SLUG_GAMA].error
+    assert [c[c.index("--portais") :] for c in runner.commands] == [["--portais", SLUG_ALFA]]
+    assert por_slug[SLUG_GAMA].rows is None and por_slug[SLUG_GAMA].shared_run is False
+
+
+def test_uf_nao_coberta_fica_concluida_e_nao_e_repetida_na_retomada(raw_runs_dir, log_path):
+    kwargs = {
+        "log_path": log_path,
+        "raw_runs_dir": raw_runs_dir,
+        "portal_uf": UF_DO_PORTAL.__getitem__,
+        "state_coverage": {"saude_datasus": _sem_fonte_em_zb},
+    }
+    rns.run_round([SLUG_GAMA], ["saude_datasus"], runner=FakeRunner(raw_runs_dir), **kwargs)
+
+    runner = FakeRunner(raw_runs_dir)
+    again = rns.run_round([SLUG_GAMA], ["saude_datasus"], runner=runner, **kwargs)
+
+    assert again == [] and runner.commands == []
+
+
+def test_datasus_gap_le_a_configuracao_das_ufs_com_e_sem_fonte(tmp_path):
+    config = tmp_path / "saude_datasus.yml"
+    config.write_text(
+        "ufs_sem_fonte:\n  - uf: ZB\n    motivo: Estado não publica o arquivo mensal\nfontes:\n  - uf: ZA\n",
+        encoding="utf-8",
+    )
+
+    assert rns.datasus_gap("ZA", config) is None
+    declarada = rns.datasus_gap("ZB", config)
+    assert declarada is not None and "ZB" in declarada and "Estado não publica o arquivo mensal" in declarada
+    assert "não coberto" in (rns.datasus_gap("ZC", config) or "")
