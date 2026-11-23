@@ -427,28 +427,6 @@ def _sem_data(rows: list[dict]) -> list[dict]:
     return [{k: v for k, v in row.items() if k != "data_extracao"} for row in rows]
 
 
-@pytest.mark.parametrize(
-    ("valores", "esperado"),
-    [
-        ([202510], [(2025, 10)]),
-        ([202511, 202510, 202511], [(2025, 10), (2025, 11)]),
-        ([202412, 202501], [(2024, 12), (2025, 1)]),
-    ],
-)
-def test_parse_competencias_ordena_e_remove_repeticao(valores, esperado):
-    from elt.extract.siconfi_msc import parse_competencias
-
-    assert parse_competencias(valores) == esperado
-
-
-@pytest.mark.parametrize("invalido", [202513, 202500, 20251, 2025, 0, 2025100])
-def test_parse_competencias_recusa_mes_ou_formato_invalido(invalido):
-    from elt.extract.siconfi_msc import parse_competencias
-
-    with pytest.raises(ValueError, match="AAAAMM"):
-        parse_competencias([invalido])
-
-
 def test_um_mes_pedido_faz_uma_requisicao_e_igual_ao_mesmo_mes_da_carga_anual():
     extractor = SiconfiMscExtractor(min_interval_seconds=0)
     with patch("requests.get", side_effect=_api_por_mes(set(range(1, 13)))):

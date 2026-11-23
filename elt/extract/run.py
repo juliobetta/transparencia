@@ -9,10 +9,10 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any, cast
 
+from elt.core.competencias import parse_competencias
 from elt.core.config import PortalConfig
 from elt.extract.base import EndpointConfig
 from elt.extract.errors import UNEXPECTED_ERROR, classify_error
-from elt.extract.siconfi_msc import parse_competencias
 from elt.load.coletas import MUNICIPAL_PORTAL_SOURCE
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")

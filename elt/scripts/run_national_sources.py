@@ -27,7 +27,7 @@ from urllib.parse import parse_qs, urlparse
 
 import yaml
 from dotenv import load_dotenv
-from elt.extract.siconfi_msc import parse_competencias
+from elt.core.competencias import parse_competencias
 
 logger = logging.getLogger(__name__)
 

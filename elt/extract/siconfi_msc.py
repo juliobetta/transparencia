@@ -8,6 +8,7 @@ from typing import Any
 
 import requests
 
+from elt.core.competencias import parse_competencias
 from elt.core.config import PortalConfig
 from elt.core.db import Connectable, get_engine
 from elt.load.siconfi import KEY_COLS, ensure_siconfi_table, load_siconfi_msc  # noqa: F401
@@ -17,17 +18,6 @@ logger = logging.getLogger(__name__)
 SICONFI_BASE_URL = "https://apidatalake.tesouro.gov.br/ords/siconfi/tt/msc_patrimonial"
 DEFAULT_USER_AGENT = "TransparenciaPublica/1.0"
 DEFAULT_IBGE_PORCIUNCULA = 3304102
-
-
-def parse_competencias(valores: list[int]) -> list[tuple[int, int]]:
-    """Competências AAAAMM (o formato da CNES) em pares (ano, mês), ordenados e sem repetição; mês inválido é erro."""
-    pares: set[tuple[int, int]] = set()
-    for valor in valores:
-        ano, mes = divmod(int(valor), 100)
-        if not 1000 <= ano <= 9999 or not 1 <= mes <= 12:
-            raise ValueError(f"Competência inválida: {valor} (use AAAAMM, com mês de 01 a 12)")
-        pares.add((ano, mes))
-    return sorted(pares)
 
 
 class SiconfiApiClient:
