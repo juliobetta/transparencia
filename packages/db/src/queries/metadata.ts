@@ -1,5 +1,6 @@
 import { sql } from "kysely";
 import { db } from "../client";
+import { normalizePortalSlug, parseSlugsLegados } from "./portal-slug";
 
 export interface PrevidenciaConfig {
   habilitado: boolean;
@@ -33,6 +34,7 @@ export interface PortalConfig {
   empresaPadrao: string;
   brasaoAsset: string;
   brasaoFonteUrl: string;
+  slugsLegados: string[];
   dataExtracao: string;
   dataExtracaoDate: Date | null;
   previdencia: PrevidenciaConfig;
@@ -44,60 +46,6 @@ export interface EntidadeItem {
   id: string;
   nome: string;
 }
-
-export const PORTAL_ALIASES: Record<string, string> = {
-  porciuncula: "porciuncula_prefeitura",
-  "porciuncula-prefeitura": "porciuncula_prefeitura",
-  natividade: "natividade_prefeitura",
-  "natividade-prefeitura": "natividade_prefeitura",
-};
-
-export function resolvePortalSlug(slug?: string | null): string {
-  if (!slug || typeof slug !== "string") return "porciuncula_prefeitura";
-  const normalized = slug.trim().toLowerCase();
-  return PORTAL_ALIASES[normalized] || normalized;
-}
-
-const FALLBACK_PORCIUNCULA: PortalConfig = {
-  portalSlug: "porciuncula_prefeitura",
-  displayName: "Prefeitura de Porciúncula",
-  uf: "RJ",
-  portalUrl: "https://transparencia.porciuncula.rj.gov.br/transparencia/",
-  baseHost: "https://transparencia.porciuncula.rj.gov.br",
-  cidadeClean: "PORCIUNCULA",
-  anoInicial: 2021,
-  empresaPadrao: "7",
-  brasaoAsset: "brasao-porciuncula.png",
-  brasaoFonteUrl: "",
-  dataExtracao: "",
-  dataExtracaoDate: null,
-  previdencia: {
-    habilitado: true,
-    sigla: "CAPREM",
-    nome: "Caixa de Aposentadoria e Pensões dos Servidores Públicos de Porciúncula",
-    cnpj: "01180031000134",
-  },
-  planoSaude: {
-    habilitado: true,
-    sigla: "CASP",
-    nome: "Caixa de Assistência a Saúde dos Servidores Municipais de Porciúncula",
-    cnpj: "07573075000100",
-  },
-  highlights: [
-    {
-      slug: "saude",
-      titulo: "Saúde",
-      descricao: "Execução orçamentária e fornecedores da saúde",
-      icone: "HeartPulse",
-    },
-    {
-      slug: "previdencia",
-      titulo: "CAPREM",
-      descricao: "Previdência municipal e sustentabilidade atuarial",
-      icone: "Landmark",
-    },
-  ],
-};
 
 export function parseRowToPortalConfig(
   row: Record<string, unknown>,
@@ -201,6 +149,7 @@ export function parseRowToPortalConfig(
     empresaPadrao: String(row.empresa_padrao || ""),
     brasaoAsset: String(row.brasao_asset || ""),
     brasaoFonteUrl: String(row.brasao_fonte_url || ""),
+    slugsLegados: parseSlugsLegados(row.slugs_legados),
     dataExtracao: dataExtracaoStr,
     dataExtracaoDate,
     previdencia,
@@ -209,46 +158,51 @@ export function parseRowToPortalConfig(
   };
 }
 
+/** Slug canônico a partir do slug atual ou de um apelido legado do cadastro; `null` se nenhum portal responde por ele. */
+export async function resolvePortalSlug(
+  slug: string | null | undefined,
+): Promise<string | null> {
+  const normalized = normalizePortalSlug(slug);
+  if (!normalized) return null;
+  const result = await sql<{ portal_slug: string }>`
+    select portal_slug from dim_portais
+    where portal_slug = ${normalized}
+      or ${normalized} = any(string_to_array(coalesce(slugs_legados, ''), ';'))
+    limit 1
+  `.execute(db);
+  return result.rows[0]?.portal_slug ?? null;
+}
+
+/** `null` quando o slug não existe no cadastro; falha do banco propaga (nunca devolve outra cidade). */
 export async function getPortalConfig(
-  portalSlug = "porciuncula_prefeitura",
+  portalSlug: string,
 ): Promise<PortalConfig | null> {
-  const canonicalSlug = resolvePortalSlug(portalSlug);
-  try {
-    const result = await sql<Record<string, unknown>>`
-      select * from dim_portais where portal_slug = ${canonicalSlug} limit 1
-    `.execute(db);
+  const normalized = normalizePortalSlug(portalSlug);
+  if (!normalized) return null;
+  const result = await sql<Record<string, unknown>>`
+    select * from dim_portais
+    where portal_slug = ${normalized}
+      or ${normalized} = any(string_to_array(coalesce(slugs_legados, ''), ';'))
+    limit 1
+  `.execute(db);
 
-    if (result.rows.length > 0) {
-      return parseRowToPortalConfig(result.rows[0]);
-    }
-  } catch (_error) {}
-
-  if (canonicalSlug === "porciuncula_prefeitura") {
-    return FALLBACK_PORCIUNCULA;
-  }
-
-  return null;
+  return result.rows[0] ? parseRowToPortalConfig(result.rows[0]) : null;
 }
 
 export async function getAllPortais(): Promise<PortalConfig[]> {
-  try {
-    const result = await sql<Record<string, unknown>>`
-      select * from dim_portais order by display_name asc
-    `.execute(db);
+  const result = await sql<Record<string, unknown>>`
+    select * from dim_portais order by display_name asc
+  `.execute(db);
 
-    if (result.rows.length > 0) {
-      return result.rows.map(parseRowToPortalConfig);
-    }
-  } catch (_error) {}
-
-  return [FALLBACK_PORCIUNCULA];
+  return result.rows.map(parseRowToPortalConfig);
 }
 
 export async function getEntidades(
-  portalSlug = "porciuncula_prefeitura",
+  portalSlug: string,
 ): Promise<EntidadeItem[]> {
-  const canonicalSlug = resolvePortalSlug(portalSlug);
   try {
+    const canonicalSlug = await resolvePortalSlug(portalSlug);
+    if (!canonicalSlug) return [];
     const result = await sql<{ id: string; nome: string }>`
       select empresa_id as id, orgao_nome as nome from dim_orgao where portal_slug = ${canonicalSlug}
       order by case when empresa_id ~ '^[0-9]+$' then empresa_id::integer else 999 end asc, empresa_id asc

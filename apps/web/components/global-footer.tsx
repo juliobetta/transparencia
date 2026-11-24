@@ -3,9 +3,9 @@
 import {
   BrandLogo,
   cn,
+  findPortalBySegment,
   fmtDate,
   type PortalOption,
-  resolvePortalSlug,
 } from "@transparencia/ui";
 import { ArrowUpRight, Mail } from "lucide-react";
 import Link from "next/link";
@@ -55,10 +55,7 @@ export function GlobalFooter({
     }
     if (segments.length > 0) {
       const first = segments[0];
-      return portais?.find(
-        (p) =>
-          p.portalSlug === first || p.portalSlug === resolvePortalSlug(first),
-      );
+      return findPortalBySegment(portais, first);
     }
     return undefined;
   })();

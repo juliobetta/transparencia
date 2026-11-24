@@ -107,11 +107,13 @@ describe("metadata", () => {
     expect(configNat?.portalSlug).toBe("natividade_prefeitura");
     expect(configNat?.previdencia.sigla).toBe("NATPREVI");
 
-    expect(resolvePortalSlug(null)).toBe("porciuncula_prefeitura");
-    expect(resolvePortalSlug(undefined)).toBe("porciuncula_prefeitura");
-    expect(resolvePortalSlug("natividade-prefeitura")).toBe(
+    expect(await resolvePortalSlug(null)).toBeNull();
+    expect(await resolvePortalSlug(undefined)).toBeNull();
+    expect(await resolvePortalSlug("natividade-prefeitura")).toBe(
       "natividade_prefeitura",
     );
+    expect(await resolvePortalSlug("slug-que-nao-existe")).toBeNull();
+    expect(await getPortalConfig("slug-que-nao-existe")).toBeNull();
   });
 
   it("deve retornar lista de slugs de portais", async () => {

@@ -2,10 +2,10 @@
 
 import { BProgress } from "@bprogress/core";
 import {
+  findPortalBySegment,
   type MultiSelectOption,
   type PortalOption,
   type PrevidenciaNavConfig,
-  resolvePortalSlug,
   Sidebar,
 } from "@transparencia/ui";
 import Link from "next/link";
@@ -88,11 +88,7 @@ export function SidebarWrapper({
   const activePortalSlug = (() => {
     if (segments.length > 0) {
       const firstSegment = segments[0];
-      const match = portais?.find(
-        (p) =>
-          p.portalSlug === firstSegment ||
-          p.portalSlug === resolvePortalSlug(firstSegment),
-      );
+      const match = findPortalBySegment(portais, firstSegment);
       if (match) return match.portalSlug;
     }
     return portalSlug || "porciuncula_prefeitura";

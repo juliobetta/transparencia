@@ -1,6 +1,6 @@
 import csv
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -47,6 +47,7 @@ class PortalConfig:
     provider: str = ""
     rpps: dict[str, Any] | None = None
     entidades_alternativas: dict[str, list[str]] | None = None
+    slugs_legados: list[str] = field(default_factory=list)
 
     @property
     def orgaos_csv_path(self) -> Path:

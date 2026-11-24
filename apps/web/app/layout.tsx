@@ -1,7 +1,6 @@
 import {
   getAllPortais,
   getEntidades,
-  getPortalConfig,
   getRadarAnomaliasCountByYear,
   portalSemProvedorMunicipal,
 } from "@transparencia/db";
@@ -36,21 +35,8 @@ import { version } from "../package.json";
 
 const defaultBaseUrl = formatBaseUrl(env.NEXT_PUBLIC_APP_URL);
 
-// Cache de configuração do portal.
-// Cache key versionada: bust automático a cada novo deploy.
+// Caches do cadastro. Cache key versionada: bust automático a cada novo deploy.
 // revalidate: 86400 (24h) como safety net para reextrações sem redeploy.
-const getCachedPortalConfig = unstable_cache(
-  () => getPortalConfig(),
-  [`portal-config-v${version}`],
-  { revalidate: 86400, tags: ["portal-config", "portal-data"] },
-);
-
-const getCachedEntidades = unstable_cache(
-  () => getEntidades(),
-  [`entidades-v${version}`],
-  { revalidate: 86400, tags: ["entidades", "portal-data"] },
-);
-
 const getCachedEntidadesByPortal = unstable_cache(
   async (slug: string) => {
     try {
@@ -95,7 +81,6 @@ export const metadata: Metadata = {
     "contas públicas",
     "gestão fiscal",
     "município",
-    "porciúncula",
   ],
   authors: [{ name: "MaisTransparencia" }],
   creator: "MaisTransparencia",
@@ -158,11 +143,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [portalConfig, entidades, portais] = await Promise.all([
-    getCachedPortalConfig(),
-    getCachedEntidades(),
-    getCachedAllPortais(),
-  ]);
+  const portais = await getCachedAllPortais();
 
   const portalSlugs = portais.map((p) => p.portalSlug);
 
@@ -181,14 +162,10 @@ export default async function RootLayout({
     entidadesByPortal[slug] = entidadesList[idx] || [];
   });
 
-  const radarAlertsCountByYear = portalConfig
-    ? (radarAlertsByPortal[portalConfig.portalSlug] ??
-      (await getCachedRadarAlertsCountByYear(portalConfig.portalSlug)))
-    : {};
-
   const portalOptions: PortalOption[] = portais.map((p) => ({
     portalSlug: p.portalSlug,
     displayName: p.displayName,
+    slugsLegados: p.slugsLegados,
     uf: p.uf,
     portalUrl: p.portalUrl,
     anoInicial: p.anoInicial,
@@ -197,16 +174,10 @@ export default async function RootLayout({
     semProvedorMunicipal: portalSemProvedorMunicipal(p),
   }));
 
-  const governmentOrganizationSchema = generateGovernmentOrganizationSchema({
-    displayName: portalConfig?.displayName,
-    stateUF: portalConfig?.uf,
-    officialPortalUrl: portalConfig?.portalUrl,
-  });
+  // O layout raiz não tem município ativo: o schema fica genérico e cada página de portal complementa.
+  const governmentOrganizationSchema = generateGovernmentOrganizationSchema({});
 
-  const dataCatalogSchema = generateDataCatalogSchema({
-    displayName: portalConfig?.displayName,
-    officialPortalUrl: portalConfig?.portalUrl,
-  });
+  const dataCatalogSchema = generateDataCatalogSchema({});
 
   return (
     <html
@@ -233,62 +204,32 @@ export default async function RootLayout({
             <MobileNavProvider>
               <Suspense fallback={null}>
                 <SidebarWrapper
-                  portalName={portalConfig?.displayName}
-                  portalTitle={
-                    portalConfig
-                      ? `Contas da ${portalConfig.displayName}`
-                      : undefined
-                  }
-                  anoInicial={portalConfig?.anoInicial}
-                  lastExtractionDate={portalConfig?.dataExtracao}
-                  officialPortalUrl={portalConfig?.portalUrl}
-                  entidades={entidades}
-                  portalSlug={portalConfig?.portalSlug}
                   portais={portalOptions}
                   radarAlertsByPortal={radarAlertsByPortal}
-                  radarAlertsCountByYear={radarAlertsCountByYear}
                   entidadesByPortal={entidadesByPortal}
-                  previdencia={portalConfig?.previdencia}
                 />
               </Suspense>
               <div className="flex min-w-0 flex-1 flex-col">
                 <Suspense fallback={null}>
                   <NewsletterFeedbackBanner />
                 </Suspense>
-                <ExtractionNotificationBanner
-                  lastExtractionDate={portalConfig?.dataExtracao}
-                  portalName={portalConfig?.displayName}
-                  portalSlug={portalConfig?.portalSlug}
-                  portais={portalOptions}
-                />
+                <ExtractionNotificationBanner portais={portalOptions} />
                 <main className="mx-auto w-full max-w-[1120px] flex-1 overflow-x-clip px-4 pt-4 pb-24 sm:px-6 md:px-10 md:py-8">
                   {children}
                 </main>
-                <GlobalFooter
-                  portalName={portalConfig?.displayName}
-                  officialPortalUrl={portalConfig?.portalUrl}
-                  lastExtractionDate={portalConfig?.dataExtracao}
-                  portalSlug={portalConfig?.portalSlug}
-                  stateUF={portalConfig?.uf}
-                  portais={portalOptions}
-                />
+                <GlobalFooter portais={portalOptions} />
               </div>
               <Suspense fallback={null}>
                 <MobileBottomNav
-                  portalSlug={portalConfig?.portalSlug}
-                  anoInicial={portalConfig?.anoInicial}
-                  entidades={entidades}
                   portais={portalOptions}
                   radarAlertsByPortal={radarAlertsByPortal}
-                  radarAlertsCountByYear={radarAlertsCountByYear}
-                  previdencia={portalConfig?.previdencia}
                 />
               </Suspense>
             </MobileNavProvider>
           </NuqsAdapter>
           <PwaInstaller minPageViews={2} delayMs={25000} />
           <PushNotificationPrompt
-            portalSlug={portalConfig?.portalSlug}
+            portais={portalOptions}
             minPageViews={2}
             delayMs={20000}
           />

@@ -55,6 +55,8 @@ export interface PrevidenciaNavConfig {
 export interface PortalOption {
   portalSlug: string;
   displayName: string;
+  /** Apelidos antigos da URL, do cadastro; resolvem para `portalSlug`. */
+  slugsLegados?: string[];
   uf?: string;
   portalUrl?: string;
   anoInicial?: number;

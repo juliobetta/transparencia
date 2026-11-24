@@ -1,6 +1,6 @@
 "use client";
 
-import { type PortalOption, resolvePortalSlug } from "@transparencia/ui";
+import { findPortalBySegment, type PortalOption } from "@transparencia/ui";
 import { Megaphone } from "lucide-react";
 import { usePathname } from "next/navigation";
 import posthog from "posthog-js";
@@ -76,10 +76,7 @@ export function ExtractionNotificationBanner({
     }
     if (segments.length > 0) {
       const first = segments[0];
-      return portais?.find(
-        (p) =>
-          p.portalSlug === first || p.portalSlug === resolvePortalSlug(first),
-      );
+      return findPortalBySegment(portais, first);
     }
     return undefined;
   })();

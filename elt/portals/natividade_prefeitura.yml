@@ -18,3 +18,7 @@ assets:
 entidades_alternativas:
   "5":
     - FUNDO MUNICIPAL DE EDUCAÇÃO
+# Apelidos antigos da URL; fonte única da resolução de slug (espelha seed_portais.slugs_legados).
+slugs_legados:
+  - natividade
+  - natividade-prefeitura

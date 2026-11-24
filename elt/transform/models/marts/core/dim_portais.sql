@@ -20,6 +20,7 @@ select
     p.empresa_padrao,
     p.brasao_asset,
     p.brasao_fonte_url,
+    p.slugs_legados,
     p.previdencia_habilitado,
     p.previdencia_sigla,
     p.previdencia_nome,

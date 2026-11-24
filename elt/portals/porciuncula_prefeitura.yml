@@ -11,3 +11,7 @@ github_url: https://github.com/maistransparencia/transparencia
 provider: fiorilli
 assets:
   brasao: assets/brasao-porciuncula.png
+# Apelidos antigos da URL; fonte única da resolução de slug (espelha seed_portais.slugs_legados).
+slugs_legados:
+  - porciuncula
+  - porciuncula-prefeitura

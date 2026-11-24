@@ -30,3 +30,20 @@ def test_municipal_provider_is_present_exactly_when_the_seed_has_a_base_host(slu
     portal = PortalConfig.load(slug)
 
     assert portal.has_municipal_provider == bool(_seed_base_hosts()[slug])
+
+
+def _seed_legacy_slugs() -> dict[str, list[str]]:
+    with SEED_PORTAIS.open(newline="", encoding="utf-8") as f:
+        return {row["portal_slug"]: [s for s in row["slugs_legados"].split(";") if s] for row in csv.DictReader(f)}
+
+
+@pytest.mark.parametrize("slug", PORTAL_SLUGS)
+def test_legacy_slugs_in_yml_match_the_seed(slug):
+    assert sorted(PortalConfig.load(slug).slugs_legados) == sorted(_seed_legacy_slugs()[slug])
+
+
+def test_legacy_slugs_are_unique_and_never_collide_with_a_current_slug():
+    legacy = [(owner, s) for owner, slugs in _seed_legacy_slugs().items() for s in slugs]
+
+    assert len({s for _, s in legacy}) == len(legacy)
+    assert not {s for _, s in legacy} & set(PORTAL_SLUGS)
