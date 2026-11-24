@@ -4818,7 +4818,7 @@ So that the portal can use one slug pattern for every city without breaking shar
 - Arquivos em `elt/portals/*.yml`, fixtures de teste (`schema.sql.gz`, Regra 21), `cache` de 24 h do layout e qualquer referência ao slug em TypeScript.
 - Atenção à regra 15: nada em produção sem autorização; plano de reversão.
 
-**Dependências:** 28.1 e a Epic 26 (raw por fonte). Ordem com a 28.7 a decidir no planning.
+**Dependências:** 28.1, a Epic 26 (raw por fonte) e a 28.13 (fallbacks de tenant e `slugs_legados`). A 28.7 já foi concluída. Spec: `spec-28-11-migracao-dos-slugs-de-porciuncula-e-natividade-para-nome-uf.md` (redirect 308, indefinido, gerado de `slugs_legados`).
 
 ---
 
@@ -4848,6 +4848,24 @@ So that the portal covers the whole state before the epic closes.
 - **Outros estados** (SP, MG, ES): uma entrada por UF na configuração (TCE, emendas estaduais, CNES; Regra 28), sem mudança de código; fica para epic própria depois do RJ.
 
 **Dependências:** 28.7 (piloto, relatório de viabilidade e spike de extração em massa), 28.9, 28.10, 28.13 (fallbacks de tenant) e 28.11 (slugs antigos), nessa ordem a confirmar no planning delas.
+
+---
+
+### Story 28.13: Fallbacks e Literais de Tenant no Código (Regra 23)
+
+As a citizen of any city in the portal,  
+I want every page, message and robot guide to use only the data of the city I am in,  
+So that no screen, newsletter or post ever shows data from another city.
+
+**Origem:** achados da 28.7 e planning de 2026-11-23: fallbacks silenciosos para `porciuncula_prefeitura` em componentes, CLIs e Makefile, apelidos de slug duplicados em `packages/db` e `packages/ui`, CNPJ escrito no SQL do PNCP, IBGE errado de Natividade no `llms-full.txt`. Vem **antes** da 28.11 (reduz o escopo da migração). Spec: `spec-28-13-fallbacks-e-literais-de-tenant-no-codigo.md`.
+
+**Escopo (detalhado no spec):**
+- Campo `slugs_legados` no cadastro (yml e seed) como fonte única dos apelidos de slug e do redirect; campo opcional `cnpj_prefeitura` para o PNCP; sem CNPJ a cidade fica sem compras do PNCP.
+- Remover `FALLBACK_PORCIUNCULA` e os fallbacks fixos de componentes, `bin/` e `lib/x-bot.ts` (erro tipado); `--portal` obrigatório nos comandos de publicar, digest e push; sem CNPJ ou IBGE padrão em `pncp.py` e `siconfi_msc.py`.
+- `llms.txt` e `llms-full.txt` gerados de `getAllPortais()`; remover a palavra-chave de uma cidade do layout raiz.
+- Tarefa separada, só leitura e com conferência: CNPJ da Prefeitura e das entidades das cidades novas, a partir de fonte oficial.
+
+**Dependências:** 28.7. A 28.11 depende desta.
 
 ---
 

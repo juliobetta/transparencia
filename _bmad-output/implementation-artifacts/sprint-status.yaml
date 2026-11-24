@@ -319,6 +319,7 @@ development_status:
   28-9-paginas-das-cidades-sem-provedor-municipal: done
   28-10-divida-e-demais-limites-da-lrf-no-siconfi: done
   28-7-mais-cidades-do-rj-so-com-dados-federais-e-estaduais: done
+  28-13-fallbacks-e-literais-de-tenant-no-codigo: backlog
   28-11-migracao-dos-slugs-de-porciuncula-e-natividade: backlog
   28-12-todas-as-cidades-do-estado-do-rj: backlog
   epic-28-retrospective: optional
