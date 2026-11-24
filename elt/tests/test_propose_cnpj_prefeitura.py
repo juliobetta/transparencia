@@ -25,6 +25,8 @@ def test_situacao_de_cada_cidade_e_nunca_grava_no_cadastro():
             _seed("c-zz", 1100003),
             _seed("d-zz", 1100004),
             _seed("e-zz", 1100002),
+            _seed("f-zz", "abc"),
+            _seed("g-zz", ""),
         ],
         ENTES,
     )
@@ -35,6 +37,8 @@ def test_situacao_de_cada_cidade_e_nunca_grava_no_cadastro():
         ("c-zz", "sem_proposta"),
         ("d-zz", "sem_proposta"),
         ("e-zz", "novo"),
+        ("f-zz", "cod_ibge_invalido"),
+        ("g-zz", "cod_ibge_invalido"),
     ]
     assert proposals[0].cnpj_proposto == "11111111000111"
 

@@ -5,7 +5,7 @@ código IBGE. Cada cidade do `seed_portais.csv` é cruzada pelo `cod_ibge`. O re
 nada é gravado no cadastro. O único arquivo que o script escreve é o CSV opcional de `--csv-out`.
 
 Situação de cada linha: `confere` (igual ao cadastro), `divergente` (cadastro diz outra coisa), `novo` (cadastro
-vazio, CNPJ proposto) ou `sem_proposta` (o Tesouro não traz o ente ou o CNPJ).
+vazio, CNPJ proposto) ou `sem_proposta` (o Tesouro não traz o ente ou o CNPJ) ou `cod_ibge_invalido` (código do cadastro vazio ou não numérico).
 
 Entidades (fundos e institutos): a fonte acima só traz o ente. Para as cidades que já têm seed de órgãos o script lista
 o que está cadastrado; para as demais ele marca `nao_levantado`. O levantamento delas exige o cadastro CNPJ da Receita
@@ -37,7 +37,7 @@ USER_AGENT = (
 @dataclass(frozen=True)
 class Proposal:
     portal_slug: str
-    cod_ibge: int
+    cod_ibge: str
     ente: str
     cnpj_cadastro: str
     cnpj_proposto: str
@@ -85,22 +85,21 @@ def classify(cnpj_cadastro: str, cnpj_proposto: str) -> str:
 
 
 def build_proposals(seed_rows: list[dict[str, str]], entes: list[dict]) -> list[Proposal]:
+    """Uma proposta por cidade do cadastro; `cod_ibge` vazio ou não numérico vira `cod_ibge_invalido` sem derrubar o lote."""
     by_ibge = index_by_ibge(entes)
-    return [
-        Proposal(
-            portal_slug=row["portal_slug"],
-            cod_ibge=int(row["cod_ibge"]),
-            ente=(by_ibge.get(int(row["cod_ibge"])) or {}).get("ente", ""),
-            cnpj_cadastro=only_digits(row.get("cnpj_prefeitura")),
-            cnpj_proposto=only_digits((by_ibge.get(int(row["cod_ibge"])) or {}).get("cnpj")),
-            situacao=classify(
-                only_digits(row.get("cnpj_prefeitura")),
-                only_digits((by_ibge.get(int(row["cod_ibge"])) or {}).get("cnpj")),
-            ),
+
+    def _one(row: dict[str, str]) -> Proposal:
+        raw_ibge = (row.get("cod_ibge") or "").strip()
+        cadastro = only_digits(row.get("cnpj_prefeitura"))
+        if not raw_ibge.isdigit():
+            return Proposal(row["portal_slug"], raw_ibge, "", cadastro, "", "cod_ibge_invalido")
+        ente = by_ibge.get(int(raw_ibge)) or {}
+        proposto = only_digits(ente.get("cnpj"))
+        return Proposal(
+            row["portal_slug"], raw_ibge, ente.get("ente", ""), cadastro, proposto, classify(cadastro, proposto)
         )
-        for row in seed_rows
-        if row.get("cod_ibge")
-    ]
+
+    return [_one(row) for row in seed_rows]
 
 
 def registered_entities(portal_slug: str, seeds_dir: Path = SEEDS_DIR) -> list[tuple[str, str, str]] | None:
