@@ -73,3 +73,56 @@ def test_entidades_sem_seed_ficam_nao_levantadas(tmp_path):
 )
 def test_classify(cadastro, proposto, esperado):
     assert pc.classify(cadastro, proposto) == esperado
+
+
+def _proposal(slug, situacao, cadastro="", proposto="11111111000111"):
+    return pc.Proposal(slug, "1100001", "Cidade", cadastro, proposto, situacao)
+
+
+def _cadastro(tmp_path):
+    seed = tmp_path / "seed_portais.csv"
+    seed.write_text(
+        "portal_slug,cod_ibge,empresa_padrao,cnpj_prefeitura\n"
+        "nova-zz,1,,\n"
+        "igual-zz,2,7,22222222000122\n"
+        "outra-zz,3,,33333333000133\n"
+        "sem-zz,4,,\n",
+        encoding="utf-8",
+    )
+    portals = tmp_path / "portals"
+    portals.mkdir()
+    for slug in ("nova-zz", "igual-zz", "outra-zz", "sem-zz"):
+        (portals / f"{slug}.yml").write_text(f"slug: {slug}\nempresa_padrao: ''\n", encoding="utf-8")
+    return seed, portals
+
+
+def test_apply_grava_so_o_novo_e_poe_a_prefeitura_como_entidade_unica(tmp_path):
+    seed, portals = _cadastro(tmp_path)
+    proposals = [
+        _proposal("nova-zz", "novo"),
+        _proposal("igual-zz", "confere", "22222222000122", "22222222000122"),
+        _proposal("outra-zz", "divergente", "33333333000133", "44444444000144"),
+        _proposal("sem-zz", "sem_proposta", proposto=""),
+    ]
+
+    written = pc.apply_proposals(proposals, seed, portals)
+
+    assert [p.portal_slug for p in written] == ["nova-zz"]
+    rows = {r["portal_slug"]: r for r in pc.read_seed(seed)}
+    assert (rows["nova-zz"]["cnpj_prefeitura"], rows["nova-zz"]["empresa_padrao"]) == ("11111111000111", "1")
+    assert rows["igual-zz"]["empresa_padrao"] == "7"
+    assert rows["outra-zz"]["cnpj_prefeitura"] == "33333333000133"
+    assert rows["sem-zz"]["cnpj_prefeitura"] == ""
+    assert "11111111000111" in (portals / "nova-zz.yml").read_text()
+    assert "cnpj_prefeitura" not in (portals / "outra-zz.yml").read_text()
+
+
+def test_apply_so_regrava_divergente_com_a_flag_explicita(tmp_path):
+    seed, portals = _cadastro(tmp_path)
+    divergente = _proposal("outra-zz", "divergente", "33333333000133", "44444444000144")
+
+    assert pc.apply_proposals([divergente], seed, portals) == []
+    written = pc.apply_proposals([divergente], seed, portals, allow_divergent=True)
+
+    assert [p.portal_slug for p in written] == ["outra-zz"]
+    assert {r["portal_slug"]: r for r in pc.read_seed(seed)}["outra-zz"]["cnpj_prefeitura"] == "44444444000144"

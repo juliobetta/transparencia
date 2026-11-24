@@ -11,7 +11,14 @@ Entidades (fundos e institutos): a fonte acima só traz o ente. Para as cidades 
 o que está cadastrado; para as demais ele marca `nao_levantado`. O levantamento delas exige o cadastro CNPJ da Receita
 (dados abertos), que este script não consulta.
 
+`--apply` grava no cadastro (`seed_portais.csv` e `elt/portals/<slug>.yml`) só as linhas `novo`, e lista o que gravou.
+`confere` não precisa de gravação; `divergente` só é regravado com `--allow-divergent`, nunca por padrão. Cidade sem
+provedor municipal não tem entidade própria: ao gravar o CNPJ, `empresa_padrao` vazio vira `"1"` (a Prefeitura como
+entidade única, mesma convenção de Natividade). A chave dos marts é (portal_slug, empresa_id), então o código só
+precisa ser único dentro da cidade.
+
 Uso: PYTHONPATH=. uv run --project elt python elt/scripts/propose_cnpj_prefeitura.py [--csv-out <arquivo>]
+         [--apply [--allow-divergent]]
 """
 
 import argparse
@@ -22,10 +29,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import requests
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 SEED_PORTAIS = ROOT / "elt" / "transform" / "seeds" / "seed_portais.csv"
 SEEDS_DIR = ROOT / "elt" / "transform" / "seeds"
+PORTALS_DIR = ROOT / "elt" / "portals"
+# Prefeitura como entidade única da cidade sem provedor municipal (convenção do cadastro).
+EMPRESA_PADRAO_WITHOUT_PROVIDER = "1"
 ENTES_URL = "https://apidatalake.tesouro.gov.br/ords/siconfi/tt/entes"
 PAGE_SIZE = 5000
 TIMEOUT_SECONDS = 60
@@ -142,16 +153,69 @@ def write_csv(path: Path, proposals: list[Proposal]) -> None:
         )
 
 
+def applicable(proposals: list[Proposal], allow_divergent: bool = False) -> list[Proposal]:
+    """Propostas que `--apply` pode gravar: `novo` sempre; `divergente` só com a flag explícita."""
+    allowed = {"novo", *(["divergente"] if allow_divergent else [])}
+    return [p for p in proposals if p.situacao in allowed and p.cnpj_proposto]
+
+
+def apply_proposals(
+    proposals: list[Proposal],
+    seed_path: Path = SEED_PORTAIS,
+    portals_dir: Path = PORTALS_DIR,
+    allow_divergent: bool = False,
+) -> list[Proposal]:
+    """Grava `cnpj_prefeitura` (e `empresa_padrao` vazio -> "1") no seed e no yml de cada cidade aplicável."""
+    chosen = {p.portal_slug: p for p in applicable(proposals, allow_divergent)}
+    if not chosen:
+        return []
+    rows = read_seed(seed_path)
+    fieldnames = list(rows[0].keys()) if rows else []
+    updated = [
+        {
+            **row,
+            "cnpj_prefeitura": chosen[row["portal_slug"]].cnpj_proposto,
+            "empresa_padrao": (row.get("empresa_padrao") or "").strip() or EMPRESA_PADRAO_WITHOUT_PROVIDER,
+        }
+        if row["portal_slug"] in chosen
+        else row
+        for row in rows
+    ]
+    with seed_path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(updated)
+    for slug, proposal in chosen.items():
+        yml_path = portals_dir / f"{slug}.yml"
+        data = yaml.safe_load(yml_path.read_text(encoding="utf-8")) or {}
+        data["cnpj_prefeitura"] = proposal.cnpj_proposto
+        data["empresa_padrao"] = str(data.get("empresa_padrao") or "").strip() or EMPRESA_PADRAO_WITHOUT_PROVIDER
+        yml_path.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    return list(chosen.values())
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Propõe o CNPJ da Prefeitura de cada cidade cadastrada (só leitura)")
     parser.add_argument("--csv-out", type=Path, help="Grava a proposta neste CSV (nunca no cadastro)")
+    parser.add_argument(
+        "--apply", action="store_true", help="Grava no cadastro só as linhas `novo` e lista o que gravou"
+    )
+    parser.add_argument(
+        "--allow-divergent", action="store_true", help="Com --apply, também regrava as linhas `divergente`"
+    )
     args = parser.parse_args(argv)
 
     proposals = build_proposals(read_seed(), fetch_entes())
     print_report(proposals)
     if args.csv_out:
         write_csv(args.csv_out, proposals)
-    print("\nNada foi gravado no cadastro: confira a tabela e preencha `cnpj_prefeitura` à mão.")
+    if not args.apply:
+        print("\nNada foi gravado no cadastro (use --apply para gravar só as linhas `novo`).")
+        return 0
+    written = apply_proposals(proposals, allow_divergent=args.allow_divergent)
+    print(f"\nGravado no cadastro ({len(written)} cidade(s)):")
+    for p in written:
+        print(f"- {p.portal_slug}: cnpj_prefeitura={p.cnpj_proposto} ({p.situacao})")
     return 0
 
 
