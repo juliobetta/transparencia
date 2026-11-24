@@ -6,6 +6,7 @@ from sqlalchemy import text
 CNPJ_FUNDO = "98765432000100"
 CNPJ_PREFEITURA_SO_NO_CADASTRO = "11222333000181"
 CNPJ_DESCONHECIDO = "00000000000191"
+CNPJ_SEM_EMPRESA_PADRAO = "55666777000188"
 
 
 def _seed_table(conn) -> str:
@@ -36,11 +37,19 @@ def pncp(conn):
         **{c: base[c] for c in colunas},
         "portal_slug": "cidade-exemplo-zz",
         "cnpj_prefeitura": CNPJ_PREFEITURA_SO_NO_CADASTRO,
+        "empresa_padrao": "1",
     }
-    conn.execute(
-        text(f"INSERT INTO {seed} ({', '.join(colunas)}) VALUES ({', '.join(':' + c for c in colunas)})"),
-        cidade,
-    )
+    sem_empresa = {
+        **cidade,
+        "portal_slug": "cidade-sem-empresa-zz",
+        "cnpj_prefeitura": CNPJ_SEM_EMPRESA_PADRAO,
+        "empresa_padrao": "",
+    }
+    for linha in (cidade, sem_empresa):
+        conn.execute(
+            text(f"INSERT INTO {seed} ({', '.join(colunas)}) VALUES ({', '.join(':' + c for c in colunas)})"),
+            linha,
+        )
     entidade = conn.execute(
         text("SELECT portal_slug, empresa_id, cnpj FROM analytics.dim_orgao WHERE cnpj IS NOT NULL LIMIT 1")
     ).one()
@@ -49,6 +58,7 @@ def pncp(conn):
         ("1", entidade.cnpj),
         ("2", CNPJ_PREFEITURA_SO_NO_CADASTRO),
         ("3", CNPJ_DESCONHECIDO),
+        ("4", CNPJ_SEM_EMPRESA_PADRAO),
     ):
         conn.execute(
             text(
@@ -75,5 +85,7 @@ def test_cnpj_da_entidade_e_da_prefeitura_do_cadastro_resolvem_a_cidade_certa_e_
     resolvido = _slug_por_cnpj(conn)
 
     assert resolvido[pncp.cnpj] == (pncp.portal_slug, pncp.empresa_id)
-    assert resolvido[CNPJ_PREFEITURA_SO_NO_CADASTRO] == ("cidade-exemplo-zz", None)
+    assert resolvido[CNPJ_PREFEITURA_SO_NO_CADASTRO] == ("cidade-exemplo-zz", "1")
     assert resolvido[CNPJ_DESCONHECIDO] == (None, None)
+    # sem empresa_padrao não há empresa_id para chavear os marts: a linha fica sem cidade em vez de vir com empresa nula
+    assert resolvido[CNPJ_SEM_EMPRESA_PADRAO] == (None, None)
