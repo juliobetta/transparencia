@@ -22,7 +22,11 @@ PRODUCTION_ROOTS = (
     "elt/",
     "Makefile",
     ".github/",
+    "docker/",
+    "docker-compose.yml",
 )
+
+BRAZILIAN_UFS = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split()
 TEXT_SUFFIXES = {".ts", ".tsx", ".js", ".mjs", ".cjs", ".py", ".sql", ".yml", ".yaml", ".sh", ".toml", ".json"}
 
 # Arquivos que NÃO são código de produção ou são dado/cadastro por natureza.
@@ -101,15 +105,28 @@ def _registered_city_words() -> list[str]:
     return sorted(w for w in names | slugs if len(w) >= 4)
 
 
-def _registered_uf_pattern() -> re.Pattern[str]:
+def _uf_pattern() -> re.Pattern[str]:
+    """Qualquer uma das 27 UFs entre aspas (literal de string de UF); o cadastro de hoje só tem uma delas."""
+    return re.compile(r"""["'](?:%s)["']""" % "|".join(BRAZILIAN_UFS))
+
+
+def _registered_ibge_and_cnpj_pattern() -> re.Pattern[str]:
+    """Código IBGE (7 dígitos) e CNPJ (14 dígitos, com ou sem máscara) que existem no cadastro ou nos seeds de órgãos."""
     with SEED_PORTAIS.open(newline="", encoding="utf-8") as f:
-        ufs = sorted({row["uf"].strip().upper() for row in csv.DictReader(f) if row["uf"].strip()})
-    return re.compile(r"""["'](?:%s)["']""" % "|".join(ufs))
+        rows = list(csv.DictReader(f))
+    numbers = {row["cod_ibge"].strip() for row in rows} | {row["cnpj_prefeitura"].strip() for row in rows}
+    for path in (ROOT / "elt" / "transform" / "seeds").glob("seed_*_orgaos.csv"):
+        with path.open(newline="", encoding="utf-8") as f:
+            numbers |= {"".join(ch for ch in (row.get("cnpj") or "") if ch.isdigit()) for row in csv.DictReader(f)}
+    numbers = {n for n in numbers if len(n) in (7, 14)}
+    masked = {f"{n[:2]}.{n[2:5]}.{n[5:8]}/{n[8:12]}-{n[12:]}" for n in numbers if len(n) == 14}
+    return re.compile("|".join(re.escape(n) for n in sorted(numbers | masked)))
 
 
 def _violations() -> list[str]:
     city = re.compile("|".join(re.escape(w) for w in _registered_city_words()))
-    uf = _registered_uf_pattern()
+    uf = _uf_pattern()
+    numbers = _registered_ibge_and_cnpj_pattern()
     found: list[str] = []
     for path in _tracked_production_files():
         try:
@@ -118,7 +135,7 @@ def _violations() -> list[str]:
             continue
         for number, line in enumerate(lines, start=1):
             normalized = _normalize(line).replace("_", "-")
-            if city.search(normalized) or uf.search(line):
+            if city.search(normalized) or uf.search(line) or numbers.search(line):
                 found.append(f"{path}:{number}: {line.strip()[:110]}")
     return found
 
@@ -146,5 +163,9 @@ def test_the_guard_reads_city_names_and_ufs_from_the_registry():
     words = _registered_city_words()
 
     assert "natividade" in words and "porciuncula" in words
-    assert _registered_uf_pattern().search('uf = "RJ"')
-    assert not _registered_uf_pattern().search('uf = "XX"')
+    assert _uf_pattern().search('uf = "RJ"')
+    assert _uf_pattern().search("uf = 'MG'")
+    assert not _uf_pattern().search('uf = "XX"')
+    assert _registered_ibge_and_cnpj_pattern().search("ibge = 3304102")
+    assert _registered_ibge_and_cnpj_pattern().search('cnpj "28.920.999/0001-06"')
+    assert not _registered_ibge_and_cnpj_pattern().search("ibge = 1100001")
