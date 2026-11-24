@@ -13,7 +13,11 @@ export async function loadEntidadesByPortal<T>(
       try {
         return [slug, await fetchEntidades(slug)] as const;
       } catch (error) {
-        reportError(slug, error);
+        try {
+          reportError(slug, error);
+        } catch {
+          // O relato falhou (ex.: cliente de telemetria quebrado): engole, o seletor só fica vazio.
+        }
         return [slug, [] as T[]] as const;
       }
     }),

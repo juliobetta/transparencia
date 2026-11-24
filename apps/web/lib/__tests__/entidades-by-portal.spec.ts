@@ -27,4 +27,25 @@ describe("loadEntidadesByPortal", () => {
   it("sem portais devolve objeto vazio", async () => {
     expect(await loadEntidadesByPortal([], vi.fn(), vi.fn())).toEqual({});
   });
+
+  it("reportError que lança também não derruba o layout: só aquele portal fica com []", async () => {
+    const reportError = vi.fn(() => {
+      throw new Error("telemetria quebrada");
+    });
+    const fetchEntidades = vi.fn(async (slug: string) => {
+      if (slug === "cidade-b-zz") throw new Error("timeout");
+      return [{ id: `${slug}-1` }];
+    });
+
+    const result = await loadEntidadesByPortal(
+      ["cidade-a-zz", "cidade-b-zz"],
+      fetchEntidades,
+      reportError,
+    );
+
+    expect(result).toEqual({
+      "cidade-a-zz": [{ id: "cidade-a-zz-1" }],
+      "cidade-b-zz": [],
+    });
+  });
 });
