@@ -11,12 +11,14 @@ import {
   type FonteOficial,
 } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
+import { TEXTOS_DADO_A_CONFERIR } from "@/lib/dado-a-conferir";
 import {
   type LrfDividaEntrada,
   montarSecaoDivida,
   TEXTOS_DIVIDA,
 } from "@/lib/divida-lrf";
 import { temEducacaoDestaque } from "@/lib/educacao-destaque";
+import { linhaComplementarEmendas } from "@/lib/rotulos-emendas-federais";
 
 export type AreaSituacao =
   | "saude"
@@ -76,7 +78,7 @@ export interface LrfPessoalEntrada {
   receitaCorrenteLiquidaAjustada: number;
   statusLrf: "normal" | "alerta" | "prudencial" | "excedido" | null;
   limites: { maximo: number; prudencial: number; alerta: number } | null;
-  /** A receita do período foge dos períodos vizinhos (indício de erro do ente na fonte): sem barra e sem veredito. */
+  /** A receita do período foge dos vizinhos ou é implausível diante do gasto com pessoal (indício de erro do ente na fonte): sem barra e sem veredito. */
   dadoAConferir?: boolean;
 }
 
@@ -448,7 +450,12 @@ const montarCardEducacao = (
 
 const textoSituacaoLrf = (lrf: LrfPessoalEntrada): string | null => {
   const { limites, statusLrf } = lrf;
-  if (lrf.dadoAConferir) return NOTA_DADO_A_CONFERIR;
+  if (lrf.dadoAConferir)
+    return TEXTOS_DADO_A_CONFERIR.valoresEnviados(
+      fmtCompact(lrf.despesaPessoal12Meses),
+      fmtCompact(lrf.receitaCorrenteLiquidaAjustada),
+      periodoLrf(lrf),
+    );
   if (!limites) return null;
   const maximo = fmtPercent(limites.maximo);
   if (statusLrf === "excedido") return `Acima do limite legal de ${maximo}.`;
@@ -467,9 +474,8 @@ const periodoLrf = (lrf: {
 }): string =>
   `${lrf.periodo}º ${lrf.periodicidade === "semestral" ? "semestre" : "quadrimestre"} de ${lrf.ano}`;
 
-/** Aviso quando a receita do período foge dos vizinhos: mostra o valor oficial, sem barra e sem veredito. */
-export const NOTA_DADO_A_CONFERIR =
-  "O valor informado pela Prefeitura ao Tesouro para este período parece inconsistente com os períodos vizinhos. Por isso não o comparamos com o limite. Vale conferir o relatório no Siconfi.";
+/** Aviso quando o dado do período é a conferir (receita fora dos vizinhos ou implausível pelo gasto com pessoal): valor oficial, sem barra e sem veredito. */
+export const NOTA_DADO_A_CONFERIR = TEXTOS_DADO_A_CONFERIR.nota;
 
 /** Barra do limite legal com os valores do RGF; sem limite do ano cadastrado, não há régua e a barra some. */
 /** Último período do ano no RGF: o 3º quadrimestre ou o 2º semestre. */
@@ -522,13 +528,17 @@ const montarCardLrf = (
     area: "lrf",
     eyebrow: "Gasto com pessoal",
     pergunta: PERGUNTA_LRF,
-    manchete: fmtPercent(lrfPessoal.percentualDespesaPessoal, 2),
-    complemento: "da receita",
+    // Período a conferir: o percentual não é a manchete (a receita informada é suspeita); só os valores enviados.
+    manchete: lrfPessoal.dadoAConferir
+      ? TEXTOS_DADO_A_CONFERIR.manchete
+      : fmtPercent(lrfPessoal.percentualDespesaPessoal, 2),
+    complemento: lrfPessoal.dadoAConferir ? null : "da receita",
     sentidoComplemento: null,
     fontes: FONTES_LRF,
     notaOrigem: `Número oficial do RGF (${periodo}), enviado pela Prefeitura ao Tesouro; não é calculado por nós.`,
     linhaComplementar: textoSituacaoLrf(lrfPessoal),
-    notaPeriodo: null,
+    // Período a conferir: a nota (caption) fica separada da linha dos valores.
+    notaPeriodo: lrfPessoal.dadoAConferir ? NOTA_DADO_A_CONFERIR : null,
     apoio: null,
     medidorLimite: montarMedidorLimiteLrf(lrfPessoal),
     motivoAtencao: null,
@@ -597,7 +607,7 @@ const montarCardEmendas = (
       : null,
     linhaComplementar: semPagamentoNoAno
       ? null
-      : `Recebido pela Prefeitura e pelos fundos municipais. Segundo a União, o pago nas emendas é de ${fmtCompact(pagoEmenda)}, por outro critério: os dois não se somam.`,
+      : linhaComplementarEmendas(recebidoFavorecido, pagoEmenda, fmtCompact),
     notaPeriodo: null,
     apoio: null,
     medidorLimite: null,

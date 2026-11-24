@@ -7,12 +7,19 @@ import {
   fmtCurrency,
   fmtDate,
 } from "@transparencia/ui";
+import { ExternalLink } from "lucide-react";
 import type {
   EmendaFederalLinha,
   FornecedorEmendaLinha,
   InstrumentoEmendaLinha,
 } from "@/app/[portalSlug]/emendas/view-model";
-import { mesEAno } from "@/lib/rotulos-emendas-federais";
+import {
+  AVISO_AUTOR_E_FINALIDADE,
+  mesEAno,
+  type TextoAusencia,
+  textoAutorNaoRegistrado,
+  textoFinalidadeNaoRegistrada,
+} from "@/lib/rotulos-emendas-federais";
 
 export interface EmendasFederaisTableProps {
   emendas: EmendaFederalLinha[];
@@ -22,11 +29,29 @@ export interface EmendasFederaisTableProps {
 }
 
 const SEM_VALOR = "—";
-const FINALIDADE_NAO_INFORMADA = (
-  <span className="caption">Finalidade não informada</span>
+
+/** Texto da ausência de um dado; quando há link oficial, ele abre em outra aba (regra de leis e normas citadas). */
+function Ausencia({ texto, ancora, href }: TextoAusencia) {
+  const [antes, depois] = ancora ? texto.split(ancora) : [texto, ""];
+  return (
+    <span className="caption">
+      {antes}
+      {ancora && href && (
+        <a href={href} target="_blank" rel="noopener noreferrer">
+          {ancora}
+          <ExternalLink className="ml-1 inline h-3 w-3" aria-hidden="true" />
+        </a>
+      )}
+      {depois}
+    </span>
+  );
+}
+
+const autorNaoRegistrado = (row: EmendaFederalLinha) => (
+  <Ausencia {...textoAutorNaoRegistrado(row.tipoEmenda)} />
 );
-const AUTOR_NAO_INFORMADO = (
-  <span className="caption">Autor não informado</span>
+const finalidadeNaoRegistrada = (row: EmendaFederalLinha) => (
+  <Ausencia {...textoFinalidadeNaoRegistrada(row.tipoEmenda)} />
 );
 
 /** Lista de emendas com busca; autor, valores e quem recebeu cada emenda ficam no detalhe expansível da linha. */
@@ -55,7 +80,7 @@ export function EmendasFederaisTable({
       header: "Autor da emenda",
       accessorKey: "autorExibicao",
       sortable: true,
-      renderCell: (row) => row.autorExibicao ?? AUTOR_NAO_INFORMADO,
+      renderCell: (row) => row.autorExibicao ?? autorNaoRegistrado(row),
       exportValue: (row) => row.autorExibicao ?? "",
     },
     {
@@ -65,7 +90,7 @@ export function EmendasFederaisTable({
       className: "max-w-[320px]",
       renderCell: (row) => (
         <p className="line-clamp-2">
-          {row.finalidadeExibicao ?? FINALIDADE_NAO_INFORMADA}
+          {row.finalidadeExibicao ?? finalidadeNaoRegistrada(row)}
         </p>
       ),
       exportValue: (row) => row.finalidadeExibicao ?? "",
@@ -108,10 +133,11 @@ export function EmendasFederaisTable({
                 {row.tipoRotulo} · {row.ano}
               </span>
               <span className="caption block">
-                Autor da emenda: {row.autorExibicao ?? "não informado"}
+                Autor da emenda: {row.autorExibicao ?? autorNaoRegistrado(row)}
               </span>
               <span className="caption block">
-                Finalidade: {row.finalidadeExibicao ?? "não informada"}
+                Finalidade:{" "}
+                {row.finalidadeExibicao ?? finalidadeNaoRegistrada(row)}
               </span>
               <span className="numeric block">
                 {rotuloRecebido}:{" "}
@@ -128,7 +154,9 @@ export function EmendasFederaisTable({
             <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div className="sm:col-span-3">
                 <dt className="eyebrow">Finalidade registrada pela União</dt>
-                <dd>{row.finalidadeExibicao ?? FINALIDADE_NAO_INFORMADA}</dd>
+                <dd>
+                  {row.finalidadeExibicao ?? finalidadeNaoRegistrada(row)}
+                </dd>
               </div>
               {row.programaExibicao && (
                 <div>
@@ -144,7 +172,7 @@ export function EmendasFederaisTable({
               )}
               <div>
                 <dt className="eyebrow">Autor da emenda</dt>
-                <dd>{row.autorExibicao ?? AUTOR_NAO_INFORMADO}</dd>
+                <dd>{row.autorExibicao ?? autorNaoRegistrado(row)}</dd>
               </div>
               <div>
                 <dt className="eyebrow">Ano da emenda</dt>
@@ -184,7 +212,8 @@ export function EmendasFederaisTable({
       />
       <p className="caption">
         Finalidade é o uso previsto para o dinheiro, segundo o registro da
-        União. Este site não confere se foi gasto nisso.
+        União. Este site não confere se foi gasto nisso.{" "}
+        {AVISO_AUTOR_E_FINALIDADE}
       </p>
     </>
   );

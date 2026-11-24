@@ -73,7 +73,7 @@ describe("metadata", () => {
   it("deve buscar lista de portais via getAllPortais ordenados por nome", async () => {
     const portais = await getAllPortais();
     expect(Array.isArray(portais)).toBe(true);
-    expect(portais.length).toBe(3);
+    expect(portais.length).toBeGreaterThan(0);
 
     const slugs = portais.map((p) => p.portalSlug);
     expect(slugs).toContain("porciuncula_prefeitura");

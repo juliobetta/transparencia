@@ -10,10 +10,21 @@ export function BarraComposicaoSaldo({
   percentualVinculados,
   className,
 }: {
-  percentualLivres: number;
-  percentualVinculados: number;
+  percentualLivres: number | null;
+  percentualVinculados: number | null;
   className?: string;
 }) {
+  // Só desenha quando os dois percentuais fazem sentido (0 a 100); do contrário a tela mostra os valores em reais.
+  if (
+    percentualLivres === null ||
+    percentualVinculados === null ||
+    percentualLivres < 0 ||
+    percentualLivres > 100 ||
+    percentualVinculados < 0 ||
+    percentualVinculados > 100
+  ) {
+    return null;
+  }
   return (
     <div
       className={cn(

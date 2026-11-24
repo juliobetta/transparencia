@@ -1,12 +1,20 @@
-import { getRgfPessoalPorAno } from "@transparencia/db";
+import { getAnosComRgfPessoal, getRgfPessoalPorAno } from "@transparencia/db";
 import { fmtCompact, fmtPercent, ThresholdMeter } from "@transparencia/ui";
 import { ExternalLink } from "lucide-react";
+import { redirect } from "next/navigation";
 import { PageEyebrow } from "@/components/page-eyebrow";
-import { SecaoIndisponivel } from "@/components/secao-indisponivel";
+import {
+  SecaoIndisponivel,
+  SecaoSemDadoNoAno,
+} from "@/components/secao-indisponivel";
+import {
+  resolverAnoDaSecao,
+  TEXTOS_SEM_DADO_NO_ANO,
+  urlDaSecaoNoAno,
+} from "@/lib/ano-padrao-secao";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
-import { NOTA_DADO_A_CONFERIR } from "@/lib/situacao-cidade";
-import { parsePessoalContext } from "./loader";
+import { TEXTOS_DADO_A_CONFERIR } from "@/lib/dado-a-conferir";
 
 export interface PessoalSemProvedorProps {
   portalSlug: string;
@@ -18,7 +26,37 @@ export async function PessoalSemProvedor({
   portalSlug,
   searchParams,
 }: PessoalSemProvedorProps) {
-  const { selectedYear } = parsePessoalContext(searchParams);
+  const anos = await getAnosComRgfPessoal(portalSlug);
+  const escolha = resolverAnoDaSecao({
+    anoPedido: searchParams.ano,
+    anos,
+    anoCorrente: new Date().getFullYear(),
+  });
+  if (escolha.tipo === "sem_dado") {
+    return <SecaoIndisponivel portalSlug={portalSlug} titulo="Pessoal" />;
+  }
+  if (escolha.tipo === "redirecionar") {
+    redirect(
+      urlDaSecaoNoAno({
+        portalSlug,
+        caminho: "pessoal",
+        ano: escolha.ano,
+        searchParams,
+      }),
+    );
+  }
+  if (escolha.tipo === "sem_dado_no_ano") {
+    return (
+      <SecaoSemDadoNoAno
+        portalSlug={portalSlug}
+        titulo="Pessoal"
+        mensagem={TEXTOS_SEM_DADO_NO_ANO.pessoal(escolha.ano)}
+        ultimoAno={escolha.ultimoAno}
+        caminho="pessoal"
+      />
+    );
+  }
+  const selectedYear = escolha.ano;
   const rgfPorAno = await getRgfPessoalPorAno({
     years: [selectedYear],
     portalSlug,
@@ -56,10 +94,14 @@ export async function PessoalSemProvedor({
         <div className="grid gap-6 sm:grid-cols-2">
           <div className="space-y-1">
             <p className="eyebrow">Gasto com pessoal sobre a receita</p>
-            <p className="stat-value-lg text-brand-text">
-              {fmtPercent(rgf.percentualDespesaPessoal)}
+            <p
+              className={`stat-value-lg ${rgf.dadoAConferir ? "" : "text-brand-text"}`}
+            >
+              {rgf.dadoAConferir
+                ? TEXTOS_DADO_A_CONFERIR.manchete
+                : fmtPercent(rgf.percentualDespesaPessoal)}
             </p>
-            {limites ? (
+            {limites && !rgf.dadoAConferir ? (
               <p className="caption">
                 Limite legal: {fmtPercent(limites.maximo)}. Alerta a partir de{" "}
                 {fmtPercent(limites.alerta)}; prudencial a partir de{" "}
@@ -92,7 +134,16 @@ export async function PessoalSemProvedor({
           />
         ) : null}
         {rgf.dadoAConferir ? (
-          <p className="caption">{NOTA_DADO_A_CONFERIR}</p>
+          <>
+            <p>
+              {TEXTOS_DADO_A_CONFERIR.valoresEnviados(
+                fmtCompact(rgf.despesaPessoal12Meses),
+                fmtCompact(rgf.receitaCorrenteLiquidaAjustada),
+                periodo,
+              )}
+            </p>
+            <p className="caption">{TEXTOS_DADO_A_CONFERIR.nota}</p>
+          </>
         ) : null}
         <p className="caption">
           Este é o número oficial do RGF ({periodo}) enviado pela Prefeitura ao

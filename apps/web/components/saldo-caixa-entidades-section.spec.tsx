@@ -347,4 +347,36 @@ describe("SaldoCaixaEntidadesSection Component", () => {
     expect(screen.getByText("Queda desde o maior saldo")).toBeInTheDocument();
     expect(screen.queryByText(/abertura/i)).not.toBeInTheDocument();
   });
+
+  it("livres negativos e vinculados acima do total: sem percentuais, com a frase e os três valores", () => {
+    render(
+      <SaldoCaixaEntidadesSection
+        posicaoFinanceira={{
+          ...samplePosicao,
+          totalCaixaGeral: 13_000_000,
+          totalRecursosLivres: -35_000_000,
+          totalRecursosVinculados: 48_000_000,
+          hasSaldoDescoberto: false,
+        }}
+        ano={2024}
+      />,
+    );
+
+    const frase = screen.getByTestId("caixa-vinculados-superam");
+    expect(frase.textContent).toMatch(
+      /^Os recursos com destino obrigatório \(.*48.*\) superam o dinheiro em caixa \(.*13.*\)\. Por isso o que sobra de uso livre aparece negativo \(.*35.*\)\.$/,
+    );
+    expect(document.body.textContent).not.toMatch(/-272|372%|\d+% do total/);
+  });
+
+  it("composição normal continua com os percentuais do total e sem a frase", () => {
+    render(
+      <SaldoCaixaEntidadesSection
+        posicaoFinanceira={samplePosicao}
+        ano={2024}
+      />,
+    );
+    expect(screen.queryByTestId("caixa-vinculados-superam")).toBeNull();
+    expect(document.body.textContent).toMatch(/% do total/);
+  });
 });

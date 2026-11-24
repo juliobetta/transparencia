@@ -8,6 +8,7 @@ from typing import Any
 
 import requests
 
+from elt.core.competencias import parse_competencias
 from elt.core.config import PortalConfig
 from elt.core.db import Connectable, get_engine
 from elt.load.siconfi import KEY_COLS, ensure_siconfi_table, load_siconfi_msc  # noqa: F401
@@ -36,6 +37,8 @@ class SiconfiApiClient:
         self.max_retries = max_retries
         self.timeout = timeout
         self._last_request_time: float = 0.0
+        # Requisições HTTP feitas (cada tentativa conta): mede o custo por cidade sem depender do relógio.
+        self.http_requests = 0
 
     def _wait_rate_limit(self) -> None:
         if self.min_interval_seconds <= 0:
@@ -49,8 +52,13 @@ class SiconfiApiClient:
         params: dict[str, str | int],
         descricao: str,
         session: requests.Session | None = None,
+        url: str | None = None,
+        not_found_is_empty: bool = True,
     ) -> dict[str, Any]:
-        """GET com retry e backoff exponencial; 404 vira resposta vazia."""
+        """GET com retry e backoff exponencial; 404 vira resposta vazia, a menos que `not_found_is_empty` seja falso.
+
+        `url` troca o endpoint do cliente.
+        """
         client = session or requests
         headers = {
             "User-Agent": self.user_agent,
@@ -64,14 +72,17 @@ class SiconfiApiClient:
             self._wait_rate_limit()
             try:
                 self._last_request_time = time.monotonic()
+                self.http_requests += 1
                 resp = client.get(
-                    self.base_url,
+                    url or self.base_url,
                     params=params,
                     headers=headers,
                     timeout=self.timeout,
                 )
 
                 if resp.status_code == 404:
+                    if not not_found_is_empty:
+                        raise RuntimeError(f"API SICONFI respondeu 404 para {descricao}")
                     logger.info("SICONFI não encontrou dados (404) para %s", descricao)
                     return {"items": [], "hasMore": False}
 
@@ -202,6 +213,18 @@ class SiconfiMscExtractor(SiconfiApiClient):
                 logger.error("Erro ao extrair mês %s/%s: %s", mes, ano, err)
         return consolidated
 
+    def extract_competencias(
+        self,
+        ibge: int,
+        competencias: list[tuple[int, int]],
+        session: requests.Session | None = None,
+    ) -> list[dict[str, Any]]:
+        """Só os meses pedidos (1 requisição por mês), na mesma forma das linhas de `extract_ano`.
+
+        Diferente do ano inteiro, falha de um mês propaga: uma atualização mensal não pode virar mês ausente.
+        """
+        return [row for ano, mes in competencias for row in self.extract_mes(ibge, ano, mes, session=session)]
+
     @classmethod
     def normalize_item(
         cls,
@@ -248,8 +271,10 @@ def extract_and_load_siconfi(
     run_dir: Path | None = None,
     save_raw: bool = True,
     session: requests.Session | None = None,
+    months: list[int] | None = None,
 ) -> int:
-    """Extrai dados da MSC Patrimonial do SICONFI para os anos informados, salvando raw JSON e/ou inserindo no banco."""
+    """Extrai a MSC Patrimonial do SICONFI por ano, ou só pelas competências AAAAMM de `months`, salvando raw e/ou banco."""
+    competencias = parse_competencias(months) if months else []
     years = years or list(range(portal.ano_inicial, date.today().year + 1))
     extractor = SiconfiMscExtractor()
     total_loaded = 0
@@ -257,13 +282,21 @@ def extract_and_load_siconfi(
     if db is not None:
         ensure_siconfi_table(db)
 
-    for year in years:
-        logger.info("Extraindo SICONFI MSC Patrimonial para IBGE %s, ano %s...", portal.cod_ibge, year)
-        rows = extractor.extract_ano(portal.cod_ibge, year, session=session)
-        logger.info("Extraídos %d registros da MSC Patrimonial para %s", len(rows), year)
+    # Uma janela: cada competência vira um arquivo; sem competências, cada ano inteiro vira um arquivo.
+    janelas: list[tuple[str, int, int | None]] = [(f"{ano}_{mes:02d}", ano, mes) for ano, mes in competencias] or [
+        (str(year), year, None) for year in years
+    ]
+    for sufixo, year, mes in janelas:
+        logger.info("Extraindo SICONFI MSC Patrimonial para IBGE %s, %s...", portal.cod_ibge, sufixo)
+        rows = (
+            extractor.extract_competencias(portal.cod_ibge, [(year, mes)], session=session)
+            if mes
+            else extractor.extract_ano(portal.cod_ibge, year, session=session)
+        )
+        logger.info("Extraídos %d registros da MSC Patrimonial para %s", len(rows), sufixo)
 
         if save_raw and run_dir:
-            out_file = run_dir / "siconfi_msc_patrimonial" / f"{portal.cod_ibge}_{year}.json"
+            out_file = run_dir / "siconfi_msc_patrimonial" / f"{portal.cod_ibge}_{sufixo}.json"
             out_file.parent.mkdir(parents=True, exist_ok=True)
             out_file.write_text(json.dumps(rows, ensure_ascii=False, indent=2))
             logger.info("Arquivo raw salvo em %s", out_file)
@@ -284,6 +317,12 @@ def main() -> None:
     )
     parser.add_argument("--years", nargs="+", type=int, help="Anos a extrair (default: todos desde ano_inicial)")
     parser.add_argument(
+        "--months",
+        nargs="+",
+        type=int,
+        help="Competências AAAAMM a extrair (1 requisição por mês); no lugar do ano inteiro",
+    )
+    parser.add_argument(
         "--with-db",
         action="store_true",
         help="Também carrega no banco de dados após a extração (desaconselhado; prefira elt.load.run)",
@@ -294,6 +333,12 @@ def main() -> None:
     parser.add_argument("--load-only", action="store_true", help="Apenas carrega arquivos JSON já existentes no banco")
     parser.add_argument("--dir", help="Diretório customizado de saída ou entrada para raw JSON")
     args = parser.parse_args()
+    if args.months and args.years:
+        parser.error("use --months ou --years, não os dois")
+    try:
+        parse_competencias(args.months or [])
+    except ValueError as err:
+        parser.error(str(err))
 
     portal = PortalConfig.load(args.portal)
 
@@ -321,6 +366,7 @@ def main() -> None:
     total = extract_and_load_siconfi(
         portal=portal,
         years=args.years,
+        months=args.months,
         db=db_engine,
         run_dir=run_dir,
         save_raw=True,

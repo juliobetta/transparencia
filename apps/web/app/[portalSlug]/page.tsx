@@ -1,5 +1,8 @@
+import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AberturaHome } from "@/components/abertura-home";
+import { CLASSE_ACAO_DESTAQUE } from "@/components/destaque-linha";
 import { DinheiroPublicoSection } from "@/components/dinheiro-publico-section";
 import { DinheiroQueEntraSection } from "@/components/dinheiro-que-entra-section";
 import { FaixaCobertura } from "@/components/faixa-cobertura";
@@ -125,6 +128,13 @@ export default async function VisaoGeralPage({
             posicaoFinanceira={viewModel.posicaoFinanceira}
             ano={viewModel.selectedYear}
           />
+          <Link
+            href={viewModel.caixaDetailUrl}
+            className={CLASSE_ACAO_DESTAQUE}
+          >
+            <span>Ver detalhes</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
         </SectionWithHeader>
       ) : null}
 

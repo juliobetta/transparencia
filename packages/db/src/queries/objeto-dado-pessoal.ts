@@ -24,6 +24,9 @@ export const PADRAO_OBJETO_COM_DADO_PESSOAL = new RegExp(
     "alugu(?:el|e)? social",
     "beneficio eventual",
     "\\bcpf\\b",
+    // Número de CPF digitado no texto, com ou sem pontuação: 11 dígitos exatos, sem dígito colado antes ou depois
+    // (CNPJ de 14 dígitos, número de processo e empenho maiores não casam).
+    "(?<!\\d)\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}(?!\\d)",
     // "paciente(s)" só quando o que vem depois pode ser nome ou inicial; palavra comum, artigo, preposição e
     // situação ("pacientes internados", "pacientes do CAPS") seguem visíveis.
     `\\bpacientes? (?!${PALAVRAS_APOS_PACIENTE}\\b)[a-z]`,

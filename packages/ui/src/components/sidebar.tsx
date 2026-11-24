@@ -208,12 +208,16 @@ export function PortalSelect({
   onChange: (slug: string) => void;
   variant?: "default" | "compact";
 }) {
+  // O nome truncado some na linha; o completo fica em title e aria-label.
+  const selecionado = portais.find((p) => p.portalSlug === selectedSlug);
+  const nomeSelecionado = selecionado ? toCityLabel(selecionado) : "";
   if (variant === "compact") {
     return (
       <div className="border-line focus-within:border-ink hover:border-mute3 relative w-fit max-w-[200px] border-b transition-colors">
         <select
           id="portal-select-mobile"
-          aria-label="Selecionar Município"
+          aria-label={`Selecionar Município: ${nomeSelecionado}`}
+          title={nomeSelecionado}
           value={selectedSlug}
           onChange={(e) => onChange(e.target.value)}
           className="text-ink min-h-[24px] w-full cursor-pointer appearance-none truncate pr-5 pl-0 font-serif text-xs font-bold shadow-xs transition-colors focus:outline-none sm:min-h-0 sm:py-0.5"

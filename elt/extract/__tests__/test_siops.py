@@ -4,6 +4,8 @@ from unittest.mock import MagicMock, patch
 import pytest
 from elt.core.config import PortalConfig
 from elt.extract.siops import (
+    INDICADORES_SEM_TETO_PERCENTUAL,
+    INDICADORES_TELA,
     VIA_CONSULTA_ANO,
     VIA_TABNET,
     SiopsError,
@@ -104,6 +106,75 @@ def test_validar_faixa_rejeita_percentual_fora_de_0_a_100_e_negativo():
         validar_faixa(Decimal("121.91"), "percentual", "x")
     with pytest.raises(SiopsError):
         validar_faixa(Decimal("-1"), "monetario", "x")
+
+
+def test_validar_faixa_sem_teto_aceita_acima_de_100_e_continua_recusando_negativo():
+    assert validar_faixa(Decimal("134.79"), "percentual", "x", tem_teto=False) == Decimal("134.79")
+    assert validar_faixa(Decimal("1250.00"), "percentual", "x", tem_teto=False) == Decimal("1250.00")
+    with pytest.raises(SiopsError):
+        validar_faixa(Decimal("-0.01"), "percentual", "x", tem_teto=False)
+
+
+def test_so_percentual_da_tela_pode_ficar_sem_teto():
+    assert INDICADORES_SEM_TETO_PERCENTUAL == {"3.1"}
+    assert all(INDICADORES_TELA[codigo]["unidade"] == "percentual" for codigo in INDICADORES_SEM_TETO_PERCENTUAL)
+
+
+def test_parse_consulta_ano_le_transferencias_do_sus_acima_de_100_como_a_fonte_devolve():
+    valores = {"2.1": "R$ 1.240,84", "3.1": "134,79         %", "3.2": "25,43         %"}
+
+    dados = parse_consulta_ano(_consulta(ano=2026, bimestre=5, valores=valores), "330410", 2026, 5)
+
+    assert dados == {"2.1": Decimal("1240.84"), "3.1": Decimal("134.79"), "3.2": Decimal("25.43")}
+
+
+def test_extrair_transferencias_do_sus_acima_de_100_nao_aborta_a_carga_e_grava_o_valor():
+    portal = PortalConfig.load("porciuncula_prefeitura")
+    extrator = SiopsExtractor(min_interval_seconds=0)
+    ano_corrente = 2026
+
+    def consulta(cod_ibge, ano, periodo):
+        if ano < ano_corrente:
+            return {"2.1": Decimal("1"), "3.1": Decimal("134.79"), "3.2": Decimal("20.18")}
+        return {"2.1": Decimal("1"), "3.1": Decimal("134.79"), "3.2": Decimal("25.43")} if periodo == 5 else None
+
+    def tabnet(ano, incremento):
+        return {
+            "330410": Decimal("1250.00") if incremento == INDICADORES_TELA["3.1"]["incremento"] else Decimal("20.18")
+        }
+
+    with (
+        patch("elt.extract.siops.date") as data,
+        patch.object(SiopsExtractor, "baixar_tabnet", side_effect=tabnet),
+        patch.object(SiopsExtractor, "consultar_ano", side_effect=consulta),
+    ):
+        data.today.return_value.year = ano_corrente
+        linhas = extrator.extrair([portal], [2025, ano_corrente])
+
+    transferencias = {(item["ano"], item["via"]): item["valor"] for item in linhas if item["codigo_indicador"] == "3.1"}
+    assert transferencias == {
+        (2025, VIA_TABNET): Decimal("1250.00"),
+        (2025, VIA_CONSULTA_ANO): Decimal("134.79"),
+        (ano_corrente, VIA_CONSULTA_ANO): Decimal("134.79"),
+    }
+
+
+def test_extrair_minimo_de_saude_acima_de_100_continua_abortando_a_carga():
+    portal = PortalConfig.load("porciuncula_prefeitura")
+    extrator = SiopsExtractor(min_interval_seconds=0)
+
+    with (
+        patch("elt.extract.siops.date") as data,
+        patch.object(SiopsExtractor, "baixar_tabnet", return_value={"330410": Decimal("20.18")}),
+        patch.object(
+            SiopsExtractor,
+            "consultar_ano",
+            return_value={"2.1": Decimal("1"), "3.1": Decimal("2"), "3.2": Decimal("100.01")},
+        ),
+    ):
+        data.today.return_value.year = 2026
+        with pytest.raises(SiopsError, match="fora da faixa"):
+            extrator.extrair([portal], [2025])
 
 
 def test_codigo_siops_remove_digito_verificador():

@@ -29,7 +29,7 @@ classificado as (
     select
         *,
         natureza_juridica_codigo = 'empresario_individual' as empresario_individual,
-        natureza_juridica_codigo in ('municipio', 'fundo_publico_da_administracao_direta_municipal', 'sociedade_empresaria_limitada', 'associacao_privada', 'entidade_sindical')
+        natureza_juridica_codigo in ('municipio', 'fundo_publico_da_administracao_direta_municipal', 'sociedade_empresaria_limitada', 'associacao_privada', 'entidade_sindical', 'cooperativa')
             and not coalesce(favorecido ~ '[0-9]{3}\.?[0-9]{3}\.?[0-9]{3}-?[0-9]{2}', false) as nome_exibivel
     from pagamento
 )

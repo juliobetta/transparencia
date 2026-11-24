@@ -177,3 +177,40 @@ def test_main_skips_tcerj_files_when_the_extractor_failed_and_records_the_failur
         ).scalar_one()
     assert loaded == 0
     assert _collections(engine) == [("tce_estadual", None, "falha")]
+
+
+@pytest.mark.usefixtures("clean")
+def test_reload_with_the_full_year_replaces_a_stale_paginated_set_entirely(engine):
+    """O raw antigo (paginação instável: linha perdida, linha repetida) some por inteiro na recarga do ano."""
+    antigo = [
+        {**CONTRACT, "NumeroContrato": "A"},
+        {**CONTRACT, "NumeroContrato": "A"},
+        {**CONTRACT, "NumeroContrato": "B"},
+    ]
+    load_tcerj_year(engine, "contratos", "cidade-a", 2025, antigo, LOADED_AT)
+    load_tcerj_year(engine, "contratos", "cidade-a", 2024, [CONTRACT], LOADED_AT)
+    novo = [
+        {**CONTRACT, "NumeroContrato": "A"},
+        {**CONTRACT, "NumeroContrato": "B"},
+        {**CONTRACT, "NumeroContrato": "C"},
+    ]
+
+    count = load_tcerj_year(engine, "contratos", "cidade-a", 2025, novo, LOADED_AT)
+
+    with engine.connect() as conn:
+        numeros = (
+            conn.execute(
+                text(
+                    f'SELECT numero_contrato FROM "{SCHEMA}"."contratos" '
+                    "WHERE portal_slug = 'cidade-a' AND ano = '2025' ORDER BY ordem_linha::integer"
+                )
+            )
+            .scalars()
+            .all()
+        )
+        outro_ano = conn.execute(
+            text(f"SELECT count(*) FROM \"{SCHEMA}\".\"contratos\" WHERE portal_slug = 'cidade-a' AND ano = '2024'")
+        ).scalar_one()
+    assert count == 3
+    assert numeros == ["A", "B", "C"]
+    assert outro_ano == 1

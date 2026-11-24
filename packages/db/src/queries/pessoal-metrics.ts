@@ -15,7 +15,7 @@ export interface PessoalRgfDTO {
   percentualDespesaPessoal: number;
   /** Comparação com os limites do seed; `null` quando o ano não tem os três limites cadastrados ou quando o dado é a conferir. */
   statusLrf: StatusLrfPessoal | null;
-  /** A RCL ajustada do período foge dos períodos vizinhos (indício de erro do ente na fonte): sem veredito e sem barra. */
+  /** A RCL ajustada foge dos períodos vizinhos ou o gasto passa do teto de plausibilidade da receita (indício de erro do ente na fonte): sem veredito e sem barra. */
   dadoAConferir: boolean;
 }
 
@@ -154,6 +154,28 @@ async function getLimitesLrfPessoalPorAno(
         : [];
     }),
   );
+}
+
+/** Anos (do mais recente ao mais antigo) em que o portal tem RGF de despesa com pessoal publicado. */
+export async function getAnosComRgfPessoal(
+  portalSlug: string,
+): Promise<number[]> {
+  if (!portalSlug) return [];
+  const rows = await db
+    .selectFrom("fct_pessoal_rgf_metricas")
+    .select("ano")
+    .distinct()
+    .where("portal_slug", "=", portalSlug)
+    .orderBy("ano", "desc")
+    .execute();
+  return rows.map((r) => Number(r.ano));
+}
+
+/** Ano mais recente com RGF de pessoal do portal; `null` quando a cidade não tem nenhum. */
+export async function anoMaisRecenteComRgf(
+  portalSlug: string,
+): Promise<number | null> {
+  return (await getAnosComRgfPessoal(portalSlug))[0] ?? null;
 }
 
 export interface RgfPessoalAnoDTO {

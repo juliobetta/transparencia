@@ -53,11 +53,11 @@ context:
 
 **Execution:**
 - [x] `elt/core/config.py` -- `cod_ibge` obrigatório, `provider` padrão vazio; `resolve_raw_schema` falha com mensagem clara se vazio -- portal sem provedor válido, sem default de tenant
-- [x] `elt/scripts/register_municipio.py` -- derivar slug, consultar IBGE e Wikidata, baixar brasão, gravar yml e linha de seed, idempotente, `--dry-run` -- núcleo da story
+- [x] `elt/scripts/registrar_municipio.py` -- derivar slug, consultar IBGE e Wikidata, baixar brasão, gravar yml e linha de seed, idempotente, `--dry-run` -- núcleo da story
 - [x] `elt/transform/seeds/seed_portais.csv`, `seeds.yml`, `dim_portais.sql`, `_dim_portais.yml` -- coluna `brasao_fonte_url` -- registrar página do Commons
 - [x] `packages/db/src/queries/metadata.ts` -- `brasaoFonteUrl` e UF no DTO; teste de paridade -- UI só renderiza
 - [x] `apps/web/app/municipal-landing-client.tsx` -- selo neutro por UF quando `brasaoAsset` vazio -- ler DESIGN.md antes
-- [x] `elt/tests/test_register_municipio.py`, teste de `config.py` -- slug (acento, espaço, apóstrofo, homônimo), sem brasão, repetição, `provider` vazio
+- [x] `elt/tests/test_registrar_municipio.py`, teste de `config.py` -- slug (acento, espaço, apóstrofo, homônimo), sem brasão, repetição, `provider` vazio
 
 **Acceptance Criteria:**
 - Given um código IBGE novo, when o script roda, then o tenant tem slug `nome-uf`, `provider` vazio e brasão guardado localmente com a página do Commons registrada.
@@ -87,4 +87,4 @@ Slug: normalizar NFKD, remover marcas e apóstrofos, trocar o restante não alfa
 **Commands:**
 - `make test` -- expected: passa
 - `make test/ts` e `pnpm typecheck` -- expected: passam
-- `uv run --project elt python elt/scripts/register_municipio.py --cod-ibge <código> --dry-run` -- expected: imprime slug e brasão sem gravar
+- `uv run --project elt python elt/scripts/registrar_municipio.py --cod-ibge <código> --dry-run` -- expected: imprime slug e brasão sem gravar

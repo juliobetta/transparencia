@@ -1,0 +1,742 @@
+"""Rodada por cidade e fonte: log JSONL, retomada, lotes, falha parcial e trava de banco local."""
+
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from elt.scripts import run_national_sources as rns
+
+SLUG_ALFA, SLUG_BETA, SLUG_GAMA = "alfa-zz", "beta-zz", "gama-zz"
+
+
+def _result(returncode: int = 0, stderr: str = "") -> subprocess.CompletedProcess:
+    return subprocess.CompletedProcess(args=[], returncode=returncode, stdout="", stderr=stderr)
+
+
+def _must_not_run(*_args, **_kwargs):
+    pytest.fail("não deveria executar")
+
+
+def _arg(command: list[str], flag: str) -> str:
+    return command[command.index(flag) + 1]
+
+
+class FakeRunner:
+    """Simula `extract/run.py` (cria a pasta da rodada com JSON) e `load/run.py`; registra os comandos."""
+
+    def __init__(
+        self,
+        raw_runs_dir: Path,
+        rows_by_source: dict[str, int] | None = None,
+        failing_extract: set[tuple[str, str]] | None = None,
+        failing_load: set[str] | None = None,
+        failing_state: bool = False,
+    ):
+        self.raw_runs_dir = raw_runs_dir
+        self.rows_by_source = rows_by_source or {}
+        self.failing_extract = failing_extract or set()  # {(slug, fonte)}
+        self.failing_load = failing_load or set()  # {slug}
+        self.failing_state = failing_state
+        self.commands: list[list[str]] = []
+
+    def __call__(self, command: list[str]) -> subprocess.CompletedProcess:
+        self.commands.append(command)
+        script = command[command.index("python") + 1]
+        if script.endswith("saude_datasus.py"):
+            return _result(1, "ftp indisponível") if self.failing_state else _result()
+        slug = _arg(command, "--portal")
+        if script.endswith("extract/run.py"):
+            source = _arg(command, "--only")
+            if (slug, source) in self.failing_extract:
+                return _result(1, "Traceback\nRuntimeError: fonte fora do ar")
+            existing = list((self.raw_runs_dir / slug).glob("*")) if (self.raw_runs_dir / slug).exists() else []
+            run_dir = self.raw_runs_dir / slug / f"20260101_{len(existing) + 1:06d}"
+            (run_dir / f"tabela_{source}").mkdir(parents=True)
+            rows = [{"n": i} for i in range(self.rows_by_source.get(source, 3))]
+            (run_dir / f"tabela_{source}" / "rows.json").write_text(json.dumps(rows), encoding="utf-8")
+            return _result()
+        if script.endswith("load/run.py"):
+            return _result(1, "load quebrou") if slug in self.failing_load else _result()
+        return _result()
+
+
+@pytest.fixture(autouse=True)
+def no_database(monkeypatch):
+    """Nenhum teste deste arquivo consulta banco: a contagem do raw é sempre injetada."""
+    monkeypatch.setattr(rns, "count_raw_rows", lambda *_args: 0)
+    # UFs destes testes são fictícias: sem verificação de cobertura, a menos que o teste injete a sua.
+    monkeypatch.setattr(rns, "STATE_COVERAGE_CHECKS", {})
+
+
+@pytest.fixture
+def raw_runs_dir(tmp_path: Path) -> Path:
+    return tmp_path / "raw_runs"
+
+
+@pytest.fixture
+def log_path(tmp_path: Path) -> Path:
+    return tmp_path / "rodadas" / "log.jsonl"
+
+
+def _log(log_path: Path) -> list[dict]:
+    return [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_registra_inicio_fim_linhas_e_status_por_cidade_e_fonte(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir, rows_by_source={"siops": 0})
+
+    attempts = rns.run_round(
+        [SLUG_ALFA], ["siops", "obrasgov"], log_path=log_path, runner=runner, raw_runs_dir=raw_runs_dir
+    )
+
+    assert [(a.source, a.status, a.rows) for a in attempts] == [("siops", "no_data", 0), ("obrasgov", "ok", 3)]
+    entries = _log(log_path)
+    assert [e["source"] for e in entries] == ["siops", "obrasgov"]
+    assert entries[1]["portal_slug"] == SLUG_ALFA
+    assert entries[1]["rows_by_table"] == {"tabela_obrasgov": 3}
+    assert entries[1]["started_at"] <= entries[1]["finished_at"]
+    assert entries[1]["duration_seconds"] >= 0
+
+
+def test_extrai_a_fonte_pedida_e_carrega_a_rodada_recem_criada(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir)
+
+    rns.run_round([SLUG_ALFA], ["siope"], log_path=log_path, years=[2030], runner=runner, raw_runs_dir=raw_runs_dir)
+
+    extract, load = runner.commands
+    assert _arg(extract, "--only") == "siope"
+    assert _arg(extract, "--years") == "2030"
+    assert _arg(load, "--dir") == str(next((raw_runs_dir / SLUG_ALFA).iterdir()))
+
+
+def test_retomada_pula_o_que_terminou_e_repete_o_que_falhou(raw_runs_dir, log_path):
+    first = FakeRunner(raw_runs_dir, failing_extract={(SLUG_ALFA, "siops")})
+    rns.run_round([SLUG_ALFA], ["siops", "obrasgov"], log_path=log_path, runner=first, raw_runs_dir=raw_runs_dir)
+
+    second = FakeRunner(raw_runs_dir)
+    attempts = rns.run_round(
+        [SLUG_ALFA], ["siops", "obrasgov"], log_path=log_path, runner=second, raw_runs_dir=raw_runs_dir
+    )
+
+    assert [(a.source, a.status) for a in attempts] == [("siops", "ok")]
+    assert rns.read_completed(log_path) == {(SLUG_ALFA, "siops"), (SLUG_ALFA, "obrasgov")}
+
+
+def test_force_repete_o_que_ja_terminou(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir)
+    rns.run_round([SLUG_ALFA], ["siops"], log_path=log_path, runner=runner, raw_runs_dir=raw_runs_dir)
+
+    attempts = rns.run_round(
+        [SLUG_ALFA], ["siops"], log_path=log_path, force=True, runner=runner, raw_runs_dir=raw_runs_dir
+    )
+
+    assert len(attempts) == 1
+
+
+def test_falha_de_uma_cidade_nao_derruba_as_outras(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir, failing_extract={(SLUG_BETA, "siops")})
+
+    attempts = rns.run_round(
+        [SLUG_ALFA, SLUG_BETA, SLUG_GAMA], ["siops"], log_path=log_path, runner=runner, raw_runs_dir=raw_runs_dir
+    )
+
+    by_slug = {a.portal_slug: a for a in attempts}
+    assert by_slug[SLUG_BETA].status == "failed"
+    assert "fonte fora do ar" in by_slug[SLUG_BETA].error
+    assert by_slug[SLUG_ALFA].status == by_slug[SLUG_GAMA].status == "ok"
+
+
+def test_falha_na_carga_vira_failed_com_as_linhas_extraidas(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir, failing_load={SLUG_ALFA})
+
+    attempts = rns.run_round([SLUG_ALFA], ["siops"], log_path=log_path, runner=runner, raw_runs_dir=raw_runs_dir)
+
+    assert attempts[0].status == "failed"
+    assert attempts[0].error == "load quebrou"
+    assert attempts[0].rows == 3
+
+
+class RunnerWithSoftFailure(FakeRunner):
+    """O extrator registra um request que falhou em `failed_requests.csv`, mas termina com código 0."""
+
+    def __call__(self, command):
+        result = super().__call__(command)
+        if command[command.index("python") + 1].endswith("extract/run.py"):
+            run_dir = max((self.raw_runs_dir / _arg(command, "--portal")).iterdir())
+            (run_dir / "failed_requests.csv").write_text(
+                "timestamp,listagem,empresa,year,error,fonte,erro_codigo\nt,siops,1,0,timeout na API,siops,timeout\n",
+                encoding="utf-8",
+            )
+        return result
+
+
+def test_request_que_falhou_com_carga_ok_vira_partial_com_o_motivo(raw_runs_dir, log_path):
+    attempts = rns.run_round(
+        [SLUG_ALFA],
+        ["siops"],
+        log_path=log_path,
+        runner=RunnerWithSoftFailure(raw_runs_dir),
+        raw_runs_dir=raw_runs_dir,
+    )
+
+    assert attempts[0].status == "partial"
+    assert "timeout na API" in attempts[0].error
+    assert attempts[0].rows == 3  # a linha extraída segue contada para o relatório
+
+
+def test_request_que_falhou_com_carga_recusada_continua_failed(raw_runs_dir, log_path):
+    runner = RunnerWithSoftFailure(raw_runs_dir, failing_load={SLUG_ALFA})
+
+    attempts = rns.run_round([SLUG_ALFA], ["siops"], log_path=log_path, runner=runner, raw_runs_dir=raw_runs_dir)
+
+    assert attempts[0].status == "failed"
+    assert "timeout na API" in attempts[0].error
+
+
+def test_partial_conta_como_concluido_e_so_retry_partial_reprocessa(raw_runs_dir, log_path):
+    rns.run_round(
+        [SLUG_ALFA, SLUG_BETA],
+        ["siops"],
+        log_path=log_path,
+        runner=RunnerWithSoftFailure(raw_runs_dir),
+        raw_runs_dir=raw_runs_dir,
+    )
+    assert rns.read_completed(log_path) == {(SLUG_ALFA, "siops"), (SLUG_BETA, "siops")}
+
+    pula = rns.run_round(
+        [SLUG_ALFA], ["siops"], log_path=log_path, runner=FakeRunner(raw_runs_dir), raw_runs_dir=raw_runs_dir
+    )
+    refaz = rns.run_round(
+        [SLUG_ALFA],
+        ["siops"],
+        log_path=log_path,
+        retry_partial=True,
+        runner=FakeRunner(raw_runs_dir),
+        raw_runs_dir=raw_runs_dir,
+    )
+
+    assert pula == []
+    assert [(a.portal_slug, a.status) for a in refaz] == [(SLUG_ALFA, "ok")]
+    assert (SLUG_ALFA, "siops") in rns.read_completed(log_path, retry_partial=True)
+
+
+def test_retry_partial_nao_repete_o_que_terminou_ok(raw_runs_dir, log_path):
+    rns.run_round([SLUG_ALFA], ["siops"], log_path=log_path, runner=FakeRunner(raw_runs_dir), raw_runs_dir=raw_runs_dir)
+
+    attempts = rns.run_round(
+        [SLUG_ALFA],
+        ["siops"],
+        log_path=log_path,
+        retry_partial=True,
+        runner=FakeRunner(raw_runs_dir),
+        raw_runs_dir=raw_runs_dir,
+    )
+
+    assert attempts == []
+
+
+def test_partial_nao_faz_a_rodada_sair_com_erro(log_path, monkeypatch, capsys):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost:5544/postgres")
+    monkeypatch.setattr(rns, "load_dotenv", lambda: None)
+    partial = rns.Attempt(SLUG_ALFA, "siops", "partial", "t0", "t1", 1.0, 3, {"t": 3}, "timeout na API")
+    monkeypatch.setattr(rns, "run_round", lambda *_args, **_kwargs: [partial])
+
+    assert rns.main(["--portal", SLUG_ALFA, "--log", str(log_path)]) == 0
+    assert "partial" in capsys.readouterr().out
+
+
+def test_linha_truncada_no_log_e_ignorada_e_nao_quebra_a_retomada(raw_runs_dir, log_path, caplog):
+    rns.run_round([SLUG_ALFA], ["siops"], log_path=log_path, runner=FakeRunner(raw_runs_dir), raw_runs_dir=raw_runs_dir)
+    with log_path.open("a", encoding="utf-8") as f:
+        f.write('{"portal_slug": "beta-zz", "source": "siop')  # queda no meio do append
+
+    with caplog.at_level("WARNING"):
+        completed = rns.read_completed(log_path)
+
+    assert completed == {(SLUG_ALFA, "siops")}
+    assert "linha inválida" in caplog.text
+
+
+def test_registro_sem_campos_obrigatorios_e_ignorado(log_path):
+    log_path.parent.mkdir(parents=True)
+    log_path.write_text('{"portal_slug": "alfa-zz"}\n[1, 2]\n', encoding="utf-8")
+
+    assert rns.read_completed(log_path) == set()
+
+
+def test_registro_novo_depois_de_linha_truncada_nao_cola_nela(raw_runs_dir, log_path):
+    log_path.parent.mkdir(parents=True)
+    log_path.write_text('{"portal_slug": "beta-zz", "source": "siop', encoding="utf-8")
+
+    rns.run_round([SLUG_ALFA], ["siops"], log_path=log_path, runner=FakeRunner(raw_runs_dir), raw_runs_dir=raw_runs_dir)
+
+    assert rns.read_completed(log_path) == {(SLUG_ALFA, "siops")}
+
+
+class PharmacyRunner(FakeRunner):
+    """A extração da farmácia grava o estoque e, sempre, o histórico de coletas."""
+
+    def __init__(self, raw_runs_dir: Path, stock_rows: int):
+        super().__init__(raw_runs_dir)
+        self.stock_rows = stock_rows
+
+    def __call__(self, command):
+        result = super().__call__(command)
+        if command[command.index("python") + 1].endswith("extract/run.py"):
+            run_dir = max((self.raw_runs_dir / _arg(command, "--portal")).iterdir())
+            pharmacy_dir = run_dir / "farmacia_sus"
+            pharmacy_dir.mkdir(exist_ok=True)
+            (pharmacy_dir / "estoque_medicamentos.json").write_text(
+                json.dumps([{"n": i} for i in range(self.stock_rows)]), encoding="utf-8"
+            )
+            (pharmacy_dir / "coletas.json").write_text(
+                json.dumps([{"status_coleta": "sem_dado" if not self.stock_rows else "sucesso"}]), encoding="utf-8"
+            )
+        return result
+
+
+def test_farmacia_sem_estoque_e_no_data_mesmo_com_historico_de_coletas(raw_runs_dir, log_path):
+    attempts = rns.run_round(
+        [SLUG_ALFA],
+        ["farmacia_sus"],
+        log_path=log_path,
+        runner=PharmacyRunner(raw_runs_dir, stock_rows=0),
+        raw_runs_dir=raw_runs_dir,
+    )
+
+    assert (attempts[0].status, attempts[0].rows) == ("no_data", 0)
+    assert rns.read_completed(log_path) == {(SLUG_ALFA, "farmacia_sus")}
+
+
+def test_farmacia_com_estoque_conta_so_as_linhas_do_estoque(raw_runs_dir, log_path):
+    attempts = rns.run_round(
+        [SLUG_ALFA],
+        ["farmacia_sus"],
+        log_path=log_path,
+        runner=PharmacyRunner(raw_runs_dir, stock_rows=5),
+        raw_runs_dir=raw_runs_dir,
+    )
+
+    assert (attempts[0].status, attempts[0].rows) == ("ok", 5)
+    assert attempts[0].rows_by_table == {"farmacia_sus": 5}
+
+
+UF_DO_PORTAL = {SLUG_ALFA: "ZA", SLUG_BETA: "ZA", SLUG_GAMA: "ZB"}
+
+
+def _round_with_state(raw_runs_dir, log_path, portals, sources, runner, **kwargs):
+    return rns.run_round(
+        portals,
+        sources,
+        log_path=log_path,
+        runner=runner,
+        raw_runs_dir=raw_runs_dir,
+        portal_uf=UF_DO_PORTAL.__getitem__,
+        **kwargs,
+    )
+
+
+def test_fonte_de_uf_roda_uma_vez_por_uf_com_todas_as_cidades_pendentes_dela(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir)
+
+    attempts = _round_with_state(raw_runs_dir, log_path, [SLUG_ALFA, SLUG_BETA, SLUG_GAMA], ["saude_datasus"], runner)
+
+    commands = [command[command.index("--portais") :] for command in runner.commands]
+    assert commands == [["--portais", SLUG_ALFA, SLUG_BETA], ["--portais", SLUG_GAMA]]
+    assert [(a.portal_slug, a.status, a.rows) for a in attempts] == [
+        (SLUG_ALFA, "ok", None),
+        (SLUG_BETA, "ok", None),
+        (SLUG_GAMA, "ok", None),
+    ]
+
+
+def test_cada_cidade_da_uf_ganha_uma_linha_no_log_com_o_tempo_compartilhado(raw_runs_dir, log_path):
+    _round_with_state(raw_runs_dir, log_path, [SLUG_ALFA, SLUG_BETA], ["saude_datasus"], FakeRunner(raw_runs_dir))
+
+    entries = _log(log_path)
+    assert [e["portal_slug"] for e in entries] == [SLUG_ALFA, SLUG_BETA]
+    assert all(e["source"] == "saude_datasus" and e["shared_run"] is True for e in entries)
+    assert entries[0]["started_at"] == entries[1]["started_at"]
+    assert entries[0]["finished_at"] == entries[1]["finished_at"]
+    assert entries[0]["duration_seconds"] == entries[1]["duration_seconds"]
+
+
+def test_fonte_por_cidade_nao_e_marcada_como_compartilhada(raw_runs_dir, log_path):
+    rns.run_round([SLUG_ALFA], ["siops"], log_path=log_path, runner=FakeRunner(raw_runs_dir), raw_runs_dir=raw_runs_dir)
+
+    assert _log(log_path)[0]["shared_run"] is False
+
+
+def test_fonte_de_uf_roda_depois_de_todas_as_fontes_por_cidade(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir)
+
+    attempts = _round_with_state(
+        raw_runs_dir, log_path, [SLUG_ALFA, SLUG_BETA], ["saude_datasus", "siops", "obrasgov"], runner
+    )
+
+    assert [(a.portal_slug, a.source) for a in attempts] == [
+        (SLUG_ALFA, "siops"),
+        (SLUG_ALFA, "obrasgov"),
+        (SLUG_BETA, "siops"),
+        (SLUG_BETA, "obrasgov"),
+        (SLUG_ALFA, "saude_datasus"),
+        (SLUG_BETA, "saude_datasus"),
+    ]
+    assert "--portais" in runner.commands[-1]
+
+
+def test_falha_da_execucao_da_uf_marca_so_as_cidades_dela_e_a_retomada_repete(raw_runs_dir, log_path):
+    broken = FakeRunner(raw_runs_dir, failing_state=True)
+    attempts = _round_with_state(raw_runs_dir, log_path, [SLUG_ALFA, SLUG_BETA], ["saude_datasus"], broken)
+    assert [(a.portal_slug, a.status) for a in attempts] == [(SLUG_ALFA, "failed"), (SLUG_BETA, "failed")]
+    assert "ftp indisponível" in attempts[0].error
+
+    retry = FakeRunner(raw_runs_dir)
+    again = _round_with_state(raw_runs_dir, log_path, [SLUG_ALFA, SLUG_BETA], ["saude_datasus"], retry)
+
+    assert [a.status for a in again] == ["ok", "ok"]
+    assert len(retry.commands) == 1
+
+
+def test_retomada_pula_a_uf_concluida_e_roda_so_a_cidade_nova_dela(raw_runs_dir, log_path):
+    _round_with_state(raw_runs_dir, log_path, [SLUG_ALFA], ["saude_datasus"], FakeRunner(raw_runs_dir))
+
+    skipped = FakeRunner(raw_runs_dir)
+    nothing = _round_with_state(raw_runs_dir, log_path, [SLUG_ALFA], ["saude_datasus"], skipped)
+    new_city = FakeRunner(raw_runs_dir)
+    only_new = _round_with_state(raw_runs_dir, log_path, [SLUG_ALFA, SLUG_BETA], ["saude_datasus"], new_city)
+
+    assert nothing == [] and skipped.commands == []
+    assert [a.portal_slug for a in only_new] == [SLUG_BETA]
+    assert new_city.commands[0][new_city.commands[0].index("--portais") :] == ["--portais", SLUG_BETA]
+
+
+def test_anos_vao_para_a_execucao_da_uf(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir)
+
+    _round_with_state(raw_runs_dir, log_path, [SLUG_ALFA], ["saude_datasus"], runner, years=[2030])
+
+    assert _arg(runner.commands[0], "--years") == "2030"
+
+
+def test_portal_sem_uf_no_yml_falha_so_ele_e_a_outra_cidade_segue(raw_runs_dir, log_path):
+    def portal_uf(slug):
+        if slug == SLUG_ALFA:
+            raise ValueError("portal sem uf no yml")
+        return "ZB"
+
+    runner = FakeRunner(raw_runs_dir)
+    attempts = rns.run_round(
+        [SLUG_ALFA, SLUG_GAMA],
+        ["saude_datasus"],
+        log_path=log_path,
+        runner=runner,
+        raw_runs_dir=raw_runs_dir,
+        portal_uf=portal_uf,
+    )
+
+    assert [(a.portal_slug, a.status) for a in attempts] == [(SLUG_ALFA, "failed"), (SLUG_GAMA, "ok")]
+    assert "sem uf" in attempts[0].error
+
+
+def test_le_a_uf_do_yml_do_portal(tmp_path):
+    (tmp_path / "alfa-zz.yml").write_text("slug: alfa-zz\nuf: ZA\n", encoding="utf-8")
+    (tmp_path / "sem-uf-zz.yml").write_text("slug: sem-uf-zz\n", encoding="utf-8")
+
+    assert rns.read_portal_uf("alfa-zz", tmp_path) == "ZA"
+    with pytest.raises(ValueError, match="sem uf"):
+        rns.read_portal_uf("sem-uf-zz", tmp_path)
+
+
+def test_limit_pega_so_as_primeiras_cidades_pendentes_e_o_proximo_lote_segue_dali(raw_runs_dir, log_path):
+    portals = [SLUG_ALFA, SLUG_BETA, SLUG_GAMA]
+    runner = FakeRunner(raw_runs_dir)
+
+    first = rns.run_round(portals, ["siops"], log_path=log_path, limit=2, runner=runner, raw_runs_dir=raw_runs_dir)
+    second = rns.run_round(portals, ["siops"], log_path=log_path, limit=2, runner=runner, raw_runs_dir=raw_runs_dir)
+
+    assert [a.portal_slug for a in first] == [SLUG_ALFA, SLUG_BETA]
+    assert [a.portal_slug for a in second] == [SLUG_GAMA]
+
+
+def test_lista_so_portais_sem_provider(tmp_path):
+    (tmp_path / "sem-provedor-zz.yml").write_text("slug: sem-provedor-zz\nprovider: ''\n", encoding="utf-8")
+    (tmp_path / "com-provedor-zz.yml").write_text("slug: com-provedor-zz\nprovider: fiorilli\n", encoding="utf-8")
+    (tmp_path / "sem-campo-zz.yml").write_text("slug: sem-campo-zz\n", encoding="utf-8")
+
+    assert rns.list_portals_without_provider(tmp_path) == ["sem-campo-zz", "sem-provedor-zz"]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        None,
+        "",
+        "postgresql://u:p@banco-remoto.invalid:5432/postgres",
+        # O libpq usa estes parâmetros no lugar do host do endereço.
+        "postgresql://u:p@localhost:5544/postgres?host=banco-remoto.invalid",
+        "postgresql://u:p@localhost:5544/postgres?hostaddr=203.0.113.9",
+        "postgresql://u:p@localhost:5544/postgres?sslmode=require&service=remoto",
+        "postgresql://u:p@localhost:5544/postgres?HOST=banco-remoto.invalid",
+        # Vários hosts: o libpq tenta os seguintes quando o primeiro falha.
+        "postgresql://u:p@localhost:5544,banco-remoto.invalid:5432/postgres",
+        # Sem host no endereço o libpq cai em PGHOST ou no socket padrão.
+        "postgresql:///postgres",
+        "host=banco-remoto.invalid dbname=postgres",
+    ],
+)
+def test_recusa_banco_que_nao_e_local(url):
+    with pytest.raises(rns.NonLocalDatabaseError):
+        rns.assert_local_database(url)
+
+
+def test_aceita_parametros_que_nao_mudam_o_host():
+    rns.assert_local_database("postgresql://u:p@localhost:5544/postgres?sslmode=disable&connect_timeout=5")
+
+
+@pytest.mark.parametrize("host", ["localhost", "127.0.0.1"])
+def test_aceita_banco_local(host):
+    rns.assert_local_database(f"postgresql://u:p@{host}:5544/postgres")
+
+
+def test_main_recusa_executar_fora_do_banco_local_e_nao_roda_nada(monkeypatch, capsys):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@banco-remoto.invalid:5432/postgres")
+    monkeypatch.setattr(rns, "load_dotenv", lambda: None)
+    monkeypatch.setattr(rns, "run_round", _must_not_run)
+
+    assert rns.main(["--portal", SLUG_ALFA]) == 2
+    assert "banco local" in capsys.readouterr().err
+
+
+def test_main_dry_run_mostra_o_plano_sem_executar_nem_exigir_banco(monkeypatch, capsys, log_path):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setattr(rns, "run_round", _must_not_run)
+
+    code = rns.main(
+        ["--portal", SLUG_ALFA, SLUG_BETA, "--source", "siops", "obrasgov", "--limit", "1", "--dry-run"]
+        + ["--log", str(log_path)]
+    )
+
+    out = capsys.readouterr().out
+    assert code == 0
+    assert f"{SLUG_ALFA}: siops obrasgov" in out and SLUG_BETA not in out
+
+
+# --- --months: atualização mensal da MSC ---
+
+
+def test_months_vai_para_a_extracao_da_msc_e_nao_leva_years(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir)
+
+    attempts = rns.run_round(
+        [SLUG_ALFA],
+        ["siconfi_msc"],
+        log_path=log_path,
+        months=[202511, 202510],
+        runner=runner,
+        raw_runs_dir=raw_runs_dir,
+    )
+
+    extract = runner.commands[0]
+    assert extract[extract.index("--months") + 1 :] == ["202511", "202510"]
+    assert "--years" not in extract
+    assert attempts[0].window == "202510 202511"
+    assert _log(log_path)[0]["window"] == "202510 202511"
+
+
+def test_sem_months_a_carga_anual_nao_leva_months_e_tem_janela_vazia(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir)
+
+    attempts = rns.run_round([SLUG_ALFA], ["siconfi_msc"], log_path=log_path, runner=runner, raw_runs_dir=raw_runs_dir)
+
+    assert "--months" not in runner.commands[0]
+    assert attempts[0].window == ""
+
+
+def test_carga_anual_concluida_nao_pula_a_atualizacao_mensal_e_vice_versa(raw_runs_dir, log_path):
+    rns.run_round(
+        [SLUG_ALFA], ["siconfi_msc"], log_path=log_path, runner=FakeRunner(raw_runs_dir), raw_runs_dir=raw_runs_dir
+    )
+
+    mensal = FakeRunner(raw_runs_dir)
+    primeira = rns.run_round(
+        [SLUG_ALFA], ["siconfi_msc"], log_path=log_path, months=[202510], runner=mensal, raw_runs_dir=raw_runs_dir
+    )
+    repetida = rns.run_round(
+        [SLUG_ALFA],
+        ["siconfi_msc"],
+        log_path=log_path,
+        months=[202510],
+        runner=FakeRunner(raw_runs_dir),
+        raw_runs_dir=raw_runs_dir,
+    )
+    outro_mes = rns.run_round(
+        [SLUG_ALFA],
+        ["siconfi_msc"],
+        log_path=log_path,
+        months=[202511],
+        runner=FakeRunner(raw_runs_dir),
+        raw_runs_dir=raw_runs_dir,
+    )
+    anual_de_novo = rns.run_round(
+        [SLUG_ALFA], ["siconfi_msc"], log_path=log_path, runner=FakeRunner(raw_runs_dir), raw_runs_dir=raw_runs_dir
+    )
+
+    assert len(primeira) == 1 and "--months" in mensal.commands[0]
+    assert repetida == []  # mesma janela concluída: retomada pula
+    assert len(outro_mes) == 1  # outra janela: roda
+    assert anual_de_novo == []  # a anual continua concluída e não foi afetada pelas mensais
+
+
+def test_a_ordem_dos_meses_nao_muda_a_janela():
+    assert rns.window_of([202511, 202510, 202510]) == rns.window_of([202510, 202511]) == "202510 202511"
+    assert rns.window_of(None) == ""
+
+
+def test_main_months_usa_so_a_msc_por_padrao_no_plano(monkeypatch, capsys, log_path):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+
+    code = rns.main(["--portal", SLUG_ALFA, "--months", "202510", "--dry-run", "--log", str(log_path)])
+
+    assert code == 0
+    assert f"{SLUG_ALFA}: siconfi_msc" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("source", ["siops", "siconfi_rgf", "saude_datasus"])
+def test_main_months_recusa_fonte_sem_janela_mensal(source):
+    with pytest.raises(SystemExit):
+        rns.main(["--portal", SLUG_ALFA, "--source", source, "--months", "202510", "--dry-run"])
+
+
+def test_main_months_recusa_competencia_invalida_e_months_com_years():
+    with pytest.raises(SystemExit):
+        rns.main(["--portal", SLUG_ALFA, "--months", "202513", "--dry-run"])
+    with pytest.raises(SystemExit):
+        rns.main(["--portal", SLUG_ALFA, "--months", "202510", "--years", "2025", "--dry-run"])
+
+
+# --- vazio suspeito: sem linhas agora, mas o raw da cidade já tinha ---
+
+
+def test_rgf_vazio_com_raw_ja_preenchido_continua_no_data_mas_com_aviso_de_suspeito(raw_runs_dir, log_path, caplog):
+    runner = FakeRunner(raw_runs_dir, rows_by_source={"siconfi_rgf": 0})
+
+    with caplog.at_level("WARNING"):
+        attempts = rns.run_round(
+            [SLUG_ALFA],
+            ["siconfi_rgf"],
+            log_path=log_path,
+            runner=runner,
+            raw_runs_dir=raw_runs_dir,
+            raw_row_count=lambda _slug, _source: 4312,
+        )
+
+    assert (attempts[0].status, attempts[0].rows) == ("no_data", 0)
+    assert "suspeito" in attempts[0].error and "4312" in attempts[0].error
+    assert "suspeito" in caplog.text
+    assert _log(log_path)[0]["error"] == attempts[0].error
+
+
+def test_rgf_vazio_sem_nada_no_raw_e_ausencia_normal_sem_aviso(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir, rows_by_source={"siconfi_rgf": 0})
+
+    attempts = rns.run_round(
+        [SLUG_ALFA],
+        ["siconfi_rgf"],
+        log_path=log_path,
+        runner=runner,
+        raw_runs_dir=raw_runs_dir,
+        raw_row_count=lambda _slug, _source: 0,
+    )
+
+    assert (attempts[0].status, attempts[0].error) == ("no_data", None)
+
+
+def test_fonte_com_linhas_nao_consulta_o_raw(raw_runs_dir, log_path):
+    def nao_deveria_consultar(_slug, _source):
+        raise AssertionError("não deveria consultar o raw")
+
+    attempts = rns.run_round(
+        [SLUG_ALFA],
+        ["siconfi_rgf"],
+        log_path=log_path,
+        runner=FakeRunner(raw_runs_dir),
+        raw_runs_dir=raw_runs_dir,
+        raw_row_count=nao_deveria_consultar,
+    )
+
+    assert attempts[0].status == "ok"
+
+
+def test_so_o_rgf_tem_checagem_de_vazio_suspeito(raw_runs_dir, log_path):
+    def nao_deveria_consultar(_slug, _source):
+        raise AssertionError("siops não tem checagem de vazio suspeito")
+
+    attempts = rns.run_round(
+        [SLUG_ALFA],
+        ["siops"],
+        log_path=log_path,
+        runner=FakeRunner(raw_runs_dir, rows_by_source={"siops": 0}),
+        raw_runs_dir=raw_runs_dir,
+        raw_row_count=nao_deveria_consultar,
+    )
+
+    assert attempts[0].status == "no_data"
+
+
+# --- UF sem fonte do DATASUS: não coberto, nunca ok ---
+
+
+def _sem_fonte_em_zb(uf: str) -> str | None:
+    return None if uf == "ZA" else f"UF {uf} sem fonte do DATASUS configurada (ufs_sem_fonte): não coberto"
+
+
+def test_uf_sem_fonte_do_datasus_vira_no_data_com_o_motivo_e_nao_chama_o_extrator(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir)
+
+    attempts = rns.run_round(
+        [SLUG_ALFA, SLUG_GAMA],
+        ["saude_datasus"],
+        log_path=log_path,
+        runner=runner,
+        raw_runs_dir=raw_runs_dir,
+        portal_uf=UF_DO_PORTAL.__getitem__,
+        state_coverage={"saude_datasus": _sem_fonte_em_zb},
+    )
+
+    por_slug = {a.portal_slug: a for a in attempts}
+    assert por_slug[SLUG_ALFA].status == "ok"
+    assert por_slug[SLUG_GAMA].status == "no_data"
+    assert "não coberto" in por_slug[SLUG_GAMA].error and "ZB" in por_slug[SLUG_GAMA].error
+    assert [c[c.index("--portais") :] for c in runner.commands] == [["--portais", SLUG_ALFA]]
+    assert por_slug[SLUG_GAMA].rows is None and por_slug[SLUG_GAMA].shared_run is False
+
+
+def test_uf_nao_coberta_fica_concluida_e_nao_e_repetida_na_retomada(raw_runs_dir, log_path):
+    kwargs = {
+        "log_path": log_path,
+        "raw_runs_dir": raw_runs_dir,
+        "portal_uf": UF_DO_PORTAL.__getitem__,
+        "state_coverage": {"saude_datasus": _sem_fonte_em_zb},
+    }
+    rns.run_round([SLUG_GAMA], ["saude_datasus"], runner=FakeRunner(raw_runs_dir), **kwargs)
+
+    runner = FakeRunner(raw_runs_dir)
+    again = rns.run_round([SLUG_GAMA], ["saude_datasus"], runner=runner, **kwargs)
+
+    assert again == [] and runner.commands == []
+
+
+def test_datasus_gap_le_a_configuracao_das_ufs_com_e_sem_fonte(tmp_path):
+    config = tmp_path / "saude_datasus.yml"
+    config.write_text(
+        "ufs_sem_fonte:\n  - uf: ZB\n    motivo: Estado não publica o arquivo mensal\nfontes:\n  - uf: ZA\n",
+        encoding="utf-8",
+    )
+
+    assert rns.datasus_gap("ZA", config) is None
+    declarada = rns.datasus_gap("ZB", config)
+    assert declarada is not None and "ZB" in declarada and "Estado não publica o arquivo mensal" in declarada
+    assert "não coberto" in (rns.datasus_gap("ZC", config) or "")

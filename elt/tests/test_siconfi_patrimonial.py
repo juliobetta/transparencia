@@ -408,3 +408,44 @@ def test_load_siconfi_rgf_isola_portais_com_chaves_identicas(conn):
 
     valores = dict(conn.execute(text("SELECT portal_slug, valor FROM raw_siconfi.siconfi_rgf")).fetchall())
     assert {slug: float(valor) for slug, valor in valores.items()} == {"portal_a": 300.0, "portal_b": 200.0}
+
+
+def test_load_siconfi_msc_reprocessar_um_mes_nao_duplica_nem_apaga_os_outros_meses(conn):
+    """A atualização mensal recarrega só um mês: upsert pela chave, sem tocar nos demais meses do portal."""
+    from elt.load.siconfi import ensure_siconfi_table, load_siconfi_msc
+
+    def linha(mes: int, conta: str, valor: float) -> dict:
+        return {
+            "ano": 2024,
+            "mes_referencia": mes,
+            "cod_ibge": 1234567,
+            "tipo_matriz": "MSCC",
+            "classe_conta": 1,
+            "conta_contabil": conta,
+            "poder_orgao": "10131",
+            "financeiro_permanente": 1,
+            "ano_fonte_recursos": 1,
+            "fonte_recursos": "1500",
+            "valor": valor,
+            "natureza_conta": "D",
+            "tipo_valor": "ending_balance",
+            "entrada_msc": 1,
+        }
+
+    ensure_siconfi_table(conn)
+    conn.execute(text("TRUNCATE TABLE raw_siconfi.siconfi_msc_patrimonial"))
+    ano_inteiro = [linha(mes, conta, 100.0 + mes) for mes in (9, 10, 11) for conta in ("111110200", "111110300")]
+    load_siconfi_msc(conn, ano_inteiro, "portal_a")
+
+    load_siconfi_msc(conn, [linha(10, "111110200", 999.0), linha(10, "111110300", 888.0)], "portal_a")
+    load_siconfi_msc(conn, [linha(10, "111110200", 999.0), linha(10, "111110300", 888.0)], "portal_a")
+
+    por_mes = {
+        (mes, conta): float(valor)
+        for mes, conta, valor in conn.execute(
+            text("SELECT mes_referencia, conta_contabil, valor FROM raw_siconfi.siconfi_msc_patrimonial")
+        ).fetchall()
+    }
+    assert len(por_mes) == 6
+    assert por_mes[(10, "111110200")] == 999.0 and por_mes[(10, "111110300")] == 888.0
+    assert por_mes[(9, "111110200")] == 109.0 and por_mes[(11, "111110300")] == 111.0

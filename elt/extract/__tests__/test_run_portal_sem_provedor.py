@@ -175,3 +175,52 @@ def test_tcerj_is_skipped_for_a_portal_with_municipal_provider(harness, monkeypa
     assert calls == []
     assert not list(tmp_path.rglob("tcerj_contratos"))
     assert not list(tmp_path.rglob("failed_requests.csv"))
+
+
+# --- --months: atualização mensal da MSC ---
+
+
+def test_months_extrai_so_os_meses_pedidos_da_msc_com_um_arquivo_por_mes(harness, monkeypatch, tmp_path):
+    chamadas: list[tuple[int, int, int]] = []
+
+    class FakeMsc:
+        def extract_competencias(self, cod_ibge, competencias):
+            chamadas.extend((cod_ibge, ano, mes) for ano, mes in competencias)
+            return [{"mes_referencia": competencias[0][1]}]
+
+        def extract_ano(self, cod_ibge, year):
+            raise AssertionError("com --months o ano inteiro não deve ser extraído")
+
+    monkeypatch.setattr("elt.extract.siconfi_msc.SiconfiMscExtractor", FakeMsc)
+
+    harness.run("--only", "siconfi_msc", "--months", "202511", "202510")
+
+    assert chamadas == [(3302205, 2025, 10), (3302205, 2025, 11)]
+    arquivos = sorted(p.name for p in tmp_path.rglob("siconfi_msc_patrimonial/*.json"))
+    assert arquivos == ["3302205_2025_10.json", "3302205_2025_11.json"]
+
+
+def test_sem_months_a_msc_continua_extraindo_o_ano_inteiro(harness, tmp_path):
+    harness.run("--only", "siconfi_msc")
+
+    assert [p.name for p in tmp_path.rglob("siconfi_msc_patrimonial/*.json")] == ["3302205_2024.json"]
+
+
+@pytest.mark.parametrize("only", [["siops"], ["siconfi_rgf"], ["siconfi"], ["siconfi_msc", "siops"]])
+def test_months_recusa_fonte_sem_janela_mensal(harness, only):
+    with pytest.raises(SystemExit):
+        harness.run("--only", *only, "--months", "202510")
+
+
+def test_months_exige_only_para_nao_rodar_as_outras_fontes_por_engano(harness):
+    with pytest.raises(SystemExit):
+        harness.run("--months", "202510")
+
+
+def test_months_com_competencia_invalida_sai_com_mensagem_curta_sem_extrair(harness, capsys):
+    with pytest.raises(SystemExit) as saida:
+        harness.run("--only", "siconfi_msc", "--months", "202513")
+
+    assert saida.value.code == 2
+    erro = capsys.readouterr().err
+    assert "AAAAMM" in erro and "Traceback" not in erro

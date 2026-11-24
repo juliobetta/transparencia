@@ -1,11 +1,14 @@
 """Extrator de contratos e licitações municipais da API aberta do TCE-RJ.
 
-A API filtra pelo nome do ente (exato, sem diferença de caixa) e pagina por `inicio`/`limite`; o campo `Count` devolve
-o tamanho da página, não o total, então a leitura segue até vir uma página menor que `limite`.
+A API filtra pelo nome do ente (exato, sem diferença de caixa). Cada ano de cada conjunto é lido com `jsonfull=true`,
+uma chamada determinística que devolve todas as linhas do ano. A paginação por `inicio`/`limite` não serve: a API muda
+a ordem e o conjunto de linhas conforme o `limite`, e recusa com 422 a página inteira quando um registro da fonte
+tem campo nulo que o modelo de saída dela não aceita (o `jsonfull` não passa por essa validação).
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import time
 import unicodedata
@@ -38,6 +41,17 @@ DATASETS = {
 }
 
 
+def _json_body(response: Any) -> Any:
+    """Corpo JSON; o `jsonfull` vem com BOM UTF-8, que o `json()` do requests não aceita."""
+    try:
+        return response.json()
+    except ValueError:
+        content = getattr(response, "content", b"")
+        if not content.startswith(b"\xef\xbb\xbf"):
+            raise
+        return json.loads(content.decode("utf-8-sig"))
+
+
 def load_config() -> dict[str, Any]:
     return yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
 
@@ -55,20 +69,18 @@ class TcerjExtractor:
     def __init__(
         self,
         base_url: str | None = None,
-        page_size: int = 1000,
         max_retries: int = 4,
         timeout: int = 180,
         sleep: Callable[[float], None] = time.sleep,
         session: requests.Session | None = None,
     ) -> None:
         self.base_url = (base_url or load_config()["base_url"]).rstrip("/")
-        self.page_size = page_size
         self.max_retries = max_retries
         self.timeout = timeout
         self._sleep = sleep
         self._http = session or requests
 
-    def _get_page(self, endpoint: str, params: dict[str, Any]) -> dict[str, Any]:
+    def _get_page(self, endpoint: str, params: dict[str, Any]) -> Any:
         url = f"{self.base_url}/{endpoint}"
         headers = {"User-Agent": BROWSER_USER_AGENT, "Accept": "application/json"}
         last_error: Exception | None = None
@@ -76,7 +88,7 @@ class TcerjExtractor:
             try:
                 response = self._http.get(url, params=params, headers=headers, timeout=self.timeout)
                 if response.status_code == 200:
-                    return response.json()
+                    return _json_body(response)
                 if response.status_code == 429 or response.status_code >= 500:
                     last_error = SourceUnavailableError(f"HTTP {response.status_code} em {endpoint}")
                 else:
@@ -93,20 +105,13 @@ class TcerjExtractor:
         raise SourceUnavailableError(f"{endpoint} sem resposta após {self.max_retries} tentativas") from last_error
 
     def fetch_year(self, dataset: str, entity: str, year: int) -> list[dict[str, Any]]:
+        """O ano inteiro do conjunto numa chamada; erro propaga, nunca vira ano vazio."""
         endpoint, list_key = DATASETS[dataset]
-        rows: list[dict[str, Any]] = []
-        offset = 0
-        while True:
-            payload = self._get_page(
-                endpoint, {"municipio": entity, "ano": year, "inicio": offset, "limite": self.page_size}
-            )
-            if not isinstance(payload, dict) or not isinstance(payload.get(list_key), list):
-                raise SourceFormatError(f"resposta de {endpoint} sem a lista {list_key!r}")
-            page = payload[list_key]
-            rows.extend(page)
-            if len(page) < self.page_size:
-                return rows
-            offset += self.page_size
+        payload = self._get_page(endpoint, {"municipio": entity, "ano": year, "jsonfull": "true"})
+        rows = payload.get(list_key) if isinstance(payload, dict) else payload
+        if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+            raise SourceFormatError(f"resposta de {endpoint} sem a lista {list_key!r}")
+        return rows
 
     def extract(self, entity: str, years: list[int]) -> dict[str, dict[int, list[dict[str, Any]]]]:
         """Linhas por conjunto e ano (ano vazio vira lista vazia). Ente ambíguo ou sem correspondência não devolve nada."""

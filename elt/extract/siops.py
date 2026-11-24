@@ -52,6 +52,10 @@ INDICADORES_TELA: dict[str, dict[str, str]] = {
     "3.2": {"incremento": "3.2_%R.Próprios_em_Saúde-EC_29", "unidade": UNIDADE_PERCENTUAL},
 }
 INDICADOR_MINIMO = "3.2"
+# Percentual que é razão entre dois fluxos distintos, sem teto de 100: o 3.1 divide as transferências do SUS (receita)
+# pela despesa total com saúde, e passa de 100 quando o município recebeu mais do que gastou no período. No TABNET de
+# 2025, 144 de 5.568 municípios passam de 100 (máximo 1.250); o 3.2 (parte de um todo) vai de 13 a 47.
+INDICADORES_SEM_TETO_PERCENTUAL = frozenset({"3.1"})
 # Valores absolutos (só no TABNET) que permitem conciliar o 3.2 com o cálculo próprio do dbt.
 INDICADORES_BASE: dict[str, dict[str, str]] = {
     "receita_impostos_transferencias_constitucionais": {
@@ -95,11 +99,11 @@ def codigo_uf(cod_ibge: int) -> str:
     return str(cod_ibge)[:2]
 
 
-def validar_faixa(valor: Decimal | None, unidade: str, contexto: str) -> Decimal | None:
-    """Percentual fora de 0 a 100 e valor monetário negativo são suspeitos: nunca seguem adiante."""
+def validar_faixa(valor: Decimal | None, unidade: str, contexto: str, tem_teto: bool = True) -> Decimal | None:
+    """Valor negativo é suspeito em qualquer indicador; o teto de 100 vale só para o percentual que tem teto."""
     if valor is None:
         return None
-    if valor < 0 or (unidade == UNIDADE_PERCENTUAL and valor > 100):
+    if valor < 0 or (tem_teto and unidade == UNIDADE_PERCENTUAL and valor > 100):
         raise SiopsError(f"Valor fora da faixa válida no SIOPS ({contexto}): {valor}")
     return valor
 
@@ -303,7 +307,12 @@ class SiopsExtractor:
                 "via": via,
                 "codigo_indicador": indicador,
                 "unidade": unidade,
-                "valor": validar_faixa(valor, unidade, f"{portal.slug} {ano} {indicador} via {via}"),
+                "valor": validar_faixa(
+                    valor,
+                    unidade,
+                    f"{portal.slug} {ano} {indicador} via {via}",
+                    tem_teto=indicador not in INDICADORES_SEM_TETO_PERCENTUAL,
+                ),
                 "coletado_em": coletado_em,
             }
 

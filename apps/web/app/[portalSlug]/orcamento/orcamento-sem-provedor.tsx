@@ -1,14 +1,23 @@
 import {
+  getAnosComCaixaSiconfi,
   getRgfDividaPorAno,
   getSiconfiEvolucaoMensal,
   getSiconfiPosicaoFinanceira,
 } from "@transparencia/db";
+import { redirect } from "next/navigation";
 import { PageEyebrow } from "@/components/page-eyebrow";
 import { SaldoCaixaEntidadesSection } from "@/components/saldo-caixa-entidades-section";
 import { SecaoDivida } from "@/components/secao-divida";
-import { SecaoIndisponivel } from "@/components/secao-indisponivel";
+import {
+  SecaoIndisponivel,
+  SecaoSemDadoNoAno,
+} from "@/components/secao-indisponivel";
+import {
+  resolverAnoDaSecao,
+  TEXTOS_SEM_DADO_NO_ANO,
+  urlDaSecaoNoAno,
+} from "@/lib/ano-padrao-secao";
 import { lrfDividaEntrada } from "@/lib/divida-lrf";
-import { parseOrcamentoContext } from "./loader";
 
 export interface OrcamentoSemProvedorProps {
   portalSlug: string;
@@ -20,7 +29,37 @@ export async function OrcamentoSemProvedor({
   portalSlug,
   searchParams,
 }: OrcamentoSemProvedorProps) {
-  const { selectedYear } = parseOrcamentoContext(searchParams);
+  const anos = await getAnosComCaixaSiconfi(portalSlug);
+  const escolha = resolverAnoDaSecao({
+    anoPedido: searchParams.ano,
+    anos,
+    anoCorrente: new Date().getFullYear(),
+  });
+  if (escolha.tipo === "sem_dado") {
+    return <SecaoIndisponivel portalSlug={portalSlug} titulo="Orçamento" />;
+  }
+  if (escolha.tipo === "redirecionar") {
+    redirect(
+      urlDaSecaoNoAno({
+        portalSlug,
+        caminho: "orcamento",
+        ano: escolha.ano,
+        searchParams,
+      }),
+    );
+  }
+  if (escolha.tipo === "sem_dado_no_ano") {
+    return (
+      <SecaoSemDadoNoAno
+        portalSlug={portalSlug}
+        titulo="Orçamento"
+        mensagem={TEXTOS_SEM_DADO_NO_ANO.caixa(escolha.ano)}
+        ultimoAno={escolha.ultimoAno}
+        caminho="orcamento"
+      />
+    );
+  }
+  const selectedYear = escolha.ano;
   const [posicaoFinanceira, evolucaoMensal, dividaPorAno] = await Promise.all([
     getSiconfiPosicaoFinanceira(portalSlug, selectedYear).catch(() => null),
     getSiconfiEvolucaoMensal(portalSlug, selectedYear).catch(() => null),
@@ -38,11 +77,13 @@ export async function OrcamentoSemProvedor({
         <PageEyebrow>Administrativo · Exercício {selectedYear}</PageEyebrow>
         <h1>Quanto dinheiro a Prefeitura tem em caixa e nos bancos?</h1>
       </div>
-      <SaldoCaixaEntidadesSection
-        posicaoFinanceira={posicaoFinanceira}
-        evolucaoMensal={evolucaoMensal}
-        ano={selectedYear}
-      />
+      <div id="disponibilidade-caixa">
+        <SaldoCaixaEntidadesSection
+          posicaoFinanceira={posicaoFinanceira}
+          evolucaoMensal={evolucaoMensal}
+          ano={selectedYear}
+        />
+      </div>
       {divida && (
         <div id="divida">
           <SecaoDivida divida={divida} />

@@ -9,6 +9,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any, cast
 
+from elt.core.competencias import parse_competencias
 from elt.core.config import PortalConfig
 from elt.extract.base import EndpointConfig
 from elt.extract.errors import UNEXPECTED_ERROR, classify_error
@@ -48,9 +49,23 @@ def main() -> None:
     parser.add_argument("--portal", required=True, help="Portal slug (e.g. porciuncula_prefeitura)")
     parser.add_argument("--years", nargs="+", type=int, help="Years to extract (default: all since ano_inicial)")
     parser.add_argument(
+        "--months",
+        nargs="+",
+        type=int,
+        help="MSC competences (YYYYMM): one request per month instead of the whole year; only with --only siconfi_msc",
+    )
+    parser.add_argument(
         "--only", nargs="+", help="Extract only these sources (one or more listagem endpoints or source keys)"
     )
     args = parser.parse_args()
+
+    msc_only_keys = {"siconfi_msc", "siconfi_msc_patrimonial"}
+    if args.months and not (args.only and set(args.only) <= msc_only_keys):
+        parser.error("--months só vale com --only siconfi_msc: as demais fontes não têm janela mensal")
+    try:
+        competencias = parse_competencias(args.months) if args.months else []
+    except ValueError as err:
+        parser.error(str(err))
 
     portal = PortalConfig.load(args.portal)
     if not portal.provider:
@@ -165,20 +180,28 @@ def main() -> None:
 
         logger.info("Extracting SICONFI MSC Patrimonial for IBGE %s...", portal.cod_ibge)
         siconfi_extractor = SiconfiMscExtractor()
-        for year in years:
+        # Cada janela vira um arquivo: o mês pedido (AAAAMM) ou o ano inteiro.
+        janelas: list[tuple[str, int, int | None]] = [(f"{ano}_{mes:02d}", ano, mes) for ano, mes in competencias] or [
+            (str(year), year, None) for year in years
+        ]
+        for sufixo, year, mes in janelas:
             try:
-                siconfi_rows = siconfi_extractor.extract_ano(portal.cod_ibge, year)
-                out = run_dir / "siconfi_msc_patrimonial" / f"{portal.cod_ibge}_{year}.json"
+                siconfi_rows = (
+                    siconfi_extractor.extract_competencias(portal.cod_ibge, [(year, mes)])
+                    if mes
+                    else siconfi_extractor.extract_ano(portal.cod_ibge, year)
+                )
+                out = run_dir / "siconfi_msc_patrimonial" / f"{portal.cod_ibge}_{sufixo}.json"
                 out.parent.mkdir(parents=True, exist_ok=True)
                 out.write_text(json.dumps(siconfi_rows, ensure_ascii=False, indent=2))
                 logger.info(
-                    "Extracted siconfi_msc_patrimonial / %s / %d → %d rows",
+                    "Extracted siconfi_msc_patrimonial / %s / %s → %d rows",
                     portal.slug,
-                    year,
+                    sufixo,
                     len(siconfi_rows),
                 )
             except Exception as exc:
-                logger.warning("Failed: siconfi_msc_patrimonial / %s / %d: %s", portal.slug, year, exc)
+                logger.warning("Failed: siconfi_msc_patrimonial / %s / %s: %s", portal.slug, sufixo, exc)
                 _log_failed(run_dir, "siconfi_msc_patrimonial", str(portal.cod_ibge), year, exc, fonte="siconfi_msc")
 
     if not only or only & siconfi_rgf_keys:

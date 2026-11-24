@@ -1,4 +1,8 @@
-"""Extrator do RGF (Anexos 01, 02 e 06) via API SICONFI/STN, Poder Executivo municipal."""
+"""Extrator do RGF (Anexos 01, 02 e 06) via API SICONFI/STN, Poder Executivo municipal.
+
+Por cidade e exercício: uma chamada ao extrato de entregas diz quais períodos e qual tipo de demonstrativo o ente
+publicou; para cada um, uma chamada ao RGF sem `no_anexo` traz todos os anexos e o extrator guarda só os que o raw usa.
+"""
 
 import logging
 from datetime import datetime, timezone
@@ -11,18 +15,23 @@ from elt.extract.siconfi_msc import SiconfiApiClient
 logger = logging.getLogger(__name__)
 
 SICONFI_RGF_URL = "https://apidatalake.tesouro.gov.br/ords/siconfi/tt/rgf"
+SICONFI_EXTRATO_URL = "https://apidatalake.tesouro.gov.br/ords/siconfi/tt/extrato_entregas"
 ANEXO_DESPESA_PESSOAL = "RGF-Anexo 01"
 ANEXO_DIVIDA_CONSOLIDADA = "RGF-Anexo 02"
 ANEXO_DEMONSTRATIVO_SIMPLIFICADO = "RGF-Anexo 06"
-# A API devolve vazio para o anexo que o tipo de demonstrativo não publica (ex.: Anexo 02 no Simplificado), então
-# consultamos todas as combinações e guardamos o que vier.
+# A API devolve todos os anexos (01 a 06) quando `no_anexo` é omitido; o raw guarda só estes três.
 ANEXOS = (ANEXO_DESPESA_PESSOAL, ANEXO_DIVIDA_CONSOLIDADA, ANEXO_DEMONSTRATIVO_SIMPLIFICADO)
 # Periodicidade Q (quadrimestral, 3 períodos) ou S (semestral, 2 períodos): o ente publica em uma delas e
-# a resposta da API diz qual. Sem configuração por município.
+# o extrato de entregas diz qual. Sem configuração por município.
 PERIODOS_POR_PERIODICIDADE: dict[str, int] = {"Q": 3, "S": 2}
-# Municípios pequenos podem entregar o RGF Simplificado (Anexo 01 com as mesmas contas e Anexo 06). O ente
-# entrega um dos dois tipos e a API devolve vazio para o outro.
+# Municípios pequenos podem entregar o RGF Simplificado (Anexo 01 com as mesmas contas e Anexo 06); o extrato de
+# entregas diz qual dos dois tipos o ente publicou em cada período.
 TIPOS_DEMONSTRATIVO = ("RGF", "RGF Simplificado")
+# Nome do relatório no extrato de entregas do ente -> tipo de demonstrativo da consulta ao RGF.
+TIPO_POR_ENTREGAVEL: dict[str, str] = {
+    "relatório de gestão fiscal": "RGF",
+    "relatório de gestão fiscal simplificado": "RGF Simplificado",
+}
 KEY_COLS = ["ano", "cod_ibge", "periodicidade", "periodo", "anexo", "cod_conta", "coluna", "rotulo"]
 # O mesmo conceito chega com nomes e caixas diferentes entre anexos ("Valor"/"VALOR", "% sobre a RCL Ajustada"/
 # "% SOBRE A RCL AJUSTADA"). Só estas colunas conhecidas viram a forma canônica (a que o Anexo 01 já grava); as
@@ -42,8 +51,66 @@ def normalizar_coluna(coluna: Any) -> str:
 class SiconfiRgfExtractor(SiconfiApiClient):
     """Extrai os Anexos 01, 02 e 06 do RGF do Executivo municipal; ente sem RGF publicado gera lista vazia."""
 
-    def __init__(self, base_url: str = SICONFI_RGF_URL, **kwargs: Any) -> None:
+    def __init__(self, base_url: str = SICONFI_RGF_URL, extrato_url: str = SICONFI_EXTRATO_URL, **kwargs: Any) -> None:
         super().__init__(base_url=base_url, **kwargs)
+        self.extrato_url = extrato_url
+
+    def fetch_extrato(
+        self, ibge: int, ano: int, limit: int = 5000, session: requests.Session | None = None
+    ) -> list[dict[str, Any]]:
+        """Extrato de entregas do ente no exercício (uma chamada): relatórios e matrizes que ele enviou ao Siconfi."""
+        offset = 0
+        itens: list[dict[str, Any]] = []
+        while True:
+            data = self._get_json(
+                {"id_ente": ibge, "an_referencia": str(ano), "offset": offset, "limit": limit},
+                f"extrato de entregas IBGE {ibge}, ano {ano}",
+                session,
+                url=self.extrato_url,
+                # Extrato que não existe não é "o ente não entregou nada": o ano do RGF se perderia em silêncio.
+                not_found_is_empty=False,
+            )
+            pagina = data.get("items", [])
+            itens.extend(pagina)
+            if not pagina or not data.get("hasMore"):
+                return itens
+            offset += len(pagina)
+
+    def entregas_rgf(self, ibge: int, ano: int, session: requests.Session | None = None) -> list[tuple[str, str, int]]:
+        """(tipo de demonstrativo, periodicidade, período) que o ente entregou no exercício, ordenados.
+
+        O extrato mistura Poder Executivo e Legislativo: a união é inofensiva, a consulta ao RGF filtra o poder e
+        devolve vazio para o que não existe. Entrega fora de periodicidade ou período conhecidos é ignorada com aviso.
+        Extrato com 404 propaga como erro; extrato vazio (200 sem entregas do RGF) é um ente que não publicou.
+        """
+        entregas: set[tuple[str, str, int]] = set()
+        for item in self.fetch_extrato(ibge, ano, session=session):
+            nome = " ".join(str(item.get("entregavel") or "").split()).casefold()
+            tipo = TIPO_POR_ENTREGAVEL.get(nome)
+            periodicidade = str(item.get("periodicidade") or "")
+            periodo = self._safe_int(item.get("periodo"), 0)
+            if tipo is None:
+                if "gestão fiscal" in nome:
+                    # Nome novo ou retificação do RGF: sem este aviso o período sumiria sem ninguém notar.
+                    logger.warning(
+                        "Extrato de IBGE %s, ano %s: entregável do RGF fora da lista conhecida, ignorado: %r",
+                        ibge,
+                        ano,
+                        item.get("entregavel"),
+                    )
+                continue
+            if 1 <= periodo <= PERIODOS_POR_PERIODICIDADE.get(periodicidade, 0):
+                entregas.add((tipo, periodicidade, periodo))
+            else:
+                logger.warning(
+                    "Extrato de IBGE %s, ano %s: %r com periodicidade %r e período %s fora do esperado, ignorado",
+                    ibge,
+                    ano,
+                    item.get("entregavel"),
+                    periodicidade,
+                    item.get("periodo"),
+                )
+        return sorted(entregas)
 
     def fetch_page(
         self,
@@ -55,22 +122,25 @@ class SiconfiRgfExtractor(SiconfiApiClient):
         limit: int = 5000,
         session: requests.Session | None = None,
         tipo_demonstrativo: str = "RGF",
-        anexo: str = ANEXO_DESPESA_PESSOAL,
+        anexo: str | None = None,
     ) -> dict[str, Any]:
+        """Uma página do RGF do Executivo municipal; sem `anexo`, a API devolve todos os anexos do período."""
         params: dict[str, str | int] = {
             "an_exercicio": str(ano),
             "in_periodicidade": periodicidade,
             "nr_periodo": periodo,
             "co_tipo_demonstrativo": tipo_demonstrativo,
-            "no_anexo": anexo,
             "co_esfera": "M",
             "co_poder": "E",
             "id_ente": ibge,
             "offset": offset,
             "limit": limit,
+            **({"no_anexo": anexo} if anexo else {}),
         }
         return self._get_json(
-            params, f"{tipo_demonstrativo} {anexo} IBGE {ibge}, ano {ano}, {periodicidade}{periodo}", session
+            params,
+            f"{tipo_demonstrativo} {anexo or 'todos os anexos'} IBGE {ibge}, ano {ano}, {periodicidade}{periodo}",
+            session,
         )
 
     def _extract_tipo(
@@ -80,15 +150,14 @@ class SiconfiRgfExtractor(SiconfiApiClient):
         periodicidade: str,
         periodo: int,
         tipo_demonstrativo: str,
-        anexo: str,
         limit: int,
         session: requests.Session | None,
     ) -> list[dict[str, Any]]:
         offset = 0
         raw_items: list[dict[str, Any]] = []
         while True:
-            data = self.fetch_page(ibge, ano, periodicidade, periodo, offset, limit, session, tipo_demonstrativo, anexo)
-            items = [{**item, "anexo": item.get("anexo") or anexo} for item in data.get("items", [])]
+            data = self.fetch_page(ibge, ano, periodicidade, periodo, offset, limit, session, tipo_demonstrativo)
+            items = data.get("items", [])
             if not items:
                 break
             raw_items.extend(items)
@@ -108,14 +177,26 @@ class SiconfiRgfExtractor(SiconfiApiClient):
         periodo: int,
         limit: int = 5000,
         session: requests.Session | None = None,
+        tipos: tuple[str, ...] = TIPOS_DEMONSTRATIVO,
     ) -> list[dict[str, Any]]:
-        raw_items = [
+        """Anexos 01, 02 e 06 do período, de uma chamada por tipo de demonstrativo (a API devolve todos os anexos)."""
+        todos = [
             item
-            for tipo in TIPOS_DEMONSTRATIVO
-            for anexo in ANEXOS
-            for item in self._extract_tipo(ibge, ano, periodicidade, periodo, tipo, anexo, limit, session)
+            for tipo in tipos
+            for item in self._extract_tipo(ibge, ano, periodicidade, periodo, tipo, limit, session)
         ]
-
+        raw_items = [item for item in todos if item.get("anexo") in ANEXOS]
+        if len(raw_items) < len(todos):
+            sem_anexo = sum(1 for item in todos if not item.get("anexo"))
+            if sem_anexo:
+                logger.warning(
+                    "RGF IBGE %s, %s%s/%s: %d linha(s) sem anexo na resposta, descartadas",
+                    ibge,
+                    periodicidade,
+                    periodo,
+                    ano,
+                    sem_anexo,
+                )
         now_iso = datetime.now(timezone.utc).isoformat()
         return [self.normalize_item(item, ano=ano, ibge=ibge, extracted_at=now_iso) for item in raw_items]
 
@@ -125,16 +206,23 @@ class SiconfiRgfExtractor(SiconfiApiClient):
         ano: int,
         session: requests.Session | None = None,
     ) -> list[dict[str, Any]]:
-        """Consulta todos os períodos de ambas as periodicidades; o que a API devolver é o que o ente publicou."""
+        """Consulta só os períodos que o extrato de entregas diz que o ente publicou; sem entrega, lista vazia.
+
+        Falha ao ler o extrato propaga: sem ele não dá para distinguir "não publicou" de "não sei".
+        """
+        tipos_por_periodo: dict[tuple[str, int], list[str]] = {}
+        for tipo, periodicidade, periodo in self.entregas_rgf(ibge, ano, session):
+            tipos_por_periodo.setdefault((periodicidade, periodo), []).append(tipo)
         rows: list[dict[str, Any]] = []
         falhas: list[str] = []
-        for periodicidade, quantidade in PERIODOS_POR_PERIODICIDADE.items():
-            for periodo in range(1, quantidade + 1):
-                try:
-                    rows.extend(self.extract_periodo(ibge, ano, periodicidade, periodo, session=session))
-                except Exception as err:
-                    logger.error("Erro ao extrair RGF %s%s/%s: %s", periodicidade, periodo, ano, err)
-                    falhas.append(f"{periodicidade}{periodo}")
+        for (periodicidade, periodo), tipos in sorted(tipos_por_periodo.items()):
+            try:
+                rows.extend(
+                    self.extract_periodo(ibge, ano, periodicidade, periodo, session=session, tipos=tuple(tipos))
+                )
+            except Exception as err:
+                logger.error("Erro ao extrair RGF %s%s/%s: %s", periodicidade, periodo, ano, err)
+                falhas.append(f"{periodicidade}{periodo}")
         if falhas:
             # Falha parcial não pode virar período ausente: o run.py registra o ano em failed e não carrega parcial.
             raise RuntimeError(f"RGF IBGE {ibge}, ano {ano}: falha nos períodos {', '.join(falhas)}")

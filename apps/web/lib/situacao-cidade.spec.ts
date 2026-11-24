@@ -454,6 +454,44 @@ describe("buildSituacaoCidadeCards - emendas federais", () => {
     expect(emendas?.tom).toBe("neutro");
   });
 
+  it.each([
+    [
+      "recebido e pago",
+      { recebidoFavorecido: 39_900_000, pagoEmenda: 12_000_000 },
+      /^Recebido pela Prefeitura e pelos fundos municipais\. A União registra .+ como pago, por outro critério: os dois não se somam\.$/,
+    ],
+    [
+      "só recebido (pago zero)",
+      { recebidoFavorecido: 39_900_000, pagoEmenda: 0 },
+      /^Recebido pela Prefeitura e pelos fundos municipais\.$/,
+    ],
+    [
+      "só pago (recebido zero)",
+      { recebidoFavorecido: 0, pagoEmenda: 12_000_000, quantidadeChegou: 0 },
+      /^A União registra .+ como pago, mas nenhum valor aparece como recebido pela Prefeitura ou pelos fundos municipais\.$/,
+    ],
+    [
+      "nem recebido nem pago",
+      { recebidoFavorecido: 0, pagoEmenda: 0, quantidadeChegou: 0 },
+      /^A União ainda não registrou pagamento nestas emendas\.$/,
+    ],
+  ])(
+    "linha complementar do card de emendas: %s",
+    (_caso, parcial, esperado) => {
+      expect(card(comEmendas(parcial), "emendas")?.linhaComplementar).toMatch(
+        esperado,
+      );
+    },
+  );
+
+  it("pago zero nunca fala em 'não se somam' nem mostra R$ 0 na linha complementar", () => {
+    const linha = card(
+      comEmendas({ pagoEmenda: 0 }),
+      "emendas",
+    )?.linhaComplementar;
+    expect(linha).not.toMatch(/não se somam|R\$ 0/);
+  });
+
   it("ano sem pagamento diz isso; emendas sem valor recebido nunca mostram R$ 0", () => {
     const semPagamento = card(
       comEmendas({ quantidadeEmendas: 0, quantidadeChegou: 0 }),
@@ -595,7 +633,7 @@ describe("buildSituacaoCidadeCards - dívida da Prefeitura", () => {
     expect(cards.some((c) => c.area === "divida")).toBe(true);
   });
 
-  it("gasto com pessoal a conferir mostra o número oficial sem barra e sem 'acima do limite'", () => {
+  it("gasto com pessoal a conferir: a manchete não é o percentual; mostra os valores enviados, sem barra nem veredito", () => {
     const lrf = card(
       base({
         lrfPessoal: {
@@ -608,9 +646,22 @@ describe("buildSituacaoCidadeCards - dívida da Prefeitura", () => {
       }),
       "lrf",
     );
-    expect(lrf?.manchete).toBe("150,89%");
+    expect(lrf?.manchete).toBe("Dado a conferir");
+    expect(lrf?.complemento).toBeNull();
     expect(lrf?.medidorLimite).toBeNull();
-    expect(lrf?.linhaComplementar).toMatch(/parece inconsistente/);
-    expect(lrf?.linhaComplementar).not.toMatch(/Acima do limite/);
+    expect(lrf?.linhaComplementar).toMatch(
+      /^Gasto com pessoal de .+ nos 12 meses até o fim do .+, para uma receita corrente líquida informada de .+\.$/,
+    );
+    // A nota fica separada da linha dos valores.
+    expect(lrf?.notaPeriodo).toBe(
+      "A receita que a Prefeitura informou ao Tesouro parece inconsistente. Por isso não mostramos o percentual do limite. O gasto em reais pode estar correto.",
+    );
+    expect(lrf?.linhaComplementar).not.toMatch(/parece inconsistente/);
+    expect(JSON.stringify(lrf)).not.toMatch(/150,89|Acima do limite/);
+  });
+
+  it("gasto com pessoal consistente continua com o percentual como manchete", () => {
+    const lrf = card(base({ lrfPessoal, lrfDetailUrl: "/p/pessoal" }), "lrf");
+    expect(lrf?.manchete).toMatch(/%$/);
   });
 });

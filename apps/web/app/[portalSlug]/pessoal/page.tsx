@@ -15,6 +15,7 @@ import { ProventosDistributionChart } from "@/components/proventos-distribution-
 import { cidadeSemProvedorMunicipal } from "@/components/secao-indisponivel";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
+import { TEXTOS_DADO_A_CONFERIR } from "@/lib/dado-a-conferir";
 import { createSecaoMunicipalMetadata } from "@/lib/metadata";
 import { loadPessoalData } from "./loader";
 import { PessoalSemProvedor } from "./pessoal-sem-provedor";
@@ -81,11 +82,17 @@ export default async function PessoalPage({
     barraLimitesLrf,
     notaFonteLrf,
     percentualExibido,
+    dadoAConferirLrf,
     rgf,
     periodoRgfRotulo,
     chefiasTrend,
     totalFolhaTrend,
   } = viewModel;
+  // Período a conferir não tem veredito: sem cor de alerta nem de marca.
+  const corDaManchete = (() => {
+    if (dadoAConferirLrf) return "";
+    return folhaKpi.alert ? "text-warn-text" : "text-brand-text";
+  })();
 
   return (
     <div className="space-y-8 pb-10">
@@ -122,12 +129,21 @@ export default async function PessoalPage({
           data-testid="pessoal-lrf-destaque"
         >
           <p className="eyebrow">{folhaKpi.title}</p>
-          <p
-            className={`stat-value-lg ${folhaKpi.alert ? "text-warn-text" : "text-brand-text"}`}
-          >
-            {fmtPercent(percentualExibido)}
+          <p className={`stat-value-lg ${corDaManchete}`}>
+            {dadoAConferirLrf
+              ? TEXTOS_DADO_A_CONFERIR.manchete
+              : fmtPercent(percentualExibido)}
           </p>
-          {barraLimitesLrf && (
+          {dadoAConferirLrf && rgf && periodoRgfRotulo && (
+            <p>
+              {TEXTOS_DADO_A_CONFERIR.valoresEnviados(
+                fmtCompact(rgf.despesaPessoal12Meses),
+                fmtCompact(rgf.receitaCorrenteLiquidaAjustada),
+                periodoRgfRotulo,
+              )}
+            </p>
+          )}
+          {barraLimitesLrf && !dadoAConferirLrf && (
             <ThresholdMeter
               value={percentualExibido}
               max={barraLimitesLrf.escalaMaxima}

@@ -1,5 +1,7 @@
 """Integration tests for fct_divida_rgf_metricas and the qualidade_dado flag of fct_pessoal_rgf_metricas."""
 
+import subprocess
+
 import pytest
 from sqlalchemy import text
 
@@ -262,3 +264,122 @@ def test_como_atualizamos_so_cita_a_divida_quando_o_portal_tem_divida_publicada(
 
     assert "dívida" in _descricao_rgf(conn, portais[0][0])
     assert _descricao_rgf(conn, portais[1][0]) == sem_divida
+
+
+def test_testes_unitarios_do_pessoal_passam_no_banco_efemero(pg):
+    try:
+        _run_dbt(pg.url(), "test", "--select", "test_type:unit,fct_pessoal_rgf_metricas")
+    except subprocess.CalledProcessError as err:
+        pytest.fail(f"dbt test falhou:\n{err.stdout}")
+
+
+def _pessoal(conn, portal, ano, periodo, percentual, rcl, despesa=None):
+    """Um período do Anexo 01; `rcl` nulo não grava a conta da receita (o período nem entra no mart)."""
+    _insert(
+        conn,
+        portal,
+        "RGF-Anexo 01",
+        ano,
+        "Q",
+        periodo,
+        "DespesaComPessoalTotal",
+        "Valor",
+        percentual if despesa is None else despesa,
+    )
+    _insert(
+        conn, portal, "RGF-Anexo 01", ano, "Q", periodo, "DespesaComPessoalTotal", "% sobre a RCL Ajustada", percentual
+    )
+    if rcl is not None:
+        _insert(conn, portal, "RGF-Anexo 01", ano, "Q", periodo, "ReceitaCorrenteLiquidaAjustada", "Valor", rcl)
+
+
+def _qualidade_pessoal(conn, slug):
+    rows = conn.execute(
+        text(
+            "SELECT ano, periodo, qualidade_dado, motivo_dado_a_conferir FROM analytics.fct_pessoal_rgf_metricas "
+            "WHERE portal_slug = :slug ORDER BY ano, periodo"
+        ),
+        {"slug": slug},
+    ).fetchall()
+    return {(r[0], r[1]): (r[2], r[3]) for r in rows}
+
+
+def test_pessoal_acima_do_plausivel_da_receita_vira_dado_a_conferir_mesmo_em_periodos_seguidos(conn, portais):
+    for ano, periodo, percentual, rcl in [
+        (2023, 1, 366.1, 100.0),
+        (2023, 2, 303.1, 100.0),
+        (2023, 3, 100.0, 100.0),
+        (2024, 1, 54.0, 100.0),
+        (2024, 2, 500.0, None),
+        (2024, 3, 88.5, 100.0),
+    ]:
+        _pessoal(conn, portais[0], ano, periodo, percentual, rcl)
+
+    resultado = _qualidade_pessoal(conn, portais[0][0])
+
+    assert resultado == {
+        (2023, 1): ("dado_a_conferir", "despesa_pessoal_acima_do_plausivel"),
+        (2023, 2): ("dado_a_conferir", "despesa_pessoal_acima_do_plausivel"),
+        (2023, 3): ("consistente", None),  # 100% exato: o teto usa >
+        (2024, 1): ("consistente", None),
+        (2024, 3): ("consistente", None),  # 88,5% fica abaixo do teto de 100%: limitação aceita
+    }
+
+
+def test_pessoal_com_receita_que_destoa_e_gasto_acima_do_plausivel_fica_com_o_motivo_dos_vizinhos(conn, portais):
+    for ano, periodo, percentual, rcl in [
+        (2023, 1, 50.0, 100.0),
+        (2023, 2, 50.0, 100.0),
+        (2023, 3, 120.0, 20.0),
+        (2024, 1, 50.0, 100.0),
+        (2024, 2, 50.0, 100.0),
+    ]:
+        _pessoal(conn, portais[0], ano, periodo, percentual, rcl)
+
+    resultado = _qualidade_pessoal(conn, portais[0][0])
+
+    assert resultado[(2023, 3)] == ("dado_a_conferir", "receita_destoa_dos_vizinhos")
+    assert {chave: valor for chave, valor in resultado.items() if chave != (2023, 3)} == {
+        chave: ("consistente", None) for chave in resultado if chave != (2023, 3)
+    }
+
+
+def test_portal_so_e_marcado_pelo_proprio_gasto_sem_cruzar_com_outro_portal(conn, portais):
+    _pessoal(conn, portais[0], 2023, 1, 366.1, 100.0)
+    _pessoal(conn, portais[1], 2023, 1, 40.0, 100.0)
+
+    assert _qualidade_pessoal(conn, portais[0][0])[(2023, 1)][0] == "dado_a_conferir"
+    assert _qualidade_pessoal(conn, portais[1][0])[(2023, 1)] == ("consistente", None)
+
+
+def test_a_receita_de_cada_demonstrativo_vale_por_si_quando_a_do_pessoal_e_a_da_divida_diferem(conn, portais):
+    # Portal 0: a receita do pessoal está certa (700) e a da dívida está errada (100): só a dívida é marcada.
+    _pessoal(conn, portais[0], 2024, 1, 50.0, 700.0, despesa=350.0)
+    _quarterly_anexo_02(conn, portais[0], 2024, 1, 10.0, 100.0, 120.0)
+    # Portal 1: a receita do pessoal está errada (13) e a da dívida está certa (80): só o pessoal é marcado.
+    _pessoal(conn, portais[1], 2024, 1, 307.7, 13.0, despesa=40.0)
+    _quarterly_anexo_02(conn, portais[1], 2024, 1, 10.0, 80.0, 96.0)
+
+    divida_0 = _status_por_periodo(conn, portais[0][0])[(2024, 1)]
+    divida_1 = _status_por_periodo(conn, portais[1][0])[(2024, 1)]
+
+    assert (divida_0[2], divida_0[3]) == ("dado_a_conferir", "despesa_pessoal_acima_do_plausivel")
+    assert (divida_1[2], divida_1[3]) == ("abaixo_do_alerta", None)
+    assert _qualidade_pessoal(conn, portais[0][0])[(2024, 1)] == ("consistente", None)
+    assert _qualidade_pessoal(conn, portais[1][0])[(2024, 1)] == (
+        "dado_a_conferir",
+        "despesa_pessoal_acima_do_plausivel",
+    )
+
+
+def test_divida_sem_pessoal_publicado_no_periodo_nao_e_marcada_por_esse_motivo(conn, portais):
+    _quarterly_anexo_02(conn, portais[0], 2024, 1, 10.0, 100.0, 120.0)
+
+    assert _status_por_periodo(conn, portais[0][0])[(2024, 1)][2] == "abaixo_do_alerta"
+
+
+def test_pessoal_de_um_portal_nao_marca_a_divida_de_outro_com_o_mesmo_periodo(conn, portais):
+    _pessoal(conn, portais[0], 2024, 1, 366.1, 100.0, despesa=366.0)
+    _quarterly_anexo_02(conn, portais[1], 2024, 1, 10.0, 100.0, 120.0)
+
+    assert _status_por_periodo(conn, portais[1][0])[(2024, 1)][2] == "abaixo_do_alerta"

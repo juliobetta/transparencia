@@ -12,7 +12,7 @@ describe("buildEmendasFederaisViewModel", () => {
       favorecidos: makeFavorecidos(),
     });
     const [primeira, segunda] = viewModel.linhas;
-    expect(primeira.tipoRotulo).toBe("Individual, transferência especial");
+    expect(primeira.tipoRotulo).toBe("Individual, repasse direto");
     expect(primeira.fornecedores).toHaveLength(2);
     expect(segunda.fornecedores).toEqual([]);
     expect(viewModel.semRecebido).toBe(false);
