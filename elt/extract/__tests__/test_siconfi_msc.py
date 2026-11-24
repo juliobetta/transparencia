@@ -12,6 +12,33 @@ from elt.extract.siconfi_msc import (
 
 IBGE_EXEMPLO = 9999999
 
+
+_TESTS_WITH_REAL_PORTAL = {"test_extract_run_only_siconfi", "test_load_run_siconfi"}
+
+
+@pytest.fixture(autouse=True)
+def _synthetic_portal(monkeypatch, request):
+    """Os testes da CLI não dependem de cidade real do cadastro; os dois que percorrem extract/load.run validam o cadastro real."""
+    if request.node.name in _TESTS_WITH_REAL_PORTAL:
+        return
+    from types import SimpleNamespace
+
+    from elt.core.config import PortalConfig
+
+    monkeypatch.setattr(
+        PortalConfig,
+        "load",
+        lambda slug: SimpleNamespace(
+            slug=slug,
+            cod_ibge=IBGE_EXEMPLO,
+            ano_inicial=2024,
+            display_name="Cidade Exemplo",
+            provider="",
+            has_municipal_provider=False,
+        ),
+    )
+
+
 FIXTURE_PATH = Path(__file__).parent.parent.parent / "tests" / "fixtures" / "siconfi_msc_fixture.json"
 
 
@@ -209,12 +236,12 @@ def test_load_siconfi_msc():
     ]
 
     with patch("elt.load.siconfi.upsert", return_value=1) as mock_upsert:
-        res = load_siconfi_msc(mock_db, rows, "porciuncula_prefeitura")
+        res = load_siconfi_msc(mock_db, rows, "cidade-exemplo-zz")
         assert res == 1
         mock_upsert.assert_called_once_with(
             mock_db,
             "siconfi_msc_patrimonial",
-            [{**rows[0], "portal_slug": "porciuncula_prefeitura"}],
+            [{**rows[0], "portal_slug": "cidade-exemplo-zz"}],
             KEY_COLS,
             schema="raw_siconfi",
         )
@@ -242,7 +269,7 @@ def test_extract_and_load_siconfi(tmp_path):
     from sqlalchemy.engine import Engine
 
     portal = MagicMock()
-    portal.slug = "porciuncula_prefeitura"
+    portal.slug = "cidade-exemplo-zz"
     portal.cod_ibge = 9999999
     portal.ano_inicial = 2024
 
@@ -265,7 +292,7 @@ def test_extract_and_load_siconfi(tmp_path):
         assert total == 1
         mock_ensure.assert_called_once_with(mock_db)
         mock_extract.assert_called_once_with(9999999, 2024, session=None)
-        mock_load.assert_called_once_with(mock_db, sample_rows, "porciuncula_prefeitura")
+        mock_load.assert_called_once_with(mock_db, sample_rows, "cidade-exemplo-zz")
 
         saved_file = tmp_path / "siconfi_msc_patrimonial" / "9999999_2024.json"
         assert saved_file.exists()
@@ -278,7 +305,7 @@ def test_main_cli(tmp_path):
     test_args = [
         "siconfi_msc.py",
         "--portal",
-        "porciuncula_prefeitura",
+        "cidade-exemplo-zz",
         "--years",
         "2024",
         "--raw-only",
@@ -304,7 +331,7 @@ def test_main_cli_with_db(tmp_path):
     test_args = [
         "siconfi_msc.py",
         "--portal",
-        "porciuncula_prefeitura",
+        "cidade-exemplo-zz",
         "--years",
         "2024",
         "--with-db",
@@ -494,7 +521,7 @@ def test_main_months_com_competencia_invalida_sai_com_mensagem_curta(monkeypatch
 
     from elt.extract import siconfi_msc
 
-    monkeypatch.setattr(sys, "argv", ["siconfi_msc", "--portal", "porciuncula_prefeitura", "--months", "202513"])
+    monkeypatch.setattr(sys, "argv", ["siconfi_msc", "--portal", "cidade-exemplo-zz", "--months", "202513"])
 
     with pytest.raises(SystemExit) as saida:
         siconfi_msc.main()
