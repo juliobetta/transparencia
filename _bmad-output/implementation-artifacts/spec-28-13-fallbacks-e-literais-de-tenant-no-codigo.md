@@ -120,6 +120,25 @@ Classes: **A** fallback silencioso que mostra dado de outra cidade; **B** padrã
 
 ## Implementation Notes
 
+**Entregue (branch feature/epic28-story-28-13, commits por tema):**
+1. `slugs_legados` (yml, `seed_portais`, `dim_portais`, `register`): fonte única dos apelidos; `PORTAL_ALIASES` saiu de `packages/db` e `packages/ui`. A UI usa `findPortalBySegment(portais, segmento)` sobre os `slugsLegados` que vêm do cadastro. Os redirects do `next.config.js` saem da coluna do seed (`lib/legacy-slug-redirects.js`). Porciúncula e Natividade só ganharam os apelidos que já existiam; slug novo é da 28.11.
+2. Sem município padrão: `FALLBACK_PORCIUNCULA`, padrões de `sidebar-wrapper`, `newsletter-modal` (não renderiza sem município), banner de extração, loader da previdência, e-mails (texto genérico "seu município", `lib/constants/municipio-generico.ts`), hashtag do `x-bot`, layout raiz sem portal ativo e sem palavra-chave de cidade. `getPortalConfig` devolve `null` para slug desconhecido e deixa a falha do banco propagar; `getAllPortais` idem.
+3. `--portal` obrigatório em `bin/*.ts`, alvos `make` (digest, bot, push) e workflow `revalidate-cache`; `pncp.py` exige `--cnpj` e rejeita linha sem CNPJ (contada em `rejeitados_sem_cnpj`); `siconfi_msc.py` exige `--portal`.
+4. PNCP: `cnpj_prefeitura` opcional no cadastro; macro `pncp_orgaos_por_cnpj` resolve CNPJ -> (portal, empresa) pelos seeds de órgãos e depois pelo cadastro; CNPJ sem cadastro dá `portal_slug` nulo e a linha fica fora dos marts (teste `not_null` com `severity: warn` nos dois staging). `int_orgaos_consolidadas` e `int_siconfi_orgaos_consolidadas` são o único lugar que lista seeds por cidade (`dim_orgao` e `fct_saldo_caixa_siconfi` consomem). `fct_despesas_fornecedores_metricas` usa `dim_portais.cidade_clean` (ou `NAO_INFORMADO`).
+5. `llms.txt` e `llms-full.txt` gerados de templates (`apps/web/llms/`) + cadastro: `pnpm --filter web llms:generate` (fonte `dim_portais` via `getAllPortais()`; `--source=seed` lê o `seed_portais.csv`). O teste `llms-files.spec.ts` falha se o publicado divergir do seed. O IBGE de Natividade agora é 3303104.
+6. Palavra-chave "porciúncula" saiu do layout raiz.
+7. `elt/scripts/propose_cnpj_prefeitura.py` (só leitura).
+
+**Método da tarefa 7:** a API de entes do Tesouro Nacional (`apidatalake.tesouro.gov.br/ords/siconfi/tt/entes`) publica o CNPJ de cada ente municipal junto do código IBGE. O script cruza por `cod_ibge`, classifica (`confere`, `divergente`, `novo`, `sem_proposta`) e não grava no cadastro. Controle: os CNPJs de Porciúncula (28920999000106) e Natividade (28920304000196), buscados à mão nos portais, batem com a fonte. Nas 11 cidades novas o script propôs CNPJ para todas; nenhuma foi gravada.
+
+**Lacunas (não verificado):**
+- Fundos e institutos das cidades novas: a fonte do Tesouro só traz o ente. O levantamento exige o cadastro CNPJ da Receita (dados abertos, natureza jurídica de órgão público municipal + razão social "FUNDO MUNICIPAL..."/"INSTITUTO DE PREVIDÊNCIA..."). Não foi consultado e não há script para isso ainda.
+- O CNPJ proposto é do ente "Prefeitura" segundo o Tesouro; não conferi se coincide com o CNPJ que a Prefeitura usa no PNCP.
+- `make test` tem 8 falhas anteriores a esta story (`test_fct_cobertura_secao`, `test_fct_coletas_por_fonte`): os testes escolhem "os 2 primeiros portais" de `dim_portais`, e hoje caem em cidades sem provedor.
+- Não rodei os testes de `packages/db` (banco 5545), nem dbt no 5544, nem build do Next/Vercel. A leitura do seed por `next.config.js` assume que o repositório inteiro está disponível no build da Vercel (`../../elt/transform/seeds`).
+
+**Ordem de execução em produção (obrigatória):** a coluna `slugs_legados` (e `cnpj_prefeitura`) só existe em `dim_portais` depois de `dbt seed` + `dbt run` (Regra 15, feito pelo Julio). Se o site subir antes, toda página falha, porque o fallback silencioso foi removido de propósito. Fazer: seed e dbt, depois o deploy.
+
 
 ## Decisões do Julio (2026-11-23, seguindo as recomendações da Mary)
 
