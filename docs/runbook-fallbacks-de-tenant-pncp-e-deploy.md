@@ -247,3 +247,8 @@ Listar o RJ inteiro por `uf=RJ` não serve: só o pregão eletrônico de 2025 te
 3. **Decidir antes de implementar:** (i) o ano inicial (2024?), (ii) se entram fundos, Câmara e consórcios (28% a 74% das compras de uma cidade são da Prefeitura), e (iii) como tratar compra lançada no CNPJ do Estado com unidade municipal.
 4. **Corrigir o CNPJ de Bom Jesus** (`29112760000172`) depois da confirmação do Julio.
 5. Rodar a descoberta e a listagem em rodada lenta e separada (1 s entre requisições, 30 s de espera por 429), nunca junto da carga de itens.
+
+**(k) Decisão de escopo (Julio, 2026-11-24): só a Prefeitura, nas cidades sem portal (provedor) cadastrado.**
+- A carga do PNCP dessas cidades segue por `cnpj_prefeitura`; fundos, Câmara, consórcios, previdência e compras sob o CNPJ do Estado ficam de fora. As cidades com provedor mantêm as entidades dos seus seeds de órgãos como hoje.
+- Consequência para o cidadão: a seção "Compras do PNCP" dessas cidades mostra só as compras da Prefeitura (28% a 74% do que o município publica nas 3 cidades medidas com mais de uma entidade) e hoje a tela não diz isso. Aviso na tela **não implementado**: texto ao cidadão e onde ele entra são decisão do Julio.
+- A descoberta pela consulta por município continua útil só para conferir o `cnpj_prefeitura` (caso de Bom Jesus), não para ampliar a carga. Pendente: confirmação do Julio para trocar o CNPJ de Bom Jesus para `29112760000172`.
