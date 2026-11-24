@@ -9,6 +9,7 @@ ano_inicial: 2021
 empresa_padrao: "7"
 github_url: https://github.com/maistransparencia/transparencia
 provider: fiorilli
+cnpj_prefeitura: "28920999000106"
 assets:
   brasao: assets/brasao-porciuncula.png
 # Apelidos antigos da URL; fonte única da resolução de slug (espelha seed_portais.slugs_legados).

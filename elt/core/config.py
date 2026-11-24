@@ -48,6 +48,7 @@ class PortalConfig:
     rpps: dict[str, Any] | None = None
     entidades_alternativas: dict[str, list[str]] | None = None
     slugs_legados: list[str] = field(default_factory=list)
+    cnpj_prefeitura: str | None = None
 
     @property
     def orgaos_csv_path(self) -> Path:

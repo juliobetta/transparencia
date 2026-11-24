@@ -51,7 +51,7 @@ USER_AGENT = (
 HEADERS = {"User-Agent": USER_AGENT}
 TIMEOUT_SECONDS = 60
 
-# Ordem das colunas de `seed_portais.csv`; as colunas novas entram no fim para não mexer nas linhas antigas; `slugs_legados` é preservado e nunca preenchido aqui.
+# Ordem das colunas de `seed_portais.csv`; as colunas novas entram no fim para não mexer nas linhas antigas; `slugs_legados` e `cnpj_prefeitura` são preservados e nunca preenchidos aqui.
 SEED_COLUMNS = [
     "portal_slug",
     "display_name",
@@ -74,6 +74,7 @@ SEED_COLUMNS = [
     "plano_saude_cnpj",
     "brasao_fonte_url",
     "slugs_legados",
+    "cnpj_prefeitura",
 ]
 
 

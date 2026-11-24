@@ -38,7 +38,7 @@ def paths(tmp_path: Path) -> dict:
     seed = tmp_path / "seed_portais.csv"
     seed.write_text(
         ",".join(rm.SEED_COLUMNS)
-        + "\nantigo_prefeitura,Prefeitura Antiga,ZZ,,,ANTIGA,2020,1,brasao-antigo.png,true,,,,[],7654321,false,,,,,\n",
+        + "\nantigo_prefeitura,Prefeitura Antiga,ZZ,,,ANTIGA,2020,1,brasao-antigo.png,true,,,,[],7654321,false,,,,,,\n",
         encoding="utf-8",
     )
     return {"seed_path": seed, "portals_dir": tmp_path / "portals", "brasoes_dir": tmp_path / "public" / "brasoes"}

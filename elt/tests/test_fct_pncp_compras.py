@@ -4,7 +4,8 @@ import pytest
 from sqlalchemy import text
 
 NATIVIDADE_CNPJ = "28920304000196"
-OTHER_CNPJ = "11111111000111"
+OTHER_REGISTERED_CNPJ = "28920999000106"
+UNREGISTERED_CNPJ = "11111111000111"
 
 
 def _purchase(
@@ -67,8 +68,13 @@ def test_one_row_per_control_number(conn, raw):
 
 
 def test_purchases_of_two_organs_keep_their_own_portal(conn, raw):
-    raw([_purchase(control="c-1", cnpj=NATIVIDADE_CNPJ), _purchase(control="c-2", cnpj=OTHER_CNPJ)])
+    raw([_purchase(control="c-1", cnpj=NATIVIDADE_CNPJ), _purchase(control="c-2", cnpj=OTHER_REGISTERED_CNPJ)])
     assert len({row.portal_slug for row in _rows(conn)}) == 2
+
+
+def test_purchase_of_an_unregistered_cnpj_never_lands_on_another_city(conn, raw):
+    raw([_purchase(control="c-1", cnpj=NATIVIDADE_CNPJ), _purchase(control="c-2", cnpj=UNREGISTERED_CNPJ)])
+    assert [row.numero_controle_pncp for row in _rows(conn)] == ["c-1"]
 
 
 def test_modality_and_status_are_lowercase_snake_case_codes(conn, raw):

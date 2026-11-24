@@ -21,6 +21,7 @@ select
     p.brasao_asset,
     p.brasao_fonte_url,
     p.slugs_legados,
+    p.cnpj_prefeitura,
     p.previdencia_habilitado,
     p.previdencia_sigla,
     p.previdencia_nome,

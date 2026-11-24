@@ -47,3 +47,20 @@ def test_legacy_slugs_are_unique_and_never_collide_with_a_current_slug():
 
     assert len({s for _, s in legacy}) == len(legacy)
     assert not {s for _, s in legacy} & set(PORTAL_SLUGS)
+
+
+def _seed_cnpjs() -> dict[str, str]:
+    with SEED_PORTAIS.open(newline="", encoding="utf-8") as f:
+        return {row["portal_slug"]: row["cnpj_prefeitura"].strip() for row in csv.DictReader(f)}
+
+
+@pytest.mark.parametrize("slug", PORTAL_SLUGS)
+def test_cnpj_prefeitura_in_yml_matches_the_seed(slug):
+    assert (PortalConfig.load(slug).cnpj_prefeitura or "") == _seed_cnpjs()[slug]
+
+
+def test_cnpj_prefeitura_is_optional_but_valid_and_unique_when_present():
+    filled = [c for c in _seed_cnpjs().values() if c]
+
+    assert all(c.isdigit() and len(c) == 14 for c in filled)
+    assert len(set(filled)) == len(filled)

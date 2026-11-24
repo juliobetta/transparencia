@@ -5,26 +5,8 @@ with source as (
     select * from {{ source('raw_pncp', 'compras') }}
 ),
 
-orgaos as (
-    select
-        portal_slug,
-        empresa_id::text as empresa_id,
-        regexp_replace(cnpj, '[^0-9]', '', 'g') as cnpj_clean
-    from {{ ref('seed_porciuncula_prefeitura_orgaos') }}
-    union all
-    select
-        portal_slug,
-        empresa_id::text as empresa_id,
-        regexp_replace(cnpj, '[^0-9]', '', 'g') as cnpj_clean
-    from {{ ref('seed_natividade_prefeitura_orgaos') }}
-),
-
 orgaos_dedup as (
-    select distinct on (cnpj_clean)
-        portal_slug,
-        empresa_id,
-        cnpj_clean
-    from orgaos
+    {{ pncp_orgaos_por_cnpj() }}
 ),
 
 renamed as (
@@ -71,14 +53,8 @@ renamed as (
 select
     r.numero_controle_pncp,
     r.cnpj_orgao,
-    coalesce(o.portal_slug, case
-        when regexp_replace(coalesce(r.cnpj_orgao, ''), '[^0-9]', '', 'g') = '28920304000196' then 'natividade_prefeitura'
-        else 'porciuncula_prefeitura'
-    end) as portal_slug,
-    coalesce(o.empresa_id, case
-        when regexp_replace(coalesce(r.cnpj_orgao, ''), '[^0-9]', '', 'g') = '28920304000196' then '6'
-        else '7'
-    end) as empresa_id,
+    o.portal_slug,
+    o.empresa_id,
     r.ano_compra,
     r.sequencial_compra,
     r.numero_compra,

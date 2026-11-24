@@ -9,11 +9,14 @@ with despesas_fonte as (
         coalesce(f.fornecedor_nome, 'OUTROS') as fornecedor_nome,
         coalesce(
             pf.fornecedor_cidade_clean,
-            case when f.portal_slug = 'natividade_prefeitura' then 'NATIVIDADE' else 'PORCIUNCULA' end
+            dp.cidade_clean,
+            'NAO_INFORMADO'
         ) as fornecedor_cidade_clean,
         f.empenhado_liquido,
         f.pago
     from {{ ref('fct_despesas') }} f
+    left join {{ ref('dim_portais') }} dp
+        on dp.portal_slug = f.portal_slug
     left join {{ ref('fct_despesas_por_fornecedor') }} pf
         on pf.portal_slug = f.portal_slug
         and pf.ano = f.ano

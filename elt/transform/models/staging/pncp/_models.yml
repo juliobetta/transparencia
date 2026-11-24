@@ -8,12 +8,23 @@ models:
         tests:
           - not_null
           - unique
+      - name: portal_slug
+        description: "Município dono do CNPJ (seeds de órgãos ou cnpj_prefeitura do cadastro). Nulo = CNPJ sem cadastro: a linha sai dos marts e o aviso lista a conferência."
+        tests:
+          - not_null:
+              config:
+                severity: warn
       - name: ano_compra
       - name: objeto_compra
 
   - name: stg_pncp__itens
     description: "Staging dos itens licitados no PNCP"
     columns:
+      - name: portal_slug
+        tests:
+          - not_null:
+              config:
+                severity: warn
       - name: numero_controle_pncp
         tests:
           - not_null

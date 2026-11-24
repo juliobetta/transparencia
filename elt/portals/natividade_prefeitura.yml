@@ -9,6 +9,7 @@ ano_inicial: 2021
 empresa_padrao: "1"
 github_url: https://github.com/maistransparencia/transparencia
 provider: fiorilli
+cnpj_prefeitura: "28920304000196"
 rpps:
   sigla: NATPREVI
   nome: Instituto de Previdência dos Servidores Públicos do Município de Natividade - NATPREVI
