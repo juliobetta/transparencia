@@ -42,10 +42,10 @@ verify: check test db/test/build lint/ts test/ts build
 # PIPELINE
 
 pipeline/extract:
-	uv run --project elt python -c "from elt.core.pipeline import extract_only; extract_only(years=$(if $(YEARS),[$(YEARS)],None))"
+	PORTAL_SLUG=$(or $(PORTAL),$(error PORTAL is required. Usage: make $@ PORTAL=<slug>)) uv run --project elt python -c "from elt.core.pipeline import extract_only; extract_only(years=$(if $(YEARS),[$(YEARS)],None))"
 
 pipeline/load:
-	uv run --project elt python -c "from elt.core.pipeline import load_from_dir; load_from_dir('$(DIR)')"
+	PORTAL_SLUG=$(or $(PORTAL),$(error PORTAL is required. Usage: make $@ PORTAL=<slug> [DIR=...])) uv run --project elt python -c "from elt.core.pipeline import load_from_dir; load_from_dir('$(DIR)')"
 
 # ELT — extract/load separados por portal
 
