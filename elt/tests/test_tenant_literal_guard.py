@@ -42,10 +42,22 @@ EXCEPTIONS: tuple[tuple[str, str], ...] = (
     ("apps/web/lib/legacy-slug-redirects.json", "espelho gerado de slugs_legados do cadastro"),
     ("apps/web/public/brasoes/", "arquivos de imagem por cidade, nomeados pelo slug do cadastro"),
     ("apps/web/lib/estados-brasileiros.ts", "tabela de referência das 27 UFs (dado nacional, não escolha de tenant)"),
-    ("elt/extract/fiorilli/porciuncula_prefeitura/", "diretório de extrator nomeado pelo slug: renome na story 28.11"),
-    ("elt/extract/fiorilli/natividade_prefeitura/", "diretório de extrator nomeado pelo slug: renome na story 28.11"),
-    ("elt/load/fiorilli/porciuncula_prefeitura/", "diretório de carga nomeado pelo slug: renome na story 28.11"),
-    ("elt/load/fiorilli/natividade_prefeitura/", "diretório de carga nomeado pelo slug: renome na story 28.11"),
+    (
+        "elt/extract/fiorilli/porciuncula_prefeitura/",
+        "diretório de extrator nomeado pelo slug, com defaults reais de slug/IBGE no extrator a remover na story 28.11 (tarefa registrada no spec da 28.11)",
+    ),
+    (
+        "elt/extract/fiorilli/natividade_prefeitura/",
+        "diretório de extrator nomeado pelo slug, com defaults reais de slug/IBGE no extrator a remover na story 28.11 (tarefa registrada no spec da 28.11)",
+    ),
+    (
+        "elt/load/fiorilli/porciuncula_prefeitura/",
+        "diretório de carga nomeado pelo slug, com defaults reais de slug/IBGE no extrator a remover na story 28.11 (tarefa registrada no spec da 28.11)",
+    ),
+    (
+        "elt/load/fiorilli/natividade_prefeitura/",
+        "diretório de carga nomeado pelo slug, com defaults reais de slug/IBGE no extrator a remover na story 28.11 (tarefa registrada no spec da 28.11)",
+    ),
     (
         "elt/transform/models/intermediate/int_orgaos_consolidadas.sql",
         "união de seeds por cidade (exceção da Regra 23)",

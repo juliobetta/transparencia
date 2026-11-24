@@ -36,6 +36,8 @@ Cada linha dessa consulta deixa de cair em Porciúncula e passa a ficar sem cida
 
 Se o site subir antes do passo 2, `getPortalConfig`, `getEntidades` e `resolvePortalSlug` falham (a coluna `slugs_legados` não existe em `dim_portais`) e, como o fallback silencioso foi removido, toda página de toda cidade dá erro. Reverter o deploy resolve; rodar o dbt também.
 
+**Cidade nova no PNCP:** cadastre `cnpj_prefeitura` **e** `empresa_padrao` no cadastro (yml e `seed_portais`) ANTES de extrair o PNCP (`--cnpj`) dessa cidade; senão o `dbt test` falha por `portal_slug` nulo e as compras dela ficam fora dos marts.
+
 ## 3. Depois: comparar e contar
 
 ```sql

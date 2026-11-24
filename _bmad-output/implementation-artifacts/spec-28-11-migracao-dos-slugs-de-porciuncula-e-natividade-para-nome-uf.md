@@ -97,7 +97,8 @@ Também citam o slug (inventário por busca no código, ~250 arquivos): `elt/por
 **Execution:**
 - [ ] `elt/scripts/migrar_slug_portal.py` + testes (`elt/tests/`) -- script genérico com dry-run, verify e reverse -- reproduzível
 - [ ] `elt/portals/*.yml`, seeds nomeados por slug, `seeds.yml`, pacotes Python por slug, unit tests dbt -- renome mecânico
-- [ ] `apps/web/next.config.js` + arquivo de aliases gerado -- 308 preservando caminho e query, sem cadeia de redirect
+- [ ] **Herdado da 28.13, extrator Fiorilli por cidade:** `elt/extract/fiorilli/porciuncula_prefeitura/extractor.py` (`PorciunculaExtractor`: `portal_slug="porciuncula_prefeitura"`, `cod_ibge=3304102`, `ano_inicial=2021` e `PortalConfig.load("porciuncula_prefeitura")` no construtor), `api_endpoints.py:40` (`PortalConfig.load("porciuncula_prefeitura")`) e o espelho em `natividade_prefeitura/` -- generalizar o extrator guiado pelo yml (sem slug, IBGE ou ano padrão no código), renomear os diretórios `elt/extract|load/fiorilli/<slug>/` e tirar as exceções correspondentes de `elt/tests/test_tenant_literal_guard.py`
+- [ ] `apps/web/next.config.js` + arquivo de aliases gerado -- 308 preservando caminho e query, sem cadeia de redirect (a 28.13 já gera `apps/web/lib/legacy-slug-redirects.json` do `slugs_legados`: aqui só preencher o campo e rodar `pnpm --filter web redirects:generate`)
 - [ ] `Makefile`, workflow, docs, `webpush-infraestrutura-guia.md` -- novos exemplos e `slugs_legados`
 - [ ] `docs/` (novo guia de migração) -- backup, passos, reversão, plano de produção
 
