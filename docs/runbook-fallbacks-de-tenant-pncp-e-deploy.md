@@ -58,3 +58,7 @@ select cnpj_orgao, count(*) from public.stg_pncp__itens where portal_slug is nul
 Esperado: `diferenca = 0` para Porciúncula e Natividade; qualquer diferença negativa tem que bater com os CNPJs sem cidade do passo 1. Se o staging mostrar linhas sem cidade, o `dbt test` do passo 3 também falha: é a trava para ninguém publicar dado trocado em silêncio.
 
 Limpeza: `drop schema paridade cascade;`.
+
+## 4. Redirects de slugs antigos (build do site)
+
+`apps/web/lib/legacy-slug-redirects.json` é gerado do `seed_portais.csv` (coluna `slugs_legados`, a fonte única) e fica versionado dentro de `apps/web`, porque o build da Vercel pode não enxergar arquivos fora do Root Directory. Depois de mudar `slugs_legados`: `pnpm --filter web redirects:generate` e commitar o JSON. O teste `legacy-slug-redirects.spec.ts` falha se o JSON divergir do seed.

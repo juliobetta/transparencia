@@ -2,7 +2,13 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-const { legacySlugRedirects, parseCsv } = require("../legacy-slug-redirects");
+const {
+  expandPairs,
+  generateLegacySlugPairs,
+  legacySlugRedirects,
+  loadLegacySlugRedirects,
+  parseCsv,
+} = require("../legacy-slug-redirects");
 
 const csv = [
   "portal_slug,highlights_json,slugs_legados",
@@ -35,6 +41,12 @@ describe("legacySlugRedirects", () => {
   it("falha alto quando o cadastro não tem a coluna", () => {
     expect(() => legacySlugRedirects("portal_slug\nx")).toThrow(
       /slugs_legados/,
+    );
+  });
+
+  it("o espelho JSON dentro de apps/web está em dia com o seed: rode `pnpm --filter web redirects:generate`", () => {
+    expect(loadLegacySlugRedirects()).toEqual(
+      expandPairs(generateLegacySlugPairs()),
     );
   });
 });
