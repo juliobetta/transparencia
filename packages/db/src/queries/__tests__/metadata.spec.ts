@@ -1,4 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  cleanupFixtures,
+  createFixturePortalSlug,
+  seedDimOrgao,
+} from "../../../tests/fixtures/seed";
 import { PORTAL_SLUG } from "../../test-helpers";
 import {
   getAllPortais,
@@ -11,7 +16,27 @@ import {
 } from "../metadata";
 import { PortalNotFoundError } from "../portal-slug";
 
+const FIXTURE_PORTAL = createFixturePortalSlug();
+
+afterEach(async () => {
+  await cleanupFixtures(FIXTURE_PORTAL);
+});
+
 describe("metadata", () => {
+  it("getEntidades lê dim_orgao pelo slug mesmo sem linha em dim_portais e devolve [] para slug sem entidades", async () => {
+    await seedDimOrgao({
+      portalSlug: FIXTURE_PORTAL,
+      empresaId: "1",
+      orgaoNome: "Prefeitura Sintética",
+    });
+
+    expect(await getEntidades(FIXTURE_PORTAL)).toEqual([
+      { id: "1", nome: "Prefeitura Sintética" },
+    ]);
+    expect(await getEntidades("slug-que-nao-existe")).toEqual([]);
+    expect(await getEntidades("")).toEqual([]);
+  });
+
   it("deve buscar portal config com metadados de previdencia e highlights", async () => {
     const config = await getPortalConfig(PORTAL_SLUG);
     expect(config).not.toBeNull();

@@ -216,11 +216,17 @@ export async function getAllPortais(): Promise<PortalConfig[]> {
 export async function getEntidades(
   portalSlug: string,
 ): Promise<EntidadeItem[]> {
-  // Slug fora do cadastro não tem entidades. Falha do banco propaga: devolver [] viraria 404 de cidade válida.
-  const canonicalSlug = await resolvePortalSlug(portalSlug);
-  if (!canonicalSlug) return [];
+  // O slug vale direto em dim_orgao ou como apelido legado de um portal do cadastro; falha do banco propaga:
+  // devolver [] viraria 404 de cidade válida.
+  const normalized = normalizePortalSlug(portalSlug);
+  if (!normalized) return [];
   const result = await sql<{ id: string; nome: string }>`
-    select empresa_id as id, orgao_nome as nome from dim_orgao where portal_slug = ${canonicalSlug}
+    select empresa_id as id, orgao_nome as nome from dim_orgao
+    where portal_slug = ${normalized}
+       or portal_slug in (
+         select portal_slug from dim_portais
+         where ${normalized} = any(string_to_array(coalesce(slugs_legados, ''), ';'))
+       )
     order by case when empresa_id ~ '^[0-9]+$' then empresa_id::integer else 999 end asc, empresa_id asc
   `.execute(db);
 
