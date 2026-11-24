@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { requirePortalSlug } from "../lib/cli-portal";
 import type { SocialChannel } from "../lib/social-publisher";
 
 // Carrega .env.local e .env caso disponíveis para execuções autônomas via CLI
@@ -31,7 +32,7 @@ for (const envFileName of [".env.local", ".env"]) {
 
 function parseArgs() {
   const args = process.argv.slice(2);
-  let portalSlug = "porciuncula_prefeitura";
+  let portalSlug: string | undefined;
   let type:
     | "fiscal_digest"
     | "extraction"
@@ -108,7 +109,10 @@ function parseArgs() {
   }
 
   return {
-    portalSlug,
+    portalSlug: requirePortalSlug(
+      portalSlug,
+      "social:publish --portal <slug> [--type ...] [--channels ...] [--dry-run]",
+    ),
     type,
     channels,
     ano,

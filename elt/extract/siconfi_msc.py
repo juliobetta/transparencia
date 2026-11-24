@@ -17,7 +17,6 @@ logger = logging.getLogger(__name__)
 
 SICONFI_BASE_URL = "https://apidatalake.tesouro.gov.br/ords/siconfi/tt/msc_patrimonial"
 DEFAULT_USER_AGENT = "TransparenciaPublica/1.0"
-DEFAULT_IBGE_PORCIUNCULA = 3304102
 
 
 class SiconfiApiClient:
@@ -312,9 +311,7 @@ def extract_and_load_siconfi(
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser(description="Extrai e carrega Matriz de Saldos Contábeis (MSC) do SICONFI")
-    parser.add_argument(
-        "--portal", default="porciuncula_prefeitura", help="Portal slug (default: porciuncula_prefeitura)"
-    )
+    parser.add_argument("--portal", required=True, help="Portal slug (obrigatório; o IBGE vem do cadastro)")
     parser.add_argument("--years", nargs="+", type=int, help="Anos a extrair (default: todos desde ano_inicial)")
     parser.add_argument(
         "--months",

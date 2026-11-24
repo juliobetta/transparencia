@@ -14,7 +14,11 @@ logger = logging.getLogger(__name__)
 
 PNCP_BASE_URL = "https://pncp.gov.br/api/pncp"
 DEFAULT_USER_AGENT = "TransparenciaPublica/1.0"
-DEFAULT_CNPJ_PORCIUNCULA = "28920999000106"
+
+
+def _cnpj_or_none(value: Any) -> str | None:
+    """CNPJ presente como texto; ausente fica None (a linha é rejeitada adiante, nunca recebe um órgão padrão)."""
+    return str(value) if value else None
 
 
 class PncpExtractor:
@@ -102,7 +106,7 @@ class PncpExtractor:
         self,
         data_inicial: str,
         data_final: str,
-        cnpj: str = DEFAULT_CNPJ_PORCIUNCULA,
+        cnpj: str,
         codigo_modalidade: int | None = None,
         pagina: int = 1,
         tamanho_pagina: int = 10,
@@ -242,7 +246,7 @@ class PncpExtractor:
     def normalize_compra(compra: dict[str, Any], extracted_at: str | None = None) -> dict[str, str | None]:
         """Normaliza os campos de uma contratação para o schema raw_pncp.compras."""
         orgao = compra.get("orgaoEntidade") or {}
-        cnpj = compra.get("cnpj_orgao") or compra.get("cnpjOrgao") or orgao.get("cnpj") or DEFAULT_CNPJ_PORCIUNCULA
+        cnpj = compra.get("cnpj_orgao") or compra.get("cnpjOrgao") or orgao.get("cnpj")
         ano = compra.get("ano_compra") or compra.get("anoCompra") or compra.get("ano")
         seq = compra.get("sequencial_compra") or compra.get("sequencialCompra") or compra.get("sequencial")
         ctrl = compra.get("numero_controle_pncp") or compra.get("numeroControlePNCP")
@@ -299,7 +303,7 @@ class PncpExtractor:
 
         return {
             "numero_controle_pncp": str(ctrl) if ctrl else None,
-            "cnpj_orgao": str(item.get("cnpj_orgao") or item.get("cnpjOrgao") or DEFAULT_CNPJ_PORCIUNCULA),
+            "cnpj_orgao": _cnpj_or_none(item.get("cnpj_orgao") or item.get("cnpjOrgao")),
             "ano_compra": str(item.get("ano_compra") or item.get("anoCompra") or item.get("ano") or ""),
             "sequencial_compra": str(
                 item.get("sequencial_compra") or item.get("sequencialCompra") or item.get("sequencial") or ""
@@ -333,7 +337,7 @@ class PncpExtractor:
 
         return {
             "numero_controle_pncp": str(ctrl) if ctrl else None,
-            "cnpj_orgao": str(resultado.get("cnpj_orgao") or resultado.get("cnpjOrgao") or DEFAULT_CNPJ_PORCIUNCULA),
+            "cnpj_orgao": _cnpj_or_none(resultado.get("cnpj_orgao") or resultado.get("cnpjOrgao")),
             "ano_compra": str(resultado.get("ano_compra") or resultado.get("anoCompra") or resultado.get("ano") or ""),
             "sequencial_compra": str(
                 resultado.get("sequencial_compra")
@@ -368,18 +372,23 @@ class PncpExtractor:
 
 
 def extract_and_load_pncp(
-    cnpj: str = DEFAULT_CNPJ_PORCIUNCULA,
+    cnpj: str,
     years: list[int] | None = None,
     db: Connectable | None = None,
     extractor: PncpExtractor | None = None,
     run_dir: Path | None = None,
     save_raw: bool = True,
 ) -> dict[str, int]:
-    """Extrai e opcionalmente carrega compras, itens e resultados do PNCP."""
+    """Extrai e opcionalmente carrega compras, itens e resultados do PNCP.
+
+    Sem CNPJ do órgão não há extração (nenhum órgão é presumido); linha sem CNPJ é rejeitada e contada.
+    """
+    if not (cnpj or "").strip():
+        raise ValueError("CNPJ do órgão é obrigatório para extrair o PNCP: informe --cnpj ou cadastre cnpj_prefeitura")
     if extractor is None:
         extractor = PncpExtractor()
     target_years = years or [2024, 2025, 2026]
-    total_counts = {"compras": 0, "itens": 0, "itens_resultados": 0}
+    total_counts = {"compras": 0, "itens": 0, "itens_resultados": 0, "rejeitados_sem_cnpj": 0}
 
     all_compras: list[dict[str, Any]] = []
     all_itens: list[dict[str, Any]] = []
@@ -454,6 +463,16 @@ def extract_and_load_pncp(
             all_compras.append(extractor.normalize_compra(compra_dict))
             seq += 1
 
+    sem_cnpj = [row for rows in (all_compras, all_itens, all_resultados) for row in rows if not row["cnpj_orgao"]]
+    if sem_cnpj:
+        logger.warning(
+            "PNCP: %d linhas sem CNPJ do órgão rejeitadas (nunca atribuídas a um órgão padrão)", len(sem_cnpj)
+        )
+        all_compras, all_itens, all_resultados = (
+            [row for row in rows if row["cnpj_orgao"]] for rows in (all_compras, all_itens, all_resultados)
+        )
+    total_counts["rejeitados_sem_cnpj"] = len(sem_cnpj)
+
     if save_raw and run_dir:
         pncp_dir = run_dir / "pncp"
         pncp_dir.mkdir(parents=True, exist_ok=True)
@@ -491,7 +510,7 @@ def extract_and_load_pncp(
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser(description="Extrai e carrega contratações, itens e resultados do PNCP")
-    parser.add_argument("--cnpj", default=DEFAULT_CNPJ_PORCIUNCULA, help="CNPJ do órgão (default: 28920999000106)")
+    parser.add_argument("--cnpj", required=True, help="CNPJ do órgão (obrigatório; sem padrão)")
     parser.add_argument("--years", nargs="+", type=int, help="Anos a extrair (default: 2024 2025 2026)")
     parser.add_argument(
         "--with-db",
