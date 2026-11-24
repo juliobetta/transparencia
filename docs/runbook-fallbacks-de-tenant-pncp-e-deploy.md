@@ -118,3 +118,47 @@ Rede só leitura, user agent do extrator, intervalo de 0,5 s, nada gravado. API 
 1. **Descoberta, não carga:** um passo de leitura por UF (`uf=` mais janela de 12 meses e 13 modalidades) agrupa por `unidadeOrgao.codigoIbge`, resolve a cidade pelo `cod_ibge` do cadastro e gera uma proposta de entidades (CNPJ, razão social, esfera, poder, número de compras) para conferência do Julio, como o `propose_cnpj_prefeitura.py` já faz para a Prefeitura. Também confere o `cnpj_prefeitura` contra o órgão `poderId=N` da cidade.
 2. **Carga continua por CNPJ confirmado** (cadastro), porque o tenant e o `empresa_id` precisam de uma entidade conhecida; resolver o tenant só pelo IBGE traria consórcios e Câmara para dentro da cidade.
 3. **Melhoria barata:** usar a mesma consulta por município como lista de `(cnpj, ano, sequencial)` e extrair só as compras que existem, no lugar da varredura cega de sequenciais (hoje 20 requisições 404 no fim de cada ano e nenhuma garantia contra lacunas maiores). NÃO IMPLEMENTADO.
+
+## 7. Tempo da rodada do PNCP: análise, carga incremental e paralelismo
+
+**(a) Onde foram os ~69 min do piloto** (Varre-Sai, 2024–2026, `4140 s`, 7.192 linhas = 265 compras + 3.924 itens + 3.003 resultados). Contagem de requisições reconstruída do que foi gravado, não de um log de requisições (NÃO MEDIDO diretamente):
+
+| Tipo | Requisições | Parte |
+|---|---|---|
+| Resultados (uma por item, `.../itens/{n}/resultados`) | 3.924 | ~85% |
+| Itens (1 por compra, mais 1 página extra quando a compra tem 10 ou mais itens: 49 compras) | ~265 + ~90 | ~8% |
+| Arquivos (1 por compra) | 265 | ~6% |
+| Sequenciais 404 no fim de cada ano (20 por ano) | ~60 | ~1% |
+| Total | ~4.600 | |
+
+- 1.582 dos 3.924 itens (40%) nunca tiveram resultado. A API de itens devolve `temResultado` (verdadeiro/falso) e `dataAtualizacao` por item; o extrator ignorava o campo e consultava o resultado de todos.
+- 1.417 itens (36%) seguem "em andamento" (situação `1`); 100 das 265 compras têm pelo menos um. Em 2024, 33 de 43 compras ainda constam abertas (cadastro parado na Prefeitura, não é erro nosso).
+- Intervalo mínimo imposto por nós: era 0,5 s entre requisições. Latência medida em 2026-11-24: ~0,09 s por requisição (itens, resultados, arquivos e 404, user agent do extrator ou de navegador, sem diferença); com conexão reaproveitada ~0,04 s. Média do piloto: 4140/4600 ≈ 0,9 s por requisição, mais do que 0,5 + 0,1. **Causa NÃO IDENTIFICADA** (servidor mais lento naquele momento, retentativas com espera de 2^n s, ou mais requisições do que a reconstrução): o log do runner não registra requisições nem retentativas.
+- Rajada medida: 60 requisições a ~5/s e 30 a ~4/s, sem nenhum HTTP 429 (só 200 e 404). **O limite oficial do PNCP NÃO foi verificado.**
+
+**(b) Cortes implementados.**
+1. `temResultado` falso: não consulta resultado. Campo ausente: consulta (conservador). Corte esperado ≈ 40% das requisições de resultado em Varre-Sai (1.582 de 3.924), o que equivale a ~34% do total. Só conferido por amostra (itens 1 e 2 da compra 2025/1 e 2025/45): falta validar em lote que `temResultado` falso nunca tem linha em `itens_resultados`.
+2. Paginação de itens: a página extra só é pedida quando a anterior veio cheia (50). Antes era com 10 ou mais itens. Confirmado que o servidor devolve páginas de 50 (compra com 212 itens: 50 na primeira página). Economiza ~49 requisições no piloto.
+3. Intervalo mínimo: 0,5 s para 0,25 s (`PNCP_MIN_INTERVAL_SECONDS` muda o valor), valendo para a máquina inteira (item d).
+4. `Retry-After` numérico em 429/5xx amplia a espera da retentativa.
+5. **Carga incremental** (`--incremental`, ou `make elt/national-sources INCREMENTAL=1`): lê no raw as compras do CNPJ sem nenhum item em andamento (`read_settled_compras`, só leitura) e não as consulta de novo; compras novas e as ainda abertas são lidas como na carga completa. Sem a flag, carga completa. Em Varre-Sai: 165 de 265 compras encerradas, 100 abertas; com `temResultado`, uma compra aberta custa ~2 a 3 requisições. Estimativa ~350 requisições (≈2 a 5 min) contra ~3.000 da carga completa. Em carga incremental sem nenhuma compra nova o resultado é `no_data` com a nota "incremental: nenhuma compra nova ou em andamento", não "CNPJ errado".
+   - Limite: uma compra encerrada que depois é anulada ou alterada só aparece na carga completa. Recomendação: incremental no dia a dia e carga completa mensal.
+
+**(c) Estimativa** (por tamanho de cidade parecido com o piloto; as outras cidades NÃO foram medidas, nem anos antes de 2024):
+
+| | Antes | Carga completa agora | Incremental agora |
+|---|---|---|---|
+| 1 cidade (piloto) | 69 min | ~3.000 requisições: 13 min se a latência for a de hoje (0,25 s por requisição) até ~45 min se o ritmo do piloto (0,9 s) se repetir | ~2 a 5 min |
+| 11 cidades em sequência | ~12,6 h | ~2,4 h a ~8 h | ~0,4 a 1 h |
+| 92 cidades em sequência | ~105 h | ~20 h a ~67 h | ~3 a 8 h |
+
+Os intervalos extremos vêm da incerteza sobre a latência. Nenhum número acima é medida de rodada nova.
+
+**(d) Paralelismo** (`--workers N`, `make elt/national-sources WORKERS=3`)
+- A unidade é cidade×fonte; a CNES por UF segue uma execução por UF depois das fontes por cidade. Cada tarefa roda em um subprocesso com a própria conexão com o Postgres; teto de 8 workers (limite do Postgres local: 100 conexões).
+- Log JSONL: uma linha por tentativa, escrita sob trava; fica na ordem de término, o retorno e o resumo seguem a ordem do plano. A retomada continua por cidade e fonte. Falha de uma cidade (inclusive exceção inesperada) vira `failed` e as outras seguem.
+- **Limite de taxa:** `elt/core/host_rate_limit.py` guarda em `/tmp/transparencia-rate-limits/<host>.last` o instante da última requisição e serializa com `flock`. Vale para todos os processos da máquina que usem o extrator novo, incluindo vários terminais. N workers **não multiplicam** a taxa: o PNCP segue em no máximo 1 requisição a cada 0,25 s no total. Consequência: com latência ~0,1 s, mais de 1 worker quase não encurta a rodada; o ganho vem dos cortes de (b) e do intervalo. Mais workers só ajudam se a latência passar do intervalo.
+- Processos antigos já em execução (iniciados antes desta mudança) não usam o limitador e mantêm o intervalo de 0,5 s; a soma deles com os novos pode passar do total desejado.
+- Fontes fora do PNCP: no máximo uma cidade por vez por fonte (`max_concurrency=1`), porque não há observação do que cada servidor aguenta. Elas só ganham paralelismo entre fontes diferentes.
+
+**(e) N seguro, por observação.** PNCP: `--workers 3` e intervalo de 0,25 s (nenhum 429 em ~90 requisições a 4 a 5 por segundo; o limite oficial NÃO VERIFICADO). Se aparecer 429 ou "Todas as tentativas falharam" no log, voltar a `PNCP_MIN_INTERVAL_SECONDS=0.5` e `--workers 1`. Demais fontes: `--workers` só mistura fontes diferentes; limite por fonte 1, NÃO observado para mais.
