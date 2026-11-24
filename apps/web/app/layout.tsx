@@ -25,8 +25,10 @@ import { ProgressProvider } from "@/components/progress-provider";
 import { PushNotificationPrompt } from "@/components/push-notification-prompt";
 import { PwaInstaller } from "@/components/pwa-installer";
 import { env } from "@/env";
+import { loadEntidadesByPortal } from "@/lib/entidades-by-portal";
 import { formatBaseUrl } from "@/lib/metadata";
 import { scriptAntiFlashTema } from "@/lib/tema-script";
+import { getPostHogServer } from "@/posthog-server";
 import { ExtractionNotificationBanner } from "../components/extraction-notification-banner";
 import { SidebarWrapper } from "./components/sidebar-wrapper";
 import "./globals.css";
@@ -141,19 +143,31 @@ export default async function RootLayout({
 
   const portalSlugs = portais.map((p) => p.portalSlug);
 
-  const [radarAlertsList, entidadesList] = await Promise.all([
+  const [radarAlertsList, entidadesByPortal] = await Promise.all([
     Promise.all(
       portalSlugs.map((slug) => getCachedRadarAlertsCountByYear(slug)),
     ),
-    Promise.all(portalSlugs.map((slug) => getCachedEntidadesByPortal(slug))),
+    loadEntidadesByPortal<MultiSelectOption>(
+      portalSlugs,
+      getCachedEntidadesByPortal,
+      (slug, error) => {
+        // biome-ignore lint/suspicious/noConsole: falha do seletor de entidades não derruba o layout raiz; as páginas propagam
+        console.error(
+          `[layout] entidades do portal ${slug} indisponíveis`,
+          error,
+        );
+        getPostHogServer()?.captureException(error as Error, undefined, {
+          portalSlug: slug,
+          route: "layout:entidades",
+        });
+      },
+    ),
   ]);
 
   const radarAlertsByPortal: Record<string, Record<number, number>> = {};
-  const entidadesByPortal: Record<string, MultiSelectOption[]> = {};
 
   portalSlugs.forEach((slug, idx) => {
     radarAlertsByPortal[slug] = radarAlertsList[idx] || {};
-    entidadesByPortal[slug] = entidadesList[idx] || [];
   });
 
   const portalOptions: PortalOption[] = portais.map((p) => ({
