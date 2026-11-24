@@ -4869,6 +4869,23 @@ So that no screen, newsletter or post ever shows data from another city.
 
 ---
 
+### Story 28.14: Licitações do PNCP no Mesmo Visual da Licitação Existente
+
+As a citizen of a city without municipal portal data,  
+I want the public procurement of my city to look and behave like the procurement pages of the other cities,  
+So that I can read items, winners and savings the same way everywhere.
+
+**Origem:** achado do Julio na validação do PNCP das cidades novas (2026-11-24): a seção do PNCP das cidades sem provedor (`compras-pncp-table.tsx`, modal "Detalhes da Compra") ficou visualmente diferente da licitação que já existe (modal de itens e blocos de `licitacao-detalhe-blocos.tsx`). Diretriz: `diretriz-design-licitacoes-pncp.md` (Sally).
+
+**Escopo:**
+- Um modal e uma tabela só (extrair o modal de `licitacoes-em-andamento-section.tsx`); adaptador do DTO do PNCP na camada de dados, com órgão, itens e fornecedor vencedor (já existem em `fct_licitacoes_itens`).
+- Rótulos do portal (Processo, Abertura, Ver detalhes, Sala de Disputa); estados de cidade sem publicação e sem itens, sem buraco de layout.
+- Verificar na origem o campo de abertura (`data_abertura_proposta` nulo em todas as compras do mart) e, enquanto nulo, usar Publicação.
+
+**Dependências:** 28.13 (cadastro de CNPJ, PNCP no runner).
+
+---
+
 ## Backlog de Dívida Técnica
 
 Itens que não pertencem ao objetivo de nenhuma epic de produto. Entram na sprint só quando houver dor concreta (por exemplo, um review travado por causa do problema) e não bloqueiam nenhuma epic.
