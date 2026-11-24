@@ -1,0 +1,12 @@
+slug: sao-jose-de-uba-rj
+display_name: Prefeitura de São José de Ubá
+uf: RJ
+cod_ibge: 3305133
+portal_url: ''
+base_host: ''
+cidade_clean: SAO JOSE DE UBA
+ano_inicial: 2021
+empresa_padrao: ''
+provider: ''
+assets:
+  brasao: brasoes/sao-jose-de-uba-rj.jpg
