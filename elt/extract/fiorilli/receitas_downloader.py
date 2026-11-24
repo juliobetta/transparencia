@@ -1,6 +1,6 @@
 """Módulo compartilhado de automação para baixar CSVs de Receitas
 
-dos Portais da Transparência Fiorilli (Natividade, Porciúncula, Bom Jesus, São Fidélis, etc.).
+dos Portais da Transparência Fiorilli dos municípios cadastrados.
 """
 
 import argparse
@@ -669,7 +669,7 @@ def run_receitas_csv_extraction(portal_slug: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Baixar CSVs de receitas do portal Fiorilli.")
-    parser.add_argument("--portal", required=True, help="Slug do portal (ex: natividade_prefeitura)")
+    parser.add_argument("--portal", required=True, help="Slug do portal (ex: nome-do-municipio-uf)")
     args = parser.parse_args()
     run_receitas_csv_extraction(args.portal)
 

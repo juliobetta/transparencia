@@ -232,7 +232,7 @@ def run_load_receitas_csv(portal_slug: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Carregar CSVs de receitas da Fiorilli no PostgreSQL.")
-    parser.add_argument("--portal", required=True, help="Slug do portal (ex: natividade_prefeitura)")
+    parser.add_argument("--portal", required=True, help="Slug do portal (ex: nome-do-municipio-uf)")
     args = parser.parse_args()
     run_load_receitas_csv(args.portal)
 

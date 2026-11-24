@@ -1,0 +1,138 @@
+"""Guarda da Regra 23: código de produção não pode escrever município, slug de tenant ou UF do cadastro como literal.
+
+Os nomes vêm do próprio cadastro (`seed_portais.csv`): cidade nova entra na varredura sem editar este teste.
+Só arquivos versionados são lidos. Cada exceção abaixo tem o motivo ao lado; acrescentar exceção exige justificar aqui.
+"""
+
+import csv
+import re
+import subprocess
+import unicodedata
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SEED_PORTAIS = ROOT / "elt" / "transform" / "seeds" / "seed_portais.csv"
+
+PRODUCTION_ROOTS = (
+    "apps/web/",
+    "packages/db/src/",
+    "packages/ui/src/",
+    "elt/",
+    "Makefile",
+    ".github/",
+)
+TEXT_SUFFIXES = {".ts", ".tsx", ".js", ".mjs", ".cjs", ".py", ".sql", ".yml", ".yaml", ".sh", ".toml", ".json"}
+
+# Arquivos que NÃO são código de produção ou são dado/cadastro por natureza.
+NOT_PRODUCTION = re.compile(
+    r"(^|/)(tests?|__tests__|e2e|spikes|fixtures)/"
+    r"|\.(spec|test)\.(ts|tsx|js)$"
+    r"|(^|/)(test_[^/]*\.py|conftest\.py|test-helpers\.ts)$"
+    r"|(^|/)elt/transform/seeds/"  # seeds são dado
+    r"|(^|/)elt/portals/"  # cadastro por cidade
+    r"|(^|/)elt/migrations/manual/"  # SQL manual datado de uma migração já executada
+    r"|(^|/)elt/transform/models/.*/_[^/]*\.yml$"  # schemas dbt: as fixtures dos unit tests usam slugs sintéticos ou de teste
+)
+
+# Exceções explícitas: (prefixo do caminho, motivo).
+EXCEPTIONS: tuple[tuple[str, str], ...] = (
+    ("apps/web/public/llms", "gerado do cadastro (pnpm llms:generate); o teste llms-files.spec.ts mantém em dia"),
+    ("apps/web/lib/legacy-slug-redirects.json", "espelho gerado de slugs_legados do cadastro"),
+    ("apps/web/public/brasoes/", "arquivos de imagem por cidade, nomeados pelo slug do cadastro"),
+    ("apps/web/lib/estados-brasileiros.ts", "tabela de referência das 27 UFs (dado nacional, não escolha de tenant)"),
+    ("elt/extract/fiorilli/porciuncula_prefeitura/", "diretório de extrator nomeado pelo slug: renome na story 28.11"),
+    ("elt/extract/fiorilli/natividade_prefeitura/", "diretório de extrator nomeado pelo slug: renome na story 28.11"),
+    ("elt/load/fiorilli/porciuncula_prefeitura/", "diretório de carga nomeado pelo slug: renome na story 28.11"),
+    ("elt/load/fiorilli/natividade_prefeitura/", "diretório de carga nomeado pelo slug: renome na story 28.11"),
+    (
+        "elt/transform/models/intermediate/int_orgaos_consolidadas.sql",
+        "união de seeds por cidade (exceção da Regra 23)",
+    ),
+    (
+        "elt/transform/models/intermediate/int_siconfi_orgaos_consolidadas.sql",
+        "união de seeds por cidade (exceção da Regra 23)",
+    ),
+    (
+        "elt/transform/models/staging/fiorilli",
+        "união de fontes municipais: tag de tenant na consolidação inicial (Regra 23)",
+    ),
+    ("elt/transform/seeds/", "dado"),
+    ("elt/tests/", "testes"),
+)
+
+
+def _normalize(text: str) -> str:
+    return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+
+
+def _tracked_production_files() -> list[str]:
+    listed = subprocess.run(
+        ["git", "ls-files"], cwd=ROOT, check=True, capture_output=True, text=True
+    ).stdout.splitlines()
+    return [
+        path
+        for path in listed
+        if path.startswith(PRODUCTION_ROOTS)
+        and Path(path).suffix in TEXT_SUFFIXES | {""}
+        and not NOT_PRODUCTION.search(path)
+        and not any(path.startswith(prefix) for prefix, _ in EXCEPTIONS)
+    ]
+
+
+def _registered_city_words() -> list[str]:
+    with SEED_PORTAIS.open(newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    names = {_normalize(row["cidade_clean"]) for row in rows}
+    slugs = {_normalize(row["portal_slug"]).replace("_", "-") for row in rows}
+    return sorted(w for w in names | slugs if len(w) >= 4)
+
+
+def _registered_uf_pattern() -> re.Pattern[str]:
+    with SEED_PORTAIS.open(newline="", encoding="utf-8") as f:
+        ufs = sorted({row["uf"].strip().upper() for row in csv.DictReader(f) if row["uf"].strip()})
+    return re.compile(r"""["'](?:%s)["']""" % "|".join(ufs))
+
+
+def _violations() -> list[str]:
+    city = re.compile("|".join(re.escape(w) for w in _registered_city_words()))
+    uf = _registered_uf_pattern()
+    found: list[str] = []
+    for path in _tracked_production_files():
+        try:
+            lines = (ROOT / path).read_text(encoding="utf-8").splitlines()
+        except (UnicodeDecodeError, FileNotFoundError):
+            continue
+        for number, line in enumerate(lines, start=1):
+            normalized = _normalize(line).replace("_", "-")
+            if city.search(normalized) or uf.search(line):
+                found.append(f"{path}:{number}: {line.strip()[:110]}")
+    return found
+
+
+def test_production_code_has_no_city_slug_or_uf_literal():
+    violations = _violations()
+
+    assert violations == [], "Literal de município/tenant/UF em código de produção (Regra 23):\n" + "\n".join(
+        violations
+    )
+
+
+@pytest.mark.parametrize(("prefix", "reason"), EXCEPTIONS)
+def test_every_exception_has_a_reason_and_still_exists(prefix, reason):
+    assert reason.strip()
+    assert any(
+        p.startswith(prefix)
+        for p in subprocess.run(
+            ["git", "ls-files"], cwd=ROOT, check=True, capture_output=True, text=True
+        ).stdout.splitlines()
+    ), f"exceção obsoleta: {prefix}"
+
+
+def test_the_guard_reads_city_names_and_ufs_from_the_registry():
+    words = _registered_city_words()
+
+    assert "natividade" in words and "porciuncula" in words
+    assert _registered_uf_pattern().search('uf = "RJ"')
+    assert not _registered_uf_pattern().search('uf = "XX"')

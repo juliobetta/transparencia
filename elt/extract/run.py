@@ -46,7 +46,7 @@ def _write_json(path: Path, rows: list[dict[str, Any]]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Extract raw data from portal API")
-    parser.add_argument("--portal", required=True, help="Portal slug (e.g. porciuncula_prefeitura)")
+    parser.add_argument("--portal", required=True, help="Portal slug (e.g. nome-do-municipio-uf)")
     parser.add_argument("--years", nargs="+", type=int, help="Years to extract (default: all since ano_inicial)")
     parser.add_argument(
         "--months",

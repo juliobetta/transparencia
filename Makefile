@@ -140,7 +140,7 @@ elt/farmacia-sus:
 # Alerta no log da carga quando o HORUS cai sem o SI_BNAFAR subir. Só no banco local (Regra 15).
 elt/farmacia-sus-uf:
 ifndef PORTAL
-	$(error PORTAL is required. Usage: make elt/farmacia-sus-uf PORTAL=itaperuna-rj)
+	$(error PORTAL is required. Usage: make elt/farmacia-sus-uf PORTAL=<slug>)
 endif
 	PYTHONPATH=. uv run --project elt python elt/extract/run.py --portal $(PORTAL) --only farmacia_sus_uf
 	PYTHONPATH=. uv run --project elt python elt/load/run.py --portal $(PORTAL)
