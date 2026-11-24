@@ -13,6 +13,7 @@ import {
 import {
   resolverAnoDaSecao,
   TEXTOS_SEM_DADO_NO_ANO,
+  urlDaSecaoNoAno,
 } from "@/lib/ano-padrao-secao";
 import { buildPatrimonioHistoricoBase } from "./view-model";
 
@@ -26,7 +27,7 @@ export async function PrevidenciaSemProvedor({
   portalSlug,
   searchParams,
 }: PrevidenciaSemProvedorProps) {
-  const anos = await getAnosComCaixaSiconfi(portalSlug).catch(() => []);
+  const anos = await getAnosComCaixaSiconfi(portalSlug);
   const anoCorrente = new Date().getFullYear();
   const escolha = resolverAnoDaSecao({
     anoPedido: searchParams.ano,
@@ -37,7 +38,14 @@ export async function PrevidenciaSemProvedor({
     return <SecaoIndisponivel portalSlug={portalSlug} titulo="Previdência" />;
   }
   if (escolha.tipo === "redirecionar") {
-    redirect(`/${portalSlug}/previdencia?ano=${escolha.ano}`);
+    redirect(
+      urlDaSecaoNoAno({
+        portalSlug,
+        caminho: "previdencia",
+        ano: escolha.ano,
+        searchParams,
+      }),
+    );
   }
   if (escolha.tipo === "sem_dado_no_ano") {
     return (

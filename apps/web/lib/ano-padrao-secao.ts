@@ -46,3 +46,24 @@ export function resolverAnoDaSecao({
   if (anos.includes(anoCorrente)) return { tipo: "ok", ano: anoCorrente };
   return { tipo: "redirecionar", ano: ultimoAno };
 }
+
+/** Endereço da seção no ano escolhido, mantendo os demais parâmetros da URL (ex.: `entidades`). */
+export function urlDaSecaoNoAno({
+  portalSlug,
+  caminho,
+  ano,
+  searchParams = {},
+}: {
+  portalSlug: string;
+  caminho: string;
+  ano: number;
+  searchParams?: Record<string, string | string[] | undefined>;
+}): string {
+  const parametros = new URLSearchParams();
+  for (const [chave, valor] of Object.entries(searchParams)) {
+    if (chave === "ano" || valor === undefined) continue;
+    for (const item of [valor].flat()) parametros.append(chave, item);
+  }
+  parametros.set("ano", String(ano));
+  return `/${portalSlug}/${caminho}?${parametros.toString()}`;
+}

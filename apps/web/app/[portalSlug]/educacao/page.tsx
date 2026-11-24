@@ -78,6 +78,7 @@ export default async function EducacaoPage({
       portalSlug,
       anos: await getAnosComSiope(portalSlug).catch(() => []),
       anoPedido: resolvedSearchParams.ano,
+      outrosParametros: resolvedSearchParams,
       caminho: "educacao",
       titulo: "Educação",
       mensagem: TEXTOS_SEM_DADO_NO_ANO.educacao,

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { resolverAnoDaSecao } from "@/lib/ano-padrao-secao";
+import { resolverAnoDaSecao, urlDaSecaoNoAno } from "@/lib/ano-padrao-secao";
 import { SecaoSemDadoNoAno } from "./secao-indisponivel";
 
 /**
@@ -11,6 +11,7 @@ export function respostaDoAnoSemProvedor({
   portalSlug,
   anos,
   anoPedido,
+  outrosParametros,
   caminho,
   titulo,
   mensagem,
@@ -18,6 +19,8 @@ export function respostaDoAnoSemProvedor({
   portalSlug: string;
   anos: number[];
   anoPedido?: string;
+  /** Demais parâmetros da URL, preservados no redirect. */
+  outrosParametros?: Record<string, string | string[] | undefined>;
   caminho: string;
   titulo: string;
   mensagem: (ano: number) => string;
@@ -28,7 +31,14 @@ export function respostaDoAnoSemProvedor({
     anoCorrente: new Date().getFullYear(),
   });
   if (escolha.tipo === "redirecionar") {
-    redirect(`/${portalSlug}/${caminho}?ano=${escolha.ano}`);
+    redirect(
+      urlDaSecaoNoAno({
+        portalSlug,
+        caminho,
+        ano: escolha.ano,
+        searchParams: outrosParametros,
+      }),
+    );
   }
   if (escolha.tipo === "sem_dado_no_ano") {
     return (

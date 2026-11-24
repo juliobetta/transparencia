@@ -80,6 +80,7 @@ export default async function SaudePage({
       portalSlug,
       anos: await getAnosComSiops(portalSlug).catch(() => []),
       anoPedido: resolvedSearchParams.ano,
+      outrosParametros: resolvedSearchParams,
       caminho: "saude",
       titulo: "Saúde",
       mensagem: TEXTOS_SEM_DADO_NO_ANO.saude,

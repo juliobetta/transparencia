@@ -15,6 +15,7 @@ import {
 import {
   resolverAnoDaSecao,
   TEXTOS_SEM_DADO_NO_ANO,
+  urlDaSecaoNoAno,
 } from "@/lib/ano-padrao-secao";
 import { lrfDividaEntrada } from "@/lib/divida-lrf";
 
@@ -28,7 +29,7 @@ export async function OrcamentoSemProvedor({
   portalSlug,
   searchParams,
 }: OrcamentoSemProvedorProps) {
-  const anos = await getAnosComCaixaSiconfi(portalSlug).catch(() => []);
+  const anos = await getAnosComCaixaSiconfi(portalSlug);
   const escolha = resolverAnoDaSecao({
     anoPedido: searchParams.ano,
     anos,
@@ -38,7 +39,14 @@ export async function OrcamentoSemProvedor({
     return <SecaoIndisponivel portalSlug={portalSlug} titulo="Orçamento" />;
   }
   if (escolha.tipo === "redirecionar") {
-    redirect(`/${portalSlug}/orcamento?ano=${escolha.ano}`);
+    redirect(
+      urlDaSecaoNoAno({
+        portalSlug,
+        caminho: "orcamento",
+        ano: escolha.ano,
+        searchParams,
+      }),
+    );
   }
   if (escolha.tipo === "sem_dado_no_ano") {
     return (

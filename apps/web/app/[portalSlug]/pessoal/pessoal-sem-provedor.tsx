@@ -10,6 +10,7 @@ import {
 import {
   resolverAnoDaSecao,
   TEXTOS_SEM_DADO_NO_ANO,
+  urlDaSecaoNoAno,
 } from "@/lib/ano-padrao-secao";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
@@ -25,7 +26,7 @@ export async function PessoalSemProvedor({
   portalSlug,
   searchParams,
 }: PessoalSemProvedorProps) {
-  const anos = await getAnosComRgfPessoal(portalSlug).catch(() => []);
+  const anos = await getAnosComRgfPessoal(portalSlug);
   const escolha = resolverAnoDaSecao({
     anoPedido: searchParams.ano,
     anos,
@@ -35,7 +36,14 @@ export async function PessoalSemProvedor({
     return <SecaoIndisponivel portalSlug={portalSlug} titulo="Pessoal" />;
   }
   if (escolha.tipo === "redirecionar") {
-    redirect(`/${portalSlug}/pessoal?ano=${escolha.ano}`);
+    redirect(
+      urlDaSecaoNoAno({
+        portalSlug,
+        caminho: "pessoal",
+        ano: escolha.ano,
+        searchParams,
+      }),
+    );
   }
   if (escolha.tipo === "sem_dado_no_ano") {
     return (

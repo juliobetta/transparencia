@@ -72,6 +72,27 @@ describe("PessoalSemProvedor: ano da seção", () => {
     ).rejects.toThrow(`NEXT_REDIRECT:/cidade/pessoal?ano=${anterior}`);
   });
 
+  it("o redirect de ano preserva os demais parâmetros, como entidades", async () => {
+    anosMock.mockResolvedValue([anterior]);
+
+    await expect(
+      PessoalSemProvedor({
+        portalSlug: "cidade",
+        searchParams: { entidades: "a,b" },
+      }),
+    ).rejects.toThrow(
+      `NEXT_REDIRECT:/cidade/pessoal?entidades=a%2Cb&ano=${anterior}`,
+    );
+  });
+
+  it("falha do banco na lista de anos propaga, sem virar seção indisponível", async () => {
+    anosMock.mockRejectedValue(new Error("db fora do ar"));
+
+    await expect(
+      PessoalSemProvedor({ portalSlug: "cidade", searchParams: {} }),
+    ).rejects.toThrow("db fora do ar");
+  });
+
   it("RGF só no ano corrente: abre no ano corrente com o dado", async () => {
     anosMock.mockResolvedValue([anoCorrente]);
     rgfMock.mockResolvedValue(rgf(anoCorrente));
