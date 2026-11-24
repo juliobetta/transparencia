@@ -14,7 +14,7 @@ o que está cadastrado; para as demais ele marca `nao_levantado`. O levantamento
 `--apply` grava no cadastro (`seed_portais.csv` e `elt/portals/<slug>.yml`) só as linhas `novo`, e lista o que gravou.
 `confere` não precisa de gravação; `divergente` só é regravado com `--allow-divergent`, nunca por padrão. Cidade sem
 provedor municipal não tem entidade própria: ao gravar o CNPJ, `empresa_padrao` vazio vira `"1"` (a Prefeitura como
-entidade única, mesma convenção de Natividade). A chave dos marts é (portal_slug, empresa_id), então o código só
+entidade única, convenção do cadastro das cidades com portal municipal). A chave dos marts é (portal_slug, empresa_id), então o código só
 precisa ser único dentro da cidade.
 
 Uso: PYTHONPATH=. uv run --project elt python elt/scripts/propose_cnpj_prefeitura.py [--csv-out <arquivo>]

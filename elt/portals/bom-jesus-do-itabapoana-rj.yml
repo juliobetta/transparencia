@@ -6,7 +6,8 @@ portal_url: ''
 base_host: ''
 cidade_clean: BOM JESUS DO ITABAPOANA
 ano_inicial: 2021
-empresa_padrao: ''
+empresa_padrao: '1'
 provider: ''
 assets:
   brasao: brasoes/bom-jesus-do-itabapoana-rj.png
+cnpj_prefeitura: '28812972000108'
