@@ -120,6 +120,7 @@ describe("NewsletterModal component", () => {
         isOpen={true}
         onClose={vi.fn()}
         portalSlug="porciuncula_prefeitura"
+        municipioNome="Cidade Exemplo"
       />,
     );
 
@@ -138,5 +139,17 @@ describe("NewsletterModal component", () => {
     expect(posthog.capture).toHaveBeenCalledWith("newsletter_rate_limited", {
       portal_slug: "porciuncula_prefeitura",
     });
+  });
+
+  it("não renderiza o formulário nem envia nada sem município ativo", () => {
+    const logError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const { container } = render(
+      <NewsletterModal isOpen={true} onClose={vi.fn()} />,
+    );
+
+    expect(container).toBeEmptyDOMElement();
+    expect(logError).toHaveBeenCalled();
+    logError.mockRestore();
   });
 });

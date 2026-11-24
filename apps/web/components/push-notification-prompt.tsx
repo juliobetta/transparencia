@@ -1,5 +1,6 @@
 "use client";
 
+import { findPortalBySegment, type PortalOption } from "@transparencia/ui";
 import { Bell, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import posthog from "posthog-js";
@@ -9,6 +10,8 @@ import { urlLegislacao } from "@/lib/constants/legislacao";
 
 export interface PushNotificationPromptProps {
   portalSlug?: string;
+  /** Cadastro de portais: sem `portalSlug`, o município ativo vem do primeiro segmento da URL. */
+  portais?: PortalOption[];
   cooldownDays?: number;
   minPageViews?: number;
   delayMs?: number;
@@ -57,9 +60,15 @@ function safeSetSessionStorage(key: string, value: string): void {
 }
 
 export function PushNotificationPrompt({
-  portalSlug,
+  portais,
+  portalSlug: explicitPortalSlug,
   ...props
 }: PushNotificationPromptProps) {
+  const pathname = usePathname();
+  const portalSlug =
+    explicitPortalSlug ??
+    findPortalBySegment(portais, (pathname || "").split("/").filter(Boolean)[0])
+      ?.portalSlug;
   // Sem portal ativo (ex.: página raiz) não há a quem associar a inscrição.
   if (!portalSlug) return null;
   return <PushNotificationPromptContent portalSlug={portalSlug} {...props} />;
@@ -70,7 +79,9 @@ function PushNotificationPromptContent({
   cooldownDays = DEFAULT_COOLDOWN_DAYS,
   minPageViews = 0,
   delayMs = 0,
-}: PushNotificationPromptProps & { portalSlug: string }) {
+}: Omit<PushNotificationPromptProps, "portais" | "portalSlug"> & {
+  portalSlug: string;
+}) {
   const pathname = usePathname();
   const { isSupported, isSubscribed, permission, isLoading, subscribe } =
     usePushNotifications({ portalSlug });

@@ -28,17 +28,20 @@ export function buildNavUrl({
   return queryString ? `${basePath}?${queryString}` : basePath;
 }
 
-export const PORTAL_ALIASES: Record<string, string> = {
-  porciuncula: "porciuncula_prefeitura",
-  "porciuncula-prefeitura": "porciuncula_prefeitura",
-  natividade: "natividade_prefeitura",
-  "natividade-prefeitura": "natividade_prefeitura",
-};
-
-export function resolvePortalSlug(slug?: string | null): string {
-  if (!slug || typeof slug !== "string") return "porciuncula_prefeitura";
-  const normalized = slug.trim().toLowerCase();
-  return PORTAL_ALIASES[normalized] || normalized;
+/**
+ * Portal que responde pelo primeiro segmento da URL: slug atual ou apelido legado vindo do cadastro
+ * (`slugsLegados`, mesma fonte da camada de dados). Sem correspondência não há portal ativo.
+ */
+export function findPortalBySegment<
+  T extends { portalSlug: string; slugsLegados?: string[] },
+>(portais: readonly T[] | undefined, segment: string | null | undefined) {
+  const normalized = (segment ?? "").trim().toLowerCase();
+  if (!normalized) return undefined;
+  return portais?.find(
+    (portal) =>
+      portal.portalSlug === normalized ||
+      (portal.slugsLegados ?? []).includes(normalized),
+  );
 }
 
 export interface TemaNavItem {

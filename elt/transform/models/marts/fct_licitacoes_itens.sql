@@ -2,10 +2,12 @@
 
 with itens as (
     select * from {{ ref('stg_pncp__itens') }}
+    where portal_slug is not null
 ),
 
 compras as (
     select * from {{ ref('stg_pncp__compras') }}
+    where portal_slug is not null
 ),
 
 licitacoes_municipais as (

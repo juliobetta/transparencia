@@ -4869,6 +4869,43 @@ So that no screen, newsletter or post ever shows data from another city.
 
 ---
 
+### Story 28.14: Licitações do PNCP no Mesmo Visual da Licitação Existente
+
+As a citizen of a city without municipal portal data,  
+I want the public procurement of my city to look and behave like the procurement pages of the other cities,  
+So that I can read items, winners and savings the same way everywhere.
+
+**Origem:** achado do Julio na validação do PNCP das cidades novas (2026-11-24): a seção do PNCP das cidades sem provedor (`compras-pncp-table.tsx`, modal "Detalhes da Compra") ficou visualmente diferente da licitação que já existe (modal de itens e blocos de `licitacao-detalhe-blocos.tsx`). Diretriz: `diretriz-design-licitacoes-pncp.md` (Sally).
+
+**Escopo:**
+- Um modal e uma tabela só (extrair o modal de `licitacoes-em-andamento-section.tsx`); adaptador do DTO do PNCP na camada de dados, com órgão, itens e fornecedor vencedor (já existem em `fct_licitacoes_itens`).
+- Rótulos do portal (Processo, Abertura, Ver detalhes, Sala de Disputa); estados de cidade sem publicação e sem itens, sem buraco de layout.
+- Verificar na origem o campo de abertura (`data_abertura_proposta` nulo em todas as compras do mart) e, enquanto nulo, usar Publicação.
+
+**Dependências:** 28.13 (cadastro de CNPJ, PNCP no runner) e 28.15 (quais dados do PNCP existem por cidade).
+
+---
+
+### Story 28.15: PNCP em Escala: Cabeçalho por Município e Itens como Complemento
+
+As a citizen of any city in Rio de Janeiro state,  
+I want the public procurement of my city to be up to date in the portal,  
+So that the portal can cover every city without taking days to load.
+
+**Origem:** o piloto do PNCP das cidades sem provedor levou 38 a 71 min por cidade (85% das requisições são consultas de resultado por item); a medição de leitura da 28.13 (seção 8 do runbook) mostrou que o cabeçalho por município custa ~9,8 min por cidade (~5 min a partir de 2024) e a rotina incremental por data de atualização ~1,6 min. Decisões do Julio (2026-11-24): cabeçalho **a partir de 2024**; **só a Prefeitura** por enquanto (sem fundos, Câmara e consórcios); compra lançada sob o CNPJ do Estado com unidade municipal só é registrada; CNPJ de Bom Jesus corrigido para o usado no PNCP.
+
+**Escopo (a detalhar no planning):**
+- Cabeçalho das compras pela consulta por município (`codigoMunicipioIbge`), janelas de 365 dias e 13 modalidades, página de 50, como lista exata (fim da varredura cega), com processo, modalidade, datas (inclusive abertura), valores, situação e órgão. **Rodada lenta e separada**: 1 s entre requisições e espera de 30 s por 429 (o limite oficial é NÃO VERIFICADO); filtro por Prefeitura pelo CNPJ do cadastro (a Prefeitura pode vir como esfera M e poder E).
+- Itens e resultados como **complemento** só das compras de 2025 em diante e, na rotina, só das em andamento ou atualizadas, pela API de compras (rápida).
+- Rotina incremental pela consulta de atualização (`consulta/v1/contratacoes/atualizacao`); carga completa mensal.
+- Registrar no log as requisições e retentativas por cidade (hoje não há), para separar intervalo imposto de lentidão do servidor.
+- Compras sob CNPJ do Estado e cidades que não publicam (Cambuci, Italva, Laje do Muriaé): registrar o caso, sem tratar.
+- Estimativa para 92 cidades: primeira carga ~7,5 h e rodada incremental ~2,5 h (NÃO MEDIDO fora das 8 cidades medidas).
+
+**Dependências:** 28.13. A 28.14 (visual das licitações) vem **depois** desta, porque o adaptador do modal depende de quais dados existem.
+
+---
+
 ## Backlog de Dívida Técnica
 
 Itens que não pertencem ao objetivo de nenhuma epic de produto. Entram na sprint só quando houver dor concreta (por exemplo, um review travado por causa do problema) e não bloqueiam nenhuma epic.

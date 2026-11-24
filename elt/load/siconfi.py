@@ -132,7 +132,7 @@ def main() -> None:
     from elt.core.db import get_engine
 
     parser = argparse.ArgumentParser(description="Carrega arquivos JSON do SICONFI MSC no banco de dados")
-    parser.add_argument("--portal", required=True, help="Slug do portal (ex: porciuncula_prefeitura)")
+    parser.add_argument("--portal", required=True, help="Slug do portal (ex: nome-do-municipio-uf)")
     parser.add_argument("--dir", help="Diretório contendo siconfi_msc_patrimonial/*.json")
     args = parser.parse_args()
 

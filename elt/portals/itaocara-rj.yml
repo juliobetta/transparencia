@@ -6,7 +6,8 @@ portal_url: ''
 base_host: ''
 cidade_clean: ITAOCARA
 ano_inicial: 2021
-empresa_padrao: ''
+empresa_padrao: '1'
 provider: ''
 assets:
   brasao: brasoes/itaocara-rj.jpg
+cnpj_prefeitura: '28615557000156'

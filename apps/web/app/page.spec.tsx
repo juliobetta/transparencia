@@ -58,6 +58,7 @@ const mockPortais: PortalConfig[] = [
     empresaPadrao: "7",
     brasaoAsset: "brasao-porciuncula.svg",
     brasaoFonteUrl: "",
+    slugsLegados: [],
     dataExtracao: "2026-03-01",
     dataExtracaoDate: null,
     previdencia: {
@@ -79,6 +80,7 @@ const mockPortais: PortalConfig[] = [
     empresaPadrao: "6",
     brasaoAsset: "brasao-natividade.svg",
     brasaoFonteUrl: "",
+    slugsLegados: [],
     dataExtracao: "2026-03-01",
     dataExtracaoDate: null,
     previdencia: {
@@ -164,6 +166,7 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
         empresaPadrao: "1",
         brasaoAsset: "brasao-3.svg",
         brasaoFonteUrl: "",
+        slugsLegados: [],
         dataExtracao: "2026-03-01",
         dataExtracaoDate: null,
         previdencia: { habilitado: false, sigla: "", nome: "" },
@@ -180,6 +183,7 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
         empresaPadrao: "1",
         brasaoAsset: "brasao-4.svg",
         brasaoFonteUrl: "",
+        slugsLegados: [],
         dataExtracao: "2026-03-01",
         dataExtracaoDate: null,
         previdencia: { habilitado: false, sigla: "", nome: "" },
@@ -196,6 +200,7 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
         empresaPadrao: "1",
         brasaoAsset: "brasao-5.svg",
         brasaoFonteUrl: "",
+        slugsLegados: [],
         dataExtracao: "2026-03-01",
         dataExtracaoDate: null,
         previdencia: { habilitado: false, sigla: "", nome: "" },
@@ -286,6 +291,7 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
           ...portal,
           brasaoAsset: "",
           brasaoFonteUrl: "",
+          slugsLegados: [],
         }))}
       />,
     );
@@ -305,6 +311,7 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
           uf: "",
           brasaoAsset: "",
           brasaoFonteUrl: "",
+          slugsLegados: [],
         }))}
       />,
     );
@@ -356,6 +363,7 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
         empresaPadrao: "1",
         brasaoAsset: "brasao-bom-jesus.svg",
         brasaoFonteUrl: "",
+        slugsLegados: [],
         dataExtracao: "2026-03-01",
         dataExtracaoDate: null,
         previdencia: {

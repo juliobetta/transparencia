@@ -244,7 +244,7 @@ def main() -> None:
     load_dotenv()
 
     parser = argparse.ArgumentParser(description="Load raw JSON files into raw_<slug> PostgreSQL schema")
-    parser.add_argument("--portal", required=True, help="Portal slug (e.g. porciuncula_prefeitura)")
+    parser.add_argument("--portal", required=True, help="Portal slug (e.g. nome-do-municipio-uf)")
     parser.add_argument("--dir", help="Raw run directory path (default: latest under data/raw_runs/)")
     args = parser.parse_args()
 

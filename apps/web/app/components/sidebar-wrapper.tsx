@@ -2,10 +2,10 @@
 
 import { BProgress } from "@bprogress/core";
 import {
+  findPortalBySegment,
   type MultiSelectOption,
   type PortalOption,
   type PrevidenciaNavConfig,
-  resolvePortalSlug,
   Sidebar,
 } from "@transparencia/ui";
 import Link from "next/link";
@@ -88,14 +88,10 @@ export function SidebarWrapper({
   const activePortalSlug = (() => {
     if (segments.length > 0) {
       const firstSegment = segments[0];
-      const match = portais?.find(
-        (p) =>
-          p.portalSlug === firstSegment ||
-          p.portalSlug === resolvePortalSlug(firstSegment),
-      );
+      const match = findPortalBySegment(portais, firstSegment);
       if (match) return match.portalSlug;
     }
-    return portalSlug || "porciuncula_prefeitura";
+    return portalSlug;
   })();
 
   const activePortal = portais?.find((p) => p.portalSlug === activePortalSlug);
@@ -205,11 +201,15 @@ export function SidebarWrapper({
   };
 
   const effectiveEntidades =
-    entidadesByPortal?.[activePortalSlug] ?? entidades ?? [];
+    (activePortalSlug ? entidadesByPortal?.[activePortalSlug] : undefined) ??
+    entidades ??
+    [];
 
   const activeRadarAlertCount = (() => {
     const alertsMap =
-      radarAlertsByPortal?.[activePortalSlug] ?? radarAlertsCountByYear;
+      (activePortalSlug
+        ? radarAlertsByPortal?.[activePortalSlug]
+        : undefined) ?? radarAlertsCountByYear;
     if (alertsMap) {
       const yearNum = Number.parseInt(ano, 10);
       if (Number.isFinite(yearNum) && alertsMap[yearNum] !== undefined) {

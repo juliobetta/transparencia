@@ -11,7 +11,9 @@ from elt.core.config import PortalConfig, resolve_key_cols, resolve_raw_schema, 
 from elt.core.db import create_tables, get_engine, set_metadata, upsert
 from elt.extract.base import EndpointConfig
 
-_portal = PortalConfig.load()
+# Fluxo legado de UM município por processo (alvos `make pipeline/*`): o portal vem de PORTAL_SLUG, obrigatório e sem
+# padrão (`from_env` falha com mensagem clara se faltar). O fluxo multi-município usa `elt.extract.run` e `elt.load.run`.
+_portal = PortalConfig.from_env()
 if not _portal.has_municipal_provider:
     raise SystemExit(f"Portal '{_portal.slug}' has no municipal provider: this pipeline only runs municipal sources")
 _extractor_module = importlib.import_module(f"elt.extract.{_portal.provider}.{_portal.slug}.api_endpoints")

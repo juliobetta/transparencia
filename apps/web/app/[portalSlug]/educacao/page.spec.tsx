@@ -2,6 +2,12 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { loadEducacaoData } from "./loader";
 
+// Sem banco nos testes de página: nenhuma cidade fica sem provedor municipal.
+vi.mock("@transparencia/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@transparencia/db")>()),
+  getPortalConfig: vi.fn().mockResolvedValue(null),
+}));
+
 type RawEducacaoData = Awaited<ReturnType<typeof loadEducacaoData>>;
 
 const { loadEducacaoDataMock } = vi.hoisted(() => ({

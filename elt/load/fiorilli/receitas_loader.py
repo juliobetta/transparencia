@@ -120,8 +120,6 @@ def run_load_receitas_csv(portal_slug: str) -> None:
     config_by_table: dict[str, EndpointConfig] = {c.table: c for c in endpoint_configs}
 
     csv_dir = Path("data/raw") / portal_slug / "receitas_csv"
-    if portal_slug == "porciuncula_prefeitura" and not csv_dir.exists() and Path("data/csv/receitas").exists():
-        csv_dir = Path("data/csv/receitas")
 
     if not csv_dir.exists():
         print(f"Directory '{csv_dir}' not found for {portal.display_name}.")
@@ -234,7 +232,7 @@ def run_load_receitas_csv(portal_slug: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Carregar CSVs de receitas da Fiorilli no PostgreSQL.")
-    parser.add_argument("--portal", required=True, help="Slug do portal (ex: natividade_prefeitura)")
+    parser.add_argument("--portal", required=True, help="Slug do portal (ex: nome-do-municipio-uf)")
     args = parser.parse_args()
     run_load_receitas_csv(args.portal)
 

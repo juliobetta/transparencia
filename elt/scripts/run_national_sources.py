@@ -13,13 +13,16 @@ Uso: PYTHONPATH=. uv run --project elt python elt/scripts/run_national_sources.p
 """
 
 import argparse
+import contextlib
 import csv
 import json
 import logging
 import os
 import subprocess
 import sys
+import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -66,7 +69,19 @@ class Source:
     scope: str = "city"
     # Aceita `--months AAAAMM...` (atualização mensal: uma requisição por mês em vez do ano inteiro).
     supports_months: bool = False
+    # A fonte consulta o órgão pelo CNPJ da Prefeitura no cadastro (`cnpj_prefeitura`): sem ele a cidade não roda.
+    requires_cnpj: bool = False
+    # Observação gravada quando a extração termina sem nenhuma linha (vazio pode ser CNPJ que a fonte não usa).
+    empty_note: str | None = None
+    # Aceita `--incremental` em `extract/run.py` (só compras novas ou ainda em andamento).
+    supports_incremental: bool = False
+    # Quantas cidades dessa fonte podem rodar ao mesmo tempo. `None`: sem limite próprio (o PNCP é contido pelo limitador
+    # compartilhado por host). As demais ficam em 1 enquanto não houver observação de que o servidor aguenta mais.
+    max_concurrency: int | None = 1
 
+
+# Teto de cidades em paralelo: cada worker abre conexões com o Postgres local (limite padrão de 100 conexões).
+MAX_WORKERS = 8
 
 SCOPE_CITY = "city"
 SCOPE_STATE = "state"
@@ -80,6 +95,14 @@ SOURCES = [
     Source("siope", extract_key="siope"),
     Source("siconfi_rgf", extract_key="siconfi_rgf"),
     Source("tce_estadual", extract_key="tce_estadual"),
+    Source(
+        "pncp",
+        extract_key="pncp",
+        requires_cnpj=True,
+        supports_incremental=True,
+        max_concurrency=None,
+        empty_note="PNCP sem compras para o CNPJ do cadastro: conferir se é o CNPJ que a Prefeitura usa no PNCP",
+    ),
     Source("farmacia_sus", extract_key="farmacia_sus", row_files=("estoque_medicamentos.json",)),
     Source("siconfi_msc", extract_key="siconfi_msc", supports_months=True),
     # CNES, produção e população: extrai e carrega no mesmo script, uma vez por UF.
@@ -113,6 +136,18 @@ def count_raw_rows(portal_slug: str, source_key: str) -> int:
 
 
 RawRowCounter = Callable[[str, str], int]
+
+NO_CNPJ_REASON = "cnpj_prefeitura não cadastrado"
+
+
+def read_cnpj_prefeitura(portal_slug: str, portals_dir: Path = PORTALS_DIR) -> str | None:
+    """CNPJ da Prefeitura no cadastro (yml do portal), só dígitos; `None` se não houver. Nunca presume outra cidade."""
+    data = yaml.safe_load((portals_dir / f"{portal_slug}.yml").read_text(encoding="utf-8")) or {}
+    digits = "".join(ch for ch in str(data.get("cnpj_prefeitura") or "") if ch.isdigit())
+    return digits or None
+
+
+CnpjReader = Callable[[str], str | None]
 
 # (comando, saída padrão e erro padrão, código de saída)
 CommandResult = subprocess.CompletedProcess
@@ -269,6 +304,8 @@ def run_source(
     runner: CommandRunner = subprocess_runner,
     raw_runs_dir: Path = RAW_RUNS_DIR,
     raw_row_count: RawRowCounter = count_raw_rows,
+    cnpj_reader: CnpjReader = read_cnpj_prefeitura,
+    incremental: bool = False,
 ) -> Attempt:
     """Extrai e carrega uma fonte de uma cidade; nunca levanta: a falha vira `Attempt` com status `failed`."""
     started = datetime.now(timezone.utc)
@@ -296,6 +333,9 @@ def run_source(
         )
 
     try:
+        if source.requires_cnpj and not cnpj_reader(portal_slug):
+            # Sem CNPJ no cadastro nada é chamado: a cidade fica registrada como sem dado, nunca como ok.
+            return finish(STATUS_NO_DATA, error=NO_CNPJ_REASON)
         if source.script:
             result = runner(python_command(source.script, "--portal", portal_slug, *year_args))
             return (
@@ -307,8 +347,17 @@ def run_source(
             if (raw_runs_dir / portal_slug).exists()
             else set()
         )
+        incremental_args = ["--incremental"] if incremental and source.supports_incremental else []
         extract = runner(
-            python_command("elt/extract/run.py", "--portal", portal_slug, "--only", str(source.extract_key), *year_args)
+            python_command(
+                "elt/extract/run.py",
+                "--portal",
+                portal_slug,
+                "--only",
+                str(source.extract_key),
+                *year_args,
+                *incremental_args,
+            )
         )
         run_dir = _new_run_dir(portal_slug, before, raw_runs_dir)
         if extract.returncode != 0 or run_dir is None:
@@ -322,6 +371,10 @@ def run_source(
             return finish(STATUS_PARTIAL, rows_by_table, extractor_error)
         if sum(rows_by_table.values()):
             return finish(STATUS_OK, rows_by_table)
+        if incremental_args:
+            return finish(STATUS_NO_DATA, rows_by_table, "incremental: nenhuma compra nova ou em andamento")
+        if source.empty_note:
+            return finish(STATUS_NO_DATA, rows_by_table, source.empty_note)
         existing = raw_row_count(portal_slug, source.key) if source.key in RAW_TABLE_BY_SOURCE else 0
         if existing:
             # Sem linhas agora, mas o raw da cidade já tinha: pode ser extrato incompleto, não ausência de dado.
@@ -434,33 +487,66 @@ def run_round(
     raw_runs_dir: Path = RAW_RUNS_DIR,
     portal_uf: Callable[[str], str] = read_portal_uf,
     raw_row_count: RawRowCounter = count_raw_rows,
+    cnpj_reader: CnpjReader = read_cnpj_prefeitura,
     state_coverage: dict[str, Callable[[str], str | None]] | None = None,
+    workers: int = 1,
+    incremental: bool = False,
 ) -> list[Attempt]:
     coverage_checks = STATE_COVERAGE_CHECKS if state_coverage is None else state_coverage
     completed = set() if force else read_completed(log_path, retry_partial, window_of(months))
     plan = select_pending(portals, sources, completed, limit)
     by_key = {source.key: source for source in SOURCES}
     attempts: list[Attempt] = []
+    log_lock = threading.Lock()
 
     def record(attempt: Attempt) -> None:
-        append_attempt(log_path, attempt)
-        _log_attempt(attempt)
-        attempts.append(attempt)
+        # Uma linha por append, sob trava: threads de workers não intercalam registros no JSONL.
+        with log_lock:
+            append_attempt(log_path, attempt)
+            _log_attempt(attempt)
+            attempts.append(attempt)
 
-    for portal_slug, missing in plan:
-        for source_key in (key for key in missing if by_key[key].scope == SCOPE_CITY):
-            logger.info("%s / %s: iniciando", portal_slug, source_key)
-            record(
-                run_source(
+    city_tasks = [
+        (portal_slug, by_key[key])
+        for portal_slug, missing in plan
+        for key in missing
+        if by_key[key].scope == SCOPE_CITY
+    ]
+    source_slots = {
+        source.key: threading.BoundedSemaphore(source.max_concurrency)
+        for _, source in city_tasks
+        if source.max_concurrency is not None
+    }
+
+    def run_city_task(task: tuple[str, Source]) -> Attempt:
+        portal_slug, source = task
+        slot = source_slots.get(source.key)
+        with slot if slot is not None else contextlib.nullcontext():
+            logger.info("%s / %s: iniciando", portal_slug, source.key)
+            try:
+                attempt = run_source(
                     portal_slug,
-                    by_key[source_key],
+                    source,
                     years=years,
                     months=months,
                     runner=runner,
                     raw_runs_dir=raw_runs_dir,
                     raw_row_count=raw_row_count,
+                    cnpj_reader=cnpj_reader,
+                    incremental=incremental,
                 )
-            )
+            except Exception as err:  # falha de uma cidade nunca derruba as outras
+                now = datetime.now(timezone.utc).isoformat()
+                attempt = Attempt(
+                    portal_slug, source.key, STATUS_FAILED, now, now, 0.0, None, {}, f"{type(err).__name__}: {err}"
+                )
+        record(attempt)
+        return attempt
+
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        city_attempts = list(pool.map(run_city_task, city_tasks))
+    # O retorno segue a ordem do plano, não a de término; o JSONL fica na ordem de término.
+    attempts[:] = city_attempts
 
     # Fontes de UF por último: uma execução por UF cobre todas as cidades pendentes dela.
     for source in (by_key[key] for key in sources if by_key[key].scope == SCOPE_STATE):
@@ -528,10 +614,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--retry-partial", action="store_true", help="repete só o que terminou `partial` (requests que falharam)"
     )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        help=f"cidades em paralelo (1 a {MAX_WORKERS}; padrão 1). Cada uma abre a própria conexão com o Postgres local; "
+        "o PNCP é contido por um limitador de taxa compartilhado, as demais fontes rodam uma cidade por vez cada",
+    )
+    parser.add_argument(
+        "--incremental",
+        action="store_true",
+        help="PNCP: só compras novas ou ainda em andamento (sem a flag, carga completa)",
+    )
     parser.add_argument("--dry-run", action="store_true", help="mostra o plano sem executar nada")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
+    if not 1 <= args.workers <= MAX_WORKERS:
+        parser.error(f"--workers deve ficar entre 1 e {MAX_WORKERS}")
     if args.months and args.years:
         parser.error("use --months ou --years, não os dois")
     if args.months:
@@ -567,6 +667,8 @@ def main(argv: list[str] | None = None) -> int:
         months=args.months,
         force=args.force,
         retry_partial=args.retry_partial,
+        workers=args.workers,
+        incremental=args.incremental,
     )
     print(format_summary(attempts))
     return 1 if any(a.status == STATUS_FAILED for a in attempts) else 0

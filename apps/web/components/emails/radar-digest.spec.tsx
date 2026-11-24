@@ -139,4 +139,19 @@ describe("RadarDigestEmail", () => {
       getByText(/Nenhum contrato de serviço registrado para este exercício/i),
     ).toBeInTheDocument();
   });
+
+  it("sem nome de município usa o texto genérico, nunca uma cidade específica", () => {
+    const { container } = render(
+      <RadarDigestEmail
+        portalSlug="cidade-exemplo-zz"
+        ano={2025}
+        portalBaseUrl="https://exemplo.test"
+        unsubscribeUrl="https://exemplo.test/api/newsletter/unsubscribe?token=t"
+        metrics={mockMetrics}
+      />,
+    );
+
+    expect(container.textContent).toContain("Radar seu município");
+    expect(container.textContent).not.toMatch(/Porci[uú]ncula/i);
+  });
 });

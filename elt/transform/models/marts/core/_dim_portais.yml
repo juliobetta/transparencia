@@ -32,6 +32,12 @@ models:
         data_type: text
       - name: brasao_fonte_url
         data_type: text
+      - name: cnpj_prefeitura
+        data_type: text
+        description: "CNPJ da Prefeitura (só dígitos), usado para achar as compras do município no PNCP; vazio = cidade sem compras do PNCP"
+      - name: slugs_legados
+        data_type: text
+        description: "Slugs antigos do município separados por ponto e vírgula; a camada de dados os resolve para o slug atual"
       - name: previdencia_habilitado
         data_type: boolean
       - name: previdencia_sigla

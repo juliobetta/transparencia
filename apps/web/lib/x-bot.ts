@@ -173,7 +173,10 @@ export function buildFiscalDigestTweet(
   const { portalSlug, municipioNome, ano, metrics } = params;
   const baseUrl = resolveBaseUrl(params.baseUrl);
   const portalUrl = `${baseUrl}/${portalSlug}`;
-  const tagMunicipio = sanitizeHashtag(municipioNome) || "Porciuncula";
+  const cityHashtag = (() => {
+    const tag = sanitizeHashtag(municipioNome);
+    return tag ? `#${tag} ` : "";
+  })();
 
   let totalLine = "";
   if (metrics.posicaoFiscal?.despesasPagas) {
@@ -202,7 +205,7 @@ export function buildFiscalDigestTweet(
   const raw = `🏛️ Balanço Fiscal de ${municipioNome} (${ano})
 ${totalLine}${restosLine}
 🔗 ${portalUrl}
-#${tagMunicipio} #TransparenciaFiscal`;
+${cityHashtag}#TransparenciaFiscal`;
 
   return truncateTweet(raw);
 }
@@ -216,11 +219,14 @@ export function buildExtractionTweet(params: ExtractionTweetParams): string {
   const portalUrl = `${baseUrl}/${portalSlug}`;
   const anoStr = ano ? ` (${ano})` : "";
   const summaryStr = params.summary ? ` ${params.summary}` : "";
-  const tagMunicipio = sanitizeHashtag(municipioNome) || "Porciuncula";
+  const cityHashtag = (() => {
+    const tag = sanitizeHashtag(municipioNome);
+    return tag ? `#${tag} ` : "";
+  })();
 
   const raw = `⚡ Dados Atualizados! A base de dados fiscais de ${municipioNome}${anoStr} foi sincronizada com novas informações de empenhos, pagamentos e contratos.${summaryStr}
 🔗 ${portalUrl}
-#${tagMunicipio} #TransparenciaFiscal`;
+${cityHashtag}#TransparenciaFiscal`;
 
   return truncateTweet(raw);
 }

@@ -37,9 +37,9 @@ describe("Guias de IA para Consumo Público (llms.txt e llms-full.txt)", () => {
     expect(llmsFullTxt.length).toBeGreaterThan(5000);
   });
 
-  it("garante documentação dos canais cívicos de notificação e newsletter Radar Porciúncula", () => {
+  it("garante documentação dos canais cívicos de notificação e newsletter Radar do município", () => {
     for (const content of [llmsTxt, llmsFullTxt]) {
-      expect(content).toContain("Radar Porciúncula");
+      expect(content).toContain("Radar [Município]");
       expect(content).toMatch(/double\s*opt-in/i);
       expect(content).toMatch(/1\s*clique|RFC\s*8058|List-Unsubscribe/i);
       expect(content).toMatch(

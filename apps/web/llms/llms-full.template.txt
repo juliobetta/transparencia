@@ -1,0 +1,626 @@
+# MaisTransparencia - Detalhamento Completo do Conteúdo Público para Inteligência Artificial
+
+> Este documento fornece a especificação detalhada de todo o conteúdo público, indicadores fiscais, dados de prestação de contas e diretrizes de consulta para modelos de linguagem e assistentes virtuais de IA.
+
+---
+
+## Visão Geral Multi-Portal e Municípios Atendidos
+
+O MaisTransparencia disponibiliza a fiscalização e auditoria cívica de múltiplos municípios fluminenses. Em toda a plataforma, as rotas públicas utilizam o identificador canônico `/[portalSlug]/...`, onde `[portalSlug]` corresponde ao município consultado. O usuário pode alternar instantaneamente entre os municípios no cabeçalho através do componente `PortalSelect`, preservando o exercício financeiro (`?ano=YYYY`) e a sub-rota navegada.
+
+### Tabela de Municípios e Identificadores Oficiais
+
+| Município | UF | Código IBGE | Slug Canônico | Aliases com Redirecionamento 308 | Regime Próprio de Previdência (RPPS) |
+|---|---|---|---|---|---|
+{{MUNICIPIOS_TABELA}}
+
+A tabela acima traz **todos os municípios cadastrados** no portal, inclusive os que ainda não têm portal municipal integrado. Os municípios cadastrados depois dela usam o slug canônico `nome-uf` (minúsculas, sem acento, hífen no lugar de espaços); a lista atual está na página inicial (`/`) e em `/sitemap.xml`. Nos municípios sem portal municipal integrado, as seções que dependem do portal municipal aparecem como "não cobre"; as demais usam Siconfi, SIOPS, SIOPE, CNES, ObrasGov, emendas parlamentares, TCE-RJ e estoque da farmácia do SUS. Seção sem dado na fonte aparece como lacuna, nunca como "dentro do limite".
+
+### Página inicial de seleção de município (`/`)
+
+A rota `/` lista os municípios já disponíveis (rótulo "Já disponíveis") e, abaixo, o bloco "Em breve" ("Sua cidade ainda não está aqui"). Nele, o cidadão informa cidade, estado e e-mail para ser avisado quando o seu município for integrado ao portal ("Avise-me quando minha cidade chegar"), mediante aceite explícito e link para a Política de Privacidade. O portal não promete nenhum município específico.
+
+---
+
+## 1. Guia Completo dos Domínios de Dados Públicos
+
+### 1.1. Posição Fiscal e Balanço Financeiro
+
+Esta seção apresenta a situação financeira consolidada do município em cada exercício financeiro:
+
+- **Total Arrecadado:** O somatório de todas as receitas recolhidas aos cofres municipais no ano, incluindo impostos locais, taxas e transferências de outros entes.
+- **Despesas do Exercício (Fracionamento Tripartido Oficial):**
+  - **Empenhado:** Total de recursos reservados no orçamento para cumprir compromissos e contratos assumidos no exercício.
+  - **Liquidado:** Total de bens entregues e serviços atestados e vistoriados pelos fiscais da administração pública no exercício.
+  - **Pago:** O desembolso financeiro efetivo ocorrido durante o ano para quitação das despesas do exercício.
+  - **Taxa de Liquidação:** Percentual do valor empenhado que já foi atestado e liquidado (`liquidado / empenhado`).
+  - **Taxa de Quitação:** Percentual do valor empenhado que já foi efetivamente pago (`pago / empenhado`).
+- **Restos a Pagar Pagos no Ano:** Despesas contratadas e empenhadas em anos anteriores que foram efetivamente quitadas durante o exercício atual.
+- **Restos Pendentes de Gestões Anteriores:** O saldo acumulado de dívidas e compromissos herdados de mandatos governamentais anteriores (`Pré-2025`) que ainda aguardam quitação.
+- **Restos Pendentes da Gestão Atual:** O saldo de compromissos assumidos na gestão vigente (`2025-2028`) que aguardam desembolso, acompanhado do número total de fornecedores credores.
+- **Antiguidade da Dívida:** Indicação do ano de origem da obrigação mais antiga ainda pendente de quitação pelo município.
+- **Saldo Financeiro Estimado:** O resultado financeiro apurado pela diferença entre o total de receitas arrecadadas e o total de despesas pagas no exercício.
+- **Disponibilidade em Caixa e Bancos (SICONFI / STN):** O estoque financeiro homologado pelo Tesouro Nacional na Matriz de Saldos Contábeis (MSC) para contas bancárias e aplicações financeiras do Poder Executivo municipal. Apresenta o montante consolidado em caixa, o fracionamento entre Recursos Livres (ordinários) e Recursos Vinculados (saúde, educação, convênios), a variação percentual interanual frente ao mesmo período do exercício anterior e link direto para o detalhamento por órgão em `/orcamento#disponibilidade-caixa`.
+- **Seção Em destaque:** Na página inicial, logo após o resumo fiscal (hero), agrupa em sequência o card-resumo da Farmácia SUS, o Painel Resumo de Obras e o Card Resumo de Educação, antes do Radar Cívico, do pipeline orçamentário, da Disponibilidade em Caixa e dos cards secundários de despesas, licitações e pessoal. Cada card só aparece quando há dados, e a seção inteira não é exibida se nenhum deles estiver disponível. O card da Farmácia SUS segue os estados da seção 1.7.1.1: em `conforme` mostra a busca de remédios e os exemplos; em `apagao` (posição de estoque defasada há mais de 15 dias, indício e não confirmação de descumprimento) mostra a faixa da [Lei nº 14.654/2023](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/lei/l14654.htm) com "Ver detalhes" e os botões "Copiar Requerimento de Fiscalização" (fundamentado no [Art. 6º-A da Lei nº 8.080/1990](https://www.planalto.gov.br/ccivil_03/leis/l8080.htm)) e "Compartilhar no WhatsApp"; em `indisponivel` o card não aparece.
+- **Card Resumo de Educação Básica e Desempenho Escolar (INEP / IDEB):** Resumo na página inicial com a "Nota do IDEB (1º ao 5º ano)" do ciclo correspondente ao exercício selecionado (ou o mais recente disponível até ele) (índice do INEP/MEC que combina fluxo de aprovação e proficiência no Saeb em língua portuguesa e matemática, anos iniciais), o ciclo anterior e a evolução em pontos, a situação da meta do IDEB (atingida ou não atingida, exibida apenas nos ciclos em que o INEP definiu meta) e a classificação do município entre os municípios do estado com a variação de posições em relação ao ciclo anterior (alta, queda ou estável). O card também exibe a despesa liquidada em Educação no exercício selecionado; o detalhamento fica em `/[portalSlug]/educacao`. O badge "INEP / IDEB" é um link externo para a [página oficial do IDEB no INEP](https://www.gov.br/inep/pt-br/areas-de-atuacao/pesquisas-estatisticas-e-indicadores/ideb) e o rodapé informa que os indicadores são oficiais do INEP/MEC. O card enfatiza em verde (destaque) a evolução de pelo menos 1,0 ponto ou a meta atingida e em âmbar (atenção) a queda do IDEB ou a meta não atingida. O ano do IDEB exibido é o do último ciclo divulgado pelo INEP, independente do exercício fiscal selecionado; indicadores sem dado são omitidos ou aparecem como "—". Atalho "Ver indicadores pedagógicos e despesas detalhadas" para `/[portalSlug]/educacao`.
+- **Emendas do Estado (páginas de Saúde e Educação):** lista oficial das emendas que o Estado registra para o município, com objeto, autor e modalidade. Transferência especial, finalidade definida e fundo a fundo são destinados à Prefeitura; "O Estado executa" e "Repasse a organização" não passam por ela. A fonte aparece sempre (órgão que publica, arquivo, data do arquivo e link da página oficial), assim como a do Governo federal e a da Prefeitura. Ao abrir uma emenda, a tela confere se ela consta no cadastro da Prefeitura (mesmo ano, número e autor) e mostra a execução registrada pelo Estado (reservado, entregue e pago) com a posição do relatório em mês e ano; valores zerados nessa posição não dizem o que aconteceu depois. Sem fonte oficial do Estado configurada, a tela diz "Ainda não temos uma fonte oficial do Estado para conferir". Abaixo da lista, a tela pergunta se o dinheiro que o Estado diz ter pago já aparece na receita da Prefeitura: compara o pago do Estado, nas emendas que chegam à Prefeitura (todas as áreas), com o que a Prefeitura registrou como arrecadado em "outras transferências dos Estados" no mesmo ano. Quando o Estado informa mais do que a Prefeitura registrou, a tela diz que a diferença "ainda não aparece na receita" e que o valor é calculado pelo portal; quando falta informação ou o relatório é de outro ano, diz que não foi possível comparar. O relatório do Estado não separa restos a pagar, e a linha de receita reúne outras transferências além de emendas. O Governo estadual e a Prefeitura registram em sistemas e datas diferentes: a diferença não indica erro nem irregularidade.
+- **Painel Resumo de Obras Públicas e Investimentos Urbanos (ObrasGov.br):** Panorama consolidado de intervenções e infraestrutura urbana no município:
+  - *Investimento Previsto Consolidado:* Montante total estimado para os projetos cadastrados na base do Governo Federal (ObrasGov.br).
+  - *Distribuição Proporcional:* Distribuição física e financeira do investimento entre intervenções em execução, concluídas, não iniciadas e paralisadas (ou proporcional à contagem de obras quando o montante cadastrado for zero).
+  - *Contadores por Situação:* Total de empreendimentos e montantes alocados em cada estágio da intervenção.
+  - *Alerta de Obras Paralisadas:* Sinalização cívica de atenção exibida automaticamente quando houver empreendimentos paralisados, informando a quantidade de obras com paralisação registrada e o volume de recursos públicos retidos.
+  - *Acesso ao Mapa e Fiscalização Territorial:* Atalho direto para o mapa georreferenciado e fiscalização detalhada de obras públicas (`/[portalSlug]/obras`).
+- *Nota sobre Credores:* O ranking detalhado de credores e fornecedores é centralizado na rota de Despesas (`/despesas`).
+
+### 1.1.1. Radar Cívico Municipal (Feed de Anomalias Fiscais)
+
+A página inicial abre com o título da cidade (município e período dos dados), "Como está a cidade hoje", "Dinheiro que entra na cidade" (só em novembro e dezembro e com dado do 13º: valor pago acumulado no ano a servidores e aposentados (sem encargos patronais, multa e juros), inclusive parcelas pagas antes de novembro, sem percentual e sem data de cada pagamento, com barra dividida entre servidores ativos e aposentados e pensionistas (legenda com os valores) e link "Ver detalhes" para a seção do 13º em `/[portalSlug]/pessoal#decimo-terceiro`), "Quanto dinheiro entrou" (total arrecadado e percentual da previsão de receita), "Para onde vai o dinheiro público" (valor pago sobre o orçamento autorizado, comparação com o ano anterior inteiro e saldo disponível nas contas da Prefeitura) e "Mais detalhes" (atalhos para Despesas, Licitações e Pessoal, cada um com um resumo do ano ativo com número: valor pago, contratações e servidores na folha do mês de referência; ano em andamento marca o valor como parcial; sem dado, descrição genérica). Cada card de "Como está a cidade hoje" compartilha o link da página de detalhe (`/saude`, `/obras`, `/educacao`, com o ano ativo), não um texto montado. Quando a cidade ainda não tem os dados da própria Prefeitura neste site (portal municipal sem fonte cadastrada), a home mostra no topo a faixa **De onde vêm os dados desta cidade** (os dados vêm de órgãos federais e estaduais), mantém só os cards de Saúde, Obras e Educação que têm dado, esconde Quanto dinheiro entrou e Para onde vai o dinheiro público (dependem do portal municipal) e mostra **Mais detalhes** só com páginas que têm conteúdo real: Execução Orçamentária (caixa do SICONFI), Pessoal (limite de gasto com pessoal do RGF), Previdência (caixa do instituto de aposentadoria) e Licitações e Contratos (Tribunal de Contas do Estado), sem números, e uma linha "Receitas e Despesas vêm do portal da Prefeitura, que ainda não está neste site. Quer ser avisado?" com link para `/[portalSlug]/receitas`. A seção "O que este portal cobre" não existe mais na home; a farmácia fora da base nacional ("O estoque de medicamentos desta cidade não aparece na base nacional", sem afirmar obrigação nem falha da Prefeitura) fica em `/[portalSlug]/farmacia`. Em `/[portalSlug]/despesas`, `/receitas`, `/orcamento`, `/pessoal` e `/previdencia`, a cidade cadastrada sem portal municipal não dá 404 e mostra só o que a fonte federal sustenta: `/orcamento` traz "Dinheiro em caixa e nos bancos" (saldo por entidade, SICONFI/Tesouro Nacional, sem a execução do orçamento) e, quando há RGF com a dívida no ano, a seção "A Prefeitura deve mais do que tem?" (`#divida`: dívida consolidada líquida do RGF; o percentual do limite é cálculo do portal sobre o limite legal de 120% da receita corrente líquida, Resolução do Senado Federal 40/2001, com alerta acima de 90% do limite pela LRF art. 59 §1º III e "acima do limite" só quando a dívida é estritamente maior, LRF art. 31; dívida líquida negativa vira "a mais do que devia", sem barra; sem dado a seção não aparece; receita informada que foge dos períodos vizinhos ou é implausível diante do gasto com pessoal do mesmo período (gasto acima de 100% da receita, parâmetro metodológico do portal) vira "dado a conferir": a manchete é "Dado a conferir" no lugar do percentual, com os valores oficiais em reais, sem barra e sem veredito, regra que vale também para o gasto com pessoal); `/pessoal` traz o limite de gasto com pessoal do RGF (percentual oficial, limite legal, valor em 12 meses e receita-base, número do RGF e não calculado pelo site, sem folha de pagamento)); `/previdencia` (e `/caprem`, que redireciona para ela) traz o caixa do instituto de aposentadoria (RPPS) pelo SICONFI e a "Evolução do Patrimônio Financeiro da Previdência" (série anual do patrimônio, variação e quebra de série, da Matriz de Saldos Contábeis; o intervalo de anos vem da própria série), sem afirmar que a cidade não tem fundo próprio e sem aporte, adimplência, repasses nem dívida do instituto, que dependem do portal da cidade; `/receitas` e `/despesas` dizem "Estamos trabalhando para trazer ... desta cidade", oferecem "Quer ser avisado quando chegar?": um campo de e-mail e o botão "Avise-me quando chegar" (sem caixa de aceite; o consentimento é a confirmação por link enviada ao e-mail, a mesma inscrição da newsletter da cidade). A resposta é sempre a mesma, "Se este e-mail ainda não estava inscrito, enviamos um pedido de confirmação.", para não revelar quem já está inscrito. A linha "O que já há desta cidade" liga só às páginas cuja cobertura entrega dado e some se não houver nenhuma. No menu, Receitas e Despesas Detalhadas ganham "em breve" nessas cidades. Sem dado do SICONFI no ano, as páginas voltam à tela neutra ("Esta seção ainda não está disponível para esta cidade.", "O portal da Prefeitura ainda não está incluído neste site." e o link "Voltar à página da cidade"); as páginas saem dos buscadores (`noindex`) nesse caso; slug inexistente e cidade com portal municipal sem entidades seguem com 404. Em `/[portalSlug]/licitacoes`, a cidade cadastrada sem portal municipal mostra, no lugar da página neutra, a seção "Quais contratos e licitações a Prefeitura declarou ao Tribunal de Contas do Estado?": dois valores em destaque (quantas licitações a Prefeitura declarou no ano, com o valor estimado antes das licitações, e quanto declarou ter pago em contratos) e, quando há contratos com valor em conferência (pago muito acima do valor do contrato, com selo "Valor em conferência" e aviso de que isso não indica irregularidade), também o valor pago sem eles; a completude como estimativa (em "Ver detalhes", com o cálculo); a lista de licitações (processo, objeto, modalidade, publicação e valor estimado; a janela traz órgão, objeto integral e cartões de valor, sem itens licitados porque o Tribunal não os informa) antes da de contratos (fornecedor pessoa jurídica com nome e CNPJ, pessoa física apenas como "Pessoa física", objeto, vigência da assinatura ao vencimento e valor do contrato; número, modalidade, pago e a barra "% do valor do contrato foi pago", só em contrato sem o selo de conferência, ficam no detalhe), cada lista com busca, ordenação e CSV próprios e detalhes em janela (no contrato, os campos de execução que a fonte não traz aparecem como "—"), todas declaradas pela Prefeitura e não conferidas por este site. O objeto de contrato de pessoa física, ou que cite beneficiário de programa social ou processo judicial, aparece como "Descrição não exibida para proteger dados pessoais" (regra provisória de proteção de dados, sujeita a parecer jurídico). Licitações com orçamento sigiloso mostram "Orçamento sigiloso" (o valor nunca é exibido nem entra na ordenação, no CSV ou no total de valor estimado) e a tela informa quantas são, com link para o art. 24 da Lei 14.133/2021; valor 0,00 aparece como "—" (sem valor informado). Os rótulos de concorrência não citam número de lei. As compras do Portal Nacional de Contratações Públicas (PNCP) ficam em seção e lista próprias, sem somar nem comparar com o Tribunal de Contas. Se a consulta do Tribunal de Contas falha, volta a página neutra, sem 404. Em qualquer cidade com emendas federais carregadas, a home traz, depois dos cards de Saúde, Obras e Educação, o card "A Prefeitura respeita o limite de gasto com pessoal?" (âncora `#limite-pessoal`, em qualquer cidade com RGF de pessoal no ano e sempre com um indicador só: o percentual oficial da despesa com pessoal sobre a receita corrente líquida ajustada, o limite legal e a faixa em que está, o período do RGF, uma barra com "Aplicado" e "Limite legal" (traço no limite máximo, com link do art. 20 da LRF) e a frase com os valores em reais do RGF (despesa com pessoal nos 12 meses e receita corrente líquida), fonte Siconfi/Tesouro Nacional, "Ver detalhes" para `/[portalSlug]/pessoal`; o card some sem RGF; cards sem conteúdo para a coluna direita, como o de emendas, ocupam a largura toda), o card "A Prefeitura deve mais do que tem?" (âncora `#divida`) só quando a dívida está perto ou acima do limite legal (percentual do limite, barra e "Ver detalhes" para `/[portalSlug]/orcamento#divida`; em situação normal a dívida fica só em `/orcamento`) e, antes de Emendas, o card "Quanto dinheiro de emendas federais chegou à cidade?" (âncora `#emendas-federais`): o valor recebido pela Prefeitura e pelos fundos municipais em destaque e abreviado, em quantas emendas, o pago segundo a União em linha de apoio (outro critério, não se soma), fonte Portal da Transparência da União, com link e a data do arquivo em dd/mm/aaaa (a mesma data aparece na legenda de `/emendas`), "Ver detalhes" para `/[portalSlug]/emendas` (com o ano ativo, pelo ano do pagamento) e "Compartilhar"; "Nenhuma emenda paga em {ano}" quando só há emendas em outros anos; o card some sem emendas ou se a consulta falha. Na home de cidade sem portal municipal há também a seção "Quanto dinheiro a Prefeitura tem em caixa e bancos?" (âncora `#caixa-bancos`, antes de "Mais detalhes"): só a "Disponibilidade em Caixa e Bancos" do SICONFI/Tesouro Nacional (saldo, posição do mês, variação sobre o ano anterior, composição entre livres e vinculados, com o aviso de que saldo em conta não equivale a superávit orçamentário livre), sem "Pago no ano até agora" e sem link para a execução orçamentária; a seção some sem dado ou se a consulta falha. Quando a farmácia está indisponível, o card de Saúde traz a barra do mínimo (Aplicado e Exigido por lei) com o SIOPS como única fonte; o card de Educação traz, logo abaixo da nota do Ideb, a linha "N-º entre M municípios do estado no Ideb". O Radar Cívico de cidade sem portal municipal mostra o aviso "Ainda não analisamos esta cidade" (nunca "Plena Conformidade"), com links para Saúde, Educação e Licitações, porque não dá para dizer se há ou não alertas sem os dados da Prefeitura. Em `/[portalSlug]/saude` e `/[portalSlug]/educacao` de cidade sem portal municipal, a página omite por inteiro (título e legenda) o que depende da Prefeitura ("O que entrou", "Como mudou ao longo dos anos", "Quanto do que a Prefeitura reservou já foi pago?", farmácia e origem do dinheiro) e mostra o mínimo constitucional (SIOPS/SIOPE), a rede do SUS e o Ideb. "Para fiscalizar" traz, quando existem, as licitações que a Prefeitura declarou ao Tribunal de Contas do Estado na área (a área é identificada pelo nome da unidade gestora, por padrões de nome, sem cidade), as emendas federais da função da área no ano (emenda de vários municípios fica de fora, porque a União não informa a área por cidade) e, só na saúde, "Quem recebeu das emendas federais da saúde" (empresas e entidades, não é o total pago pela saúde); sem nada disso, a seção some, sem texto de lacuna. Em `/[portalSlug]/emendas` (com item "Emendas" no menu da cidade sem portal municipal; a página existe para qualquer cidade com emendas federais carregadas e, sem nenhuma, redireciona para a página da cidade; mostra o ano do pagamento escolhido no seletor de ano), a seção "Quanto dinheiro de emendas federais chegou à cidade, e para quem?" mostra, em dois valores em destaque lado a lado e sem somar, o valor recebido pela Prefeitura e pelos fundos municipais e o valor pago segundo a União (Portal da Transparência, CGU), com o aviso de que o portal não conseguiu comparar com a Prefeitura e uma linha de fonte com link oficial e a data do arquivo, os entes municipais em destaque, a lista de emendas com busca (por número, autor, finalidade ou tipo), a coluna "Finalidade" (o uso previsto para o dinheiro, segundo o registro da União; o site não confere se foi gasto nisso) e o total do recebido; no detalhe, programa, área detalhada e os convênios e parcerias da emenda (objeto, quem recebe, período e valor combinado, que não é o recebido e não se soma a ele; texto com dado pessoal é substituído por texto neutro e pessoa física não aparece); ao expandir a linha de uma emenda, sem janela, aparecem o autor da emenda (parlamentar, bancada ou comissão que a indicou, não quem recebeu o dinheiro; "Autor não informado" quando a fonte não traz), o ano, o pago segundo a União e as empresas e entidades pagas (pessoa jurídica com nome e CNPJ só para município, fundo, empresa, associação e sindicato; empresário individual e natureza não prevista aparecem só com o rótulo e o CNPJ, como "Quem recebeu (nome não exibido)"; pessoa física nunca aparece). A tela explica que o recebido soma os pagamentos a quem recebeu na cidade, no mês do pagamento, e o pago vem do registro da emenda na União, que usa outro critério (pode ser R$ 0,00 mesmo quando a cidade já recebeu, e não aparece em emenda de vários municípios), por isso os dois não se somam. O período é o do pagamento; o "Ano da emenda", no detalhe de cada linha, mostra quando a emenda foi criada, não o ano do pagamento. Receber o dinheiro não é gastá-lo, e emenda de vários municípios fica sem empenhado e liquidado ("não informado por município"). Se a consulta falha, volta a página neutra, sem 404. O radar e o pipeline de execução não aparecem mais nela. No desktop o menu lateral pode ser recolhido em faixa de ícones (sem filtros; toda visita abre expandida) e o link do rodapé "Sugestão ou erro" abre o formulário de feedback. Disponível em `/[portalSlug]/radar`, o **Radar Cívico Municipal** atua como termômetro proativo de inteligência fiscal cidadã, expondo variações atípicas e anomalias contábeis identificadas automaticamente:
+
+- **Critérios de Detecção de Anomalias:** Regras contábeis e fiscais automatizadas que identificam pontos fora da curva em pessoal, compras, receitas, previdência e limites legais:
+  - *Explosão de Cargos Comissionados (`explosao_comissionados`):* Monitora aumento desproporcional no headcount ativo de servidores comissionados em relação à série histórica.
+  - *Rombo em Recursos Livres (`rombo_caixa`):* Identifica descompasso crítico de disponibilidade de caixa livre desprovida de vinculação legal.
+  - *Pico de Despesa Homóloga (`pico_despesa_homologa`):* Compara períodos homólogos equivalentes mês-a-mês em despesas setoriais, excluindo áreas essenciais de investimento social e pisos constitucionais (Saúde, Educação e Assistência Social).
+  - *Concentração de Dispensas (`concentracao_dispensa`):* Acompanha a proporção de contratações diretas em relação ao volume total de processos licitatórios.
+  - *Opacidade em Gastos Genéricos (`opacidade_gastos_genericos`):* Monitora alocação de despesas pagas em subitens residuais `.99` acima da quota prudencial de 30%.
+  - *Inadimplência de Aporte Atuarial (`inadimplencia_aporte_rpps`):* Identifica recolhimento insuficiente dos aportes exigidos por lei municipal para equacionamento do déficit atuarial do Regime Próprio (Elemento 97). Dispara alerta de severidade alta quando a adimplência é inferior a 90% e crítica quando inferior a 70%, com fundamentação jurídica oficial na [Lei Federal nº 9.717/1998](https://www.planalto.gov.br/ccivil_03/leis/l9717.htm) e deep link contextual para `/[portalSlug]/previdencia?ano=[ano]#atuarial`.
+  - *Retenção Patronal Não Repassada (`retencao_patronal_rpps`):* Detecta passivo de contribuições previdenciárias patronais liquidadas e não repassadas tempestivamente ao RPPS (Elemento 13) acima do piso de materialidade de R$ 20.000,00. Possui severidade crítica mandatória, fundamentação jurídica no [Art. 40 da CF/88](https://www.planalto.gov.br/ccivil_03/constituicao/constituicao.htm#art40) e deep link contextual para `/[portalSlug]/previdencia?ano=[ano]#patronal`.
+  - *Desconto Nulo em Pregão (`desconto_nulo_pregao`):* Identifica pregões homologados com ausência de disputa real ou desconto irrisório (< 1,00% em relação ao valor estimado) em certames com valor homologado relevante (>= R$ 20.000,00). Dispara severidade crítica para valores homologados a partir de R$ 100.000,00 ou desconto <= 0,20%, com fundamentação jurídica oficial no [Art. 5º da Lei Federal nº 14.133/2021](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm#art5) e deep link contextual para `/[portalSlug]/licitacoes?ano=[ano]&numero=[numero]#itens`.
+  - *Deságio Extremo e Inexequibilidade (`desagio_extremo_inexequibilidade`):* Alerta para certames homologados com deságio excessivo (desconto global >= 50,00% sobre o valor estimado) em contratações expressivas (>= R$ 20.000,00), exigindo comprovação de exequibilidade da proposta. Possui severidade crítica quando o deságio atinge ou supera 65,00%, com fundamentação jurídica oficial no [Art. 59, III da Lei Federal nº 14.133/2021](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm#art59) e deep link para os itens do processo.
+  - *Inconsistência em Vínculos de Pessoal (`inconsistencia_vinculo_pessoal`):* Identifica servidores públicos cadastrados com categorias funcionais atípicas no portal de origem (como agentes políticos ou excepcional interesse alocados indevidamente em comissionados ou contratos temporários), exigindo harmonização cadastral. Dispara severidade crítica para mais de 30 divergências, alta para 6 a 30 e moderada para até 5, com fundamentação jurídica oficial no [Art. 37 da Constituição Federal](https://www.planalto.gov.br/ccivil_03/constituicao/constituicao.htm#art37) e deep link contextual para `/[portalSlug]/pessoal?ano=[ano]#regime`.
+  - *Extrapolação do Limite de Despesa com Pessoal (`despesa_pessoal_limite_lrf`):* Monitora o comprometimento da Receita Corrente Líquida (RCL) com despesas totais de pessoal do Poder Executivo (Art. 18 da LRF), disparando alerta de severidade crítica mandatória para exercícios fechados em que o índice superar o limite máximo legal de 54,00%, com fundamentação jurídica oficial no [Art. 20, III, "b" da LRF](https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp101.htm#art20) e deep link contextual para `/[portalSlug]/pessoal?ano=[ano]`.
+  - *Desidratação do Patrimônio do RPPS (`desidratacao_patrimonio_rpps`):* Alerta para a retração acumulada do patrimônio financeiro do Regime Próprio (CAPREM) superior a 20,00% em janela móvel de 3 exercícios fechados, expurgando anos com inconsistência contábil de declaração na MSC. Possui severidade crítica mandatória, fundamentação jurídica oficial na [Resolução CMN nº 4.963/2021](https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?tipo=Resolu%C3%A7%C3%A3o%20CMN&numero=4963) e na [Lei Federal nº 9.717/1998](https://www.planalto.gov.br/ccivil_03/leis/l9717.htm), e deep link contextual para `/[portalSlug]/previdencia?ano=[ano]#patrimonio`.
+- **Badges Semânticos de Atenção e Acompanhamento:**
+  - *Atenção Especial (Crítico):* Variações de maior magnitude ou infrações que demandam acompanhamento prioritário da sociedade civil (ex: saltos atípicos em comissionados, rombo de caixa, retenção de contribuição patronal, desidratação do patrimônio do RPPS, inadimplência atuarial severa, deságio extremo com risco grave de inexequibilidade, pregão de grande vulto com desconto nulo ou contingente expressivo de vínculos inconsistentes).
+  - *Atenção (Alto):* Variações relevantes frente aos padrões médios ou limites de referência (ex: aporte atuarial com adimplência entre 70% e 90%, deságio entre 50% e 65%, desconto nulo em pregão de menor porte, divergências cadastrais moderadas de pessoal, opacidade elevada ou picos atípicos em funções administrativas).
+  - *Acompanhamento (Moderado):* Oscilações moderadas para monitoramento orçamentário rotineiro.
+- **Contexto Temporal e Metodologia Declarada:**
+  - *Média Histórica:* Confronto com a série histórica plurianual consolidada da contabilidade municipal.
+  - *Quadro Atual:* Apuração pontual da situação vigente no exercício de referência (estoque instantâneo).
+  - *Meta Atuarial / Fluxo em Aberto:* Apuração estrutural de conformidade do plano de amortização e repasses correntes da previdência própria.
+  - *Competitividade PNCP / Risco de Inexequibilidade:* Análise granular de itens homologados e lances vencedores via integração com a base de dados do Portal Nacional de Contratações Públicas.
+  - *Harmonização Cadastral:* Confronto entre categorias de regime jurídico reportadas e atribuições funcionais descritas no cadastro do servidor perante os preceitos do Art. 37 da CF/88.
+  - *Variação Trienal:* Avaliação da oscilação patrimonial acumulada em janela móvel de 3 exercícios financeiros.
+- **Narrativa Factual e Tom Neutro:** Descrições objetivas baseadas em evidências numéricas e dados oficiais, isentas de adjetivações valorativas ou acusações subjetivas.
+- **Métricas Comparativas e Fundamentação Jurídica Acessível:** Exibição clara do valor observado versus valor esperado/normativo e disponibilização de hyperlink oficial da Casa Civil / Planalto para o dispositivo legal pertinente com ícone acessível (`ExternalLink`), permitindo validação da norma com um clique.
+- **Funil de Aprofundamento e Compartilhamento:**
+  - *Pílula de Alerta de Compras Abertas:* Quando houver processos licitatórios atualmente em andamento no município, o cabeçalho do Radar Cívico exibe uma pílula de alerta indicando o volume de compras abertas com deep link direto para auditoria prévia em `/[portalSlug]/licitacoes#licitacoes-em-andamento`.
+  - *Botão de Ação Direta (CTA):* Encaminha o cidadão diretamente para a página analítica aprofundada (`/pessoal`, `/despesas`, `/receitas`, `/licitacoes`, `/previdencia`) para investigação detalhada no contexto do alerta.
+  - *Compartilhar no WhatsApp:* Mensagem pré-formatada contendo síntese factual, valor apurado e link canônico do portal para circulação comunitária.
+  - *Estado Vazio Reafirmante:* Quando nenhuma anomalia é detectada para o exercício selecionado, exibe mensagem confirmando a regularidade dos parâmetros monitorados.
+
+### 1.1.2. Painel Histórico do Radar Cívico (/radar)
+
+Acessível através do grupo **Temas** no menu de navegação lateral (Sidebar), a página dedicada `/radar` consolida a série temporal completa de todos os alertas e variações atípicas identificadas desde o início do período de auditoria (2021 em diante):
+
+- **Agrupamento por Seções Anuais Cronológicas:** Os alertas são distribuídos em seções individuais organizadas por exercício financeiro em ordem decrescente (ex: 2026, 2024, 2023...), permitindo ao cidadão analisar tendências plurianuais de governança e cumprimento de metas fiscais.
+- **Omissão de Anos sem Alertas:** Exercícios nos quais todos os indicadores mantiveram-se estritamente dentro da conformidade estatística e normativa são omitidos da exibição, mantendo o foco analítico nos anos que demandam auditoria cidadã.
+- **Resumo e Badges de Severidade por Exercício:** Cada cabeçalho anual quantifica os alertas apurados e detalha o perfil de severidade daquele ano (contagem de alertas Críticos, de Atenção e de Acompanhamento).
+- **Barra de Navegação Rápida (Âncoras):** Uma barra fixa superior permite pular diretamente para qualquer exercício listado através de âncoras locais (`#ano-2026`, `#ano-2024`), facilitando a navegação em telas móveis e desktop.
+- **Grade Responsiva de 2 Colunas:** Cada cartão reutiliza a estrutura canônica do `RadarAnomaliaCard` com narrativa factual neutra, métricas comparativas com destaque visual e atalhos de fiscalização profunda em cada tema administrativo.
+
+---
+
+### 1.2. Execução das Despesas Públicas & Controle de Gastos
+
+Esta seção detalha a execução orçamentária e financeira do município em rolagem única, na ordem: resumo (destaque com o Dinheiro que saiu e a parte que já foi paga do reservado, mais Reservado e Serviço entregue; as três etapas nunca se somam), para quais áreas o dinheiro foi (áreas por função de governo com seletor de etapa), quem mais recebeu (principais fornecedores por valor pago e percentual do total pago, documento como vem da fonte e link por CNPJ para licitações e contratos; a folha de pagamento dos servidores fica fora da lista), gastos que merecem acompanhamento (radar e termômetro de subitens genéricos) e dívidas de anos anteriores. O radar e o termômetro seguem descritos nos atos abaixo:
+
+#### Ato 1: Saúde Financeira & Comparativo Anual (YoY)
+- **Termômetro Macro de Execução:** Total empenhado, liquidado e pago do exercício, acompanhado de taxas de liquidação e quitação, com comparação percentual direta em relação ao mesmo período do exercício anterior (YoY).
+- **Radar de Gastos Sensíveis & Controle Fiscal:** Monitoramento sistemático das 6 contas de maior interesse social e risco de conformidade:
+  1. **Combustíveis & Frotas (`combustivel_frota`):** Despesas com abastecimento de veículos públicos, óleo diesel, gasolina e manutenção da frota própria.
+  2. **Locação de Máquinas & Veículos (`locacao_maquinas_veiculos`):** Aluguel de veículos leves, vans, ambulâncias terceirizadas, tratores, retroescavadeiras e caminhões-pipa.
+  3. **Locação de Imóveis (`locacao_imoveis`):** Aluguel de prédios, salas, galpões e terrenos para órgãos públicos e secretarias municipais.
+  4. **Eventos, Shows & Festividades (`eventos_festas`):** Contratação de artistas, locação de palcos, iluminação, sonorização e organização de eventos e celebrações locais.
+  5. **Diárias & Viagens (`diarias_viagens`):** Pagamento de diárias a servidores municipais e agentes políticos para cobertura de alimentação, hospedagem e deslocamentos a trabalho.
+  6. **Obras & Infraestrutura (`obras_infraestrutura`):** Aplicação de recursos em investimentos reais de engenharia, construção, reformas prediais, drenagem e pavimentação.
+- **Métricas do Radar Sensível:**
+  - *Total Pago no Ano:* Montante financeiro liquidado e desembolsado.
+  - *Comparativo de Tendência:* Variação percentual frente ao ano anterior (sinalizando economia obtida ou aumento de desembolso) ou percentual sobre o total pago no exercício (em anos correntes).
+  - *Ainda a pagar (acumulado):* Montante liquidado dessas contas que ainda está pendente de quitação.
+
+#### Ato 2: Monitoramento de Gastos Genéricos (Subitens .99)
+- **Referência Normativa:** Princípio da Especificação Orçamentária (Lei Federal nº 4.320/1964, Arts. 5º e 15) e orientações técnicas de transparência pública.
+- **Conceito de Subitem Genérico (`.99`):** Rubricas orçamentárias de suporte destinadas a pequenas despesas que não possuam subitem específico na codificação da STN (como `3.3.90.39.99` - Outros Serviços de Terceiros - Pessoa Jurídica e `3.3.90.30.99` - Outros Materiais de Consumo).
+- **Faixas de Concentração:**
+  - *Esperado (`normal`):* Taxa de uso no desembolso <= 15,00%. Proporção compatível com a rotina administrativa.
+  - *Atenção (`atencao`):* Taxa de uso entre 15,01% e 30,00%. Indica a oportunidade de maior detalhamento contábil das despesas.
+  - *Elevado (`critico`):* Taxa de uso superior a 30,00%. Indica alta concentração de recursos sob rubricas orçamentárias genéricas.
+- **Quebra por Elemento Pai (.99):** Detalhamento da concentração dos gastos genéricos entre os elementos de despesa oficiais (como `3.3.90.39.99` Serviços de PJ, `3.3.90.36.99` Serviços de PF, `3.3.90.30.99` Material de Consumo, etc.), vinculados ao catálogo padronizado do `seed_elemento_despesa`.
+- **Segregação entre Residual Estrutural vs Evitável:**
+  - *Residual Estrutural:* Despesas compulsórias por ordem judicial (`91.99` Sentenças Judiciais) ou obrigações legais (`13.99` Contribuições Patronais, `94.99` Indenizações Trabalhistas) onde não há alternativa de subitem discricionário na STN.
+  - *Residual Evitável (Discricionário):* Despesas em serviços (`39.99`, `36.99`), materiais (`30.99`) e compras onde a administração pública dispõe de subitens específicos no plano de contas para individualizar o objeto.
+- **Evolução Histórica (Exercícios Anteriores Fechados):** Série histórica comparativa das taxas de opacidade e montantes pagos em .99 ao longo dos anos fiscais anteriores fechados.
+- **Gastos com Categoria Sugerida pelo Objeto:** Inferência orçamentária fundamentada no catálogo oficial da Portaria STN/SOF nº 163/2001 e MCASP para despesas lançadas em subitens residuais (`.99`), identificando a destinação real do gasto a partir da descrição do objeto e perfil do fornecedor (ex: Consórcios Públicos/Saúde, Limpeza Urbana & Resíduos, Plantões Médicos, Bloqueios & Sentenças Judiciais, Terceirização de Mão de Obra, Previdência, Consultorias Técnicas, Locação de Máquinas/Veículos, Locação de Imóveis, Combustíveis, Eventos, Diárias e Obras).
+- **Termômetro em linguagem cidadã:** Subitens `.99` são apresentados como "Outros" (ex.: "Outros serviços de terceiros"), com a lei (Lei 4.320/64, Arts. 5º e 15) como link no texto; "Obrigatório por lei" e "Poderia ser detalhado" são critérios do portal, não da lei.
+- **Maiores Fornecedores em Subitens Genéricos:** Lista dos principais fornecedores pagos sob rubricas `.99`, detalhando razão social, CNPJ/CPF, total pago, categoria sugerida pelo objeto e descrição do serviço contratado.
+
+
+#### Ato 3: Restos a Pagar & Dívida Real (SSOT)
+- **Single Source of Truth (SSOT):** Alinhamento contábil e matemático rigoroso com os números consolidados da visão geral do município.
+- **Dívida Real / Processada (Liquidado Pendente):** Compromissos onde o fornecedor já cumpriu integralmente o contrato e o serviço foi atestado pela fiscalização, restando exclusivamente o desembolso pelo tesouro municipal.
+- **Dívida Não-Processada (Empenhado a Liquidar):** Recursos reservados no orçamento para contratos ou obras em andamento que ainda necessitam de atesto/liquidação.
+- **"Quem mais espera receber":** Cada um dos Top 5 fornecedores expande para mostrar o documento e, se for CNPJ completo, um link para `/[portalSlug]/licitacoes?q=[cnpj]`; CPF nunca vira link.
+- **Série Histórica e Ranking de Credores:** Gráfico de evolução empilhada do passivo por ano de inscrição e ranking dos Top 5 maiores fornecedores aguardando pagamento com a devida segregação (Liquidado vs Empenhado).
+
+#### Ato 4: Diárias e Viagens
+- **Transparência Responsável:** Apresentação do montante total gasto com diárias no ano, média de valor por afastamento e comparativo interanual, garantindo a fiscalização do gasto sem exposição indevida ou indexação nominal de servidores.
+
+#### Ato 5: Infraestrutura "Show Your Work" — Exportação Direta de Dados Brutos (CSV)
+- **Princípio da Auditoria Aberta:** O portal implementa o paradigma *"Show Your Work"*, permitindo que qualquer cidadão, pesquisador, jornalista ou auditor baixe instantaneamente a relação nominal e integral de todos os empenhos que compõem qualquer métrica dos cards analíticos.
+- **Endpoint Público em Streaming:** `/api/[portalSlug]/export` (com método `GET`).
+- **Garantia de Paridade Centavo a Centavo:** A soma da coluna `valor_pago` de todos os registros exportados no arquivo CSV corresponde rigorosamente (com tolerância estrita inferior a R$ 0,01) ao valor total apresentado no respectivo card ou métrica na interface web.
+- **Parâmetros de Consulta Suportados:**
+  - `tipo` (obrigatório): Enum dos tipos suportados: `"gasto_sensivel"` (combustíveis, locações, obras, eventos, diárias), `"opacidade_99"` (gastos sob rubricas genéricas residuais), `"funcao"` (despesas por função orçamentária STN), `"saldo_caixa_siconfi"` (disponibilidades financeiras em caixa e bancos da MSC/STN), `"pessoal_regime"` (relação individualizada de pessoal e proventos por vínculo e regime jurídico) ou `"estoque_farmacia"` (lista completa de estoque da Farmácia SUS na posição mais recente de cada unidade; não exige `ano`; colunas `portal_slug`, `codigo_cnes`, `nome_unidade`, `nome_medicamento`, `numero_lote`, `quantidade_estoque`, `data_posicao_estoque`, `data_validade`; arquivo `estoque_farmacia_[portalSlug].csv`; portal sem estoque vigente devolve só o cabeçalho).
+  - `ano` (obrigatório): Exercício orçamentário (número inteiro entre 2000 e 2100).
+  - `categoria` (obrigatório quando `tipo="gasto_sensivel"`): Código em lowercase snake_case (ex: `combustivel_frota`, `locacao_maquinas_veiculos`, `locacao_imoveis`, `eventos_festas`, `diarias_viagens`, `obras_infraestrutura`).
+  - `funcaoCodigo` (obrigatório quando `tipo="funcao"`): Código numérico de 2 dígitos da função orçamentária (ex: `10` Saúde, `12` Educação).
+  - `entidades` (opcional): Lista separada por vírgulas de identificadores numéricos das entidades para despesas; ou discriminador de escopo contábil (`executivo`, `previdencia`, `todas`) quando `tipo="saldo_caixa_siconfi"`.
+  - `delimitador` (opcional): Caractere delimitador de colunas (`;` padrão brasileiro para abertura direta no Microsoft Excel ou `,` para ferramentas internacionais de ciência de dados).
+- **Colunas Canônicas Exportadas para Despesas (`gasto_sensivel`, `opacidade_99`, `funcao`):**
+  1. `numero_empenho` — Identificador do empenho (`empenho_id`)
+  2. `data_empenho` — Data do empenho (formato YYYY-MM-DD)
+  3. `orgao_nome` — Nome da entidade ou órgão municipal responsável
+  4. `credor_nome` — Razão social ou nome civil do fornecedor/credor
+  5. `credor_cpf_cnpj` — CPF ou CNPJ formatado e higienizado
+  6. `objeto_descricao` — Descrição do objeto e histórico contábil da despesa
+  7. `natureza_codigo` — Código da natureza da despesa segundo o padrão contábil
+  8. `valor_empenhado` — Montante total empenhado
+  9. `valor_liquidado` — Montante liquidado (atestado como entregue/prestado)
+  10. `valor_pago` — Montante pago no exercício (objeto de conferência direta)
+  11. `categoria_sensivel` — Categoria sensível classificada (quando aplicável)
+  12. `categoria_sugerida` — Categoria sugerida pela reclassificação orçamentária para despesas em rubricas residuais (.99)
+  13. `natureza_codigo_sugerido` — Código da natureza de despesa sugerido pelo objeto segundo o catálogo STN/MCASP
+- **Colunas Canônicas Exportadas para Saldo em Caixa SICONFI (`saldo_caixa_siconfi`):**
+  1. `ano` — Ano do exercício de referência (ex: 2024)
+  2. `mes_referencia` — Competência mensal homologada (1 a 12)
+  3. `data_referencia` — Data de corte da remessa contábil homologada pela STN
+  4. `poder_orgao` — Código ou discriminador do órgão/poder (Executivo, 10132 RPPS)
+  5. `entidade_nome` — Nome institucional da entidade contábil
+  6. `cnpj` — CNPJ oficial da entidade municipal
+  7. `grupo_destinacao` — Destinação legal dos recursos (`livre`, `saude`, `educacao`, `previdencia`, `outros_vinculados`, `multiplos`)
+  8. `saldo_caixa_bancos` — Saldo total em contas bancárias e aplicações de liquidez (R$)
+  9. `saldo_recursos_livres` — Saldo alocado em recursos ordinários/livres (R$)
+  10. `saldo_recursos_vinculados` — Saldo vinculado a finalidades legais específicas (R$)
+- **Colunas Canônicas Exportadas para Pessoal por Regime Jurídico (`pessoal_regime`):**
+  1. `ano` — Ano do exercício de referência da folha
+  2. `matricula` — Matrícula funcional do servidor
+  3. `nome` — Nome completo do servidor/profissional
+  4. `cargo` — Denominação do cargo público ou função
+  5. `orgao` — Unidade administrativa ou órgão de lotação
+  6. `categoria_regime` — Código canônico do regime (`concursado_efetivo`, `comissionado`, `temporario`, `agente_politico`, `inativo_pensionista`, `outros`)
+  7. `categoria_regime_rotulo` — Rótulo descritivo do vínculo (ex: Efetivos / Concursados)
+  8. `regime_previdenciario` — Regime de previdência social (`rpps`, `rgps` ou `nenhum`)
+  9. `tipo_regime_origem` — Tipo de regime bruto registrado no sistema de origem
+  10. `tipo_contrato_origem` — Tipo de contrato funcional bruto de origem
+  11. `situacao_funcional_origem` — Situação funcional bruta de origem
+  12. `total_proventos` — Total bruto de proventos recebidos no ano (R$)
+- **Compatibilidade e Proteção:**
+  - Emissão com marca de ordem de byte UTF-8 (BOM `\uFEFF`), assegurando abertura imediata no Microsoft Excel sem corrupção de caracteres especiais ou acentuação.
+  - Sanitização RFC 4180 e proteção contra CSV Formula Injection / DDE (células iniciadas por `=`, `+`, `-`, `@` prefixadas para impedir execução indevida de comandos na planilha).
+  - Rate limiting anônimo de 30 downloads por endereço IP a cada 5 minutos.
+
+---
+
+### 1.3. Receitas e Execução Orçamentária
+
+Esta seção apresenta a arrecadação de recursos, o ciclo completo do orçamento municipal (LOA) e o demonstrativo oficial de disponibilidades em contas bancárias homologado pelo Tesouro Nacional:
+
+#### 1.3.1. Receitas Orçamentárias, Repasses e Extra-Orçamentárias
+- **Receita Própria:** Arrecadação direta oriunda de impostos municipais (como IPTU, ISS e ITBI), taxas de serviços, contribuições e cobrança de dívida ativa.
+- **Transferências Constitucionais e Legais:** Repasses obrigatórios feitos pela União e pelo Estado, como o Fundo de Participação dos Municípios (FPM), a cota-parte do ICMS, o IPVA e os recursos do Fundeb para a educação.
+- **Emendas Parlamentares Individuais:** Verbas destinadas ao município por indicação direta de Deputados ou Senadores para obras ou serviços específicos.
+- **Emendas PIX (Transferências Especiais):** Repasses diretos realizados por emendas parlamentares sem vinculação prévia a contratos ou convênios formais (previstas no artigo 166-A da Constituição Federal).
+- **Total de Emendas Parlamentares:** O somatório consolidado de todas as modalidades de emendas parlamentares recebidas pelo município.
+- **Receitas Extra-Orçamentárias:** Recursos financeiros temporários recolhidos pela tesouraria que transitam pelos cofres municipais mas não constituem receita orçamentária própria (como retenções de imposto de renda, INSS, consignados de empréstimos em folha, cauções de contratos e depósitos judiciais). A origem é exibida por categoria (`previdencia_servidores`, `previdencia_geral_inss`, `imposto_renda_retido`, `plano_saude_servidores`, `emprestimo_consignado`, `iss_retido`, `pensao_alimenticia`, `regularizacao_conciliacao`, `outros_descontos`), classificada pela descrição do lançamento e sempre somando o total extra-orçamentário.
+
+#### 1.3.2. Execução Orçamentária e Disponibilidade Financeira em Caixa (SICONFI / STN)
+- **Dotação Atualizada:** O valor total autorizado em lei para gastos no exercício, considerando a dotação inicial da LOA e os créditos adicionais (suplementares, especiais ou extraordinários) abertos.
+- **Empenhado:** A primeira etapa da despesa pública, em que o município emite a nota de empenho e reserva previamente a dotação orçamentária para um credor.
+- **Liquidado:** A confirmação legal da entrega do bem ou prestação do serviço contratado (atesto de liquidação), constituindo a obrigação de pagamento do município.
+- **Pago:** O efetivo desembolso financeiro e saída de recursos da conta bancária da prefeitura em favor do credor.
+- **Funil de Execução Orçamentária:** Visualização sequencial demonstrando a taxa de avanço de cada estágio (Empenhado, Liquidado e Pago) em relação ao total autorizado.
+- **Orçamento já pago:** Percentual da dotação atualizada que já foi efetivamente pago no exercício, com a comparação ao percentual pago ao fim do ano anterior inteiro (referência de ritmo; o pagamento varia de mês para mês e um exercício em andamento não é comparável a um exercício fechado).
+- **Empenhado acima da dotação:** Alerta exibido na execução por órgão quando o valor empenhado supera a dotação atualizada (indício a conferir, por exemplo créditos adicionais ainda não refletidos na fonte; não é, por si, prova de irregularidade).
+- **Despesas por Função de Governo:** Distribuição temática das despesas pagas segundo a classificação funcional oficial da STN (Saúde, Educação, Administração, Urbanismo, etc.).
+- **Execução por Órgão e Unidade Gestora:** Demonstrativo da dotação, empenho, liquidação e pagamento por secretaria municipal, fundo e órgão executor.
+- **Disponibilidade Financeira em Caixa e Bancos por Entidade (SICONFI / STN):** Demonstrativo de estoques financeiros homologados pela Secretaria do Tesouro Nacional na Matriz de Saldos Contábeis (MSC), desagregado por entidade do Poder Executivo:
+  - *Prefeitura e Fundos Municipais:* Contas bancárias e aplicações financeiras de liquidez imediata da Administração Direta e dos Fundos Municipais (Saúde, Assistência Social).
+  - *Recursos Livres vs Vinculados:* Segregação contábil entre receitas ordinárias (recursos livres, de livre movimentação pelo gestor) e receitas carimbadas/vinculadas por lei (saúde, educação, Fundeb, convênios estaduais/federais).
+  - *Identificação Técnica de Saldo a Descoberto:* Sinalização técnica de insuficiência financeira em fontes específicas quando o total desembolsado supera a arrecadação daquela destinação. Tratado sob linguagem institucional e não-acusatória, evidenciando a relevância fiscal da ocorrência fiscalizada pelos Tribunais de Contas.
+  - *Auditoria e Transparência ("Show Your Work"):* Exportação direta dos registros contábeis brutos do SICONFI em formato CSV (`tipo=saldo_caixa_siconfi&entidades=executivo`).
+
+---
+
+### 1.4. Licitações, Dispensas e Contratos Administrativos
+
+Esta seção disponibiliza a transparência sobre os processos de compras e contratações públicas:
+
+- **Modalidades de Contratação:** Os procedimentos utilizados para contratar bens e serviços, tais como Pregão Eletrônico, Concorrência Pública, Dispensa de Licitação, Inexigibilidade e Adesão a Atas de Registro de Preços.
+- **Taxa de Contratação Direta:** Indicador percentual apurado na grade de KPIs que consolida o volume financeiro contratado diretamente por dispensas, inexigibilidades e adesões a ata sobre o total de compras do exercício. Apresenta badge e banner contextual explicativo quando houver a anomalia `concentracao_dispensa` apurada pelo motor estatístico, fundamentando a análise nas exigências do Art. 75 da Lei Federal nº 14.133/2021.
+- **Radar de Licitações Abertas e em Andamento (`#licitacoes-em-andamento`):** Seção interativa de fiscalização preventiva que exibe todos os processos licitatórios municipais em andamento antes da homologação, com contadores, campo de busca textual em tempo real por objeto, identificação da modalidade, prazos de abertura e valores estimados.
+- **Des-truncamento e Enriquecimento Hierárquico dos Objetos Licitatórios:**
+  - *Contexto:* Sistemas municipais legados truncavam a descrição dos objetos de licitações a 150 caracteres, gerando opacidade e truncamento de compras públicas complexas.
+  - *Hierarquia Analítica de Fontes:* O pipeline unifica os dados sob modelo analítico consolidado aplicando rigorosa precedência para recuperar a íntegra descritiva:
+    1. **PNCP (Portal Nacional de Contratações Públicas):** 1ª prioridade — descrição completa e link oficial da sala de disputa pública (`linkSistemaOrigem`).
+    2. **Contratos Administrativos Municipais:** 2ª prioridade — objeto na íntegra recuperado dos instrumentos contratuais correlacionados.
+    3. **TCE-RJ / Auditoria Externa:** 3ª prioridade.
+    4. **Sistema Municipal Nativo:** 4ª prioridade (objeto base de 150 caracteres).
+  - *Rastreabilidade Visual:* Na interface, processos enriquecidos exibem badges discretos indicando a procedência (`PNCP` ou `Contrato Local`).
+  - *Acesso à Sala de Disputa Pública:* Processos com integração ao PNCP disponibilizam hiperlink direto para a sala de disputa externa com salvaguardas normativas (`target="_blank" rel="noopener noreferrer"`).
+- **Relação Individualizada de Itens Licitados:**
+  - Demonstrativo e modal interativo no portal web detalhando cada item integrante da licitação, contendo: número do item, descrição textual integral do bem/serviço, quantidade, unidade de medida, valor unitário estimado, valor total estimado, valor unitário homologado, valor total homologado, percentual de desconto obtido na disputa, situação do item (ex: `adjudicado`, `homologado`, `deserto`) e identificação do fornecedor adjudicado (razão social e CNPJ/CPF).
+- **Limites de Dispensa de Licitação:** Acompanhamento dos limites legais de dispensa previstos na Lei Federal nº 14.133/2021 e decretos de atualização monetária para obras/engenharia e compras/outros serviços.
+- **Objeto da Contratação:** A descrição detalhada do que foi comprado ou contratado pela administração pública.
+- **Valor do Contrato:** O valor total homologado ou firmado no instrumento contratual.
+- **Valores Empenhados e Pagos por Contrato:** O acompanhamento financeiro de quanto do valor do contrato já foi empenhado e quanto já foi efetivamente pago.
+- **Contratos de Serviços Vigentes e Plurianuais:** Monitoramento dos principais contratos de serviços de terceiros no município, incluindo vigência (data de início e vencimento atualizado), celebração, indicador de contrato plurianual, mandato de origem (`Gestão Atual [2025-2028]` vs `Gestões Anteriores [Pré-2025]`), fornecedor, status de execução (`em_execucao`, `concluido`, `inexecutado`), totais empenhado, liquidado e pago, percentual quitado e saldo pendente financeiro.
+- **Busca pré-preenchida (`?q=`):** `/[portalSlug]/licitacoes?q=[termo]` abre a busca Spotlight já preenchida (ex.: CNPJ de um fornecedor), em todos os anos; o parâmetro sai da URL ao fechar a busca.
+- **Deep-Link e Visão 360° de Contratos:** Suporte a links diretos na URL (`/[portalSlug]/licitacoes?contratoNumero=...` ou `?contratoId=...` ou `?numero=...#contratos-servicos-vigentes`) e integração com a busca global Spotlight com retenção do termo pesquisado em camadas (`zIndex="z-[60]"`). Modal analítico com identificação completa, status semântico, fornecedor, CNPJ formatado (`fmtCpfCnpj`), objeto integral des-truncado, vigência e métricas financeiras completas (empenhado, liquidado, pago, saldo pendente e percentual pago). Conta com endpoint público sob demanda em `/api/[portalSlug]/contratos/details` (com rate limit de 60 req/min).
+
+---
+
+### 1.5. Quadro de Pessoal e Folha de Pagamento
+
+Esta seção apresenta as informações relativas aos servidores públicos municipais e aos gastos com pessoal:
+
+- **Quantitativo de Servidores:** O número total de agentes públicos em atividade na administração municipal.
+- **Total da Folha de Pagamento:** A despesa bruta dedicada ao pagamento de vencimentos, salários e proventos de pessoal no período.
+- **Comprometimento da Receita com Pessoal (LRF):** O percentual oficial do Relatório de Gestão Fiscal (RGF Anexo 1, SICONFI/STN, Poder Executivo): Despesa Total com Pessoal dos últimos 12 meses por competência (Art. 18 §2º da LRF, incluindo vencimentos, contratações temporárias e obrigações patronais ao INSS/RPPS) sobre a RCL ajustada, ambos do mesmo período publicado (quadrimestre ou semestre, conforme a periodicidade do ente) e exibidos com o rótulo do período. Só esse bloco recebe veredito, comparando com os limites legais (igual ao limite não é excesso) e com o mesmo período do ano anterior. Sem RGF publicado, a tela mostra uma estimativa do portal (folha acumulada no ano sobre a receita do portal), rotulada, sem veredito e sem comparação. O total pago em folha do portal aparece em bloco separado, com nota e "Ver detalhes". Limites legais da Lei de Responsabilidade Fiscal para o Poder Executivo: Limite de Alerta (48,6%), Limite Prudencial (51,3%) e Limite Máximo (54,0%).
+- **Cargos de Confiança e Funções Gratificadas:** A quantidade e o custo total de cargos comissionados de livre nomeação e funções de confiança na estrutura administrativa.
+- **Proventos e Vantagens:** A composição das remunerações, incluindo vencimento básico, gratificações e parcelas relativas ao 13º salário.
+- **13º salário:**  Responde "A Prefeitura já pagou o 13º salário este ano?": mostra o valor pago no ano (pelo mês do empenho, inclui aposentados e pensionistas, sem encargos patronais) dividido em **servidores ativos** (elementos de despesa 11, 04, 16 e 96) e **aposentados e pensionistas** (01 e 03), cada grupo com a régua do ano anterior (pago até o último mês com despesa registrada e no ano inteiro; o mês do empenho aproxima o mês do pagamento); sem percentual "quitado" e sem barra de progresso, porque a Prefeitura só empenha o que paga. Quando o grupo pagou menos que no mesmo mês do ano anterior, a tela marca "Abaixo de {ano} no mesmo período", sem acusação; sem ano anterior com dado, só o pago acumulado; sem 13º no ano corrente mas com ano anterior, o card continua com o total do ano anterior. A tela avisa, à vista, que os valores seguem o mês do empenho e que não aparecer pagamento é diferente de não ter sido pago: só vale o que a Prefeitura publicou. Não distingue efetivo, comissionado ou temporário.
+- **Painel de Pessoal por Regime Jurídico e Vínculo Funcional:**
+  - Segregação analítica dos profissionais municipais e respectivos custos por regime jurídico e vínculo funcional em 5 categorias canônicas:
+    1. *Efetivos / Concursados* (`concursado_efetivo`): Servidores titulares de cargo efetivo aprovados em concurso público vinculados ao estatuto dos servidores públicos municipais.
+    2. *Comissionados* (`comissionado`): Cargos de direção, chefia e assessoramento de livre nomeação e exoneração.
+    3. *Temporários / Contratados* (`temporario`): Profissionais contratados por tempo determinado para atender a necessidade temporária de excepcional interesse público (CF art. 37, IX).
+    4. *Agentes Políticos* (`agente_politico`): Prefeito, vice-prefeito e secretários municipais detentores de mandato ou cargo político executivo.
+    5. *Inativos e Pensionistas* (`inativo_pensionista`): Aposentados e pensionistas mantidos pela previdência municipal (o RPPS de cada município está na tabela de municípios acima).
+  - *Métricas por Regime:* Quantitativo anual de profissionais, custo total da folha (proventos brutos), remuneração média individual anualizada, percentual do quadro total de profissionais (%) e percentual de absorção da folha de pagamento (%).
+  - *Distribuição Visual Proporcional:* Gráfico de barras horizontal proporcional apresentando a divisão do quadro funcional e dos custos da folha entre os diferentes regimes.
+  - *Auditoria Aberta ("Show Your Work"):* Download em CSV da relação de pessoal e remunerações por vínculo (`tipo=pessoal_regime&ano=YYYY`).
+
+---
+
+### 1.6. Regime Próprio de Previdência Social (RPPS)
+
+Esta seção traz a prestação de contas do instituto de previdência dos servidores municipais:
+
+- **Roteamento Canônico e Compatibilidade (`/[portalSlug]/previdencia`):** A rota canônica da previdência é `/[portalSlug]/previdencia`. Requisições direcionadas à rota legada `/[portalSlug]/caprem` sofrem redirecionamento permanente (HTTP 308), preservando todos os filtros e parâmetros de URL (`searchParams`).
+- **Navegação Dinâmica por Autarquia:** A interface e os menus adaptam-se dinamicamente à sigla do instituto municipal (ex: `CAPREM`, `NATPREVI`). Caso o município não possua regime próprio (`habilitado: false`), o menu é ocultado e a página exibe informativo pedagógico de filiação ao RGPS/INSS.
+- **Contribuições Patronais:** Os valores devidos pela prefeitura ao instituto de previdência como cota do empregador.
+- **Contribuições dos Servidores:** O desconto previdenciário retido da remuneração dos servidores ativos e aposentados repassado ao instituto.
+- **Aportes de Amortização do Déficit Atuarial:** Repasses financeiros extraordinários realizados pelo município para cobrir o déficit atuarial e garantir o pagamento futuro das aposentadorias e pensões.
+- **Quanto o fundo de aposentadoria tem em caixa e aplicado (Disponibilidade em Caixa e Aplicações do RPPS, SICONFI / STN):** Demonstração do patrimônio financeiro exclusivo do fundo previdenciário municipal mantido em contas bancárias e carteira de investimentos, conforme a Matriz de Saldos Contábeis homologada pelo Tesouro Nacional:
+  - *Segregação Constitucional Obrigatória:* Cumprimento estrito do artigo 167, XI da Constituição Federal e artigo 50, IV da LRF, garantindo a incomunicabilidade entre o caixa da previdência e o caixa geral da prefeitura.
+  - *Recursos 100% Vinculados:* Alocação exclusiva das disponibilidades para pagamento de benefícios previdenciários e formação de reserva atuarial.
+  - *Variação Anual:* Indicador percentual comparativo frente ao encerramento do exercício anterior.
+  - *Exportação dos Dados Brutos:* Download em formato CSV dos lançamentos contábeis do RPPS homologados na STN (`tipo=saldo_caixa_siconfi&entidades=previdencia`).
+- **Evolução do Patrimônio Financeiro da Previdência (2021–2026) e Diagnóstico de Queima (`#patrimonio`):** Painel analítico plurianual confrontando a trajetória das reservas financeiras da previdência com as causas estruturais do déficit atuarial:
+  - *Curva de Desidratação da Poupança:* Gráfico interativo de área demonstrando a evolução consolidada do patrimônio financeiro (disponibilidade em caixa + aplicações financeiras na MSC do SICONFI/STN).
+  - *Três KPIs de Topo:*
+    1. *Pico Histórico:* Montante máximo registrado na série em exercícios válidos (ex: R$ 60,4M em 2021).
+    2. *Patrimônio Atual:* Saldo financeiro mais recente disponível acompanhado da taxa de retração percentual acumulada frente ao pico histórico (ex: -44,7%).
+    3. *Queima Média Anual:* Taxa média de consumo de reservas dividida pelos anos transcorridos entre o pico e o exercício mais recente (ex: ~R$ 5,4M/ano).
+  - *Transparência Metodológica e Quebra de Série:*
+    1. *Inconsistência de Declaração na MSC:* Identificação técnica de eventuais omissões de aplicações financeiras na remessa contábil enviada pelo ente ao SICONFI em determinados exercícios, mantendo o dado factual publicado com badge e tooltip explicativo.
+    2. *Quebra de Série Metodológica:* Exibição de variação percentual interanual como "N/D" no exercício imediatamente posterior a uma omissão contábil, expurgando cálculos estatísticos distorcidos decorrentes da regularização subsequente da declaração.
+  - *Diagnóstico de Sustentabilidade e Riscos Estruturais do RPPS:*
+    1. *Déficit de Contribuição e Aportes Atuariais:* Confronto entre os aportes devidos e quitados para cobertura do passivo atuarial, com fundamentação na [Lei Federal nº 9.717/1998](https://www.planalto.gov.br/ccivil_03/leis/l9717.htm).
+    2. *Cota Patronal em Atraso:* Apuração de retenções no repasse ordinário da contribuição patronal devida pelo município ao fundo próprio, com fundamentação no [Art. 40 da Constituição Federal de 1988](https://www.planalto.gov.br/ccivil_03/constituicao/constituicao.htm#art40).
+    3. *Diluição da Base de Efetivos:* Análise da proporção entre servidores temporários/comissionados e concursados efetivos, esclarecendo que temporários recolhem obrigatoriamente ao INSS/RGPS e não geram receita contributiva para o RPPS municipal.
+- **Quanto a Prefeitura pagou no ano de dívidas parceladas com o fundo de aposentadoria (acordos de parcelamento registrados no CADPREV, Ministério da Previdência):** Painel documental estrito dedicado à fiscalização dos acordos formais de repactuação e amortização de dívidas previdenciárias:
+  - *Foco Documental Sem Redundâncias:* Eliminação de cards duplicados de causa atuarial (centralizados em `#patrimonio`), priorizando a consulta dos termos oficiais e sua liquidação.
+  - *Tabela Oficial de Parcelamentos CADPREV (Elemento 71):* Relação exaustiva dos termos formalizados perante o Ministério da Previdência, identificando número do registro CADPREV, objeto pactuado, montante empenhado e valores efetivamente pagos pelo ente no exercício.
+  - *Série Histórica de Cobertura Atuarial e Resgate de Dívidas (2021–2026):* Tabela plurianual consolidando o histórico anual de aportes atuariais exigidos vs quitados (Elemento 97), taxa de adimplência e amortização de dívidas repactuadas.
+
+
+---
+
+### 1.7. Saúde: o que o cidadão quer saber e o que fiscalizar
+
+Esta seção mostra como o Fundo Municipal de Saúde usa o dinheiro e de onde ele veio:
+
+O título da página não leva o ano; o exercício vem do seletor do cabeçalho (`?ano=`) e cada bloco declara o escopo no título: do exercício (mínimo, de onde vem o dinheiro, O que entrou, Como o Fundo contrata, Quem recebe, emendas), série histórica (Como mudou ao longo dos anos e a produção do SUS, com o período dos dados) e retrato atual (leitos e profissionais e Farmácia SUS, "hoje", com a data da coleta). O topo da página responde quatro perguntas, cada uma com um número e a sua régua: "A Prefeitura aplica o mínimo em saúde?" (percentual do SIOPS frente ao mínimo de 15%), "De onde vem o dinheiro da saúde?" (fatia da União e total que entrou no Fundo), "Quantos leitos e profissionais o SUS tem?" (números absolutos do CNES, com o mês do cadastro) e "Tem o meu remédio na Farmácia SUS?" (unidades que informaram estoque e remédios essenciais na lista, só quando a Farmácia está em conformidade; leva a `/farmacia`). Mais abaixo, a seção "Quanto atendimento o SUS registra na cidade?" mostra a média por mês de atendimentos e internações feitos nas unidades da cidade (inclui pessoas de outras cidades; os meses vêm da fonte, sem deduzir período) e deixa o cálculo por mil moradores em "Ver detalhes". Anos sem dado da fonte não entram nas séries. No fim, "Para fiscalizar" reúne, recolhidas e com resumo numérico visível, as seções de contratação, fornecedores e emendas; abrem sozinhas pela âncora (`#contratacao-saude`, `#fornecedores-saude`, `#emendas-saude`), pelo link de uma licitação (`?numero=`) e na impressão.
+
+
+- **Execução do Fundo:** quanto foi reservado (empenhado), quanto já teve o serviço entregue (liquidado) e quanto já foi pago, contra a verba prevista para o exercício selecionado. As três etapas não se somam.
+- **O que entrou:** o total que entrou no Fundo no exercício, dividido em transferências da União (SUS, emendas e demais repasses federais, separados pela natureza da receita), transferências do Estado, repasses financeiros da Prefeitura ao Fundo e outras receitas (como rendimentos de aplicação). Os valores vêm dos dados do portal; a parte que as linhas da Prefeitura não detalham e as outras receitas são calculadas por diferença com o total arrecadado, e o repasse da Prefeitura vem das transferências entre entidades.
+- **Como o Fundo contrata:** os caminhos pelos quais o Fundo comprou no exercício: licitação própria (sem valor empenhado, pois o portal não liga licitações a notas de empenho), adesão a ata cadastrada como carona, empenhos que citam ata de registro de preços (identificados pelo texto da descrição do empenho) e contratos sem licitação identificada no cadastro. Cada caminho mostra a quantidade e o valor empenhado em relação ao total reservado pelo Fundo; os caminhos podem se sobrepor e não se somam.
+- **Medicamentos e insumos (só no card de compartilhamento; saiu do topo da página):** valor reservado (empenhado) em medicamentos e outros materiais distribuídos gratuitamente ao cidadão, somando a subfunção 10.303, o subitem de despesa 3.3.90.30.09 (material farmacológico) e o elemento 3.3.90.32 (material ou serviço para distribuição gratuita, que inclui fraldas, óculos e outros itens além de remédios), com cada empenho contado uma vez. Municípios mudam a classificação de um ano para outro, então o valor reflete o que foi registrado em cada exercício.
+- **Quem recebe o dinheiro da saúde:** os 5 maiores fornecedores do Fundo no exercício, com o valor pago, a parte do total pago que cada um recebeu e a soma dos cinco. Consórcios de saúde e contratos grandes naturalmente concentram valores; o valor mostra o que foi pago, não se o preço foi justo.
+- **Mínimo constitucional:** no topo, o percentual da receita de impostos e transferências aplicado em saúde, calculado pelo SIOPS (Ministério da Saúde) com dados enviados pela Prefeitura, ao lado do mínimo de 15% (Lei Complementar nº 141/2012, art. 7º) e da data em que o portal consultou o SIOPS. O ano em andamento é parcial e não é comparado com o mínimo; sem dado publicado aparece como "—", nunca zero.
+- **Compras e Licitações da Saúde em Andamento:** Monitoramento de compras abertas específicas do Fundo Municipal de Saúde (medicamentos essenciais, insumos hospitalares e equipamentos médicos) dentro da seção "Como o Fundo contrata", permitindo controle prévio pelo cidadão e fornecedores locais.
+- **Painel de Emendas Parlamentares Destinadas à Saúde:** Mapeamento integral das emendas federais e estaduais com autor, tipo de emenda (Individual, Bancada, Comissão), número da proposta no FNS/SISMOB, valor autorizado e execução orçamentária. Cada emenda mostra se aparece na receita da entidade em dois níveis: confirmada (valor igual e número da proposta na descrição da receita, com o código da receita para conferência) ou apenas receita de mesmo valor (indício que pode ser coincidência). A coluna de rastreabilidade também diz quando o cadastro informa empenho sem notas de empenho ligadas à emenda. O valor empenhado vem do cadastro de emendas do portal e pode estar desatualizado: empenho zerado ali não significa que o dinheiro não foi usado.
+- **Rastreabilidade até Notas de Empenho e Contratações:** Modal analítico de auditoria cidadã que vincula formalmente cada emenda parlamentar às notas de empenho executadas pelo Fundo Municipal de Saúde, detalhando credores/fornecedores com CNPJ/CPF, número da nota, data, valores (empenhado líquido, liquidado, pago), saldo a executar, histórico do objeto e deep-link direto para as licitações e processos de compra vinculados.
+
+---
+
+### 1.7.1. Educação (`/[portalSlug]/educacao`)
+
+Mostra quanto a Prefeitura reservou (empenhado) e pagou em educação (função 12, toda a Prefeitura, não só o Fundo), de onde vem o dinheiro do Fundo Municipal de Educação, em que o Fundo contrata, quem recebe e se os alunos estão aprendendo. A página abre pelos dois mínimos constitucionais, seguidos do valor por aluno, dos alunos na rede e do IDEB. Seções, nesta ordem:
+
+**O topo, em linhas:** os dois mínimos lado a lado; o investimento anual por aluno e os alunos na rede municipal; o IDEB dos anos iniciais e finais lado a lado; a lei e a fonte; "Quanto do que a Prefeitura reservou para a educação já foi pago?" (reservado, entregue e pago em três barras, cada uma com o percentual do reservado); e, quando há emendas, "Quanto os deputados e senadores destinaram à educação?" (autorizado, confirmada na receita e empenhado no cadastro, com link para a seção completa).
+
+**Hierarquia da página:** "para entender" vem primeiro (topo, Aprendizado dos alunos, O que entrou, Como mudou ao longo dos anos) e "para fiscalizar" no fim, sob um título próprio. O bloco **Para fiscalizar** agrupa, nesta ordem, Emendas na educação (só quando há emendas), Como o Fundo contrata, Ver todos os contratos e Quem recebe o dinheiro da educação. Cada uma nasce recolhida, com o título e um resumo com número à vista (contagem de emendas e total autorizado, contratos vigentes, contratos e valor contratado sem contar acréscimos, maiores fornecedores e total pago), calculado pelo portal a partir dos mesmos dados exibidos dentro da seção. Nada sai da página: o conteúdo recolhido continua no HTML, abre ao chegar por âncora (`#emendas-educacao`, `#contratos-educacao`, `#todos-contratos-educacao`, `#fornecedores-educacao`), ao abrir um contrato por `?contratoNumero=` e na impressão. A ressalva do ano em andamento é dita uma vez, em destaque, no topo; nas demais seções fica só o rótulo "parcial", e o texto completo permanece onde muda o sentido (mínimo sem veredito, IDEB do ano em curso).
+
+- **Aprendizado dos alunos:** o IDEB é a nota oficial das escolas, de 0 a 10, medido de dois em dois anos. Um seletor alterna entre Anos Iniciais (1º ao 5º ano) e Anos Finais (6º ao 9º ano) e mostra o gráfico da nota da rede municipal com a média da rede pública da UF do município (calculada a partir dos dados oficiais do INEP, sem valores fixos por estado) e a média da rede pública do Brasil (`seed_inep_ideb_brasil`, INEP republicado pela API do IBGE). Uma caixa de aviso traz a posição entre as redes municipais do estado e quantas posições subiu ou caiu desde o ano anterior (comparação só entre as redes avaliadas nos dois anos, com a base dita na tela quando ela difere do total). O SAEB (Língua Portuguesa e Matemática) e a taxa de aprovação ficam em "Ver detalhes: IDEB", junto de "Como ler as médias do IDEB" e da [Nota Informativa do Ideb 2025](https://download.inep.gov.br/ideb/resultados/nota_informativa_ideb_2025.pdf).
+- **Mínimos constitucionais (topo, lado a lado):** "A Prefeitura aplica o mínimo em educação em {ano}?" (percentual aplicado em ensino, MDE, SIOPE 1.1, declarado pela Prefeitura ao governo federal; mínimo de 25% da [CF/88, Art. 212](https://www.planalto.gov.br/ccivil_03/constituicao/constituicao.htm)) e "Quanto do Fundeb vai para o salário dos profissionais da educação em {ano}?" (parte do Fundeb paga aos profissionais, SIOPE 1.2; mínimo de 70%, 60% até 2020, [Lei nº 14.113/2020, Art. 26](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2020/lei/l14113.htm)). Cada um traz o percentual grande, "Cumprido" em texto quando atinge o mínimo, os rótulos "Aplicado" e "Exigido por lei" (ou "Destinado" e "Mínimo legal") acima da barra quadrada com o marcador do mínimo (vindo de `seed_constantes_fiscais`) e uma frase curta com o período. Abaixo do mínimo aparece "ficou abaixo do mínimo: indício a ser esclarecido pela Prefeitura", nunca irregularidade. Ano em andamento é parcial, sem veredito; sem dado mostra "—" com a causa.
+- **Valor por aluno e alunos na rede (logo abaixo):** "Investimento anual por aluno" (SIOPE 4.9, em R$ da época, sem correção pela inflação, com a variação sobre o ano fechado anterior; "Ver detalhes" abre a série ano a ano e o método do SIOPE: despesa com MDE dividida pelo total de alunos matriculados, que pode diferir do Censo; sem média estadual nem ranking) e "Alunos na rede municipal" (matrículas da educação infantil e do ensino fundamental (1º ao 9º ano) na rede municipal, com a divisão entre as etapas em barra e legenda com percentuais que somam 100%; Censo Escolar do INEP via API do IBGE; "Ver detalhes" abre o ano real do Censo, que é a fotografia de maio daquele ano, e a exclusão de ensino médio, educação de jovens e adultos (EJA) e educação especial; some sem dado).
+- **IDEB no topo (anos iniciais e finais lado a lado):** cada bloco traz "IDEB <ano da nota> · etapa", a nota grande com a variação em pontos ao lado e a barra de 0 a 10 com dois marcadores: o branco é a média da rede pública do estado e o laranja é a média da rede pública do Brasil, ambos do mesmo ano da nota e explicados na legenda. Abaixo, uma frase compara a nota com a média estadual, como "A nota subiu 1,4 pontos desde 2023; a média estadual subiu 0,3 pontos."
+- **Gasto, lei e fonte:** "Quanto do que a Prefeitura reservou para a educação já foi pago?": reservado (empenho), entregue (liquidado) e pago da função 12, em três barras, com a nota de que reservar não é pagar, de que o total soma todas as despesas de educação da Prefeitura e de que o percentual do mínimo vem do SIOPE e usa outro cálculo. Cada bloco traz a sua fonte e lei (SIOPE com a CF/88 Art. 212 e 212-A e a Lei 14.113/2020 Art. 26; [Lei 4.320/1964](https://www.planalto.gov.br/ccivil_03/leis/l4320.htm) com a execução orçamentária da Prefeitura, ligada ao portal de transparência oficial do município; CF/88 Arts. 166 e 166-A nas emendas).
+- **Seções de especialista:** origem do dinheiro, evolução anual, contratos e fornecedores ficam no fim da página; as emendas aparecem só quando há emendas no exercício.
+- **O que entrou:** receitas orçamentárias arrecadadas pelo Fundo Municipal de Educação no exercício (não inclui o aporte da Prefeitura ao Fundo), uma barra empilhada (as três maiores fontes com cor própria, as demais somadas num segmento cinza "Demais fontes", com legenda em texto) e, abaixo, um painel de indicadores por fonte (valor, percentual e "Ver detalhes"; 2 colunas no celular e 4 no desktop), agrupadas em FUNDEB ([Lei nº 14.113/2020](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2020/lei/l14113.htm)), Complementação da União, Salário-Educação ([Lei nº 9.766/1998](https://www.planalto.gov.br/ccivil_03/leis/l9766.htm)), Merenda (PNAE), Transporte Escolar (PNATE), outros programas do FNDE, Royalties ([Lei nº 12.858/2013](https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2013/lei/l12858.htm) e [Lei nº 7.990/1989](https://www.planalto.gov.br/ccivil_03/leis/l7990.htm)), outras receitas e "Não detalhado" (diferença entre a receita oficial do Fundo e a soma das fontes identificadas). "Ver detalhes" em cada fonte abre a série ano a ano, a composição por natureza da receita e a base legal. Só são consideradas as linhas-folha da receita orçamentária e os rendimentos de aplicação entram no grupo do programa de origem. O ano em andamento (o da última extração) é marcado como parcial, com o mês de referência. A seção não aparece em portais sem Fundo de Educação identificado.
+- **Como mudou ao longo dos anos:** reservado (empenhado) e pago da função 12 em cada ano; a diferença é o que ainda não saiu do caixa. O ano em andamento é marcado como parcial e não deve ser comparado com anos completos.
+- **Como o Fundo contrata:** contratos do Fundo Municipal de Educação vigentes no ano (identificados pelo órgão do Fundo, não por palavras do objeto), em cards por categoria (valor total, percentual pago do empenhado e quantidade de contratos). Leis (linha "Leis:" com link, no fim da seção): [Lei 11.947/2009 (PNAE)](https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2009/lei/l11947.htm), [Lei 10.880/2004 (PNATE)](https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2004/lei/l10.880.htm) e [Art. 74, inciso V da Lei nº 14.133/2021](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm#art74v) (locação de imóveis). Cada card abre a lista da categoria e abaixo dos cards fica a tabela "Ver todos os contratos" em formato compacto: cada linha traz fornecedor, objeto, situação, empenhado e pago, e se expande para vigência, valor do contrato, liquidado, saldo pendente e "Ver detalhes"; o rodapé soma Empenhado e Pago dos contratos exibidos. Categorias: merenda escolar (PNAE), transporte escolar (PNATE), manutenção e obras escolares, locação de imóveis, outros suprimentos e serviços.
+- **Quem recebe o dinheiro da educação:** parte do que foi pago, sem contar salários, que foi para os maiores fornecedores da função 12 e o valor pago a eles, com tabela de fornecedores.
+- **Emendas na educação:** Quando há emendas no exercício selecionado, a página exibe indicadores (total autorizado, total empenhado, taxa de empenho e maior emenda), seguidos do aviso "O dinheiro das emendas chegou?" e a tabela de emendas das entidades da educação do município, com linha de totais de Autorizado e Empenhado. Emendas autorizadas e ainda sem empenho aparecem como "Aguardando empenho".
+
+---
+
+### 1.7.1.1. Farmácia SUS (`/[portalSlug]/farmacia`)
+
+Consulta pública do estoque de medicamentos das unidades de saúde do município, a partir do BNAFAR/Hórus e do CNES (Ministério da Saúde):
+
+- **Busca:** começa vazia; com uma busca ativa, o botão "Limpar busca" volta à página sem `?q=`; `?q=[medicamento]` (sem distinção de acento ou caixa) lista as unidades com o item, com endereço, telefone, quantidade e data da posição. `&unidade=[idUnidade]` filtra uma unidade e `&limite=[n]` amplia a lista ("Ver mais unidades"). O mapa mostra só unidades com coordenadas.
+- **Índice A–Z** (somente em `conforme`): seção "Procurar por letra" entre a busca e os resultados, com chips A–Z; sem parâmetro mostra, por letra, 3 remédios (com "N de M unidades") e o link "Ver todos com [letra]"; `?letra=[A-Z]` (ou `?letra=0-9`, grupo dos nomes que não começam com letra, que só aparece quando existe) lista os remédios da letra (`&itens=[n]` revela mais, de 25 em 25); `?letras=[n]` revela mais letras no resumo (de 6 em 6). Letras sem remédios ficam desabilitadas; com `?q=` ativo o índice mostra apenas os chips.
+- **Remédios essenciais (somente em `conforme`):** abaixo da busca, lista editorial de 23 medicamentos-sentinela da RENAME 2024 (Anexo I) agrupados por tema (coração e pressão, diabetes, dor e febre, antibióticos, estômago, respiração, tireoide, saúde mental). Cada item mostra "N de M unidades que informaram estoque" (M são as unidades ativas, que transmitiram estoque recente) ou "não aparece na lista de estoque" quando nenhuma unidade o lista (se o nome aparece apenas em combinações em dose fixa, como "valsartana + hidroclorotiazida", o texto avisa "só aparece misturado com outro remédio"), e leva à busca preenchida (`?q=`). A fonte publica apenas itens com saldo e não traz saídas: a lista não é ranking de demanda e a ausência de registro não prova estoque zerado; o município pode não ter o item padronizado. "Insulina" conta qualquer tipo (humana ou análoga, como glargina e lispro); "Insulina NPH" e "Insulina Regular" são itens à parte, e as análogas não contam como NPH nem Regular. Apresentações em dose fixa, levanlodipino e esomeprazol não entram na contagem; quando o item está sem lote válido e há uma dessas com lote válido, o card avisa que existe remédio parecido, mas que não é o mesmo. Não aparece em `apagao` nem `indisponivel`.
+- **Lotes próximos do vencimento (somente em `conforme`):** quando a coleta informa a validade, um indicador mostra quantos lotes (e de quantos remédios) vencem em até 60 dias na posição de estoque mais recente de cada unidade, com a data do vencimento mais próximo, e informa quantos remédios constam na lista de estoque mais recente só com lotes de validade vencida (classificação no nível do município; lote sem validade conta como válido). Em toda a página só conta como estoque o lote dentro da validade: unidades por remédio, quantidades (somam só lotes válidos), "N de M unidades" e remédios essenciais; "Unidades que informaram estoque" continua contando quem enviou a lista recente. O remédio que só tem lotes vencidos (nível do município) deixa de ser link no índice A–Z e na busca, mostra "Sem lote dentro da validade na lista" e oferece "Pedir esclarecimento" (mesma base legal do pedido dos essenciais); nos essenciais aparece como "N só com lote vencido". Isso reflete o que consta na lista enviada pela farmácia: não prova falta do remédio, entrega de remédio vencido nem disponibilidade. A validade dos essenciais é comparada com a data de hoje a cada consulta. Sem validade informada, o indicador não aparece.
+- **Pedir esclarecimento:** nos remédios essenciais que não aparecem na lista de estoque e nos remédios que só têm lotes vencidos (na busca, no índice A–Z e nos essenciais), o botão "Pedir esclarecimento" abre um pedido dirigido à Secretaria Municipal de Saúde, com base nos arts. 10 e 11 da [Lei nº 12.527/2011](https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2011/lei/l12527.htm) (Lei de Acesso à Informação) e no art. 6º-A da [Lei nº 8.080/1990](https://www.planalto.gov.br/ccivil_03/leis/l8080.htm), incluído pela [Lei nº 14.654/2023](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/lei/l14654.htm), com os botões copiar e WhatsApp. O pedido não afirma falta do remédio nem descumprimento.
+- **Menu:** a página tem item próprio "Farmácia" no menu lateral, logo abaixo de "Radar Cívico".
+- **Estados (`status`):** `conforme` (selo "Estoque Transparente" com a data de atualização), `apagao` (sem divulgação ou posição defasada há mais de 15 dias; exibe a sentinela da [Lei nº 14.654/2023](https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2023/lei/l14654.htm), o requerimento de fiscalização com base no [Art. 6º-A da Lei nº 8.080/1990](https://www.planalto.gov.br/ccivil_03/leis/l8080.htm) e o compartilhamento por WhatsApp; os botões "Copiar Requerimento de Fiscalização" e "Compartilhar no WhatsApp" também aparecem no card da Farmácia SUS na home, ao lado de "Ver detalhes", apenas neste estado) e `indisponivel` (coleta ausente ou com falha; mensagem neutra, sem acusação de descumprimento; quando a base nacional não traz o estoque da cidade, a página mostra só o aviso "O estoque de medicamentos desta cidade não aparece na base nacional", explica que isso não informa se há remédio nas unidades e manda procurar a unidade de saúde ou a Secretaria de Saúde, sem o subtítulo de consulta e sem a seção "Quem pode retirar remédio na Farmácia SUS?"; instabilidade passageira usa "não estão disponíveis no momento").
+- **Visão Geral:** dentro do card de Saúde da seção "Como está a cidade hoje" (manchete do estado do estoque; em `indisponivel` o mínimo de saúde vira a manchete), campo de busca e até 6 pílulas "Exemplos:" com remédios comuns que têm estoque informado (curadoria no seed; cada uma abre a busca `?q=`) (`conforme`) ou faixa "Ver detalhes" com os botões de copiar o requerimento e compartilhar no WhatsApp (`apagao`); nada em `indisponivel`.
+
+---
+
+### 1.7.1.2. Emendas Parlamentares Federais (`/[portalSlug]/emendas`)
+
+Emendas parlamentares federais que chegaram ao município, segundo o Portal da Transparência da União (Controladoria-Geral da União). O exercício vem do seletor do cabeçalho (`?ano=`).
+
+- **Lista:** número da emenda, autor da emenda, finalidade, tipo e valor recebido (pela Prefeitura e pelos fundos municipais); rodapé com o total. Com busca por número, autor, finalidade ou tipo. Clicar na linha expande o detalhe: finalidade registrada pela União, programa, área detalhada, autor, ano, valor pago segundo a União, objeto segundo o plano de trabalho, convênios e parcerias e quem recebeu (empresas e entidades, nunca o nome de pessoa física).
+- **Recebido e pago da União:** o primeiro destaque é o que a Prefeitura e os fundos municipais receberam ("Quanto de emendas federais chegou à cidade?"). O segundo ("Quanto a União diz ter pago?") é o valor que o governo federal registra como pago quando executa a emenda, e só aparece depois da execução. Os dois vêm de registros diferentes, usam critérios diferentes e não se somam; a nota "Recebido e pago usam critérios diferentes e não se somam." só aparece quando há os dois valores.
+  - Pago da União zero: a pergunta do segundo destaque vira "A União já registrou pagamento?", com o valor "Ainda não" e a legenda "A União ainda não registrou pagamento nas emendas da lista. Isso não quer dizer que nada tenha chegado à Prefeitura."
+  - Card "Emendas federais" da página inicial: recebido e pago ("A União registra [valor] como pago, por outro critério: os dois não se somam."), só recebido, só pago ("mas nenhum valor aparece como recebido pela Prefeitura ou pelos fundos municipais") ou nenhum dos dois ("A União ainda não registrou pagamento nestas emendas."); sem pagamento no ano, o card não traz a linha.
+- **Tipos de emenda (rótulos):** "Individual, destino definido", "Individual, repasse direto" (a transferência especial: o dinheiro vai direto à Prefeitura, sem destino fixado), "De comissão", "De bancada", "De relator" e "Tipo não informado".
+- **Autor e finalidade só aparecem com a execução:** na fonte que o portal usa, autor e finalidade costumam aparecer só depois que a emenda começa a ser executada. Até lá, a lista mostra o valor indicado para a cidade e, no lugar do dado, um texto conforme o tipo. Isso não quer dizer que a emenda seja secreta nem que o dinheiro tenha sumido.
+  - Individual e transferência especial sem execução: "Autor ainda não registrado. Ele aparece quando a emenda começa a ser executada."
+  - Comissão: "Emenda de uma comissão do Congresso, não de um parlamentar só."
+  - Bancada: "Emenda de uma bancada, um grupo de parlamentares do estado."
+  - Relator: o tipo não identifica quem pediu o dinheiro; o [Supremo Tribunal Federal julgou esse modelo inconstitucional em 2022, por falta de transparência](https://portal.stf.jus.br/noticias/verNoticiaDetalhe.asp?idConteudo=499330&ori=1).
+  - Finalidade sem registro: "Uso ainda não registrado. Aparece quando a emenda começa a ser executada."; na transferência especial, "Repasse direto, sem destino fixado. A Prefeitura informa o uso depois, no plano de trabalho."
+- **Finalidade é o uso previsto**, segundo o registro da União; o portal não confere se o dinheiro foi gasto nisso.
+
+---
+
+### 1.7.2. Obras Públicas e Impacto Urbano (`/[portalSlug]/obras`)
+
+Mapeamento cartográfico e fiscalização das obras públicas municipais em execução, paralisadas ou concluídas no território da cidade:
+
+- **Mapa Interativo Georreferenciado:** Renderização geoespacial com marcadores codificados por situação das obras (🟢 Em Execução, 🔴 Paralisada, 🔵 Concluída, ⚪ Cadastrada / Planejada), centralização automática no município e fly-to interativo ao selecionar um empreendimento.
+- **Painel Resumo e Detalhamento da Obra:** Visualização detalhada com nome popular/técnico da obra, órgão responsável, montante financeiro previsto de investimento, data prevista de término, percentual de avanço físico acumulado e data da última medição registrada.
+- **Fiscalização de Obras Paralisadas:** Identificação prioritária de canteiros com paralisação, destacando em vermelho o motivo de paralisação (recisão, atraso de repasse, licença ambiental) para auditoria e controle social.
+- **Filtros Dinâmicos e Busca:** Pílulas de filtro rápido por situação (`todas`, `em_execucao`, `paralisada`, `concluida`, `cadastrada`) e busca textual por nome, identificador ou secretaria executora.
+- **Obras sem Coordenadas:** Tratamento transparente de projetos sem coordenadas geográficas homologadas, exibidos na lista vertical com sinalização de "Localização não georreferenciada".
+- **Fundamentação Legal:** Acompanhamento físico-financeiro em consonância com a [Lei Federal nº 14.133/2021 (Nova Lei de Licitações e Contratos)](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm).
+
+---
+
+### 1.7.3. Como Atualizamos (`/[portalSlug]/como-atualizamos`)
+
+Página que explica de onde vêm os números do portal e quando o portal foi buscá-los em cada fonte oficial. Responde à pergunta do cidadão: "Posso confiar que estes números estão atualizados?".
+
+- **Lista de fontes:** cada fonte mostra o que ela traz em linguagem comum, quem publica (Prefeitura, Estado ou órgão nacional, com link para a página oficial), a frequência com que o portal a busca ("todo dia útil", "toda semana", "todo mês", "uma vez por ano" ou "quando há dado novo") e a data da última busca.
+- **Dados até:** o período mais recente que a fonte publicou, quando ela informa (SIOPS, SIOPE, MSC, RGF, rede e produção de saúde, emendas, PNCP, TCE e farmácia). Fonte coletada sem período mostra "Coletado em [data]; a fonte não informa até que mês vão os dados"; "Ainda não disponível" só para fonte nunca coletada. A fonte do portal da Prefeitura não aparece em cidade sem portal municipal.
+- **Situação de cada fonte:** "Buscada no prazo", "Sem verificação no prazo" (o aviso no topo avisa que os números dela podem não ser os mais novos), "Sem registro de busca" e "Data não acompanhada" (fontes cuja data de busca o portal não acompanha).
+- **Selo nas páginas:** `/receitas` e `/despesas` mostram a linha "Fonte: ... · verificado em dd/mm/aaaa · Como atualizamos". A data é de quando o portal buscou o dado, não de quando o órgão o publicou; quando a fonte traz período (MSC, RGF e farmácia), o selo acrescenta "dados até [período]", e o aviso de defasagem é estimativa nossa. O rodapé mostra "Última busca em [data]" do portal. O rodapé também tem o link "Como atualizamos".
+
+---
+
+### 1.7.4. Metodologia e fontes (`/[portalSlug]/metodologia`) e Sobre (`/[portalSlug]/sobre`)
+
+"Metodologia e fontes" responde: "De onde vêm os números, o que o portal ainda não cobre e o que ele promete?".
+
+- **De onde vêm:** lista das fontes oficiais com o que cada uma traz e quem publica (link oficial). A situação de cada fonte não se repete aqui: fica em "Como atualizamos".
+- **Cobertura:** diz se o portal acompanha o dia em que busca cada fonte. Fonte ainda sem acompanhamento aparece assim, nunca como atraso.
+- **Lacunas e divergências:** vêm de um catálogo na camada de dados, vigentes na data da consulta (por exemplo: dados anteriores ao ano inicial do portal não são importados; o Fundeb é exibido sem conferência do conselho; "verificado em" mede a busca do portal, não a publicação da fonte).
+- **Promessas:** o texto de "Sugestão ou erro" não vai para a ferramenta de análise de uso e o relato guarda a página de origem; não é um processo formal de resposta.
+- **Sobre:** página curta com links para a metodologia, "Como atualizamos" e "Sugestão ou erro". O rodapé do município tem os três links.
+
+---
+
+### 1.7.2. Detalhes da Obra e Auditoria Físico-Financeira (`/[portalSlug]/obras?idProjeto=[idProjeto]`)
+
+Ficha pública aprofundada por projeto de infraestrutura urbana, apresentada em **modal contextual sobreposto** com suporte a deep linking e sincronização direta com a URL via parâmetro `?idProjeto=...`, permitindo a fiscalização cívica linha a linha do avanço do empreendimento sem descarregar o contexto do mapa:
+
+- **Auditoria de Avanço Físico vs. Financeiro:** Comparativo gráfico em barras duplas:
+  - *Execução Física Oficial (%):* Boletim técnico de medição presencial no canteiro extraído diretamente do ObrasGov.br/CIPI, acompanhado da data da última aferição técnica realizada em campo.
+  - *Execução Financeira (%):* Relação entre os desembolsos contábeis acumulados e o valor total contratado/previsto da obra.
+  - *Detecção de Descompasso Físico-Financeiro:* Alerta contextual disparado automaticamente quando o desembolso financeiro supera o avanço físico medido em campo por margem superior a 15% (`financeiro > físico + 15%`), resguardando contra pagamentos desproporcionais sem contraprestação da obra.
+- **Auditoria Especial de Obras Paralisadas:** Banner de alerta cívico destacado para empreendimentos com situação `paralisada`, expondo a data de paralisação e a justificativa oficial cadastrada pelo órgão no sistema governamental (ex: rescisão contratual, atraso de repasses, embargo ou readequação de projeto).
+- **Correlação com Contratos e Licitações Vinculados:** Seção dedicada na ficha da obra que relaciona os contratos municipais e certames licitatórios pactuados para a execução do empreendimento, através de correlação analítica com estrito isolamento por município, identificando correspondências por número da obra, menção expressa ao código do projeto no objeto contratual e similaridade temática de engenharia:
+  - *Identificação do Contrato e Status:* Exibição do número do contrato administrativo acompanhado de badge de vigência oficial ("Vigente" ou "Encerrado", apurado com base na data de vencimento atualizada frente à data presente).
+  - *Empreiteira Contratada e Privacidade:* Razão social/nome do fornecedor com CPF ou CNPJ mascarado para proteção de dados (`123.***.***-00` ou `12.***.***/0001-90`).
+  - *Valores e Modalidade:* Montante pactuado formatado em BRL e modalidade licitatória formalizada (ex: Concorrência Eletrônica, Dispensa de Licitação).
+  - *Deep Linking Integrado:* Hiperlinks diretos para consulta detalhada do contrato (`/[portalSlug]/contratos?numero=[contratoNumero]`) e da licitação de origem (`/[portalSlug]/licitacoes?numero=[licitacaoNumero]`).
+  - *Empty State Contextual Neutro:* Quando a intervenção não possui contratos municipais diretamente relacionados (como obras de execução direta federal ou estadual), exibe mensagem contextual neutra: *"Nenhum contrato municipal diretamente correlacionado"*.
+- **Empenhos Federais Vinculados (Transferegov.br / SIAFI):** Seção dedicada que relaciona os empenhos orçamentários emitidos pela União no SIAFI e registrados no ObrasGov.br para o projeto de investimento:
+  - *Identificação e Origem:* Número do empenho federal (`nr_empenho`, ex: `2023NE003130`), ano de emissão, Unidade Gestora emitente (`ug_emitente`), sistema de origem (`SIAFI`), natureza da despesa, programa de trabalho e ação orçamentária.
+  - *Montante e Finalidade:* Valor individual de cada empenho federal, valor total acumulado transferido pela União para a intervenção municipal e descrição oficial do objeto do repasse.
+  - *Empty State Contextual:* Informa quando a obra é custeada exclusivamente com recursos próprios municipais ou quando os empenhos federais ainda se encontram em fase de descentralização orçamentária.
+- **Rota Canônica de Redirecionamento de Contratos (`/[portalSlug]/contratos`):** Rota pública padronizada que recebe `?numero=[contratoNumero]` e realiza redirecionamento limpo para `/[portalSlug]/licitacoes?contratoNumero=[contratoNumero]#contratos-servicos-vigentes`.
+- **Fundamentação Legal Canônica:** Hiperlink direto para o [Art. 115, § 6º da Lei Federal nº 14.133/2021](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm#art115p6) no portal do Planalto, além de link oficial para a ficha de intervenção no CIPI / ObrasGov.br (`https://cipi.economia.gov.br/cipi-frontend/acesso-livre/visao-geral-intervencao/${idProjeto}`).
+- **Georreferenciamento e Conexão:** Exibição das coordenadas geográficas homologadas e fechamento ágil com retorno instantâneo à visualização do mapa municipal.
+
+---
+
+### 1.8. Cartões Sociais Dinâmicos e Pré-visualização OpenGraph (OG Cards)
+
+Todas as rotas públicas contam com geração sob demanda de imagens em tempo real (1200x630px, PNG) otimizadas para compartilhamento social (WhatsApp, Telegram, redes sociais) em `https://maistransparencia.com/[portalSlug]/.../opengraph-image`:
+
+- `/[portalSlug]/opengraph-image`: **Card da Visão Geral** — Total Arrecadado no Exercício, Total Empenhado, Despesas Pagas e Comprometimento da Folha frente ao Limite da LRF.
+- `/[portalSlug]/despesas/opengraph-image`: **Card de Despesas** — Total Pago, Percentual de Despesas sob Subitens Genéricos (.99), Radar de Combustíveis & Frotas e Total Empenhado.
+- `/[portalSlug]/licitacoes/opengraph-image`: **Card de Licitações** — Total Homologado no Exercício, Quantidade de Processos Licitatórios e Total Pago em Contratos Vigentes.
+- `/[portalSlug]/receitas/opengraph-image`: **Card de Receitas** — Total Arrecadado, Receitas Próprias Municipais, Repasses Constitucionais da União e Repasses do Estado.
+- `/[portalSlug]/orcamento/opengraph-image`: **Card de Orçamento** — Dotação Atualizada da LOA, Total Empenhado, Total Liquidado e Total Pago.
+- `/[portalSlug]/pessoal/opengraph-image`: **Card de Pessoal** — Total da Folha de Pagamento, Comprometimento da LRF com Pessoal, Total Pago e Percentual de Chefias Ocupadas por Servidores Efetivos.
+- `/[portalSlug]/saude/opengraph-image`: **Card de Saúde** — Orçamento Atualizado da Saúde, Total Pago em Ações de Saúde, Recursos Aplicados em Medicamentos/Insumos e Emendas Parlamentares Destinadas à Saúde (com valor empenhado no detalhe).
+- `/[portalSlug]/educacao/opengraph-image`: **Card de Educação** — Nota do IDEB dos anos iniciais (Ciclo mais recente), Evolução Bienal em pontos, Ranking Estadual do IDEB e Despesa liquidada com educação no exercício corrente.
+- `/[portalSlug]/previdencia/opengraph-image`: **Card Previdenciário (RPPS)** — Total de Despesas Previdenciárias Pagas, Aportes Quitados pelo Município, Contribuição Patronal Paga e Número de Servidores Efetivos Segurados (alias permanente para retrocompatibilidade: `/[portalSlug]/caprem/opengraph-image`).
+- `/[portalSlug]/obras/opengraph-image`: **Card de Obras Públicas** — Total de Obras, Canteiros em Execução, Obras Paralisadas e Total Previsto de Investimento em Infraestrutura.
+
+---
+
+### 1.9. Canais Cívicos de Notificação, Boletim Periódico e Redes Sociais
+
+Para aproximar a prestação de contas dos cidadãos e viabilizar o controle social contínuo sem a necessidade de consultas manuais diárias, o portal disponibiliza canais estruturados de distribuição cívica:
+
+- **Boletim Cívico por E-mail ("Radar [Município]"):**
+  - **Conteúdo do Informativo:** Resumo periódico consolidado trazendo o balanço orçamentário do ano (receitas arrecadadas vs despesas pagas), novos contratos de serviços celebrados pela administração, credores sob acompanhamento e o Termômetro de Opacidade Fiscal com classificação de risco:
+    - *Normal:* Despesas em subitens residuais `.99` dentro do limite esperado (<= 15,00%).
+    - *Atenção:* Despesas em subitens residuais `.99` em patamar intermediário (15,01% a 30,00%).
+    - *Crítico:* Alta concentração de gastos em subitens residuais `.99` (> 30,00%), requerendo maior escrutínio da especificação orçamentária.
+  - **Despacho Automatizado:** Boletins expedidos de forma programada e periódica após a atualização e consolidação das bases de dados fiscais municipais.
+
+- **Fluxo de Inscrição e Ciclo de Vida do Assinante:**
+  - O ciclo de vida do cidadão assinante percorre três estágios auditáveis:
+    1. **Pendente de Confirmação:** O cidadão preenche seu endereço de e-mail no modal interativo do portal (botão *"Receber Alertas"* ou *"Acompanhe as Contas"* presente na barra lateral, cabeçalho e rodapé) ou na rota web dedicada `/api/newsletter/subscribe`. Uma mensagem com link seguro e temporizado é enviada à sua caixa postal.
+    2. **Confirmado (*Double Opt-In*):** O envio de informes só é ativado após o cidadão clicar expressamente no link de validação recebido por e-mail, garantindo que ninguém seja inscrito sem seu consentimento explícito.
+    3. **Cancelado:** O cidadão pode revogar sua inscrição a qualquer momento de forma definitiva através do link de descadastramento disponibilizado no rodapé de todos os boletins ou pelo suporte ao cabeçalho normativo de 1 clique (RFC 8058).
+
+- **Mecanismos de Segurança e Defesa Anti-Abuso:**
+  - A interface de inscrição implementa camadas de proteção cívica para resguardar a caixa de entrada dos cidadãos e a integridade da plataforma:
+    - *Limitação de Taxa (Rate Limiting):* Restrição do número de submissões por endereço de rede para impedir tentativas repetitivas de spam.
+    - *Mecanismo de Armadilha contra Robôs (Honeypot Invisível):* Campo oculto para detecção imediata de preenchimento automatizado por bots maliciosos.
+    - *Temporizador de Submissão:* Bloqueio de envios instantâneos típicos de scripts robotizados.
+
+- **Notificações Web Push (PWA / Alertas Tempestivos do Radar Cívico):**
+  - Notificações tempestivas expedidas via protocolo Web Push (VAPID) diretamente a navegadores e dispositivos móveis cadastrados pelos munícipes, cumprindo o princípio da tempestividade da informação fiscal (Art. 48-A da LC 101/2000 - LRF):
+    - *Alertas Críticos Imediatos:* Disparo reativo automático ao término de ciclos de ingestão quando o motor estatístico identifica anomalias fiscais com severidade crítica (`critico`), direcionando o cidadão via deep link à seção temática correspondente (pessoal comissionado, compras sem licitação, rombo de caixa ou picos orçamentários).
+    - *Notificações de Ingestão de Rotina:* Avisos consolidados de conclusão de extração fiscal para acompanhamento regular do portal (`topic: "extracoes"`).
+
+- **Redes Sociais Oficiais e Disseminação Cívica Automatizada:**
+  - O portal integra-se a redes sociais para democratizar o acesso aos dados orçamentários:
+    - **X.com (Twitter):** Perfil oficial [@mtransparenciax](https://x.com/mtransparenciax), com publicações automáticas contendo sínteses de fechamentos fiscais, atualizações orçamentárias, indicadores de transparência e alertas cívicos de severidade crítica (`civic_anomaly`), rigorosamente limitados a 280 caracteres ponderados e com links canônicos de validação.
+    - **Facebook:** Página oficial [MaisTransparencia](https://facebook.com/maistransparencia), compartilhando informativos em linguagem clara, estruturados em tópicos didáticos com métricas observadas vs. esperadas para a comunidade local e conselhos municipais.
+    - **Cartões Sociais Dinâmicos (OpenGraph):** Templates dinâmicos de alta resolução para renderização em tempo real de metadados visuais ao compartilhar links no WhatsApp e redes sociais, com badges de severidade crítica do Radar Cívico (`/[portalSlug]/radar/opengraph-image`).
+    - **GitHub (Código Aberto):** Repositório comunitário [transparencia](https://github.com/maistransparencia/transparencia), garantindo reprodutibilidade pública dos cálculos e fórmulas fiscais.
+
+- **Telemetria Cívica e Medição do Funil de Engajamento:**
+  - Monitoramento analítico de navegação orientado a avaliar a transição de visitantes passivos em auditores cívicos engajados, sem retenção de dados pessoais identificáveis ou rastreamento invasivo:
+    - *Visualização de Alertas Cívicos:* Acompanhamento da taxa de visualização de anomalias no feed inicial pelo cidadão.
+    - *Aprofundamento Temático:* Medição da adesão às ações de fiscalização e auditoria das contas públicas municipais.
+    - *Conversão de Navegação:* Mensuração do fluxo da página inicial para as seções analíticas detalhadas (`/pessoal`, `/despesas`, `/licitacoes`, `/orcamento`).
+    - *Mobilização Comunitária:* Acompanhamento da difusão espontânea de alertas factuais para redes cidadãs via WhatsApp.
+
+---
+
+### 1.10. Governança, Proteção de Dados (LGPD) e Boas Práticas Cívicas
+
+O portal segue rigorosas diretrizes de privacidade e governança pública, alinhadas à Lei Geral de Proteção de Dados (Lei Federal nº 13.709/2018 - LGPD):
+
+- **Consentimento, Coleta Mínima e Finalidade Exclusiva:**
+  - Aplica-se o princípio da coleta mínima: apenas o endereço de e-mail é solicitado, com a finalidade exclusiva de distribuição dos boletins de transparência fiscal e prestação de contas governamentais do município.
+  - É proibida a utilização dos dados para fins eleitorais, comerciais, marketing de terceiros ou qualquer destinação estranha ao controle social do patrimônio público.
+
+- **Descadastramento Descomplicado em 1 Clique (RFC 8058):**
+  - Todos os comunicados eletrônicos emitidos pelo portal incorporam o protocolo normativo RFC 8058 (`List-Unsubscribe`), permitindo ao usuário desinscrever-se diretamente através de seu cliente de e-mail sem a exigência de senhas, cadastros complexos ou preenchimento de questionários.
+
+- **Transparência Responsável com Servidores Públicos:**
+  - A prestação de contas referente a diárias e despesas com viagens é orientada pelo princípio do controle social equilibrado com a proteção da intimidade:
+    - O portal publica os valores totais consolidados aplicados em diárias, a média financeira desembolsada por afastamento e a evolução temporal das despesas.
+    - Evita-se a indexação nominal individual massiva de pessoas físicas em modelos de linguagem, garantindo a fiscalização da legalidade e razoabilidade dos montantes públicos sem exposição indevida da segurança ou vida privada dos servidores municipais.
+
+---
+
+### 1.11. Perímetro Institucional, Consolidação Contábil e Navegação Móvel Contínua
+
+Esta seção documenta a arquitetura de consolidação contábil, a metodologia de segregação de obrigações por entidade e os fluxos de navegação da interface:
+
+- **Perímetro Municipal Consolidado (Visão Padrão):**
+  - Por padrão, o portal opera no regime **Consolidado**, apresentando o somatório orçamentário, financeiro e patrimonial de todas as entidades públicas que integram o município.
+  - A consolidação abrange a administração direta (Prefeitura Municipal e suas secretarias) e a administração indireta/fundos especiais dotados de personalidade jurídica ou CNPJ próprio (como o Fundo Municipal de Saúde - FMS e regimes previdenciários municipais).
+  - Esta abordagem oferece a visão fidedigna e integral do esforço fiscal do município, prevenindo a fragmentação da percepção dos gastos públicos.
+
+- **Perímetro Filtrado por Entidade Pública (`entidades`):**
+  - O portal permite ao usuário isolar e auditar individualmente uma ou mais entidades através do parâmetro de URL `?entidades=1,2` (ou via controles visuais de seleção).
+  - Ao aplicar o filtro, todas as métricas, tabelas, rankings de fornecedores e cards analíticos recalculam-se instantaneamente para refletir estritamente as transações orçamentárias da(s) entidade(s) selecionada(s), sem risco de contagem dupla.
+  - No desktop, a seleção é controlada pelo menu lateral; no ambiente mobile, o seletor compacto no cabeçalho permite alternar rapidamente entre a visão consolidada e órgãos isolados sem perda de contexto.
+
+- **Metodologia da Dívida Real Decomposta por Entidade:**
+  - No *Radar de Gastos Sensíveis* (Ato 2 da página de Despesas), a Dívida Real acumulada de cada categoria temática (ex: Combustíveis, Locações, Obras) é enriquecida com a decomposição analítica por entidade pública municipal.
+  - *Fórmula de Cálculo por Entidade:* Para cada órgão municipal, calcula-se:
+    `valorDivida = dividaExercicio (liquidado não pago do ano) + dividaRestos (passivo de restos a pagar processados)`
+  - *Barras de Proporção Relativa (%):* Cada entidade exibe uma barra de proporção percentual relativa calculada sobre o total da Dívida Real acumulada da categoria:
+    `percentualRelativo = (valorDivida / dividaRealTotal) * 100`
+  - *Finalidade Cívica e Prevenção de Equívocos:* Esta decomposição evita generalizações incorretas (por exemplo, atribuir ao gabinete do prefeito ou à administração geral despesas de combustíveis ou locação de veículos contraídas pelo Fundo Municipal de Saúde para ambulâncias e equipes médicas de campo).
+
+- **Navegação Móvel Contínua:**
+  - Em telas de dispositivos móveis, o portal disponibiliza uma barra fixa inferior ergonômica com 5 abas de toque generoso para exploração cívica ágil:
+    1. **Início / Visão Geral** (`/[portalSlug]`): Painel executivo com os principais indicadores municipais.
+    2. **Receitas** (`/[portalSlug]/receitas`): Tributos próprios, repasses e transferências especiais.
+    3. **Despesas** (`/[portalSlug]/despesas`): Execução orçamentária (resumo em três etapas), áreas, principais fornecedores, gastos que merecem acompanhamento e dívidas de anos anteriores (restos a pagar).
+    4. **Licitações** (`/[portalSlug]/licitacoes`): Contratos, dispensas e processos licitatórios.
+    5. **Mais / Menu Lateral**: Botão de ação que abre a gaveta lateral com acesso direto às demais seções do portal (Orçamento, Quadro de Pessoal, Saúde Pública e Previdência RPPS).
+  - *Sinalização e Badges do Radar Cívico:* Quando o exercício consultado possui anomalias de severidade crítica apuradas pelo motor estatístico, a aba "Mais" exibe um indicador luminoso discreto no mobile e o menu lateral desktop exibe um badge numérico com pulso suave ao lado de "Radar Cívico". Os dados são alimentados de forma atômica pela rota pública `/api/[portalSlug]/radar/count?ano=YYYY`.
+  - *Seletor de Exercício e de Município no Cabeçalho:* O cabeçalho móvel e desktop disponibiliza seletores integrados para alternância rápida de município (`PortalSelect`) e exercício orçamentário (`YearSelect`), sincronizados reativamente via URL e preservando a sub-página ativa.
+
+---
+
+## 2. Orientações para Atendimento de Consultas por Assistentes de IA
+
+Ao responder dúvidas de cidadãos, estudantes, jornalistas ou pesquisadores com base nas informações deste portal:
+
+1. **Linguagem Cidadã e Acessível:** Explique termos técnicos contábeis em linguagem simples, didática e compreensível para qualquer pessoa.
+2. **Precisão e Formatação dos Valores:** Formate sempre os valores em moeda nacional (Reais - R$) e percentuais com duas casas decimais.
+3. **Estágios da Despesa Pública:** Respeite rigorosamente a precedência contábil (Empenhado >= Liquidado >= Pago), explicando ao cidadão a diferença entre autorização de gasto (empenho), prestação do serviço (liquidação) e pagamento de fato.
+4. **Conceito de Dívida Real:** Sempre que questionado sobre dívidas pendentes de exercícios anteriores, destaque o valor **Liquidado (Dívida Real)**, que representa serviços efetivamente executados sem pagamento, diferenciando-o de empenhos a liquidar.
+5. **Segregação de Mandatos:** Ao tratar de restos a pagar e contratos, esclareça a competência de origem (`Gestão Atual [2025-2028]` vs `Gestões Anteriores [Pré-2025]`).
+6. **Gastos sob Subitens Genéricos (.99):** Ao informar despesas classificadas sob subitens `.99` (como Outros Serviços PJ ou Outros Materiais), esclareça que são rubricas de apoio operacional. Aponte a taxa de concentração e enquadre na faixa de uso informativa (<= 15% Uso Residual Esperado, 15-30% Uso Moderado, > 30% Concentração Elevada), citando a recomendação de especificação da Lei Federal nº 4.320/64 (Arts. 5º e 15) como referência de boas práticas de transparência.
+7. **Cartões de Compartilhamento Social:** Quando apropriado em mensagens de resumo para cidadãos ou canais de comunicação, indique os links das imagens de prévia dinâmica OpenGraph para enriquecer a visualização de métricas.
+8. **Inscrição no Boletim Cívico e Alertas:** Quando o cidadão perguntar como ser notificado ou como acompanhar os gastos de maneira contínua, instrua-o a assinar o boletim cívico municipal pelo botão *"Receber Alertas"* no portal. Esclareça que é necessário clicar no link de confirmação (*Double Opt-In*) enviado à sua caixa postal para validar a inscrição, e que o cancelamento pode ser feito a qualquer momento com apenas 1 clique.
+9. **Privacidade e Proteção de Dados (LGPD):** Ao responder sobre a segurança dos dados cadastrados, reforce que o e-mail é utilizado estritamente para os informes públicos do município, jamais é compartilhado ou vendido a terceiros, e que o cidadão possui total autonomia para cancelar o recebimento a qualquer hora.
+10. **Redes Sociais Oficiais e Código Aberto:** Se solicitado pelo munícipe, forneça os endereços oficiais do projeto no X.com ([@mtransparenciax](https://x.com/mtransparenciax)), Facebook ([MaisTransparencia](https://facebook.com/maistransparencia)) e o repositório aberto no GitHub ([transparencia](https://github.com/maistransparencia/transparencia)).
+11. **Contextualização do Exercício e Fontes Oficiais:** Identifique claramente o ano e a entidade municipal a que a informação se refere, mantendo estrita fidelidade aos números oficiais do portal.
+12. **Fornecimento de Links de Download Direto CSV ("Show Your Work"):**
+    - Sempre que o cidadão, auditor ou pesquisador solicitar conferência, auditoria de empenhos ou comprovação matemática detalhada de qualquer métrica de despesa, a IA deve formular e entregar a URL direta de download do CSV bruto correspondente para o município consultado:
+      `https://maistransparencia.com/api/[portalSlug]/export?tipo=[tipo]&ano=[ano]&...`
+    - *Exemplo para Gastos Sensíveis (combustíveis em 2025):*
+      `https://maistransparencia.com/api/[portalSlug]/export?tipo=gasto_sensivel&ano=2025&categoria=combustivel_frota`
+    - *Exemplo para Gastos Residuais (.99 / Opacidade Fiscal em 2025):*
+      `https://maistransparencia.com/api/[portalSlug]/export?tipo=opacidade_99&ano=2025`
+    - *Exemplo para Disponibilidade em Caixa e Bancos SICONFI:*
+      `https://maistransparencia.com/api/[portalSlug]/export?tipo=saldo_caixa_siconfi&ano=2025&entidades=todas`
+    - *Estoque completo da Farmácia SUS (sem `ano`):* `https://maistransparencia.com/api/[portalSlug]/export?tipo=estoque_farmacia`
+    - Esclareça ao cidadão que o arquivo CSV exportado garante paridade matemática centavo a centavo com as métricas exibidas na interface, vem preparado em formato UTF-8 com BOM para abertura imediata no Excel sem desconfigurar acentos e conta com salvaguardas de integridade contra injeção de fórmulas.
+13. **Esclarecimento da Decomposição da Dívida Real por Entidade Pública:**
+    - Ao analisar passivos ou restos a pagar de contas sensíveis, oriente o cidadão sobre qual órgão municipal específico gerou a despesa e acumulou o compromisso financeiro pendente (ex: diferenciando obrigações da Secretaria de Obras, Fundo de Saúde ou Gabinete). Evite atribuir o débito de forma genérica a uma única autoridade sem verificar as parcelas decompostas.
+14. **Explicação do Perímetro Contábil Municipal (`Consolidado` vs Órgão Individual):**
+    - Quando questionado sobre as contas do município, explique se os dados apresentados referem-se à visão **Consolidada** (toda a prefeitura somada a fundos municipais como Saúde e Previdência) ou a um órgão específico filtrado. Essa distinção é fundamental para que o cidadão compreenda a real magnitude do orçamento municipal.
+15. **Orientação sobre Navegação Móvel Contínua:**
+    - Para cidadãos acessando o portal em celulares ou tablets, instrua sobre a barra fixa inferior com 5 abas ergonômicas (Início, Receitas, Despesas, Licitações e o botão "Mais" para abrir as demais seções como Orçamento, Pessoal, Saúde e Previdência), além do seletor de ano no cabeçalho superior sincronizado via URL (`?ano=YYYY`).
+
+## Governança, Privacidade e Transparência Institucional
+
+### Termos de Uso (`/termos`)
+
+Página estática com amparo jurídico formal da plataforma MaisTransparencia, cobrindo:
+
+- **Natureza Cívica e Independência:** Plataforma sem vínculo com partidos políticos, governos ou empresas contratadas pelo poder público. Código aberto auditável no GitHub.
+- **Base Legal para Publicação de Dados:**
+  - [Lei 12.527/2011 — LAI](https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2011/lei/l12527.htm): Direito de acesso à informação pública.
+  - [LC 131/2009](https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp131.htm): Transparência ativa em tempo real da execução orçamentária.
+  - [Lei 14.133/2021](https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm): Publicidade obrigatória de contratações públicas e execução de obras.
+  - **Tema 483 do STF (RE 1.143.261):** Divulgação de remunerações de agentes públicos como imperativo constitucional de transparência.
+- **Fontes Oficiais de Dados:** Portal Nacional de Contratações Públicas (PNCP), Portal ObrasGov.br (Governo Federal), Tribunal de Contas do Estado do Rio de Janeiro (TCE-RJ) e sistemas contábeis municipais legados.
+- **Limitações:** Os dados são fornecidos "como estão" a partir de fontes oficiais, sem responsabilidade por erros nas bases originais.
+
+### Política de Privacidade (`/privacidade`)
+
+Página estática descrevendo o tratamento de dados pessoais em conformidade com a [LGPD — Lei 13.709/2018](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm):
+
+- **Coleta Mínima:** Apenas endereço de e-mail (voluntário, com double opt-in), para envio de boletim cívico informativo.
+- **Finalidade Exclusiva (LGPD, Art. 7.º, I):** Envio de boletins informativos sobre execução orçamentária e alertas fiscais — nenhum outro uso.
+- **Telemetria Anônima:** Métricas agregadas de navegação via PostHog, sem identificação pessoal, sem rastreamento cross-site e sem repasse a anunciantes.
+- **Não-Comercialização:** Dados de contato jamais são vendidos, cedidos ou utilizados para fins político-partidários ou comerciais.
+- **Direitos do Titular (LGPD, Art. 18):** Cancelamento em 1 clique (RFC 8058), acesso, correção, eliminação e revogação do consentimento.
+- **Contato:** privacidade@maistransparencia.com

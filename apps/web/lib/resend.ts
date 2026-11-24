@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { env } from "@/env";
+import { MUNICIPIO_GENERICO } from "@/lib/constants/municipio-generico";
 import { NewsletterConfirmationEmail } from "../components/emails/newsletter-confirmation";
 
 const resendApiKey = env.RESEND_API_KEY;
@@ -54,7 +55,7 @@ export async function sendNewsletterConfirmationEmail(
     params.cancellationToken,
   )}`;
 
-  const municipioNome = params.municipioNome || "Porciúncula";
+  const municipioNome = params.municipioNome || MUNICIPIO_GENERICO;
   const projectName = params.projectName || env.NEXT_PUBLIC_PROJECT_NAME;
   const portalSubtitle =
     params.portalSubtitle ||

@@ -12,10 +12,21 @@ O MaisTransparencia disponibiliza a fiscalização e auditoria cívica de múlti
 
 | Município | UF | Código IBGE | Slug Canônico | Aliases com Redirecionamento 308 | Regime Próprio de Previdência (RPPS) |
 |---|---|---|---|---|---|
-| **Porciúncula** | RJ | `3304102` | `porciuncula_prefeitura` | `/porciuncula`, `/porciuncula-prefeitura` | CAPREM (Caixa de Previdência dos Servidores Públicos Municipais de Porciúncula) |
-| **Natividade** | RJ | `3303203` | `natividade_prefeitura` | `/natividade`, `/natividade-prefeitura` | NATPREVI (Instituto de Previdência dos Servidores Públicos do Município de Natividade - NATPREVI) |
+| **Prefeitura de Aperibé** | RJ | `3300159` | `aperibe-rj` | nenhum | não cadastrado |
+| **Prefeitura de Bom Jesus do Itabapoana** | RJ | `3300605` | `bom-jesus-do-itabapoana-rj` | nenhum | não cadastrado |
+| **Prefeitura de Cambuci** | RJ | `3300902` | `cambuci-rj` | nenhum | não cadastrado |
+| **Prefeitura de Italva** | RJ | `3302056` | `italva-rj` | nenhum | não cadastrado |
+| **Prefeitura de Itaocara** | RJ | `3302106` | `itaocara-rj` | nenhum | não cadastrado |
+| **Prefeitura de Itaperuna** | RJ | `3302205` | `itaperuna-rj` | nenhum | não cadastrado |
+| **Prefeitura de Laje do Muriaé** | RJ | `3302304` | `laje-do-muriae-rj` | nenhum | não cadastrado |
+| **Prefeitura de Miracema** | RJ | `3303005` | `miracema-rj` | nenhum | não cadastrado |
+| **Prefeitura de Natividade** | RJ | `3303104` | `natividade_prefeitura` | `/natividade`, `/natividade-prefeitura` | NATPREVI (Instituto de Previdência dos Servidores Públicos do Município de Natividade - NATPREVI) |
+| **Prefeitura de Porciúncula** | RJ | `3304102` | `porciuncula_prefeitura` | `/porciuncula`, `/porciuncula-prefeitura` | CAPREM (Caixa de Aposentadoria e Pensões dos Servidores Públicos de Porciúncula) |
+| **Prefeitura de Santo Antônio de Pádua** | RJ | `3304706` | `santo-antonio-de-padua-rj` | nenhum | não cadastrado |
+| **Prefeitura de São José de Ubá** | RJ | `3305133` | `sao-jose-de-uba-rj` | nenhum | não cadastrado |
+| **Prefeitura de Varre-Sai** | RJ | `3306156` | `varre-sai-rj` | nenhum | não cadastrado |
 
-A tabela acima traz os municípios com portal municipal integrado e **não é exaustiva**. Os demais municípios cadastrados só com dados federais e estaduais usam o slug canônico `nome-uf` (minúsculas, sem acento, hífen no lugar de espaços); a lista completa e atual está na página inicial (`/`) e em `/sitemap.xml`. Neles, as seções que dependem do portal municipal aparecem como "não cobre"; as demais usam Siconfi, SIOPS, SIOPE, CNES, ObrasGov, emendas parlamentares, TCE-RJ e estoque da farmácia do SUS. Seção sem dado na fonte aparece como lacuna, nunca como "dentro do limite".
+A tabela acima traz **todos os municípios cadastrados** no portal, inclusive os que ainda não têm portal municipal integrado. Os municípios cadastrados depois dela usam o slug canônico `nome-uf` (minúsculas, sem acento, hífen no lugar de espaços); a lista atual está na página inicial (`/`) e em `/sitemap.xml`. Nos municípios sem portal municipal integrado, as seções que dependem do portal municipal aparecem como "não cobre"; as demais usam Siconfi, SIOPS, SIOPE, CNES, ObrasGov, emendas parlamentares, TCE-RJ e estoque da farmácia do SUS. Seção sem dado na fonte aparece como lacuna, nunca como "dentro do limite".
 
 ### Página inicial de seleção de município (`/`)
 
@@ -276,7 +287,7 @@ Esta seção apresenta as informações relativas aos servidores públicos munic
     2. *Comissionados* (`comissionado`): Cargos de direção, chefia e assessoramento de livre nomeação e exoneração.
     3. *Temporários / Contratados* (`temporario`): Profissionais contratados por tempo determinado para atender a necessidade temporária de excepcional interesse público (CF art. 37, IX).
     4. *Agentes Políticos* (`agente_politico`): Prefeito, vice-prefeito e secretários municipais detentores de mandato ou cargo político executivo.
-    5. *Inativos e Pensionistas* (`inativo_pensionista`): Aposentados e pensionistas mantidos pela previdência municipal (CAPREM em Porciúncula, NATPREVI em Natividade).
+    5. *Inativos e Pensionistas* (`inativo_pensionista`): Aposentados e pensionistas mantidos pela previdência municipal (o RPPS de cada município está na tabela de municípios acima).
   - *Métricas por Regime:* Quantitativo anual de profissionais, custo total da folha (proventos brutos), remuneração média individual anualizada, percentual do quadro total de profissionais (%) e percentual de absorção da folha de pagamento (%).
   - *Distribuição Visual Proporcional:* Gráfico de barras horizontal proporcional apresentando a divisão do quadro funcional e dos custos da folha entre os diferentes regimes.
   - *Auditoria Aberta ("Show Your Work"):* Download em CSV da relação de pessoal e remunerações por vínculo (`tipo=pessoal_regime&ano=YYYY`).
@@ -475,7 +486,7 @@ Todas as rotas públicas contam com geração sob demanda de imagens em tempo re
 
 Para aproximar a prestação de contas dos cidadãos e viabilizar o controle social contínuo sem a necessidade de consultas manuais diárias, o portal disponibiliza canais estruturados de distribuição cívica:
 
-- **Boletim Cívico por E-mail ("Radar Porciúncula"):**
+- **Boletim Cívico por E-mail ("Radar [Município]"):**
   - **Conteúdo do Informativo:** Resumo periódico consolidado trazendo o balanço orçamentário do ano (receitas arrecadadas vs despesas pagas), novos contratos de serviços celebrados pela administração, credores sob acompanhamento e o Termômetro de Opacidade Fiscal com classificação de risco:
     - *Normal:* Despesas em subitens residuais `.99` dentro do limite esperado (<= 15,00%).
     - *Atenção:* Despesas em subitens residuais `.99` em patamar intermediário (15,01% a 30,00%).
@@ -585,10 +596,10 @@ Ao responder dúvidas de cidadãos, estudantes, jornalistas ou pesquisadores com
 12. **Fornecimento de Links de Download Direto CSV ("Show Your Work"):**
     - Sempre que o cidadão, auditor ou pesquisador solicitar conferência, auditoria de empenhos ou comprovação matemática detalhada de qualquer métrica de despesa, a IA deve formular e entregar a URL direta de download do CSV bruto correspondente para o município consultado:
       `https://maistransparencia.com/api/[portalSlug]/export?tipo=[tipo]&ano=[ano]&...`
-    - *Exemplo para Gastos Sensíveis (Combustíveis em Porciúncula em 2025):*
-      `https://maistransparencia.com/api/porciuncula_prefeitura/export?tipo=gasto_sensivel&ano=2025&categoria=combustivel_frota`
-    - *Exemplo para Gastos Residuais (.99 / Opacidade Fiscal em Natividade em 2025):*
-      `https://maistransparencia.com/api/natividade_prefeitura/export?tipo=opacidade_99&ano=2025`
+    - *Exemplo para Gastos Sensíveis (combustíveis em 2025):*
+      `https://maistransparencia.com/api/[portalSlug]/export?tipo=gasto_sensivel&ano=2025&categoria=combustivel_frota`
+    - *Exemplo para Gastos Residuais (.99 / Opacidade Fiscal em 2025):*
+      `https://maistransparencia.com/api/[portalSlug]/export?tipo=opacidade_99&ano=2025`
     - *Exemplo para Disponibilidade em Caixa e Bancos SICONFI:*
       `https://maistransparencia.com/api/[portalSlug]/export?tipo=saldo_caixa_siconfi&ano=2025&entidades=todas`
     - *Estoque completo da Farmácia SUS (sem `ano`):* `https://maistransparencia.com/api/[portalSlug]/export?tipo=estoque_farmacia`

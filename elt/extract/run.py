@@ -46,7 +46,7 @@ def _write_json(path: Path, rows: list[dict[str, Any]]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Extract raw data from portal API")
-    parser.add_argument("--portal", required=True, help="Portal slug (e.g. porciuncula_prefeitura)")
+    parser.add_argument("--portal", required=True, help="Portal slug (e.g. nome-do-municipio-uf)")
     parser.add_argument("--years", nargs="+", type=int, help="Years to extract (default: all since ano_inicial)")
     parser.add_argument(
         "--months",
@@ -56,6 +56,11 @@ def main() -> None:
     )
     parser.add_argument(
         "--only", nargs="+", help="Extract only these sources (one or more listagem endpoints or source keys)"
+    )
+    parser.add_argument(
+        "--incremental",
+        action="store_true",
+        help="PNCP: não consulta de novo as compras já carregadas e encerradas (sem --incremental, carga completa)",
     )
     args = parser.parse_args()
 
@@ -223,32 +228,43 @@ def main() -> None:
     if not only or only & pncp_keys:
         from elt.extract.pncp import extract_and_load_pncp
 
-        portal_cnpj = None
-        try:
-            with open(portal.orgaos_csv_path, newline="", encoding="utf-8") as f:
-                reader = csv.DictReader(f)
-                for r in reader:
-                    if r.get("empresa_id") == str(portal.empresa_padrao):
-                        portal_cnpj = r.get("cnpj")
-                        break
-        except Exception:
-            pass
+        # O CNPJ vem do cadastro (cnpj_prefeitura); sem ele, da entidade padrão do seed de órgãos da cidade.
+        portal_cnpj = portal.cnpj_prefeitura or None
+        if not portal_cnpj and portal.has_municipal_provider:
+            try:
+                with open(portal.orgaos_csv_path, newline="", encoding="utf-8") as f:
+                    portal_cnpj = next(
+                        (
+                            r.get("cnpj")
+                            for r in csv.DictReader(f)
+                            if r.get("empresa_id") == str(portal.empresa_padrao) and r.get("cnpj")
+                        ),
+                        None,
+                    )
+            except OSError:
+                portal_cnpj = None
 
-        logger.info("Extracting PNCP data for %s (CNPJ: %s)...", portal.slug, portal_cnpj or "default")
-        try:
-            pncp_kwargs: dict[str, Any] = {
-                "years": years,
-                "run_dir": run_dir,
-                "save_raw": True,
-                "db": None,
-            }
-            if portal_cnpj:
-                pncp_kwargs["cnpj"] = portal_cnpj
-            extract_and_load_pncp(**pncp_kwargs)
-            logger.info("Extracted PNCP data for %s", portal.slug)
-        except Exception as exc:
-            logger.warning("Failed: pncp / %s: %s", portal.slug, exc)
-            _log_failed(run_dir, "pncp", portal.slug, years[-1] if years else 0, exc, fonte="pncp")
+        if not portal_cnpj:
+            logger.warning(
+                "Skipped: pncp / %s: sem CNPJ no cadastro (cnpj_prefeitura) nem no seed de órgãos", portal.slug
+            )
+        else:
+            logger.info("Extracting PNCP data for %s (CNPJ: %s)...", portal.slug, portal_cnpj)
+            try:
+                settled = None
+                if args.incremental:
+                    from elt.core.db import get_engine
+                    from elt.load.pncp import read_settled_compras
+
+                    settled = read_settled_compras(get_engine(), portal_cnpj)
+                    logger.info("PNCP incremental: %d compras já encerradas serão ignoradas", len(settled))
+                extract_and_load_pncp(
+                    cnpj=portal_cnpj, years=years, run_dir=run_dir, save_raw=True, db=None, settled=settled
+                )
+                logger.info("Extracted PNCP data for %s", portal.slug)
+            except Exception as exc:
+                logger.warning("Failed: pncp / %s: %s", portal.slug, exc)
+                _log_failed(run_dir, "pncp", portal.slug, years[-1] if years else 0, exc, fonte="pncp")
 
     if not only or only & obrasgov_keys:
         from elt.extract.obrasgov import ObrasGovExtractor

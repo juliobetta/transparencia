@@ -5,11 +5,39 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 from elt.extract.siconfi_msc import (
-    DEFAULT_IBGE_PORCIUNCULA,
     KEY_COLS,
     SiconfiMscExtractor,
     load_siconfi_msc,
 )
+
+IBGE_EXEMPLO = 9999999
+
+
+_TESTS_WITH_REAL_PORTAL = {"test_extract_run_only_siconfi", "test_load_run_siconfi"}
+
+
+@pytest.fixture(autouse=True)
+def _synthetic_portal(monkeypatch, request):
+    """Os testes da CLI não dependem de cidade real do cadastro; os dois que percorrem extract/load.run validam o cadastro real."""
+    if request.node.name in _TESTS_WITH_REAL_PORTAL:
+        return
+    from types import SimpleNamespace
+
+    from elt.core.config import PortalConfig
+
+    monkeypatch.setattr(
+        PortalConfig,
+        "load",
+        lambda slug: SimpleNamespace(
+            slug=slug,
+            cod_ibge=IBGE_EXEMPLO,
+            ano_inicial=2024,
+            display_name="Cidade Exemplo",
+            provider="",
+            has_municipal_provider=False,
+        ),
+    )
+
 
 FIXTURE_PATH = Path(__file__).parent.parent.parent / "tests" / "fixtures" / "siconfi_msc_fixture.json"
 
@@ -27,11 +55,11 @@ def test_fetch_page_success(sample_payload):
     mock_resp.json.return_value = sample_payload
 
     with patch("requests.get", return_value=mock_resp) as mock_get:
-        result = extractor.fetch_page(ibge=DEFAULT_IBGE_PORCIUNCULA, ano=2024, mes=12)
+        result = extractor.fetch_page(ibge=IBGE_EXEMPLO, ano=2024, mes=12)
 
         assert mock_get.call_count == 1
         call_kwargs = mock_get.call_args.kwargs
-        assert call_kwargs["params"]["id_ente"] == DEFAULT_IBGE_PORCIUNCULA
+        assert call_kwargs["params"]["id_ente"] == IBGE_EXEMPLO
         assert call_kwargs["params"]["an_referencia"] == "2024"
         assert call_kwargs["params"]["me_referencia"] == "12"
         assert call_kwargs["params"]["co_tipo_matriz"] == "MSCC"
@@ -50,7 +78,7 @@ def test_fetch_page_404_returns_empty():
     mock_resp.status_code = 404
 
     with patch("requests.get", return_value=mock_resp):
-        result = extractor.fetch_page(ibge=DEFAULT_IBGE_PORCIUNCULA, ano=2025, mes=12)
+        result = extractor.fetch_page(ibge=IBGE_EXEMPLO, ano=2025, mes=12)
         assert result == {"items": [], "hasMore": False}
 
 
@@ -66,7 +94,7 @@ def test_fetch_page_retry_on_rate_limit(sample_payload):
 
     with patch("requests.get", side_effect=[resp_429, resp_200]) as mock_get:
         with patch("time.sleep"):  # don't wait during test
-            result = extractor.fetch_page(ibge=DEFAULT_IBGE_PORCIUNCULA, ano=2024, mes=12)
+            result = extractor.fetch_page(ibge=IBGE_EXEMPLO, ano=2024, mes=12)
             assert mock_get.call_count == 2
             assert len(result["items"]) == 7
 
@@ -80,7 +108,7 @@ def test_fetch_page_max_retries_exceeded():
     with patch("requests.get", return_value=resp_500):
         with patch("time.sleep"):
             with pytest.raises(RuntimeError, match="Falha ao consultar API SICONFI"):
-                extractor.fetch_page(ibge=DEFAULT_IBGE_PORCIUNCULA, ano=2024, mes=12)
+                extractor.fetch_page(ibge=IBGE_EXEMPLO, ano=2024, mes=12)
 
 
 def test_extract_mes_paginated():
@@ -90,7 +118,7 @@ def test_extract_mes_paginated():
         "items": [
             {
                 "tipo_matriz": "MSCC",
-                "cod_ibge": 3304102,
+                "cod_ibge": 9999999,
                 "classe_conta": 1,
                 "conta_contabil": "111110200",
                 "poder_orgao": "10131",
@@ -113,7 +141,7 @@ def test_extract_mes_paginated():
         "items": [
             {
                 "tipo_matriz": "MSCC",
-                "cod_ibge": 3304102,
+                "cod_ibge": 9999999,
                 "classe_conta": 1,
                 "conta_contabil": "111110200",
                 "poder_orgao": "10231",
@@ -134,7 +162,7 @@ def test_extract_mes_paginated():
     }
 
     with patch.object(extractor, "fetch_page", side_effect=[page1, page2]):
-        items = extractor.extract_mes(ibge=3304102, ano=2024, mes=12)
+        items = extractor.extract_mes(ibge=9999999, ano=2024, mes=12)
         assert len(items) == 2
         assert items[0]["poder_orgao"] == "10131"
         assert items[1]["poder_orgao"] == "10231"
@@ -144,7 +172,7 @@ def test_normalize_item_fields():
     raw_item = {
         "an_referencia": 2024,
         "me_referencia": 12,
-        "id_ente": 3304102,
+        "id_ente": 9999999,
         "co_tipo_matriz": "MSCC",
         "classe_conta": 1,
         "conta_contabil": "111110200",
@@ -161,12 +189,12 @@ def test_normalize_item_fields():
     }
 
     normalized = SiconfiMscExtractor.normalize_item(
-        raw_item, ano=2024, mes=12, ibge=3304102, extracted_at="2026-09-06T12:00:00Z"
+        raw_item, ano=2024, mes=12, ibge=9999999, extracted_at="2026-09-06T12:00:00Z"
     )
 
     assert normalized["ano"] == 2024
     assert normalized["mes_referencia"] == 12
-    assert normalized["cod_ibge"] == 3304102
+    assert normalized["cod_ibge"] == 9999999
     assert normalized["tipo_matriz"] == "MSCC"
     assert normalized["classe_conta"] == 1
     assert normalized["conta_contabil"] == "111110200"
@@ -189,7 +217,7 @@ def test_load_siconfi_msc():
         {
             "ano": 2024,
             "mes_referencia": 12,
-            "cod_ibge": 3304102,
+            "cod_ibge": 9999999,
             "tipo_matriz": "MSCC",
             "classe_conta": 1,
             "conta_contabil": "111110200",
@@ -208,12 +236,12 @@ def test_load_siconfi_msc():
     ]
 
     with patch("elt.load.siconfi.upsert", return_value=1) as mock_upsert:
-        res = load_siconfi_msc(mock_db, rows, "porciuncula_prefeitura")
+        res = load_siconfi_msc(mock_db, rows, "cidade-exemplo-zz")
         assert res == 1
         mock_upsert.assert_called_once_with(
             mock_db,
             "siconfi_msc_patrimonial",
-            [{**rows[0], "portal_slug": "porciuncula_prefeitura"}],
+            [{**rows[0], "portal_slug": "cidade-exemplo-zz"}],
             KEY_COLS,
             schema="raw_siconfi",
         )
@@ -241,8 +269,8 @@ def test_extract_and_load_siconfi(tmp_path):
     from sqlalchemy.engine import Engine
 
     portal = MagicMock()
-    portal.slug = "porciuncula_prefeitura"
-    portal.cod_ibge = 3304102
+    portal.slug = "cidade-exemplo-zz"
+    portal.cod_ibge = 9999999
     portal.ano_inicial = 2024
 
     mock_db = MagicMock(spec=Engine)
@@ -263,10 +291,10 @@ def test_extract_and_load_siconfi(tmp_path):
 
         assert total == 1
         mock_ensure.assert_called_once_with(mock_db)
-        mock_extract.assert_called_once_with(3304102, 2024, session=None)
-        mock_load.assert_called_once_with(mock_db, sample_rows, "porciuncula_prefeitura")
+        mock_extract.assert_called_once_with(9999999, 2024, session=None)
+        mock_load.assert_called_once_with(mock_db, sample_rows, "cidade-exemplo-zz")
 
-        saved_file = tmp_path / "siconfi_msc_patrimonial" / "3304102_2024.json"
+        saved_file = tmp_path / "siconfi_msc_patrimonial" / "9999999_2024.json"
         assert saved_file.exists()
         assert json.loads(saved_file.read_text()) == sample_rows
 
@@ -277,7 +305,7 @@ def test_main_cli(tmp_path):
     test_args = [
         "siconfi_msc.py",
         "--portal",
-        "porciuncula_prefeitura",
+        "cidade-exemplo-zz",
         "--years",
         "2024",
         "--raw-only",
@@ -303,7 +331,7 @@ def test_main_cli_with_db(tmp_path):
     test_args = [
         "siconfi_msc.py",
         "--portal",
-        "porciuncula_prefeitura",
+        "cidade-exemplo-zz",
         "--years",
         "2024",
         "--with-db",
@@ -361,7 +389,7 @@ def test_load_run_siconfi(tmp_path):
     run_dir = tmp_path / "data" / "raw_runs" / "porciuncula_prefeitura" / "20260101_120000"
     siconfi_dir = run_dir / "siconfi_msc_patrimonial"
     siconfi_dir.mkdir(parents=True)
-    json_file = siconfi_dir / "3304102_2024.json"
+    json_file = siconfi_dir / "9999999_2024.json"
     sample_rows = [{"ano": 2024, "mes_referencia": 12, "valor": 50.0}]
     json_file.write_text(json.dumps(sample_rows))
 
@@ -493,7 +521,7 @@ def test_main_months_com_competencia_invalida_sai_com_mensagem_curta(monkeypatch
 
     from elt.extract import siconfi_msc
 
-    monkeypatch.setattr(sys, "argv", ["siconfi_msc", "--months", "202513"])
+    monkeypatch.setattr(sys, "argv", ["siconfi_msc", "--portal", "cidade-exemplo-zz", "--months", "202513"])
 
     with pytest.raises(SystemExit) as saida:
         siconfi_msc.main()
@@ -501,3 +529,13 @@ def test_main_months_com_competencia_invalida_sai_com_mensagem_curta(monkeypatch
     assert saida.value.code == 2
     erro = capsys.readouterr().err
     assert "AAAAMM" in erro and "Traceback" not in erro
+
+
+def test_main_exige_portal_sem_padrao(monkeypatch):
+    from elt.extract import siconfi_msc
+
+    monkeypatch.setattr("sys.argv", ["siconfi_msc"])
+    with pytest.raises(SystemExit) as excinfo:
+        siconfi_msc.main()
+
+    assert excinfo.value.code == 2

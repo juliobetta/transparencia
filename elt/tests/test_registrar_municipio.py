@@ -38,7 +38,7 @@ def paths(tmp_path: Path) -> dict:
     seed = tmp_path / "seed_portais.csv"
     seed.write_text(
         ",".join(rm.SEED_COLUMNS)
-        + "\nantigo_prefeitura,Prefeitura Antiga,ZZ,,,ANTIGA,2020,1,brasao-antigo.png,true,,,,[],7654321,false,,,,\n",
+        + "\nantigo_prefeitura,Prefeitura Antiga,ZZ,,,ANTIGA,2020,1,brasao-antigo.png,true,,,,[],7654321,false,,,,,,\n",
         encoding="utf-8",
     )
     return {"seed_path": seed, "portals_dir": tmp_path / "portals", "brasoes_dir": tmp_path / "public" / "brasoes"}
@@ -483,3 +483,14 @@ def test_municipio_com_erro_nao_toma_o_slug_do_lote(paths):
     resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, dry_run=True)
 
     assert [(r.cod_ibge, r.status) for r in resultados] == [(COD_ALFA, "erro"), (homonimo, "a_criar")]
+
+
+def test_seed_novo_nasce_sem_slugs_legados_e_a_releitura_preserva_o_que_ja_existe(tmp_path):
+    municipio = rm.Municipio(cod_ibge=COD_IBGE, nome="Cidade Exemplo", uf="ZZ")
+    seed = tmp_path / "seed_portais.csv"
+    existente = {**rm.build_seed_row(municipio, "2020", "", ""), "slugs_legados": "exemplo;cidade-exemplo"}
+
+    rm.write_seed(seed, [existente])
+
+    assert rm.build_seed_row(municipio, "2020", "", "")["slugs_legados"] == ""
+    assert rm.read_seed(seed)[0]["slugs_legados"] == "exemplo;cidade-exemplo"

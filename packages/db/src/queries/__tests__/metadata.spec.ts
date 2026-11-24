@@ -1,4 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  cleanupFixtures,
+  createFixturePortalSlug,
+  seedDimOrgao,
+} from "../../../tests/fixtures/seed";
 import { PORTAL_SLUG } from "../../test-helpers";
 import {
   getAllPortais,
@@ -6,10 +11,32 @@ import {
   getPortalConfig,
   getPortalSlugs,
   parseRowToPortalConfig,
+  requirePortalConfig,
   resolvePortalSlug,
 } from "../metadata";
+import { PortalNotFoundError } from "../portal-slug";
+
+const FIXTURE_PORTAL = createFixturePortalSlug();
+
+afterEach(async () => {
+  await cleanupFixtures(FIXTURE_PORTAL);
+});
 
 describe("metadata", () => {
+  it("getEntidades lê dim_orgao pelo slug mesmo sem linha em dim_portais e devolve [] para slug sem entidades", async () => {
+    await seedDimOrgao({
+      portalSlug: FIXTURE_PORTAL,
+      empresaId: "1",
+      orgaoNome: "Prefeitura Sintética",
+    });
+
+    expect(await getEntidades(FIXTURE_PORTAL)).toEqual([
+      { id: "1", nome: "Prefeitura Sintética" },
+    ]);
+    expect(await getEntidades("slug-que-nao-existe")).toEqual([]);
+    expect(await getEntidades("")).toEqual([]);
+  });
+
   it("deve buscar portal config com metadados de previdencia e highlights", async () => {
     const config = await getPortalConfig(PORTAL_SLUG);
     expect(config).not.toBeNull();
@@ -107,11 +134,21 @@ describe("metadata", () => {
     expect(configNat?.portalSlug).toBe("natividade_prefeitura");
     expect(configNat?.previdencia.sigla).toBe("NATPREVI");
 
-    expect(resolvePortalSlug(null)).toBe("porciuncula_prefeitura");
-    expect(resolvePortalSlug(undefined)).toBe("porciuncula_prefeitura");
-    expect(resolvePortalSlug("natividade-prefeitura")).toBe(
+    expect(await resolvePortalSlug(null)).toBeNull();
+    expect(await resolvePortalSlug(undefined)).toBeNull();
+    expect(await resolvePortalSlug("natividade-prefeitura")).toBe(
       "natividade_prefeitura",
     );
+    expect(await resolvePortalSlug("slug-que-nao-existe")).toBeNull();
+    expect(await getPortalConfig("slug-que-nao-existe")).toBeNull();
+  });
+
+  it("requirePortalConfig lança erro tipado para slug fora do cadastro e resolve apelido legado", async () => {
+    await expect(
+      requirePortalConfig("slug-que-nao-existe"),
+    ).rejects.toBeInstanceOf(PortalNotFoundError);
+    const config = await requirePortalConfig("natividade");
+    expect(config.portalSlug).toBe("natividade_prefeitura");
   });
 
   it("deve retornar lista de slugs de portais", async () => {

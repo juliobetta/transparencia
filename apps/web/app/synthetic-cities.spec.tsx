@@ -71,6 +71,7 @@ const syntheticPortais = Array.from({ length: 13 }, (_, index) => {
     uf: "ZZ",
     brasaoAsset: "",
     brasaoFonteUrl: "",
+    slugsLegados: [],
     anoInicial: 2000 + index,
     semProvedorMunicipal: true,
     highlights: [],

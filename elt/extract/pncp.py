@@ -1,6 +1,7 @@
 import argparse
 import json
 import logging
+import os
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -9,12 +10,36 @@ from typing import Any
 import requests
 
 from elt.core.db import Connectable
+from elt.core.host_rate_limit import SharedHostRateLimiter
 
 logger = logging.getLogger(__name__)
 
 PNCP_BASE_URL = "https://pncp.gov.br/api/pncp"
 DEFAULT_USER_AGENT = "TransparenciaPublica/1.0"
-DEFAULT_CNPJ_PORCIUNCULA = "28920999000106"
+# O sequencial da compra no PNCP tem lacunas (compra sem itens publicados responde 404) e cidades maiores passam de 100
+# compras por ano (medido em 2026-11: o sequencial 110 de uma cidade de porte médio ainda existia). A varredura para
+# depois de tantos 404 seguidos ou ao chegar no teto, que só protege contra laço sem fim.
+MAX_CONSECUTIVE_NOT_FOUND = 20
+MAX_SEQUENCIAL = 2000
+# Medido em 2026-11: o servidor responde em ~0,1 s e aguentou rajadas de ~5 requisições/s sem HTTP 429. O limite oficial
+# NÃO foi verificado, então o intervalo segue conservador (4 req/s) e vale para a máquina inteira (limitador compartilhado).
+DEFAULT_MIN_INTERVAL_SECONDS = 0.25
+PNCP_HOST = "pncp.gov.br"
+# Situação de item "em andamento" na API do PNCP (raw guarda o código): compra com item assim ainda pode mudar.
+ITEM_SITUACAO_EM_ANDAMENTO = "1"
+
+
+def _cnpj_or_none(value: Any) -> str | None:
+    """CNPJ presente como texto; ausente fica None (a linha é rejeitada adiante, nunca recebe um órgão padrão)."""
+    return str(value) if value else None
+
+
+def _retry_after_seconds(resp: Any) -> int:
+    """Segundos do cabeçalho Retry-After (formato numérico); 0 quando ausente ou em outro formato."""
+    try:
+        return max(0, int(str(resp.headers.get("Retry-After", "0")).strip()))
+    except (AttributeError, TypeError, ValueError):
+        return 0
 
 
 class PncpExtractor:
@@ -24,23 +49,21 @@ class PncpExtractor:
         self,
         base_url: str = PNCP_BASE_URL,
         user_agent: str = DEFAULT_USER_AGENT,
-        min_interval_seconds: float = 0.5,
+        min_interval_seconds: float | None = None,
         max_retries: int = 4,
         timeout: int = 45,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.user_agent = user_agent
+        if min_interval_seconds is None:
+            min_interval_seconds = float(os.environ.get("PNCP_MIN_INTERVAL_SECONDS", DEFAULT_MIN_INTERVAL_SECONDS))
         self.min_interval_seconds = min_interval_seconds
+        self._limiter = SharedHostRateLimiter(PNCP_HOST, min_interval_seconds)
         self.max_retries = max_retries
         self.timeout = timeout
-        self._last_request_time: float = 0.0
 
     def _wait_rate_limit(self) -> None:
-        if self.min_interval_seconds <= 0:
-            return
-        elapsed = time.monotonic() - self._last_request_time
-        if elapsed < self.min_interval_seconds:
-            time.sleep(self.min_interval_seconds - elapsed)
+        self._limiter.wait()
 
     def _request(
         self,
@@ -60,7 +83,6 @@ class PncpExtractor:
         for attempt in range(1, self.max_retries + 1):
             self._wait_rate_limit()
             try:
-                self._last_request_time = time.monotonic()
                 resp = http.get(url, params=params, headers=headers, timeout=self.timeout)
 
                 if resp.status_code == 200:
@@ -69,7 +91,7 @@ class PncpExtractor:
                     logger.debug("Recurso não encontrado ou sem conteúdo (%d): %s", resp.status_code, url)
                     return None
                 if resp.status_code == 429 or resp.status_code >= 500:
-                    wait = 2**attempt
+                    wait = max(2**attempt, _retry_after_seconds(resp))
                     logger.warning(
                         "Tentativa %d/%d falhou com HTTP %d para %s. Aguardando %ds.",
                         attempt,
@@ -102,7 +124,7 @@ class PncpExtractor:
         self,
         data_inicial: str,
         data_final: str,
-        cnpj: str = DEFAULT_CNPJ_PORCIUNCULA,
+        cnpj: str,
         codigo_modalidade: int | None = None,
         pagina: int = 1,
         tamanho_pagina: int = 10,
@@ -191,7 +213,7 @@ class PncpExtractor:
 
                 raw_items.extend(page_items)
 
-                if len(page_items) < min(10, tamanho_pagina):
+                if len(page_items) < tamanho_pagina:
                     break
 
                 curr_page += 1
@@ -242,7 +264,7 @@ class PncpExtractor:
     def normalize_compra(compra: dict[str, Any], extracted_at: str | None = None) -> dict[str, str | None]:
         """Normaliza os campos de uma contratação para o schema raw_pncp.compras."""
         orgao = compra.get("orgaoEntidade") or {}
-        cnpj = compra.get("cnpj_orgao") or compra.get("cnpjOrgao") or orgao.get("cnpj") or DEFAULT_CNPJ_PORCIUNCULA
+        cnpj = compra.get("cnpj_orgao") or compra.get("cnpjOrgao") or orgao.get("cnpj")
         ano = compra.get("ano_compra") or compra.get("anoCompra") or compra.get("ano")
         seq = compra.get("sequencial_compra") or compra.get("sequencialCompra") or compra.get("sequencial")
         ctrl = compra.get("numero_controle_pncp") or compra.get("numeroControlePNCP")
@@ -299,7 +321,7 @@ class PncpExtractor:
 
         return {
             "numero_controle_pncp": str(ctrl) if ctrl else None,
-            "cnpj_orgao": str(item.get("cnpj_orgao") or item.get("cnpjOrgao") or DEFAULT_CNPJ_PORCIUNCULA),
+            "cnpj_orgao": _cnpj_or_none(item.get("cnpj_orgao") or item.get("cnpjOrgao")),
             "ano_compra": str(item.get("ano_compra") or item.get("anoCompra") or item.get("ano") or ""),
             "sequencial_compra": str(
                 item.get("sequencial_compra") or item.get("sequencialCompra") or item.get("sequencial") or ""
@@ -333,7 +355,7 @@ class PncpExtractor:
 
         return {
             "numero_controle_pncp": str(ctrl) if ctrl else None,
-            "cnpj_orgao": str(resultado.get("cnpj_orgao") or resultado.get("cnpjOrgao") or DEFAULT_CNPJ_PORCIUNCULA),
+            "cnpj_orgao": _cnpj_or_none(resultado.get("cnpj_orgao") or resultado.get("cnpjOrgao")),
             "ano_compra": str(resultado.get("ano_compra") or resultado.get("anoCompra") or resultado.get("ano") or ""),
             "sequencial_compra": str(
                 resultado.get("sequencial_compra")
@@ -368,31 +390,54 @@ class PncpExtractor:
 
 
 def extract_and_load_pncp(
-    cnpj: str = DEFAULT_CNPJ_PORCIUNCULA,
+    cnpj: str,
     years: list[int] | None = None,
     db: Connectable | None = None,
     extractor: PncpExtractor | None = None,
     run_dir: Path | None = None,
     save_raw: bool = True,
+    settled: set[tuple[int, int]] | None = None,
 ) -> dict[str, int]:
-    """Extrai e opcionalmente carrega compras, itens e resultados do PNCP."""
+    """Extrai e opcionalmente carrega compras, itens e resultados do PNCP.
+
+    Sem CNPJ do órgão não há extração (nenhum órgão é presumido); linha sem CNPJ é rejeitada e contada.
+
+    `settled`: pares (ano, sequencial) já carregados e encerrados; a varredura não os consulta de novo (carga
+    incremental). `None` é a carga completa. Compras novas e as ainda em andamento continuam sendo lidas.
+    Item com `temResultado` falso não tem resultado a buscar; sem o campo a consulta é feita.
+    """
+    if not (cnpj or "").strip():
+        raise ValueError("CNPJ do órgão é obrigatório para extrair o PNCP: informe --cnpj ou cadastre cnpj_prefeitura")
     if extractor is None:
         extractor = PncpExtractor()
     target_years = years or [2024, 2025, 2026]
-    total_counts = {"compras": 0, "itens": 0, "itens_resultados": 0}
+    total_counts = {
+        "compras": 0,
+        "itens": 0,
+        "itens_resultados": 0,
+        "rejeitados_sem_cnpj": 0,
+        "ignoradas_ja_encerradas": 0,
+    }
 
     all_compras: list[dict[str, Any]] = []
     all_itens: list[dict[str, Any]] = []
     all_resultados: list[dict[str, Any]] = []
 
-    max_consecutive_404 = 5
-    max_sequencial = 60
+    max_consecutive_404 = MAX_CONSECUTIVE_NOT_FOUND
+    max_sequencial = MAX_SEQUENCIAL
+
+    truncated_years: set[int] = set()
 
     for year in target_years:
         consecutive_404 = 0
         seq = 1
         logger.info("Varrendo contratações do PNCP para CNPJ %s no exercício %d...", cnpj, year)
         while consecutive_404 < max_consecutive_404 and seq <= max_sequencial:
+            if settled and (year, seq) in settled:
+                consecutive_404 = 0
+                total_counts["ignoradas_ja_encerradas"] += 1
+                seq += 1
+                continue
             raw_itens = extractor.fetch_itens(cnpj, year, seq)
             if not raw_itens:
                 consecutive_404 += 1
@@ -408,7 +453,7 @@ def extract_and_load_pncp(
                 all_itens.append(norm_item)
 
                 num_item = raw_item.get("numeroItem") or raw_item.get("numero_item")
-                if num_item:
+                if num_item and raw_item.get("temResultado") is not False:
                     item_res = extractor.fetch_item_resultados(cnpj, year, seq, int(num_item))
                     for res in item_res:
                         norm_res = extractor.normalize_item_resultado(res)
@@ -454,6 +499,27 @@ def extract_and_load_pncp(
             all_compras.append(extractor.normalize_compra(compra_dict))
             seq += 1
 
+        if consecutive_404 < max_consecutive_404 and seq > max_sequencial:
+            truncated_years.add(year)
+
+    if truncated_years:
+        logger.warning(
+            "PNCP: varredura de %s parou no teto de %d sequenciais nos anos %s; compras posteriores NÃO foram lidas",
+            cnpj,
+            max_sequencial,
+            sorted(truncated_years),
+        )
+
+    sem_cnpj = [row for rows in (all_compras, all_itens, all_resultados) for row in rows if not row["cnpj_orgao"]]
+    if sem_cnpj:
+        logger.warning(
+            "PNCP: %d linhas sem CNPJ do órgão rejeitadas (nunca atribuídas a um órgão padrão)", len(sem_cnpj)
+        )
+        all_compras, all_itens, all_resultados = (
+            [row for row in rows if row["cnpj_orgao"]] for rows in (all_compras, all_itens, all_resultados)
+        )
+    total_counts["rejeitados_sem_cnpj"] = len(sem_cnpj)
+
     if save_raw and run_dir:
         pncp_dir = run_dir / "pncp"
         pncp_dir.mkdir(parents=True, exist_ok=True)
@@ -491,7 +557,7 @@ def extract_and_load_pncp(
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser(description="Extrai e carrega contratações, itens e resultados do PNCP")
-    parser.add_argument("--cnpj", default=DEFAULT_CNPJ_PORCIUNCULA, help="CNPJ do órgão (default: 28920999000106)")
+    parser.add_argument("--cnpj", required=True, help="CNPJ do órgão (obrigatório; sem padrão)")
     parser.add_argument("--years", nargs="+", type=int, help="Anos a extrair (default: 2024 2025 2026)")
     parser.add_argument(
         "--with-db",
