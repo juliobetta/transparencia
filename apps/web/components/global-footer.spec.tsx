@@ -64,7 +64,16 @@ describe("GlobalFooter", () => {
   });
 
   it("usa fundo invertido por tokens footer, logo com nome e botão primário de alertas", () => {
-    render(<GlobalFooter portalName="Porciúncula" />);
+    render(
+      <GlobalFooter
+        portais={[
+          {
+            portalSlug: "porciuncula_prefeitura",
+            displayName: "Cidade Exemplo",
+          },
+        ]}
+      />,
+    );
     expect(screen.getByRole("contentinfo")).toHaveClass(
       "footer-surface",
       "border-t-2",
@@ -243,5 +252,14 @@ describe("GlobalFooter", () => {
     expect(screen.getByText("Neste dispositivo")).toBeInTheDocument();
     expect(screen.queryByTestId("push-stub")).not.toBeInTheDocument();
     expect(screen.getByTestId("pwa-stub")).toBeInTheDocument();
+  });
+
+  it("na rota raiz, sem município ativo, não oferece o botão de alertas por e-mail", () => {
+    mockPathname = "/";
+    render(<GlobalFooter />);
+
+    expect(
+      screen.queryByRole("button", { name: /receber alertas por e-mail/i }),
+    ).not.toBeInTheDocument();
   });
 });

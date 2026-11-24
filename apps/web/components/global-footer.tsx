@@ -76,6 +76,10 @@ export function GlobalFooter({
   });
   const hasPushControls = Boolean(effectivePortalSlug) && isPushSupported;
   const hasDeviceColumn = hasPushControls || canInstallApp;
+  // Sem município ativo (ex.: página raiz) não há a quem associar a inscrição: o botão não aparece.
+  const hasNewsletterTarget = Boolean(
+    effectivePortalSlug && effectivePortalName,
+  );
 
   const normalizedUrl = effectivePortalUrl
     ? /^https?:\/\//.test(effectivePortalUrl)
@@ -152,14 +156,16 @@ export function GlobalFooter({
 
             <div className="sm:border-line min-w-0 space-y-3 sm:border-l sm:pl-6">
               <p className="text-ink text-xs font-semibold">Alertas</p>
-              <button
-                type="button"
-                onClick={() => setIsNewsletterOpen(true)}
-                className={`${botaoPrimario} w-full`}
-              >
-                <Mail className="h-4 w-4" aria-hidden="true" />
-                Receber alertas por e-mail
-              </button>
+              {hasNewsletterTarget ? (
+                <button
+                  type="button"
+                  onClick={() => setIsNewsletterOpen(true)}
+                  className={`${botaoPrimario} w-full`}
+                >
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  Receber alertas por e-mail
+                </button>
+              ) : null}
               <div className="flex items-center justify-between gap-3">
                 <span className="text-mute2 text-xs">Acompanhe o projeto</span>
                 <SocialLinks showLabel={false} />
