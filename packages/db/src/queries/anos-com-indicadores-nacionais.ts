@@ -8,7 +8,8 @@ export async function getAnosComSiops(portalSlug: string): Promise<number[]> {
     .select("ano")
     .distinct()
     .where("portal_slug", "=", portalSlug)
-    // `sem_dado`: o município não transmitiu; não conta como ano com dado.
+    // `sem_dado`: o município não transmitiu; não conta como ano com dado. `situacao` é not_null no mart, então `<>`
+    // não perde linhas por NULL.
     .where("situacao", "<>", "sem_dado")
     .orderBy("ano", "desc")
     .execute();
