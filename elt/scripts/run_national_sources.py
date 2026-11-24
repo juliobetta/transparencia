@@ -66,6 +66,10 @@ class Source:
     scope: str = "city"
     # Aceita `--months AAAAMM...` (atualização mensal: uma requisição por mês em vez do ano inteiro).
     supports_months: bool = False
+    # A fonte consulta o órgão pelo CNPJ da Prefeitura no cadastro (`cnpj_prefeitura`): sem ele a cidade não roda.
+    requires_cnpj: bool = False
+    # Observação gravada quando a extração termina sem nenhuma linha (vazio pode ser CNPJ que a fonte não usa).
+    empty_note: str | None = None
 
 
 SCOPE_CITY = "city"
@@ -80,6 +84,12 @@ SOURCES = [
     Source("siope", extract_key="siope"),
     Source("siconfi_rgf", extract_key="siconfi_rgf"),
     Source("tce_estadual", extract_key="tce_estadual"),
+    Source(
+        "pncp",
+        extract_key="pncp",
+        requires_cnpj=True,
+        empty_note="PNCP sem compras para o CNPJ do cadastro: conferir se é o CNPJ que a Prefeitura usa no PNCP",
+    ),
     Source("farmacia_sus", extract_key="farmacia_sus", row_files=("estoque_medicamentos.json",)),
     Source("siconfi_msc", extract_key="siconfi_msc", supports_months=True),
     # CNES, produção e população: extrai e carrega no mesmo script, uma vez por UF.
@@ -113,6 +123,18 @@ def count_raw_rows(portal_slug: str, source_key: str) -> int:
 
 
 RawRowCounter = Callable[[str, str], int]
+
+NO_CNPJ_REASON = "cnpj_prefeitura não cadastrado"
+
+
+def read_cnpj_prefeitura(portal_slug: str, portals_dir: Path = PORTALS_DIR) -> str | None:
+    """CNPJ da Prefeitura no cadastro (yml do portal), só dígitos; `None` se não houver. Nunca presume outra cidade."""
+    data = yaml.safe_load((portals_dir / f"{portal_slug}.yml").read_text(encoding="utf-8")) or {}
+    digits = "".join(ch for ch in str(data.get("cnpj_prefeitura") or "") if ch.isdigit())
+    return digits or None
+
+
+CnpjReader = Callable[[str], str | None]
 
 # (comando, saída padrão e erro padrão, código de saída)
 CommandResult = subprocess.CompletedProcess
@@ -269,6 +291,7 @@ def run_source(
     runner: CommandRunner = subprocess_runner,
     raw_runs_dir: Path = RAW_RUNS_DIR,
     raw_row_count: RawRowCounter = count_raw_rows,
+    cnpj_reader: CnpjReader = read_cnpj_prefeitura,
 ) -> Attempt:
     """Extrai e carrega uma fonte de uma cidade; nunca levanta: a falha vira `Attempt` com status `failed`."""
     started = datetime.now(timezone.utc)
@@ -296,6 +319,9 @@ def run_source(
         )
 
     try:
+        if source.requires_cnpj and not cnpj_reader(portal_slug):
+            # Sem CNPJ no cadastro nada é chamado: a cidade fica registrada como sem dado, nunca como ok.
+            return finish(STATUS_NO_DATA, error=NO_CNPJ_REASON)
         if source.script:
             result = runner(python_command(source.script, "--portal", portal_slug, *year_args))
             return (
@@ -322,6 +348,8 @@ def run_source(
             return finish(STATUS_PARTIAL, rows_by_table, extractor_error)
         if sum(rows_by_table.values()):
             return finish(STATUS_OK, rows_by_table)
+        if source.empty_note:
+            return finish(STATUS_NO_DATA, rows_by_table, source.empty_note)
         existing = raw_row_count(portal_slug, source.key) if source.key in RAW_TABLE_BY_SOURCE else 0
         if existing:
             # Sem linhas agora, mas o raw da cidade já tinha: pode ser extrato incompleto, não ausência de dado.
@@ -434,6 +462,7 @@ def run_round(
     raw_runs_dir: Path = RAW_RUNS_DIR,
     portal_uf: Callable[[str], str] = read_portal_uf,
     raw_row_count: RawRowCounter = count_raw_rows,
+    cnpj_reader: CnpjReader = read_cnpj_prefeitura,
     state_coverage: dict[str, Callable[[str], str | None]] | None = None,
 ) -> list[Attempt]:
     coverage_checks = STATE_COVERAGE_CHECKS if state_coverage is None else state_coverage
@@ -459,6 +488,7 @@ def run_round(
                     runner=runner,
                     raw_runs_dir=raw_runs_dir,
                     raw_row_count=raw_row_count,
+                    cnpj_reader=cnpj_reader,
                 )
             )
 

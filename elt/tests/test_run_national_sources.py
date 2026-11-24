@@ -740,3 +740,89 @@ def test_datasus_gap_le_a_configuracao_das_ufs_com_e_sem_fonte(tmp_path):
     declarada = rns.datasus_gap("ZB", config)
     assert declarada is not None and "ZB" in declarada and "Estado não publica o arquivo mensal" in declarada
     assert "não coberto" in (rns.datasus_gap("ZC", config) or "")
+
+
+def _cnpjs(**by_slug: str | None):
+    return lambda slug: by_slug.get(slug.replace("-", "_"))
+
+
+def test_pncp_sem_cnpj_no_cadastro_nao_chama_nada_e_vira_no_data_com_o_motivo(raw_runs_dir, log_path):
+    attempts = rns.run_round(
+        [SLUG_ALFA],
+        ["pncp"],
+        log_path=log_path,
+        runner=_must_not_run,
+        raw_runs_dir=raw_runs_dir,
+        cnpj_reader=_cnpjs(),
+    )
+
+    assert [(a.source, a.status, a.error) for a in attempts] == [("pncp", "no_data", "cnpj_prefeitura não cadastrado")]
+    assert _log(log_path)[0]["status"] == "no_data"
+
+
+def test_pncp_com_cnpj_extrai_carrega_e_conta_as_linhas(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir, rows_by_source={"pncp": 5})
+
+    attempts = rns.run_round(
+        [SLUG_ALFA],
+        ["pncp"],
+        log_path=log_path,
+        runner=runner,
+        raw_runs_dir=raw_runs_dir,
+        cnpj_reader=_cnpjs(alfa_zz="11222333000181"),
+    )
+
+    assert [(a.status, a.rows) for a in attempts] == [("ok", 5)]
+    assert any("--only" in c and _arg(c, "--only") == "pncp" for c in runner.commands)
+    assert any("elt/load/run.py" in c for c in runner.commands)
+
+
+def test_pncp_com_cnpj_mas_sem_compras_vira_no_data_com_a_nota_de_conferencia(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir, rows_by_source={"pncp": 0})
+
+    attempts = rns.run_round(
+        [SLUG_ALFA],
+        ["pncp"],
+        log_path=log_path,
+        runner=runner,
+        raw_runs_dir=raw_runs_dir,
+        cnpj_reader=_cnpjs(alfa_zz="11222333000181"),
+    )
+
+    assert attempts[0].status == "no_data"
+    assert "CNPJ que a Prefeitura usa no PNCP" in (attempts[0].error or "")
+
+
+def test_pncp_retomada_pula_quem_terminou_inclusive_sem_cnpj_e_so_cada_cidade_roda_com_o_seu_cnpj(
+    raw_runs_dir, log_path
+):
+    runner = FakeRunner(raw_runs_dir, rows_by_source={"pncp": 2})
+    cnpj_reader = _cnpjs(alfa_zz="11222333000181")  # beta-zz sem CNPJ
+
+    rns.run_round(
+        [SLUG_ALFA, SLUG_BETA],
+        ["pncp"],
+        log_path=log_path,
+        runner=runner,
+        raw_runs_dir=raw_runs_dir,
+        cnpj_reader=cnpj_reader,
+    )
+    again = rns.run_round(
+        [SLUG_ALFA, SLUG_BETA],
+        ["pncp"],
+        log_path=log_path,
+        runner=_must_not_run,
+        raw_runs_dir=raw_runs_dir,
+        cnpj_reader=cnpj_reader,
+    )
+
+    assert again == []
+    assert {c[c.index("--portal") + 1] for c in runner.commands if "--portal" in c} == {SLUG_ALFA}
+
+
+def test_le_o_cnpj_do_yml_do_cadastro_so_com_digitos(tmp_path):
+    (tmp_path / "com-zz.yml").write_text('slug: com-zz\ncnpj_prefeitura: "11.222.333/0001-81"\n', encoding="utf-8")
+    (tmp_path / "sem-zz.yml").write_text("slug: sem-zz\n", encoding="utf-8")
+
+    assert rns.read_cnpj_prefeitura("com-zz", tmp_path) == "11222333000181"
+    assert rns.read_cnpj_prefeitura("sem-zz", tmp_path) is None
