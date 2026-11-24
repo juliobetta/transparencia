@@ -157,8 +157,93 @@ Os intervalos extremos vêm da incerteza sobre a latência. Nenhum número acima
 **(d) Paralelismo** (`--workers N`, `make elt/national-sources WORKERS=3`)
 - A unidade é cidade×fonte; a CNES por UF segue uma execução por UF depois das fontes por cidade. Cada tarefa roda em um subprocesso com a própria conexão com o Postgres; teto de 8 workers (limite do Postgres local: 100 conexões).
 - Log JSONL: uma linha por tentativa, escrita sob trava; fica na ordem de término, o retorno e o resumo seguem a ordem do plano. A retomada continua por cidade e fonte. Falha de uma cidade (inclusive exceção inesperada) vira `failed` e as outras seguem.
-- **Limite de taxa:** `elt/core/host_rate_limit.py` guarda em `/tmp/transparencia-rate-limits/<host>.last` o instante da última requisição e serializa com `flock`. Vale para todos os processos da máquina que usem o extrator novo, incluindo vários terminais. N workers **não multiplicam** a taxa: o PNCP segue em no máximo 1 requisição a cada 0,25 s no total. Consequência: com latência ~0,1 s, mais de 1 worker quase não encurta a rodada; o ganho vem dos cortes de (b) e do intervalo. Mais workers só ajudam se a latência passar do intervalo.
+- **Limite de taxa:** `elt/core/host_rate_limit.py` guarda em `<pasta temporária do sistema>/transparencia-rate-limits/<host>.last` (`python -c 'import tempfile; print(tempfile.gettempdir())'`; no macOS fica em `/var/folders/...`, não em `/tmp`) o instante da última requisição e serializa com `flock`. Vale para todos os processos da máquina que usem o extrator novo, incluindo vários terminais. N workers **não multiplicam** a taxa: o PNCP segue em no máximo 1 requisição a cada 0,25 s no total. Consequência: com latência ~0,1 s, mais de 1 worker quase não encurta a rodada; o ganho vem dos cortes de (b) e do intervalo. Mais workers só ajudam se a latência passar do intervalo.
 - Processos antigos já em execução (iniciados antes desta mudança) não usam o limitador e mantêm o intervalo de 0,5 s; a soma deles com os novos pode passar do total desejado.
 - Fontes fora do PNCP: no máximo uma cidade por vez por fonte (`max_concurrency=1`), porque não há observação do que cada servidor aguenta. Elas só ganham paralelismo entre fontes diferentes.
 
 **(e) N seguro, por observação.** PNCP: `--workers 3` e intervalo de 0,25 s (nenhum 429 em ~90 requisições a 4 a 5 por segundo; o limite oficial NÃO VERIFICADO). Se aparecer 429 ou "Todas as tentativas falharam" no log, voltar a `PNCP_MIN_INTERVAL_SECONDS=0.5` e `--workers 1`. Demais fontes: `--workers` só mistura fontes diferentes; limite por fonte 1, NÃO observado para mais.
+
+## 8. Medição: cabeçalhos pela consulta por município e os 4 `no_data`
+
+Medição de leitura em 2026-11-24, sem alterar extrator nem gravar no banco (5544 só com `SELECT`). Rede: `consulta/v1/contratacoes/publicacao` por `codigoMunicipioIbge`, user agent do extrator, 1 s entre requisições (o 0,25 s da carga não serve para a consulta, item d), janelas anuais 2021 até hoje, modalidades 1 a 13. Os scripts e as respostas completas ficaram fora do repositório.
+
+**(a) O que a API de consulta aceita (verificado).**
+- **Janela máxima de 365 dias:** acima disso, HTTP 422 ("Período inicial e final maior que 365 dias"). A seção 6 e a primeira tentativa desta medição usaram janelas maiores e nada voltou; o "vazio" daquelas leituras não vale.
+- **Tamanho de página máximo: 50.** 100 e 200 dão HTTP 400. Não testei de 51 a 99.
+- `codigoModalidadeContratacao` obrigatório (uma consulta por modalidade); 13 modalidades × 6 anos = 78 requisições mínimas por cidade, mais páginas.
+- Existe também `consulta/v1/contratacoes/atualizacao` (filtra pela data de atualização, mesmos parâmetros; 1 requisição de teste devolveu 200). Serve ao incremental. NÃO medido além dessa requisição.
+- Limite de taxa: 429 apareceu na consulta a 4 req/s (~50 pedidos seguidos); até um pedido isolado foi recusado por ~1,5 min; sem `Retry-After` no cabeçalho. Com 1 s entre requisições e espera de 30 s por 429, nenhum 429 nas 647 requisições da medição. A API de compras (`/api/pncp`) não deu 429 nas medições. Limite oficial NÃO VERIFICADO.
+- Latência da consulta: 5,8 a 11 s por requisição na medição (média 7,3 s); respostas isoladas de 8 a 20 s. É a API de compras que responde em ~0,1 s.
+
+**(b) Custo de listar todos os cabeçalhos (6 janelas anuais × 13 modalidades, 2021 até hoje).**
+
+| Cidade | Compras no município | Da Prefeitura | Requisições | Tempo |
+|---|---|---|---|---|
+| varre-sai-rj | 360 | 265 | 79 | 872 s |
+| sao-jose-de-uba-rj | 14 | 8 | 78 | 690 s |
+| aperibe-rj | 142 | 64 | 79 | 456 s |
+| itaperuna-rj | 829 | 236 | 89 | 782 s |
+| bom-jesus-do-itabapoana-rj | 703 | 675 (CNPJ diferente do cadastro) | 88 | 535 s |
+| cambuci-rj | 2 | 0 | 78 | 460 s |
+| italva-rj | 0 | 0 | 78 | 442 s |
+| laje-do-muriae-rj | 0 | 0 | 78 | 463 s |
+| Total (8 cidades) | 2.050 | | 647 | 4.700 s (média 9,8 min por cidade) |
+
+- O tempo não segue o volume: uma cidade com 14 compras custou 690 s e uma com 829, 782 s. Quase tudo é a latência das 78 requisições base, das quais 57 a 78 voltam vazias (HTTP 204).
+- 8 das 2.050 compras são de 2021 a 2023 (0,4%); 2024, 2025 e 2026 concentram o resto. Começar em 2024 corta 39 das 78 requisições base (metade do tempo); começar em 2023 corta 26. Decisão sobre o ano inicial é do produto; a Lei 14.133 e a obrigatoriedade no PNCP não foram verificadas aqui.
+- Modalidades com compra nas 8 cidades: 1, 4, 5, 6, 7, 8, 9, 10 e 12. As 2, 3, 11 e 13 não apareceram em 2.050 compras. Pular as 4 não é seguro por princípio (uma modalidade rara some em silêncio); decisão fica para quem quiser trocar fidelidade por 30% de tempo.
+
+**(c) A consulta devolve a lista exata de (cnpj, ano, sequencial)?** Sim, e **coincide com a varredura cega** onde comparei: Varre-Sai 265 de 265, São José de Ubá 8 de 8, Aperibé 64 de 64, Itaperuna 236 de 236 (e o mesmo sequencial máximo por ano), nos dois sentidos. A varredura cega não perdeu compra da Prefeitura nessas quatro. O que a lista tem a mais é de **outros órgãos do município** (item e). Custo da lista só dos anos com compra: o mesmo número de requisições por ano (13 por janela anual), sem saber de antemão quais anos têm compra; as cidades vazias custam as 78 requisições inteiras (~7,5 min), contra ~230 s da varredura cega que não acha nada.
+
+**(d) O cabeçalho já traz os campos?** Sem segunda consulta por compra (campos preenchidos nas 2.050 compras):
+- `processo`, `numeroControlePNCP`, `modalidadeNome` (real), `dataPublicacaoPncp`, `valorTotalEstimado`, `situacaoCompraNome`, `srp`, `orgaoEntidade` (cnpj, razão social, esfera, poder): 100%.
+- `dataAberturaProposta`: 45% (Varre-Sai 76%). Hoje o mart tem 0% porque o extrator monta a compra a partir dos itens. Também `processo` está nulo em 100% das compras do raw por isso.
+- `valorTotalHomologado`: 80% (59% em Varre-Sai); nulo quando a compra não foi homologada. Conferência na Prefeitura de Varre-Sai: 160 compras com valor tanto no cabeçalho quanto no raw; soma 83,27 mi no cabeçalho contra 83,38 mi no raw (0,13% de diferença); estimado 386,19 mi contra 390,66 mi (1,1%): o raw soma itens, o cabeçalho é o valor oficial.
+- `linkSistemaOrigem`: 32% preenchido (muitos com espaço em branco).
+- `situacaoCompraNome` é quase só "Divulgada no PNCP" (98%; o resto Revogada, Suspensa, Anulada). A situação por item, como "Homologado", só vem na API de itens.
+
+**(e) Quatro `no_data`.**
+- **bom-jesus-do-itabapoana-rj: CNPJ do cadastro errado para o PNCP.** O PNCP traz 703 compras no município: 675 do órgão `29112760000172` ("BOM JESUS DO ITABAPOANA PREFEITURA", esfera M, **poder E**, não N), 21 do Estado do RJ com unidade em Bom Jesus e 7 da Câmara. O CNPJ do cadastro (`28812972000108`) não aparece. Confirmado por consulta direta: compras/2025/1 do `29112760000172` responde 200, o do cadastro responde 404. 2024: 143, 2025: 231, 2026: 301 compras (sequencial máximo), última publicação em 2026-11-23. **CNPJ proposto: `29112760000172`. NÃO foi gravado** (instrução do pedido: nada gravado); depende da confirmação do Julio. Detalhe: a regra "Prefeitura é poder N" da seção 6 **não vale** aqui.
+- **cambuci-rj: cidade sem publicação da Prefeitura.** Só 2 compras no município: 1 da Câmara (`30414056000153`) e 1 sob o CNPJ do Estado do RJ com unidade "Prefeitura Municipal de Cambuci" (publicada em 2026-11-18, aparentemente lançada no órgão errado). Nenhum órgão municipal do Executivo.
+- **italva-rj e laje-do-muriae-rj: nenhuma compra no PNCP** em 2021 até 2026-11-24 (78 requisições, todas HTTP 204). Sem publicação; os CNPJs do cadastro ficam como estão.
+- Dos 4, só Bom Jesus tinha CNPJ errado. As hipóteses (a) e (b) estavam certas: (b) em Bom Jesus, (a) nas outras três. A lei de prazo para município pequeno NÃO foi verificada.
+
+**(f) O município tem mais órgãos que a Prefeitura.** Na lista por município, a Prefeitura é 28% das compras de Itaperuna (236 de 829), 45% de Aperibé (64 de 142) e 74% de Varre-Sai (265 de 360). O resto é de fundos (saúde, educação, assistência social, direitos do idoso e da criança), Câmara, consórcios intermunicipais (esfera N), caixa de previdência e compras sob o CNPJ do Estado. A carga por CNPJ da Prefeitura não pega nenhuma delas. Incluir esses órgãos exige decisão: cadastrar os CNPJs deles (seed de órgãos) e definir `empresa_id` para cada, ou aceitar só a Prefeitura.
+
+**(g) Custo do complemento de itens e resultados** (dados já carregados no 5544, 9 cidades, `SELECT`):
+
+| | Compras | Itens | Itens com resultado |
+|---|---|---|---|
+| Tudo carregado (2021 a 2026) | 1.082 | 22.104 | 16.057 |
+| Compras de 2025 e 2026 | 775 | 13.282 | 9.800 |
+| Compras em andamento (qualquer item aberto), todos os anos | 298 | 6.798 | n/d |
+| Em andamento, 2025 e 2026 | 214 | 4.305 | n/d |
+
+- Requisições de complemento (API de compras, ~0,1 s e 0,25 s entre requisições): 1 de itens + 1 de arquivos por compra, mais 1 por item com resultado. Para todos os anos: ~18,3 mil. Só 2025 e 2026: ~11,4 mil (-38%; o corte por ano ganha pouco porque 60% dos itens são desses anos). Só em andamento 2025 e 2026: 214 × 2 = 428 mais os resultados dos itens com `temResultado` (NÃO MEDIDO; a maioria dos itens abertos não tem resultado), na ordem de 0,5 a 2 mil requisições para 9 cidades, ~1 a 2 min por cidade.
+- "Homologadas há menos de N dias": o raw não guarda a data de homologação. O cabeçalho traz `dataAtualizacaoGlobal` e a consulta `atualizacao` filtra por data de atualização, o que resolveria. NÃO MEDIDO.
+
+**(h) Extrapolação para 92 cidades** (base: 8 cidades medidas; cidades maiores não medidas; NÃO MEDIDO onde marcado).
+
+| Alternativa | Por cidade | 92 cidades |
+|---|---|---|
+| Hoje: itens e resultados completos, varredura cega (batida do Julio, código antigo) | 38 a 71 min | ~58 a 109 h |
+| Idem com os cortes da seção 7 (estimativa, NÃO medido em rodada nova) | 13 a 45 min | ~20 a 67 h |
+| Só cabeçalhos pela consulta, 6 janelas × 13 modalidades (medido) | 9,8 min (7 a 15) | ~15 h |
+| Só cabeçalhos, janelas de 2024 em diante (estimado: metade das requisições) | ~5 min | ~7,5 h |
+| Incremental por `atualizacao`: janela de 30 dias × 13 modalidades (estimado; NÃO MEDIDO) | ~1,6 min | ~2,5 h |
+| Complemento de itens só das compras em andamento de 2025 e 2026 (estimado) | ~1 a 2 min | ~1,5 a 3 h |
+
+Listar o RJ inteiro por `uf=RJ` não serve: só o pregão eletrônico de 2025 tem 15.642 compras (313 páginas), contra poucas centenas por cidade.
+
+**(i) O que o cidadão perde em cada alternativa.**
+- A lista de compras da seção PNCP (`getComprasPncp`) lê só cabeçalho: número, processo, objeto, link, modalidade, situação, datas, valores, registro de preços. **Cabeçalhos servem a ela inteira** e melhoram: `processo`, modalidade real e `dataAberturaProposta` (hoje nulos ou derivados dos itens).
+- Itens e vencedor por item alimentam `fct_licitacoes_itens` (itens de um processo, descrição, quantidade, valor unitário estimado e homologado, desconto, fornecedor vencedor) e a busca de contratos (`licitacoes-metrics.ts`, `licitacoes-contratos-search.ts`). Sem itens e resultados, essas telas ficam vazias para as cidades sem provedor. NÃO verifiquei quais telas das 11 cidades mostram hoje o modal de itens.
+- Itens só de 2025 e 2026: o cidadão vê o item e o vencedor das compras recentes, não das de 2024.
+- Itens só das compras em andamento: o cidadão vê o item de quem ainda está aberto e perde o vencedor de compras que já foram homologadas e saíram da janela.
+
+**(j) Recomendação.**
+1. **Cabeçalho via consulta por município como base para todas as cidades** (lista exata, sem varredura cega e sem os 230 s das vazias se a cidade tiver zero compras na primeira rodada: guardar "sem publicação" por ano), com janelas de 2024 em diante e rotina incremental por `atualizacao`. Custo ~7,5 h na primeira carga das 92 cidades, ~2,5 h por rodada incremental, ambos NÃO medidos em rodada nova e sujeitos ao 1 s entre requisições e à latência de 7 a 11 s.
+2. **Itens e resultados como complemento** só das compras de 2025 em diante e, na rotina, só das que estão em andamento ou foram atualizadas, usando a lista exata do cabeçalho (API de compras, rápida). Mantém a tela de itens com custo de ~1 a 2 min por cidade.
+3. **Decidir antes de implementar:** (i) o ano inicial (2024?), (ii) se entram fundos, Câmara e consórcios (28% a 74% das compras de uma cidade são da Prefeitura), e (iii) como tratar compra lançada no CNPJ do Estado com unidade municipal.
+4. **Corrigir o CNPJ de Bom Jesus** (`29112760000172`) depois da confirmação do Julio.
+5. Rodar a descoberta e a listagem em rodada lenta e separada (1 s entre requisições, 30 s de espera por 429), nunca junto da carga de itens.
