@@ -13,7 +13,7 @@ export const TEXTOS_COMPOSICAO_CAIXA = {
   vinculadosSuperam: (vinculados: string, total: string, livres: string) =>
     `Os recursos com destino obrigatório (${vinculados}) superam o dinheiro em caixa (${total}). Por isso o que sobra de uso livre aparece negativo (${livres}).`,
   naoFecha: (vinculados: string, total: string, livres: string) =>
-    `Os valores enviados não fecham: dinheiro em caixa ${total}, recursos com destino obrigatório ${vinculados} e uso livre ${livres}. Por isso não mostramos a divisão em porcentagem.`,
+    `Os valores enviados ao Tesouro não permitem calcular a divisão do caixa entre uso livre e destino obrigatório: caixa de ${total}, destino obrigatório de ${vinculados} e uso livre de ${livres}. Por isso não mostramos a divisão em porcentagem. Isso não quer dizer que a Prefeitura tenha errado.`,
 } as const;
 
 /** Os totais são somados em separado: diferenças de centavos por ponto flutuante não contam como diferença real. */

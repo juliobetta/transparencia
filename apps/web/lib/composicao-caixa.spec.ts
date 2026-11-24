@@ -38,7 +38,9 @@ describe("composicaoDoCaixa", () => {
     const c = composicaoDoCaixa(100, 120, -20);
     expect(c.percentualLivres).toBeNull();
     expect(c.percentualVinculados).toBeNull();
-    expect(c.fraseVinculadosSuperam).toMatch(/^Os valores enviados não fecham/);
+    expect(c.fraseVinculadosSuperam).toMatch(
+      /^Os valores enviados ao Tesouro não permitem calcular a divisão do caixa/,
+    );
   });
 
   it("caixa zerado com vinculados positivos: frase em vez de 0% e 0%", () => {
