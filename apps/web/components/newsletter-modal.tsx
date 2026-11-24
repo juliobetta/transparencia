@@ -32,6 +32,10 @@ export function NewsletterModal({
 }: NewsletterModalProps) {
   if (!portalSlug || !municipioNome) {
     if (props.isOpen) {
+      // biome-ignore lint/suspicious/noConsole: erro de configuração visível; nada é enviado sem município
+      console.error(
+        "NewsletterModal aberto sem município ativo: formulário não renderizado",
+      );
     }
     return null;
   }
