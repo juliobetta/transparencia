@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from "react";
 export interface NewsletterModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Sem município ativo o formulário não é exibido (nada é inscrito em cidade alguma). */
   portalSlug?: string;
   municipioNome?: string;
   stateUF?: string;
@@ -25,12 +26,31 @@ type ModalStatus = "idle" | "loading" | "success" | "error";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function NewsletterModal({
+  portalSlug,
+  municipioNome,
+  ...props
+}: NewsletterModalProps) {
+  if (!portalSlug || !municipioNome) {
+    if (props.isOpen) {
+    }
+    return null;
+  }
+  return (
+    <NewsletterModalContent
+      portalSlug={portalSlug}
+      municipioNome={municipioNome}
+      {...props}
+    />
+  );
+}
+
+function NewsletterModalContent({
   isOpen,
   onClose,
-  portalSlug = "porciuncula_prefeitura",
-  municipioNome = "Porciúncula",
-  stateUF = "RJ",
-}: NewsletterModalProps) {
+  portalSlug,
+  municipioNome,
+  stateUF,
+}: NewsletterModalProps & { portalSlug: string; municipioNome: string }) {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<ModalStatus>("idle");
   const [errorMessage, setErrorMessage] = useState("");
@@ -196,7 +216,7 @@ export function NewsletterModal({
             {/* Header com Badge */}
             <div className="mb-4 flex items-center gap-2">
               <span className="bg-brand/10 text-brand-text inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium">
-                {municipioNome} - {stateUF}
+                {stateUF ? `${municipioNome} - ${stateUF}` : municipioNome}
               </span>
               <span className="text-mute2 flex items-center gap-1 text-[11px] font-medium">
                 <ShieldCheck className="text-ok-text h-3 w-3" />

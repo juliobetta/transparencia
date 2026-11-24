@@ -326,3 +326,16 @@ describe("x-bot module", () => {
     });
   });
 });
+
+describe("hashtag do município", () => {
+  it("usa a hashtag do município informado e omite quando não há nome", () => {
+    const base = { portalSlug: "cidade-exemplo-zz", ano: 2025 };
+
+    expect(
+      buildExtractionTweet({ ...base, municipioNome: "Cidade Exemplo" }),
+    ).toContain("#CidadeExemplo #TransparenciaFiscal");
+    const semNome = buildExtractionTweet({ ...base, municipioNome: "" });
+    expect(semNome).toContain("#TransparenciaFiscal");
+    expect(semNome).not.toMatch(/Porciuncula/);
+  });
+});

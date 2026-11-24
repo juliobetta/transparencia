@@ -15,6 +15,7 @@ import {
 import type { RadarDigestMetricsDTO } from "@transparencia/db";
 import type * as React from "react";
 import { env } from "@/env";
+import { MUNICIPIO_GENERICO } from "@/lib/constants/municipio-generico";
 
 export interface RadarDigestEmailProps {
   portalSlug: string;
@@ -110,7 +111,7 @@ function formatCategoriaCredor(cat: string): string {
 
 export function RadarDigestEmail({
   portalSlug,
-  municipioNome = "Porciúncula",
+  municipioNome = MUNICIPIO_GENERICO,
   ano,
   projectName,
   portalSubtitle,

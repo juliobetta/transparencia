@@ -111,7 +111,16 @@ describe("GlobalFooter", () => {
   });
 
   it("renderiza botão de alertas por e-mail e abre modal ao clicar", () => {
-    render(<GlobalFooter portalName="Porciúncula" />);
+    render(
+      <GlobalFooter
+        portais={[
+          {
+            portalSlug: "porciuncula_prefeitura",
+            displayName: "Cidade Exemplo",
+          },
+        ]}
+      />,
+    );
     const button = screen.getByRole("button", {
       name: /receber alertas por e-mail/i,
     });

@@ -8,8 +8,6 @@ import { useEffect, useState } from "react";
 
 interface ExtractionNotificationBannerProps {
   lastExtractionDate?: string;
-  portalName?: string;
-  portalSlug?: string;
   portais?: PortalOption[];
 }
 
@@ -60,8 +58,6 @@ function formatDateBR(dateStr?: string): string {
 
 export function ExtractionNotificationBanner({
   lastExtractionDate,
-  portalName = "Prefeitura de Porciúncula",
-  portalSlug = "porciuncula_prefeitura",
   portais,
 }: ExtractionNotificationBannerProps) {
   const [showNotificationBanner, setShowNotificationBanner] = useState(false);
@@ -81,19 +77,17 @@ export function ExtractionNotificationBanner({
     return undefined;
   })();
 
-  const effectivePortalName = activePortal?.displayName || portalName;
-  const effectivePortalSlug = activePortal?.portalSlug || portalSlug;
+  const effectivePortalName = activePortal?.displayName;
+  const effectivePortalSlug = activePortal?.portalSlug;
   const effectiveExtractionDate =
     activePortal?.dataExtracao || lastExtractionDate;
 
-  const storageKey =
-    effectivePortalSlug && effectivePortalSlug !== "porciuncula_prefeitura"
-      ? `last_seen_extraction_${effectivePortalSlug}`
-      : "last_seen_extraction";
+  const storageKey = `last_seen_extraction_${effectivePortalSlug ?? ""}`;
 
   useEffect(() => {
     if (
       isRootPage ||
+      !effectivePortalSlug ||
       !effectiveExtractionDate ||
       typeof window === "undefined"
     ) {

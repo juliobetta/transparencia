@@ -1,0 +1,40 @@
+import { createRequire } from "node:module";
+import { describe, expect, it } from "vitest";
+
+const require = createRequire(import.meta.url);
+const { legacySlugRedirects, parseCsv } = require("../legacy-slug-redirects");
+
+const csv = [
+  "portal_slug,highlights_json,slugs_legados",
+  'cidade-a-zz,"[{""slug"":""x"",""a"":1}]",antigo-a;outro-a',
+  "cidade-b-zz,[],",
+].join("\n");
+
+describe("legacySlugRedirects", () => {
+  it("lê campos entre aspas com vírgula e aspas duplicadas", () => {
+    expect(parseCsv(csv)[1][1]).toBe('[{"slug":"x","a":1}]');
+  });
+
+  it("gera redirecionamento permanente da raiz e das subrotas só para quem tem apelido", () => {
+    expect(legacySlugRedirects(csv)).toEqual([
+      { source: "/antigo-a", destination: "/cidade-a-zz", permanent: true },
+      {
+        source: "/antigo-a/:path*",
+        destination: "/cidade-a-zz/:path*",
+        permanent: true,
+      },
+      { source: "/outro-a", destination: "/cidade-a-zz", permanent: true },
+      {
+        source: "/outro-a/:path*",
+        destination: "/cidade-a-zz/:path*",
+        permanent: true,
+      },
+    ]);
+  });
+
+  it("falha alto quando o cadastro não tem a coluna", () => {
+    expect(() => legacySlugRedirects("portal_slug\nx")).toThrow(
+      /slugs_legados/,
+    );
+  });
+});
