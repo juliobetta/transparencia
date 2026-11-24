@@ -12,42 +12,55 @@ export interface ComposicaoCaixa {
 export const TEXTOS_COMPOSICAO_CAIXA = {
   vinculadosSuperam: (vinculados: string, total: string, livres: string) =>
     `Os recursos com destino obrigatório (${vinculados}) superam o dinheiro em caixa (${total}). Por isso o que sobra de uso livre aparece negativo (${livres}).`,
+  naoFecha: (vinculados: string, total: string, livres: string) =>
+    `Os valores enviados não fecham: dinheiro em caixa ${total}, recursos com destino obrigatório ${vinculados} e uso livre ${livres}. Por isso não mostramos a divisão em porcentagem.`,
 } as const;
+
+/** Os totais são somados em separado: diferenças de centavos por ponto flutuante não contam como diferença real. */
+const TOLERANCIA = 0.005;
+
+const entre0e100 = (percentual: number) =>
+  Math.min(100, Math.max(0, percentual));
 
 /**
  * Composição do caixa em percentuais, só quando faz sentido: livres entre 0 e o total e vinculados dentro do total.
- * Com livres negativos ou vinculados acima do total, os percentuais perdem o sentido (ex.: -272% e 372%): vira `null`
- * e a tela mostra os três valores em reais com uma frase, sem barra proporcional.
+ * Quando não fecha (ex.: -272% e 372%), os percentuais viram `null` e a tela mostra os três valores em reais com uma
+ * frase, sem barra proporcional.
  */
 export function composicaoDoCaixa(
   total: number,
   livres: number,
   vinculados: number,
 ): ComposicaoCaixa {
-  if (total <= 0) {
-    return {
-      percentualLivres: 0,
-      percentualVinculados: 0,
-      fraseVinculadosSuperam: null,
-    };
+  const semFrase = { fraseVinculadosSuperam: null };
+  const semPercentuais = (frase: string): ComposicaoCaixa => ({
+    percentualLivres: null,
+    percentualVinculados: null,
+    fraseVinculadosSuperam: frase,
+  });
+  const valores = [
+    fmtCompact(vinculados),
+    fmtCompact(total),
+    fmtCompact(livres),
+  ] as const;
+  if (livres < -TOLERANCIA || vinculados > total + TOLERANCIA) {
+    return semPercentuais(
+      TEXTOS_COMPOSICAO_CAIXA.vinculadosSuperam(...valores),
+    );
   }
-  if (livres < 0 || vinculados > total || vinculados < 0) {
-    return {
-      percentualLivres: null,
-      percentualVinculados: null,
-      fraseVinculadosSuperam:
-        livres < 0 || vinculados > total
-          ? TEXTOS_COMPOSICAO_CAIXA.vinculadosSuperam(
-              fmtCompact(vinculados),
-              fmtCompact(total),
-              fmtCompact(livres),
-            )
-          : null,
-    };
+  if (total <= TOLERANCIA || vinculados < -TOLERANCIA) {
+    const tudoZerado =
+      total <= TOLERANCIA &&
+      Math.abs(vinculados) <= TOLERANCIA &&
+      Math.abs(livres) <= TOLERANCIA;
+    if (tudoZerado) {
+      return { percentualLivres: 0, percentualVinculados: 0, ...semFrase };
+    }
+    return semPercentuais(TEXTOS_COMPOSICAO_CAIXA.naoFecha(...valores));
   }
   return {
-    percentualLivres: (livres / total) * 100,
-    percentualVinculados: (vinculados / total) * 100,
-    fraseVinculadosSuperam: null,
+    percentualLivres: entre0e100((livres / total) * 100),
+    percentualVinculados: entre0e100((vinculados / total) * 100),
+    ...semFrase,
   };
 }

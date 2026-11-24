@@ -26,4 +26,28 @@ describe("composicaoDoCaixa", () => {
   it("caixa zero ou negativo não calcula percentual", () => {
     expect(composicaoDoCaixa(0, 0, 0).percentualLivres).toBe(0);
   });
+
+  it("todo o caixa vinculado com ruído de ponto flutuante não vira 'superam' nem passa de 100%", () => {
+    const c = composicaoDoCaixa(0.3, -1e-9, 0.1 + 0.2 + 1e-9);
+    expect(c.fraseVinculadosSuperam).toBeNull();
+    expect(c.percentualLivres).toBe(0);
+    expect(c.percentualVinculados).toBe(100);
+  });
+
+  it("vinculados negativos com livres positivos: frase neutra e sem percentuais", () => {
+    const c = composicaoDoCaixa(100, 120, -20);
+    expect(c.percentualLivres).toBeNull();
+    expect(c.percentualVinculados).toBeNull();
+    expect(c.fraseVinculadosSuperam).toMatch(/^Os valores enviados não fecham/);
+  });
+
+  it("caixa zerado com vinculados positivos: frase em vez de 0% e 0%", () => {
+    const c = composicaoDoCaixa(0, 0, 50);
+    expect(c.percentualVinculados).toBeNull();
+    expect(c.fraseVinculadosSuperam).toMatch(
+      /^Os recursos com destino obrigatório/,
+    );
+    const d = composicaoDoCaixa(-10, 0, 0);
+    expect(d.fraseVinculadosSuperam).not.toBeNull();
+  });
 });
