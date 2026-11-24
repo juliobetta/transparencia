@@ -14,6 +14,11 @@ logger = logging.getLogger(__name__)
 
 PNCP_BASE_URL = "https://pncp.gov.br/api/pncp"
 DEFAULT_USER_AGENT = "TransparenciaPublica/1.0"
+# O sequencial da compra no PNCP tem lacunas (compra sem itens publicados responde 404) e cidades maiores passam de 100
+# compras por ano (medido em 2026-11: o sequencial 110 de uma cidade de porte médio ainda existia). A varredura para
+# depois de tantos 404 seguidos ou ao chegar no teto, que só protege contra laço sem fim.
+MAX_CONSECUTIVE_NOT_FOUND = 20
+MAX_SEQUENCIAL = 2000
 
 
 def _cnpj_or_none(value: Any) -> str | None:
@@ -394,8 +399,10 @@ def extract_and_load_pncp(
     all_itens: list[dict[str, Any]] = []
     all_resultados: list[dict[str, Any]] = []
 
-    max_consecutive_404 = 5
-    max_sequencial = 60
+    max_consecutive_404 = MAX_CONSECUTIVE_NOT_FOUND
+    max_sequencial = MAX_SEQUENCIAL
+
+    truncated_years: set[int] = set()
 
     for year in target_years:
         consecutive_404 = 0
@@ -462,6 +469,17 @@ def extract_and_load_pncp(
             }
             all_compras.append(extractor.normalize_compra(compra_dict))
             seq += 1
+
+        if consecutive_404 < max_consecutive_404 and seq > max_sequencial:
+            truncated_years.add(year)
+
+    if truncated_years:
+        logger.warning(
+            "PNCP: varredura de %s parou no teto de %d sequenciais nos anos %s; compras posteriores NÃO foram lidas",
+            cnpj,
+            max_sequencial,
+            sorted(truncated_years),
+        )
 
     sem_cnpj = [row for rows in (all_compras, all_itens, all_resultados) for row in rows if not row["cnpj_orgao"]]
     if sem_cnpj:

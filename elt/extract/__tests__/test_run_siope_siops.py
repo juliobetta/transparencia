@@ -22,6 +22,8 @@ def harness(monkeypatch, tmp_path):
         ano_inicial=2024,
         base_host="",
         empresa_padrao=1,
+        cnpj_prefeitura=None,
+        has_municipal_provider=True,
         orgaos_csv_path="missing.csv",
         load_orgaos=lambda: {},
     )

@@ -194,3 +194,37 @@ def test_normalize_compra_sem_cnpj_nao_inventa_orgao():
 def test_extract_and_load_exige_cnpj(cnpj):
     with pytest.raises(ValueError, match="CNPJ do órgão é obrigatório"):
         extract_and_load_pncp(cnpj=cnpj, years=[2024], extractor=MagicMock(), save_raw=False)
+
+
+def test_varredura_nao_para_nos_60_e_avisa_quando_chega_no_teto(monkeypatch, caplog):
+    import logging
+
+    from elt.extract import pncp
+
+    monkeypatch.setattr(pncp, "MAX_SEQUENCIAL", 3)
+    extractor = MagicMock()
+    extractor.fetch_itens.return_value = [{"numeroItem": 1}]
+    extractor.fetch_item_resultados.return_value = []
+    extractor.fetch_arquivos.return_value = []
+    extractor.normalize_item.side_effect = lambda raw: {"cnpj_orgao": CNPJ_EXEMPLO}
+    extractor.normalize_compra.side_effect = lambda raw: {"cnpj_orgao": CNPJ_EXEMPLO}
+
+    with caplog.at_level(logging.WARNING):
+        counts = extract_and_load_pncp(cnpj=CNPJ_EXEMPLO, years=[2025], extractor=extractor, save_raw=False)
+
+    assert extractor.fetch_itens.call_count == 3
+    assert any("teto" in r.message and "NÃO foram lidas" in r.message for r in caplog.records)
+    assert counts["rejeitados_sem_cnpj"] == 0
+
+
+def test_varredura_passa_de_60_compras_quando_a_cidade_tem_mais(monkeypatch):
+    extractor = MagicMock()
+    extractor.fetch_itens.side_effect = lambda cnpj, year, seq: [{"numeroItem": 1}] if seq <= 110 else []
+    extractor.fetch_item_resultados.return_value = []
+    extractor.fetch_arquivos.return_value = []
+    extractor.normalize_item.side_effect = lambda raw: {"cnpj_orgao": CNPJ_EXEMPLO}
+    extractor.normalize_compra.side_effect = lambda raw: {"cnpj_orgao": CNPJ_EXEMPLO}
+
+    extract_and_load_pncp(cnpj=CNPJ_EXEMPLO, years=[2025], extractor=extractor, save_raw=False)
+
+    assert extractor.normalize_compra.call_count == 110
