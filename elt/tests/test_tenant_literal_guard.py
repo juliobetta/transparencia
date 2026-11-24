@@ -56,11 +56,11 @@ EXCEPTIONS: tuple[tuple[str, str], ...] = (
     ),
     (
         "elt/load/fiorilli/porciuncula_prefeitura/",
-        "diretório de carga nomeado pelo slug, com defaults reais de slug/IBGE no extrator a remover na story 28.11 (tarefa registrada no spec da 28.11)",
+        "diretório de carga nomeado pelo slug, só com a constante PORTAL_SLUG do script da cidade: renome/generalização na story 28.11",
     ),
     (
         "elt/load/fiorilli/natividade_prefeitura/",
-        "diretório de carga nomeado pelo slug, com defaults reais de slug/IBGE no extrator a remover na story 28.11 (tarefa registrada no spec da 28.11)",
+        "diretório de carga nomeado pelo slug, só com a constante PORTAL_SLUG do script da cidade: renome/generalização na story 28.11",
     ),
     (
         "elt/transform/models/intermediate/int_orgaos_consolidadas.sql",
@@ -120,23 +120,30 @@ def _registered_ibge_and_cnpj_pattern() -> re.Pattern[str]:
             numbers |= {"".join(ch for ch in (row.get("cnpj") or "") if ch.isdigit()) for row in csv.DictReader(f)}
     numbers = {n for n in numbers if len(n) in (7, 14)}
     masked = {f"{n[:2]}.{n[2:5]}.{n[5:8]}/{n[8:12]}-{n[12:]}" for n in numbers if len(n) == 14}
-    return re.compile("|".join(re.escape(n) for n in sorted(numbers | masked)))
+    alternatives = "|".join(re.escape(n) for n in sorted(numbers | masked))
+    return re.compile(rf"(?<!\d)(?:{alternatives})(?!\d)")
 
 
-def _violations() -> list[str]:
+def _violations_in(path: str, lines: list[str]) -> list[str]:
+    """Violações de uma lista de linhas: cidade ou slug do cadastro, UF entre aspas, IBGE ou CNPJ do cadastro."""
     city = re.compile("|".join(re.escape(w) for w in _registered_city_words()))
     uf = _uf_pattern()
     numbers = _registered_ibge_and_cnpj_pattern()
+    return [
+        f"{path}:{number}: {line.strip()[:110]}"
+        for number, line in enumerate(lines, start=1)
+        if city.search(_normalize(line).replace("_", "-")) or uf.search(line) or numbers.search(line)
+    ]
+
+
+def _violations() -> list[str]:
     found: list[str] = []
     for path in _tracked_production_files():
         try:
             lines = (ROOT / path).read_text(encoding="utf-8").splitlines()
         except (UnicodeDecodeError, FileNotFoundError):
             continue
-        for number, line in enumerate(lines, start=1):
-            normalized = _normalize(line).replace("_", "-")
-            if city.search(normalized) or uf.search(line) or numbers.search(line):
-                found.append(f"{path}:{number}: {line.strip()[:110]}")
+        found.extend(_violations_in(path, lines))
     return found
 
 
@@ -169,3 +176,35 @@ def test_the_guard_reads_city_names_and_ufs_from_the_registry():
     assert _registered_ibge_and_cnpj_pattern().search("ibge = 3304102")
     assert _registered_ibge_and_cnpj_pattern().search('cnpj "28.920.999/0001-06"')
     assert not _registered_ibge_and_cnpj_pattern().search("ibge = 1100001")
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'slug = "porciuncula_prefeitura"',
+        'label = "Prefeitura de Natividade"',
+        'uf = "MG"',
+        "uf = 'SP'",
+        "ibge = 3304102",
+        'cnpj = "28920999000106"',
+        'cnpj = "28.920.999/0001-06"',
+    ],
+)
+def test_the_guard_fails_on_an_injected_literal(line):
+    assert _violations_in("apps/web/lib/exemplo.ts", [line]) != []
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'const label = "SPA"',
+        'const color = "#33aa04"',
+        "const id = 'a1b2c3d4'",
+        "const n = 133041020",  # 8+ dígitos que contêm o IBGE de uma cidade
+        "const n = 428920999000106",  # 15 dígitos que contêm o CNPJ de uma cidade
+        'uf = "XX"',
+        "const slug = portalSlug",
+    ],
+)
+def test_the_guard_ignores_lookalikes_that_are_not_tenant_literals(line):
+    assert _violations_in("apps/web/lib/exemplo.ts", [line]) == []
