@@ -558,17 +558,13 @@ def run_receitas_csv_extraction(portal_slug: str) -> None:
     failed_log_path = base_download_dir / "failed_requests.csv"
     progress_log_path = base_download_dir / "receitas_progress.json"
 
-    legacy_progress_path = (
-        PROJECT_ROOT / "data" / "csv" / "receitas_progress.json" if portal_slug == "porciuncula_prefeitura" else None
-    )
-
     user_data_dir.mkdir(parents=True, exist_ok=True)
     base_download_dir.mkdir(parents=True, exist_ok=True)
 
     launch_chrome_with_remote_debugging(CHROME_EXECUTABLE, CHROME_REMOTE_DEBUGGING_PORT, user_data_dir)
     wait_for_cdp_endpoint(CHROME_REMOTE_DEBUGGING_PORT)
 
-    completed_reports = load_progress(progress_log_path, legacy_progress_path)
+    completed_reports = load_progress(progress_log_path)
     if completed_reports:
         print(
             f"Retomando progresso ({portal_cfg.display_name}): {len(completed_reports)} relatório(s) já concluído(s)."

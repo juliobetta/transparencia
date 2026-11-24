@@ -410,7 +410,7 @@ class TestSyncTargetYearInclusion:
         ]
 
         out_csv = tmp_path / "output_test.csv"
-        sync_inep_ideb_seed(output_path=out_csv, target_year=2027, years=None)
+        sync_inep_ideb_seed(output_path=out_csv, target_year=2027, years=None, uf="ZZ")
 
         # Verifica que extract_from_zip_bytes recebeu years contendo DEFAULT_YEARS + [2027]
         for call in mock_extract.call_args_list:
@@ -444,3 +444,17 @@ class TestMainCliCheckNext:
             with pytest.raises(SystemExit) as exc_info:
                 main()
             assert exc_info.value.code == 1
+
+
+def test_resolve_uf_usa_a_uf_pedida_ou_a_unica_do_cadastro(tmp_path):
+    from elt.scripts.sync_inep_ideb_seed import resolve_uf
+
+    uma = tmp_path / "uma.csv"
+    uma.write_text("portal_slug,uf\na-zz,ZZ\nb-zz,zz\n")
+    varias = tmp_path / "varias.csv"
+    varias.write_text("portal_slug,uf\na-zz,ZZ\nb-yy,YY\n")
+
+    assert resolve_uf("MG", uma) == "MG"
+    assert resolve_uf(None, uma) == "ZZ"
+    with pytest.raises(SystemExit, match="--uf"):
+        resolve_uf(None, varias)

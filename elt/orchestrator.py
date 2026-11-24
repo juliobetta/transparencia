@@ -306,8 +306,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Orchestrator for automated ELT data ingestion")
     parser.add_argument(
         "--portal",
-        default="porciuncula_prefeitura",
-        help="Target portal slug (default: porciuncula_prefeitura)",
+        required=True,
+        help="Target portal slug (required: no municipality is assumed)",
     )
     parser.add_argument(
         "--years",

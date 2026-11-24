@@ -188,7 +188,7 @@ docker/elt/run:
 		-e WEBHOOK_URL="$${WEBHOOK_URL:-http://localhost:3001/api/ingestion/webhook}" \
 		-e INTERNAL_API_SECRET="$${INTERNAL_API_SECRET:-}" \
 		-e ALERT_WEBHOOK_URL="$${ALERT_WEBHOOK_URL:-}" \
-		transparencia-elt:latest $(ARGS)
+		transparencia-elt:latest --portal $(or $(PORTAL),$(error PORTAL is required. Usage: make docker/elt/run PORTAL=<slug> [ARGS="--years 2025"])) $(ARGS)
 
 # MIGRATIONS
 

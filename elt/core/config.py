@@ -76,9 +76,17 @@ class PortalConfig:
         return orgaos
 
     @classmethod
-    def load(cls, slug: str | None = None) -> "PortalConfig":
-        # Default hardcoded until multi-portal support is added (URL/host-based routing)
-        slug = slug or os.environ.get("PORTAL_SLUG", "porciuncula_prefeitura")
+    def from_env(cls) -> "PortalConfig":
+        """Portal do processo legado de um município só: `PORTAL_SLUG` é obrigatório, sem município padrão."""
+        slug = os.environ.get("PORTAL_SLUG", "").strip()
+        if not slug:
+            raise RuntimeError("PORTAL_SLUG não definido: informe o slug do portal (nenhum município é presumido)")
+        return cls.load(slug)
+
+    @classmethod
+    def load(cls, slug: str) -> "PortalConfig":
+        if not (slug or "").strip():
+            raise ValueError("Slug do portal é obrigatório: nenhum município é presumido")
         path = Path(__file__).parent.parent / "portals" / f"{slug}.yml"
         if not path.exists():
             raise FileNotFoundError(f"Arquivo de configuração do portal '{slug}' não encontrado em {path}")
