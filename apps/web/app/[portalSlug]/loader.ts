@@ -20,7 +20,6 @@ import {
   getObrasPorPortal,
   getPercentualChefiasEfetivasMetrics,
   getPessoalRegimeMetrics,
-  getPortalConfig,
   getPosicaoFiscalDetalhesMetrics,
   getPosicaoFiscalMetrics,
   getRadarCivicoAlertas,
@@ -35,6 +34,7 @@ import {
 } from "@transparencia/db";
 import { notFound } from "next/navigation";
 import { createCachedDataLoader } from "@/lib/cache";
+import { requirePortalConfigOr404 } from "@/lib/require-portal-config";
 import { loadEmendasFederaisData } from "./emendas/loader";
 
 const RESUMO_FARMACIA_INDISPONIVEL: ResumoFarmaciaSusDTO = {
@@ -189,17 +189,15 @@ async function fetchRawVisaoGeralData(
 
   const [empresaIds, portalConfig] = await Promise.all([
     resolveEmpresaIds(tenantSlug, entidadesIds),
-    getPortalConfig(tenantSlug),
+    requirePortalConfigOr404(tenantSlug),
   ]);
   const hasNoEntities = empresaIds.length === 0;
   // O modo vem do cadastro do portal, não da cobertura: falha passageira da cobertura não muda o modo.
-  const semProvedorMunicipal = portalConfig
-    ? portalSemProvedorMunicipal(portalConfig)
-    : false;
-  // Slug desconhecido (por exemplo, um caminho de WordPress vindo de scan automatizado)
-  // e portal com provedor municipal mas sem entidades dão 404. Só o portal sem provedor
+  const semProvedorMunicipal = portalSemProvedorMunicipal(portalConfig);
+  // Slug desconhecido (por exemplo, um caminho de WordPress vindo de scan automatizado) já deu 404 acima.
+  // Portal com provedor municipal mas sem entidades também dá 404. Só o portal sem provedor
   // municipal segue sem entidades, sem consultar os marts municipais.
-  if (hasNoEntities && (!portalConfig || !semProvedorMunicipal)) {
+  if (hasNoEntities && !semProvedorMunicipal) {
     notFound();
   }
   const onlyWithEntities = <T>(query: () => Promise<T>, emptyValue: T) =>

@@ -33,7 +33,7 @@ const {
   getExecucaoAnoAnteriorMock: vi.fn(),
   getPosicaoFiscalDetalhesMetricsMock: vi.fn(),
   portalSemProvedorMunicipalMock: vi.fn(),
-  getPortalConfigMock: vi.fn().mockResolvedValue(null),
+  getPortalConfigMock: vi.fn(),
   getResumoObrasPorPortalMock: vi.fn(),
   getSaudeMinimoConstitucionalMock: vi.fn().mockResolvedValue(null),
   getEducacaoSiopeMock: vi.fn().mockResolvedValue(null),
@@ -61,6 +61,13 @@ vi.mock("@transparencia/db", () => ({
   getPercentualChefiasEfetivasMetrics: vi.fn().mockResolvedValue(null),
   portalSemProvedorMunicipal: portalSemProvedorMunicipalMock,
   getPortalConfig: getPortalConfigMock,
+  PortalNotFoundError: class PortalNotFoundError extends Error {},
+  requirePortalConfig: async (slug: string) => {
+    const config = await getPortalConfigMock(slug);
+    if (!config)
+      throw new (await import("@transparencia/db")).PortalNotFoundError(slug);
+    return config;
+  },
   getPosicaoFiscalDetalhesMetrics: getPosicaoFiscalDetalhesMetricsMock,
   getPosicaoFiscalMetrics: getPosicaoFiscalMetricsMock,
   getLimiteMaximoLrfPessoal: vi.fn().mockResolvedValue(null),
@@ -99,7 +106,10 @@ describe("loadVisaoGeralData", () => {
     loadEmendasMock.mockReset().mockRejectedValue(new Error("sem emendas"));
     getRgfPessoalPorAnoMock.mockReset().mockResolvedValue(new Map());
     getRgfDividaPorAnoMock.mockReset().mockResolvedValue(new Map());
-    getPortalConfigMock.mockResolvedValue(null);
+    getPortalConfigMock.mockResolvedValue({
+      displayName: "Cidade Exemplo",
+      baseHost: "portal.exemplo.test",
+    });
     portalSemProvedorMunicipalMock.mockReturnValue(false);
     getExecucaoAnoAnteriorMock
       .mockClear()
@@ -117,12 +127,22 @@ describe("loadVisaoGeralData", () => {
   it("returns a 404 for an unknown slug without a metrics lookup", async () => {
     getEntidadesMock.mockResolvedValue([]);
 
+    getPortalConfigMock.mockResolvedValue(null);
     await expect(loadVisaoGeralData("wp-access.php", {})).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
 
     expect(notFoundMock).toHaveBeenCalledOnce();
     expect(getPosicaoFiscalMetricsMock).not.toHaveBeenCalled();
+  });
+
+  it("falha do banco ao listar entidades propaga e não vira 404 de cidade válida", async () => {
+    getEntidadesMock.mockRejectedValue(new Error("banco fora do ar"));
+
+    await expect(loadVisaoGeralData("cidade-exemplo-zz", {})).rejects.toThrow(
+      "banco fora do ar",
+    );
+    expect(notFoundMock).not.toHaveBeenCalled();
   });
 
   describe("portal sem entidades", () => {

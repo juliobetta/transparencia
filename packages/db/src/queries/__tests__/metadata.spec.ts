@@ -6,8 +6,10 @@ import {
   getPortalConfig,
   getPortalSlugs,
   parseRowToPortalConfig,
+  requirePortalConfig,
   resolvePortalSlug,
 } from "../metadata";
+import { PortalNotFoundError } from "../portal-slug";
 
 describe("metadata", () => {
   it("deve buscar portal config com metadados de previdencia e highlights", async () => {
@@ -114,6 +116,14 @@ describe("metadata", () => {
     );
     expect(await resolvePortalSlug("slug-que-nao-existe")).toBeNull();
     expect(await getPortalConfig("slug-que-nao-existe")).toBeNull();
+  });
+
+  it("requirePortalConfig lança erro tipado para slug fora do cadastro e resolve apelido legado", async () => {
+    await expect(
+      requirePortalConfig("slug-que-nao-existe"),
+    ).rejects.toBeInstanceOf(PortalNotFoundError);
+    const config = await requirePortalConfig("natividade");
+    expect(config.portalSlug).toBe("natividade_prefeitura");
   });
 
   it("deve retornar lista de slugs de portais", async () => {

@@ -1,6 +1,10 @@
 import { sql } from "kysely";
 import { db } from "../client";
-import { normalizePortalSlug, parseSlugsLegados } from "./portal-slug";
+import {
+  normalizePortalSlug,
+  PortalNotFoundError,
+  parseSlugsLegados,
+} from "./portal-slug";
 
 export interface PrevidenciaConfig {
   habilitado: boolean;
@@ -192,6 +196,15 @@ export async function getPortalConfig(
   return result.rows[0] ? parseRowToPortalConfig(result.rows[0]) : null;
 }
 
+/** Como `getPortalConfig`, mas slug fora do cadastro vira `PortalNotFoundError` (a borda decide: 404 ou estado neutro). */
+export async function requirePortalConfig(
+  portalSlug: string,
+): Promise<PortalConfig> {
+  const config = await getPortalConfig(portalSlug);
+  if (!config) throw new PortalNotFoundError(portalSlug);
+  return config;
+}
+
 export async function getAllPortais(): Promise<PortalConfig[]> {
   const result = await sql<Record<string, unknown>>`
     select * from dim_portais order by display_name asc
@@ -203,23 +216,18 @@ export async function getAllPortais(): Promise<PortalConfig[]> {
 export async function getEntidades(
   portalSlug: string,
 ): Promise<EntidadeItem[]> {
-  try {
-    const canonicalSlug = await resolvePortalSlug(portalSlug);
-    if (!canonicalSlug) return [];
-    const result = await sql<{ id: string; nome: string }>`
-      select empresa_id as id, orgao_nome as nome from dim_orgao where portal_slug = ${canonicalSlug}
-      order by case when empresa_id ~ '^[0-9]+$' then empresa_id::integer else 999 end asc, empresa_id asc
-    `.execute(db);
+  // Slug fora do cadastro não tem entidades. Falha do banco propaga: devolver [] viraria 404 de cidade válida.
+  const canonicalSlug = await resolvePortalSlug(portalSlug);
+  if (!canonicalSlug) return [];
+  const result = await sql<{ id: string; nome: string }>`
+    select empresa_id as id, orgao_nome as nome from dim_orgao where portal_slug = ${canonicalSlug}
+    order by case when empresa_id ~ '^[0-9]+$' then empresa_id::integer else 999 end asc, empresa_id asc
+  `.execute(db);
 
-    if (result.rows.length > 0) {
-      return result.rows.map((row) => ({
-        id: String(row.id),
-        nome: String(row.nome || ""),
-      }));
-    }
-  } catch (_error) {}
-
-  return [];
+  return result.rows.map((row) => ({
+    id: String(row.id),
+    nome: String(row.nome || ""),
+  }));
 }
 
 /**

@@ -38,13 +38,7 @@ const defaultBaseUrl = formatBaseUrl(env.NEXT_PUBLIC_APP_URL);
 // Caches do cadastro. Cache key versionada: bust automático a cada novo deploy.
 // revalidate: 86400 (24h) como safety net para reextrações sem redeploy.
 const getCachedEntidadesByPortal = unstable_cache(
-  async (slug: string) => {
-    try {
-      return await getEntidades(slug);
-    } catch {
-      return [];
-    }
-  },
+  (slug: string) => getEntidades(slug),
   [`entidades-by-portal-v${version}`],
   { revalidate: 86400, tags: ["entidades", "portal-data"] },
 );
