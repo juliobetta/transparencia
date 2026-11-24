@@ -14,7 +14,7 @@ O MaisTransparencia disponibiliza a fiscalização e auditoria cívica de múlti
 |---|---|---|---|---|---|
 {{MUNICIPIOS_TABELA}}
 
-A tabela acima traz os municípios com portal municipal integrado e **não é exaustiva**. Os demais municípios cadastrados só com dados federais e estaduais usam o slug canônico `nome-uf` (minúsculas, sem acento, hífen no lugar de espaços); a lista completa e atual está na página inicial (`/`) e em `/sitemap.xml`. Neles, as seções que dependem do portal municipal aparecem como "não cobre"; as demais usam Siconfi, SIOPS, SIOPE, CNES, ObrasGov, emendas parlamentares, TCE-RJ e estoque da farmácia do SUS. Seção sem dado na fonte aparece como lacuna, nunca como "dentro do limite".
+A tabela acima traz **todos os municípios cadastrados** no portal, inclusive os que ainda não têm portal municipal integrado. Os municípios cadastrados depois dela usam o slug canônico `nome-uf` (minúsculas, sem acento, hífen no lugar de espaços); a lista atual está na página inicial (`/`) e em `/sitemap.xml`. Nos municípios sem portal municipal integrado, as seções que dependem do portal municipal aparecem como "não cobre"; as demais usam Siconfi, SIOPS, SIOPE, CNES, ObrasGov, emendas parlamentares, TCE-RJ e estoque da farmácia do SUS. Seção sem dado na fonte aparece como lacuna, nunca como "dentro do limite".
 
 ### Página inicial de seleção de município (`/`)
 

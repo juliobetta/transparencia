@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+import { portalSemProvedorMunicipal } from "@transparencia/db";
 
 const { parseCsv } = createRequire(import.meta.url)(
   "./legacy-slug-redirects.js",
@@ -108,6 +109,8 @@ export function portaisFromSeedCsv(csvText: string): LlmsPortalEntry[] {
       column(cells, "previdencia_habilitado") === "true"
         ? column(cells, "previdencia_nome") || undefined
         : undefined,
-    semProvedorMunicipal: column(cells, "base_host") === "",
+    semProvedorMunicipal: portalSemProvedorMunicipal({
+      baseHost: column(cells, "base_host"),
+    }),
   }));
 }
