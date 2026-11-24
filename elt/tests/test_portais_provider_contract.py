@@ -64,3 +64,54 @@ def test_cnpj_prefeitura_is_optional_but_valid_and_unique_when_present():
 
     assert all(c.isdigit() and len(c) == 14 for c in filled)
     assert len(set(filled)) == len(filled)
+
+
+def _orgao_cnpjs_by_portal() -> dict[str, set[str]]:
+    result: dict[str, set[str]] = {}
+    for path in (ROOT / "transform" / "seeds").glob("seed_*_orgaos.csv"):
+        with path.open(newline="", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                digits = "".join(ch for ch in (row.get("cnpj") or "") if ch.isdigit())
+                if digits:
+                    result.setdefault(row["portal_slug"], set()).add(digits)
+    return result
+
+
+def test_cnpj_prefeitura_never_belongs_to_another_portals_entities():
+    # A macro pncp_orgaos_por_cnpj resolve o tenant pelo CNPJ: o mesmo CNPJ em dois tenants contaminaria um deles.
+    by_portal = _orgao_cnpjs_by_portal()
+    clashes = [
+        (slug, other)
+        for slug, cnpj in _seed_cnpjs().items()
+        if cnpj
+        for other, cnpjs in by_portal.items()
+        if other != slug and cnpj in cnpjs
+    ]
+
+    assert clashes == []
+
+
+def test_entity_cnpj_is_not_shared_between_portals():
+    by_portal = _orgao_cnpjs_by_portal()
+    all_cnpjs = [c for cnpjs in by_portal.values() for c in cnpjs]
+
+    assert len(set(all_cnpjs)) == len(all_cnpjs)
+
+
+def test_cnpj_prefeitura_requires_empresa_padrao_because_pncp_marts_are_keyed_by_empresa_id():
+    with SEED_PORTAIS.open(newline="", encoding="utf-8") as f:
+        missing = [
+            row["portal_slug"]
+            for row in csv.DictReader(f)
+            if row["cnpj_prefeitura"].strip() and not row["empresa_padrao"].strip()
+        ]
+
+    assert missing == []
+
+
+def test_legacy_slugs_never_equal_another_portals_slug_or_repeat_across_portals():
+    legacy = _seed_legacy_slugs()
+    flat = [s for slugs in legacy.values() for s in slugs]
+
+    assert len(flat) == len(set(flat))
+    assert not set(flat) & set(legacy)
