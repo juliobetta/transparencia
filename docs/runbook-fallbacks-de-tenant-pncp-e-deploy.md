@@ -94,11 +94,13 @@ Limpeza: `drop schema paridade cascade;`.
 
 Rede só leitura, user agent do extrator, intervalo de 0,5 s, nada gravado. API de consulta: `https://pncp.gov.br/api/consulta/v1/contratacoes/publicacao`.
 
+> **Correções posteriores (medição da §8, 2026-11-24).** (1) A consulta **recusa janela maior que 365 dias** (HTTP 422); as leituras desta seção que usaram janela de um ano ou menos valem, qualquer leitura com mais de 365 dias voltou vazia por erro. (2) Tamanho de página: máximo 50 (100 e 200 dão 400). (3) Modalidades: das 13, só 1, 4, 5, 6, 7, 8, 9, 10 e 12 tiveram compras em 2.050 compras de 8 cidades; 2, 3, 11 e 13 nunca apareceram, mas não dá para pular. (4) A Prefeitura pode vir com `poderId=E` (Bom Jesus): a regra "Prefeitura = poder N" abaixo **não vale**. (5) Latência da consulta: média de 7,3 s por requisição, não 3 a 5 s; o 0,5 s desta seção causou HTTP 429. **Regra para a consulta por município: rodar lenta e separada da carga, 1 s entre requisições e espera de 30 s a cada 429, nunca junto da carga do PNCP nem em paralelo com ela.**
+
 **O que a API aceita (verificado).**
 - `codigoMunicipioIbge` filtra pelo município da **unidade** (`unidadeOrgao.codigoIbge`); nas 87 compras de Itaperuna do 1º trimestre de 2025, nenhuma veio de outro município.
 - `uf=RJ` também filtra (172 compras de uma única modalidade em 10 dias); `unidadeOrgao.ufSigla` é ignorado.
-- `codigoModalidadeContratacao` é obrigatório (sem ele: HTTP 403). Há que varrer as modalidades 1 a 13.
-- `tamanhoPagina=50` funciona e `500` dá HTTP 400 (o limite máximo exato NÃO FOI VERIFICADO).
+- `codigoModalidadeContratacao` é obrigatório (sem ele: HTTP 403). Há que varrer as modalidades 1 a 13 (só 9 delas tiveram compras, ver correção acima).
+- `tamanhoPagina=50` funciona e `100`, `200` e `500` dão HTTP 400 (máximo 50; de 51 a 99 NÃO verificado).
 - O parâmetro `cnpj` na consulta voltou 204 numa janela de 10 dias (NÃO VERIFICADO se o nome do parâmetro está certo).
 
 **(a) Órgãos encontrados por município.**
@@ -108,7 +110,7 @@ Rede só leitura, user agent do extrator, intervalo de 0,5 s, nada gravado. API 
 - Conclusão: o PNCP só revela as entidades que **publicaram compras** no período. Descobrir todos os fundos e institutos por ele é impossível; o que aparece é um subconjunto.
 
 **(b) Separar o Executivo municipal do resto.** Cada compra traz `orgaoEntidade` com `cnpj`, `razaoSocial`, `esferaId` e `poderId`.
-- Prefeitura: `esferaId=M` e `poderId=N`, e o CNPJ é o `cnpj_prefeitura`.
+- Prefeitura: `esferaId=M` e `poderId=N` (**ou `E`**, como em Bom Jesus, ver correção acima), e o CNPJ é o `cnpj_prefeitura`.
 - Fundos municipais: `esferaId=M` e `poderId=E`.
 - Câmara Municipal: `esferaId=M` e `poderId=L`.
 - Consórcios intermunicipais: `esferaId=N` (e `poderId=E`), com a unidade física no município. Servem a várias cidades e não são da Prefeitura.
