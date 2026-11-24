@@ -4878,7 +4878,7 @@ So that I can read items, winners and savings the same way everywhere.
 **Origem:** achado do Julio na validação do PNCP das cidades novas (2026-11-24): a seção do PNCP das cidades sem provedor (`compras-pncp-table.tsx`, modal "Detalhes da Compra") ficou visualmente diferente da licitação que já existe (modal de itens e blocos de `licitacao-detalhe-blocos.tsx`). Diretriz: `diretriz-design-licitacoes-pncp.md` (Sally).
 
 **Escopo:**
-- Um modal e uma tabela só (extrair o modal de `licitacoes-em-andamento-section.tsx`); adaptador do DTO do PNCP na camada de dados, com órgão, itens e fornecedor vencedor (já existem em `fct_licitacoes_itens`).
+- Uma tabela e um modal no visual da licitação existente (blocos de `licitacao-detalhe-blocos.tsx`), **sem a tabela de itens** (decisão do Julio, 2026-11-24: o PNCP deixa de trazer itens): faixa com órgão, modalidade, abertura/publicação e exercício, objeto integral, cartões de valor estimado, homologado e economia obtida, e link "Ver no PNCP" para os itens. Adaptador do DTO do PNCP na camada de dados, com o órgão.
 - Rótulos do portal (Processo, Abertura, Ver detalhes, Sala de Disputa); estados de cidade sem publicação e sem itens, sem buraco de layout.
 - Verificar na origem o campo de abertura (`data_abertura_proposta` nulo em todas as compras do mart) e, enquanto nulo, usar Publicação.
 
@@ -4886,7 +4886,7 @@ So that I can read items, winners and savings the same way everywhere.
 
 ---
 
-### Story 28.15: PNCP em Escala: Cabeçalho por Município e Itens como Complemento
+### Story 28.15: PNCP em Escala: Só o Cabeçalho das Compras, por Município
 
 As a citizen of any city in Rio de Janeiro state,  
 I want the public procurement of my city to be up to date in the portal,  
@@ -4896,13 +4896,34 @@ So that the portal can cover every city without taking days to load.
 
 **Escopo (a detalhar no planning):**
 - Cabeçalho das compras pela consulta por município (`codigoMunicipioIbge`), janelas de 365 dias e 13 modalidades, página de 50, como lista exata (fim da varredura cega), com processo, modalidade, datas (inclusive abertura), valores, situação e órgão. **Rodada lenta e separada**: 1 s entre requisições e espera de 30 s por 429 (o limite oficial é NÃO VERIFICADO); filtro por Prefeitura pelo CNPJ do cadastro (a Prefeitura pode vir como esfera M e poder E).
-- Itens e resultados como **complemento** só das compras de 2025 em diante e, na rotina, só das em andamento ou atualizadas, pela API de compras (rápida).
+- **Sem itens e sem resultados** (decisão do Julio, 2026-11-24): o PNCP deixa de extrair itens e resultados por compra; o cidadão vê a descrição completa e os valores no portal e os itens no link do PNCP. A extração de itens e resultados sai do extrator e do runner; os dados já carregados nas cidades não são apagados nesta story, e `fct_licitacoes_itens` segue servindo só as cidades com provedor.
 - Rotina incremental pela consulta de atualização (`consulta/v1/contratacoes/atualizacao`); carga completa mensal.
 - Registrar no log as requisições e retentativas por cidade (hoje não há), para separar intervalo imposto de lentidão do servidor.
 - Compras sob CNPJ do Estado e cidades que não publicam (Cambuci, Italva, Laje do Muriaé): registrar o caso, sem tratar.
-- Estimativa para 92 cidades: primeira carga ~7,5 h e rodada incremental ~2,5 h (NÃO MEDIDO fora das 8 cidades medidas).
+- Estimativa para 92 cidades, sem itens: primeira carga ~7,5 h (~5 min por cidade) e rodada incremental ~2,5 h (NÃO MEDIDO fora das 8 cidades medidas).
 
 **Dependências:** 28.13. A 28.14 (visual das licitações) vem **depois** desta, porque o adaptador do modal depende de quais dados existem.
+
+---
+
+### Story 28.16: Qualidade e Leitura dos Indicadores nas Cidades Novas (Pendências)
+
+As a citizen of any city in the portal,  
+I want every indicator to be readable and to say when a number may not be reliable,  
+So that I am never shown a figure that looks absurd without an explanation.
+
+**Origem:** pendências da 28.7, 28.10 e 28.13 reunidas por decisão do Julio (2026-11-24), numa story própria. Achado novo: no SIOPE, "Quanto do Fundeb vai para o salário dos profissionais da educação?" mostra mais de 100% em períodos parciais de 2026 (Itaocara 102,2% no 3º bimestre; Santo Antônio de Pádua 100,5% no 4º); a mesma razão chega a 97,8% em Aperibé. Hipótese (NÃO VERIFICADA, para o contador-publico): em ano em andamento a despesa com profissionais acumulada pode superar a receita do Fundeb recebida até o bimestre, o que torna a razão maior que 100% sem ser erro; o texto precisa explicar, e o mínimo legal (70% do Fundeb) precisa de base legal verificada pelo jurista-fiscal.
+
+**Escopo (a detalhar no planning):**
+- **SIOPE/Fundeb acima de 100%** em período parcial: tratamento de leitura (nota, rótulo de ano em andamento, sem veredito) e revisão da pergunta e do texto com o editor-cidadao; varrer outros indicadores razão com possibilidade de passar de 100% (SIOPS 3.1 já é sem teto).
+- SIOPS 3.1 de Santo Antônio de Pádua: guardar as duas vias (consulta e TABNET) no mart para comparar.
+- Regra definitiva de LGPD do `objeto` (beneficiário de programa social), com parecer, no lugar da regra provisória.
+- Os 8 testes antigos de pytest (`test_fct_coletas_por_fonte` e `test_fct_cobertura_secao`), cuja causa provável é o primeiro slug da lista agora ser uma cidade sem provedor.
+- Natividade, empresa 6, na conciliação de receitas (folhas de ~R$ 26 mi contra topo de ~R$ 6,7 mi em 2025).
+- 88,5% de pessoal de Miracema 2024p2, que a regra de 100% não marca: reavaliar com mais dados.
+- Painel interno de qualidade por cidade (períodos marcados, séries curtas, fontes ausentes).
+
+**Dependências:** 28.7 e 28.10; independente das demais.
 
 ---
 
