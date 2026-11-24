@@ -67,7 +67,7 @@ def test_pncp_extractor_fetch_itens_pagination():
     mock_resp_p2.json.return_value = page2_items
 
     with patch("requests.get", side_effect=[mock_resp_p1, mock_resp_p2]) as mock_get:
-        itens = extractor.fetch_itens(CNPJ_EXEMPLO, 2024, 1)
+        itens = extractor.fetch_itens(CNPJ_EXEMPLO, 2024, 1, tamanho_pagina=10)
         assert len(itens) == 15
         assert itens[0]["numeroItem"] == 1
         assert itens[14]["numeroItem"] == 15
@@ -228,3 +228,90 @@ def test_varredura_passa_de_60_compras_quando_a_cidade_tem_mais(monkeypatch):
     extract_and_load_pncp(cnpj=CNPJ_EXEMPLO, years=[2025], extractor=extractor, save_raw=False)
 
     assert extractor.normalize_compra.call_count == 110
+
+
+def _fake_extractor(itens_por_sequencial: dict[int, list[dict]]) -> MagicMock:
+    extractor = MagicMock()
+    extractor.fetch_itens.side_effect = lambda cnpj, year, seq: itens_por_sequencial.get(seq, [])
+    extractor.fetch_item_resultados.return_value = []
+    extractor.fetch_arquivos.return_value = []
+    extractor.normalize_item.side_effect = lambda raw: {"cnpj_orgao": CNPJ_EXEMPLO}
+    extractor.normalize_compra.side_effect = lambda raw: {"cnpj_orgao": CNPJ_EXEMPLO}
+    return extractor
+
+
+def test_item_sem_resultado_nao_gera_consulta_de_resultado_e_item_sem_o_campo_gera():
+    extractor = _fake_extractor(
+        {1: [{"numeroItem": 1, "temResultado": False}, {"numeroItem": 2, "temResultado": True}, {"numeroItem": 3}]}
+    )
+
+    extract_and_load_pncp(cnpj=CNPJ_EXEMPLO, years=[2025], extractor=extractor, save_raw=False)
+
+    consultados = [call.args[3] for call in extractor.fetch_item_resultados.call_args_list]
+    assert consultados == [2, 3]
+
+
+def test_carga_incremental_ignora_compras_encerradas_sem_gastar_requisicao_e_le_as_novas():
+    extractor = _fake_extractor({seq: [{"numeroItem": 1}] for seq in range(1, 6)})
+
+    counts = extract_and_load_pncp(
+        cnpj=CNPJ_EXEMPLO, years=[2025], extractor=extractor, save_raw=False, settled={(2025, 1), (2025, 2), (2025, 4)}
+    )
+
+    lidas = [call.args[2] for call in extractor.fetch_itens.call_args_list if call.args[2] <= 5]
+    assert lidas == [3, 5]
+    assert counts["ignoradas_ja_encerradas"] == 3
+
+
+def test_compra_encerrada_no_fim_da_serie_nao_conta_como_ausente_para_a_parada():
+    extractor = _fake_extractor({})
+
+    extract_and_load_pncp(
+        cnpj=CNPJ_EXEMPLO,
+        years=[2025],
+        extractor=extractor,
+        save_raw=False,
+        settled={(2025, seq) for seq in range(1, 31)},
+    )
+
+    # 30 encerradas não esgotam a paciência; só as 20 ausências seguidas depois delas encerram a varredura
+    assert extractor.fetch_itens.call_count == 20
+
+
+def test_retry_after_numerico_amplia_a_espera_e_formato_invalido_vira_zero():
+    from elt.extract.pncp import _retry_after_seconds
+
+    assert _retry_after_seconds(MagicMock(headers={"Retry-After": "30"})) == 30
+    assert _retry_after_seconds(MagicMock(headers={"Retry-After": "amanhã"})) == 0
+    assert _retry_after_seconds(MagicMock(headers={})) == 0
+
+
+def test_read_settled_compras_so_devolve_compra_sem_item_em_andamento(engine):
+    from elt.load.pncp import read_settled_compras
+
+    ensure_pncp_tables(engine)
+    rows = [
+        ("A", 1, "2"),  # homologado
+        ("A", 2, "1"),  # em andamento
+        ("B", 3, "2"),  # outra compra, outro item
+        ("B", 3, "1"),  # ... um item em andamento: compra inteira continua aberta
+        ("C", 4, "2"),
+    ]
+    load_pncp_itens(
+        engine,
+        [
+            PncpExtractor.normalize_item(
+                {
+                    "numeroControlePNCP": f"{CNPJ_EXEMPLO}-1-00000{seq}/2025-{n}",
+                    "cnpj_orgao": CNPJ_EXEMPLO if grupo != "C" else "99999999000199",
+                    "anoCompra": 2025,
+                    "sequencial_compra": seq,
+                    "numeroItem": n,
+                    "situacaoCompraItem": situacao,
+                }
+            )
+            for n, (grupo, seq, situacao) in enumerate(rows, start=1)
+        ],
+    )
+
+    assert read_settled_compras(engine, CNPJ_EXEMPLO) == {(2025, 1)}

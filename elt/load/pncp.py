@@ -132,6 +132,32 @@ def _upsert_rows(
     return len(deduped)
 
 
+def read_settled_compras(
+    engine: Engine, cnpj: str, schema: str = "raw_pncp", em_andamento: str = "1"
+) -> set[tuple[int, int]]:
+    """(ano, sequencial) das compras do órgão já carregadas sem nenhum item em andamento (leitura apenas).
+
+    São as que a carga incremental não precisa consultar de novo: nada nelas deve mudar. Tabela ainda inexistente
+    (primeira carga) devolve vazio, ou seja, carga completa.
+    """
+    query = text(
+        f"""
+        SELECT ano_compra::int, sequencial_compra::int
+        FROM "{schema}"."itens"
+        WHERE cnpj_orgao = :cnpj AND ano_compra ~ '^[0-9]+$' AND sequencial_compra ~ '^[0-9]+$'
+        GROUP BY ano_compra::int, sequencial_compra::int
+        HAVING NOT bool_or(coalesce(situacao_item, '') IN (:em_andamento, ''))
+        """
+    )
+    try:
+        with engine.connect() as connection:
+            rows = connection.execute(query, {"cnpj": cnpj, "em_andamento": em_andamento}).all()
+    except Exception as err:
+        logger.warning("PNCP incremental: não deu para ler o que já está carregado (%s); carga completa", err)
+        return set()
+    return {(int(year), int(sequential)) for year, sequential in rows}
+
+
 def load_pncp_compras(engine: Connectable, rows: list[dict[str, Any]], schema: str = "raw_pncp") -> int:
     """Persiste compras públicas do PNCP no PostgreSQL no schema raw_pncp."""
     return _upsert_rows(

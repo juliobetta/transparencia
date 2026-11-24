@@ -1,6 +1,7 @@
 import argparse
 import json
 import logging
+import os
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -9,6 +10,7 @@ from typing import Any
 import requests
 
 from elt.core.db import Connectable
+from elt.core.host_rate_limit import SharedHostRateLimiter
 
 logger = logging.getLogger(__name__)
 
@@ -19,11 +21,25 @@ DEFAULT_USER_AGENT = "TransparenciaPublica/1.0"
 # depois de tantos 404 seguidos ou ao chegar no teto, que só protege contra laço sem fim.
 MAX_CONSECUTIVE_NOT_FOUND = 20
 MAX_SEQUENCIAL = 2000
+# Medido em 2026-11: o servidor responde em ~0,1 s e aguentou rajadas de ~5 requisições/s sem HTTP 429. O limite oficial
+# NÃO foi verificado, então o intervalo segue conservador (4 req/s) e vale para a máquina inteira (limitador compartilhado).
+DEFAULT_MIN_INTERVAL_SECONDS = 0.25
+PNCP_HOST = "pncp.gov.br"
+# Situação de item "em andamento" na API do PNCP (raw guarda o código): compra com item assim ainda pode mudar.
+ITEM_SITUACAO_EM_ANDAMENTO = "1"
 
 
 def _cnpj_or_none(value: Any) -> str | None:
     """CNPJ presente como texto; ausente fica None (a linha é rejeitada adiante, nunca recebe um órgão padrão)."""
     return str(value) if value else None
+
+
+def _retry_after_seconds(resp: Any) -> int:
+    """Segundos do cabeçalho Retry-After (formato numérico); 0 quando ausente ou em outro formato."""
+    try:
+        return max(0, int(str(resp.headers.get("Retry-After", "0")).strip()))
+    except (AttributeError, TypeError, ValueError):
+        return 0
 
 
 class PncpExtractor:
@@ -33,23 +49,21 @@ class PncpExtractor:
         self,
         base_url: str = PNCP_BASE_URL,
         user_agent: str = DEFAULT_USER_AGENT,
-        min_interval_seconds: float = 0.5,
+        min_interval_seconds: float | None = None,
         max_retries: int = 4,
         timeout: int = 45,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.user_agent = user_agent
+        if min_interval_seconds is None:
+            min_interval_seconds = float(os.environ.get("PNCP_MIN_INTERVAL_SECONDS", DEFAULT_MIN_INTERVAL_SECONDS))
         self.min_interval_seconds = min_interval_seconds
+        self._limiter = SharedHostRateLimiter(PNCP_HOST, min_interval_seconds)
         self.max_retries = max_retries
         self.timeout = timeout
-        self._last_request_time: float = 0.0
 
     def _wait_rate_limit(self) -> None:
-        if self.min_interval_seconds <= 0:
-            return
-        elapsed = time.monotonic() - self._last_request_time
-        if elapsed < self.min_interval_seconds:
-            time.sleep(self.min_interval_seconds - elapsed)
+        self._limiter.wait()
 
     def _request(
         self,
@@ -69,7 +83,6 @@ class PncpExtractor:
         for attempt in range(1, self.max_retries + 1):
             self._wait_rate_limit()
             try:
-                self._last_request_time = time.monotonic()
                 resp = http.get(url, params=params, headers=headers, timeout=self.timeout)
 
                 if resp.status_code == 200:
@@ -78,7 +91,7 @@ class PncpExtractor:
                     logger.debug("Recurso não encontrado ou sem conteúdo (%d): %s", resp.status_code, url)
                     return None
                 if resp.status_code == 429 or resp.status_code >= 500:
-                    wait = 2**attempt
+                    wait = max(2**attempt, _retry_after_seconds(resp))
                     logger.warning(
                         "Tentativa %d/%d falhou com HTTP %d para %s. Aguardando %ds.",
                         attempt,
@@ -200,7 +213,7 @@ class PncpExtractor:
 
                 raw_items.extend(page_items)
 
-                if len(page_items) < min(10, tamanho_pagina):
+                if len(page_items) < tamanho_pagina:
                     break
 
                 curr_page += 1
@@ -383,17 +396,28 @@ def extract_and_load_pncp(
     extractor: PncpExtractor | None = None,
     run_dir: Path | None = None,
     save_raw: bool = True,
+    settled: set[tuple[int, int]] | None = None,
 ) -> dict[str, int]:
     """Extrai e opcionalmente carrega compras, itens e resultados do PNCP.
 
     Sem CNPJ do órgão não há extração (nenhum órgão é presumido); linha sem CNPJ é rejeitada e contada.
+
+    `settled`: pares (ano, sequencial) já carregados e encerrados; a varredura não os consulta de novo (carga
+    incremental). `None` é a carga completa. Compras novas e as ainda em andamento continuam sendo lidas.
+    Item com `temResultado` falso não tem resultado a buscar; sem o campo a consulta é feita.
     """
     if not (cnpj or "").strip():
         raise ValueError("CNPJ do órgão é obrigatório para extrair o PNCP: informe --cnpj ou cadastre cnpj_prefeitura")
     if extractor is None:
         extractor = PncpExtractor()
     target_years = years or [2024, 2025, 2026]
-    total_counts = {"compras": 0, "itens": 0, "itens_resultados": 0, "rejeitados_sem_cnpj": 0}
+    total_counts = {
+        "compras": 0,
+        "itens": 0,
+        "itens_resultados": 0,
+        "rejeitados_sem_cnpj": 0,
+        "ignoradas_ja_encerradas": 0,
+    }
 
     all_compras: list[dict[str, Any]] = []
     all_itens: list[dict[str, Any]] = []
@@ -409,6 +433,11 @@ def extract_and_load_pncp(
         seq = 1
         logger.info("Varrendo contratações do PNCP para CNPJ %s no exercício %d...", cnpj, year)
         while consecutive_404 < max_consecutive_404 and seq <= max_sequencial:
+            if settled and (year, seq) in settled:
+                consecutive_404 = 0
+                total_counts["ignoradas_ja_encerradas"] += 1
+                seq += 1
+                continue
             raw_itens = extractor.fetch_itens(cnpj, year, seq)
             if not raw_itens:
                 consecutive_404 += 1
@@ -424,7 +453,7 @@ def extract_and_load_pncp(
                 all_itens.append(norm_item)
 
                 num_item = raw_item.get("numeroItem") or raw_item.get("numero_item")
-                if num_item:
+                if num_item and raw_item.get("temResultado") is not False:
                     item_res = extractor.fetch_item_resultados(cnpj, year, seq, int(num_item))
                     for res in item_res:
                         norm_res = extractor.normalize_item_resultado(res)

@@ -57,6 +57,11 @@ def main() -> None:
     parser.add_argument(
         "--only", nargs="+", help="Extract only these sources (one or more listagem endpoints or source keys)"
     )
+    parser.add_argument(
+        "--incremental",
+        action="store_true",
+        help="PNCP: não consulta de novo as compras já carregadas e encerradas (sem --incremental, carga completa)",
+    )
     args = parser.parse_args()
 
     msc_only_keys = {"siconfi_msc", "siconfi_msc_patrimonial"}
@@ -246,7 +251,16 @@ def main() -> None:
         else:
             logger.info("Extracting PNCP data for %s (CNPJ: %s)...", portal.slug, portal_cnpj)
             try:
-                extract_and_load_pncp(cnpj=portal_cnpj, years=years, run_dir=run_dir, save_raw=True, db=None)
+                settled = None
+                if args.incremental:
+                    from elt.core.db import get_engine
+                    from elt.load.pncp import read_settled_compras
+
+                    settled = read_settled_compras(get_engine(), portal_cnpj)
+                    logger.info("PNCP incremental: %d compras já encerradas serão ignoradas", len(settled))
+                extract_and_load_pncp(
+                    cnpj=portal_cnpj, years=years, run_dir=run_dir, save_raw=True, db=None, settled=settled
+                )
                 logger.info("Extracted PNCP data for %s", portal.slug)
             except Exception as exc:
                 logger.warning("Failed: pncp / %s: %s", portal.slug, exc)
