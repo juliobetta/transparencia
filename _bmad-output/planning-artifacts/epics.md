@@ -4838,7 +4838,16 @@ So that the portal covers the whole state before the epic closes.
 - Tamanho do banco e tempo de `dbt run` com 92 cidades; recomendação de índices ou partição só com medição.
 - Carga em produção só com autorização explícita (Regra 15).
 
-**Dependências:** 28.7 (piloto, relatório de viabilidade e spike de extração em massa), 28.9, 28.10 e a decisão sobre a 28.11 (slugs antigos).
+**Decisões do Julio (2026-11-23):**
+- **Ondas por mesorregião do IBGE** (cadastro em lote `--mesorregiao`), das pequenas e médias para as maiores; a do Noroeste Fluminense já está feita na 28.7. Entre uma onda e outra: relatório de viabilidade e reconferência da regra de sanidade da RCL. Os códigos das outras mesorregiões são confirmados pelo `--dry-run`.
+- **Cidades grandes por último e à parte** (corte de população a fixar no planning, proposta: acima de 200 mil, como a capital, Niterói e Duque de Caxias): volume maior, portal próprio com dado mais rico, e página só com dado federal passa impressão de pouco dado; decidir com o Julio o que mostrar.
+- **Extração em massa:** SIOPS por UF entra (ajuste pequeno no `run.py`; `extrair_siops` já aceita lista de portais, atenção à regra "tudo ou nada"). ObrasGov por UF só se a rodada mostrar necessidade. A MSC é o gargalo (~2,4 h para 92 cidades; paralelização depende do limite de taxa do Tesouro, NÃO VERIFICADO). O RGF por extrato de entregas e o CNES por UF já estão prontos (28.7).
+- **UI com 92 cidades** (Sally): busca, agrupamento por região, nomes longos; sitemap e OpenGraph com 92 vezes as sub-rotas (custo de build a medir). Painel interno de qualidade por cidade (períodos marcados, séries curtas, fontes ausentes) para decidir o que fica no ar.
+- **Produção:** carga de 92 cidades só com autorização explícita e plano próprio (tamanho do banco, tempo do `dbt run`, backup antes).
+- **Itens herdados da 28.7:** SIOPS 3.1 de Santo Antônio de Pádua (guardar as duas vias no mart), regra definitiva de LGPD do `objeto`, 88,5% de pessoal de Miracema 2024p2 como risco aceito, 7 testes de pytest antigos (`coletas_por_fonte` e `cobertura_secao`) e Natividade empresa 6 na conciliação de receitas.
+- **Outros estados** (SP, MG, ES): uma entrada por UF na configuração (TCE, emendas estaduais, CNES; Regra 28), sem mudança de código; fica para epic própria depois do RJ.
+
+**Dependências:** 28.7 (piloto, relatório de viabilidade e spike de extração em massa), 28.9, 28.10, 28.13 (fallbacks de tenant) e 28.11 (slugs antigos), nessa ordem a confirmar no planning delas.
 
 ---
 
