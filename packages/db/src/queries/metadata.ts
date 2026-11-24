@@ -35,6 +35,8 @@ export interface PortalConfig {
   brasaoAsset: string;
   brasaoFonteUrl: string;
   slugsLegados: string[];
+  /** Código IBGE de 7 dígitos; ausente quando o cadastro não o traz. */
+  codIbge?: number;
   dataExtracao: string;
   dataExtracaoDate: Date | null;
   previdencia: PrevidenciaConfig;
@@ -150,6 +152,7 @@ export function parseRowToPortalConfig(
     brasaoAsset: String(row.brasao_asset || ""),
     brasaoFonteUrl: String(row.brasao_fonte_url || ""),
     slugsLegados: parseSlugsLegados(row.slugs_legados),
+    codIbge: Number(row.cod_ibge) || undefined,
     dataExtracao: dataExtracaoStr,
     dataExtracaoDate,
     previdencia,

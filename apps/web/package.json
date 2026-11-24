@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:visual": "playwright test",
+    "llms:generate": "tsx scripts/generate-llms.ts",
     "digest:send": "tsx bin/dispatch-digest.ts",
     "digest:dry-run": "tsx bin/dispatch-digest.ts --dry-run",
     "social:publish": "tsx bin/publish-social.ts",

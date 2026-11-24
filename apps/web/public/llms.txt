@@ -11,19 +11,98 @@ O MaisTransparencia é o portal de transparência e prestação de contas públi
 
 ### Municípios Cadastrados, Slugs Canônicos e Aliases
 
-1. **Prefeitura Municipal de Porciúncula (RJ)**
+1. **Prefeitura de Aperibé (RJ)**
+   - **Slug Canônico:** `aperibe-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3300159`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+2. **Prefeitura de Bom Jesus do Itabapoana (RJ)**
+   - **Slug Canônico:** `bom-jesus-do-itabapoana-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3300605`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+3. **Prefeitura de Cambuci (RJ)**
+   - **Slug Canônico:** `cambuci-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3300902`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+4. **Prefeitura de Italva (RJ)**
+   - **Slug Canônico:** `italva-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3302056`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+5. **Prefeitura de Itaocara (RJ)**
+   - **Slug Canônico:** `itaocara-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3302106`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+6. **Prefeitura de Itaperuna (RJ)**
+   - **Slug Canônico:** `itaperuna-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3302205`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+7. **Prefeitura de Laje do Muriaé (RJ)**
+   - **Slug Canônico:** `laje-do-muriae-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3302304`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+8. **Prefeitura de Miracema (RJ)**
+   - **Slug Canônico:** `miracema-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3303005`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+9. **Prefeitura de Natividade (RJ)**
+   - **Slug Canônico:** `natividade_prefeitura`
+   - **Aliases com Redirecionamento 308:** `/natividade`, `/natividade-prefeitura`
+   - **Código IBGE:** `3303104`
+   - **Cobertura:** com portal municipal integrado
+   - **RPPS:** NATPREVI (Instituto de Previdência dos Servidores Públicos do Município de Natividade - NATPREVI)
+
+10. **Prefeitura de Porciúncula (RJ)**
    - **Slug Canônico:** `porciuncula_prefeitura`
    - **Aliases com Redirecionamento 308:** `/porciuncula`, `/porciuncula-prefeitura`
    - **Código IBGE:** `3304102`
-   - **RPPS:** CAPREM (Caixa de Previdência dos Servidores Públicos Municipais de Porciúncula)
+   - **Cobertura:** com portal municipal integrado
+   - **RPPS:** CAPREM (Caixa de Aposentadoria e Pensões dos Servidores Públicos de Porciúncula)
 
-2. **Prefeitura Municipal de Natividade (RJ)**
-   - **Slug Canônico:** `natividade_prefeitura`
-   - **Aliases com Redirecionamento 308:** `/natividade`, `/natividade-prefeitura`
-   - **Código IBGE:** `3303203`
-   - **RPPS:** NATPREVI (Instituto de Previdência dos Servidores Públicos do Município de Natividade - NATPREVI)
+11. **Prefeitura de Santo Antônio de Pádua (RJ)**
+   - **Slug Canônico:** `santo-antonio-de-padua-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3304706`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
 
-3. **Demais municípios, só com dados federais e estaduais**
+12. **Prefeitura de São José de Ubá (RJ)**
+   - **Slug Canônico:** `sao-jose-de-uba-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3305133`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+13. **Prefeitura de Varre-Sai (RJ)**
+   - **Slug Canônico:** `varre-sai-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3306156`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+**Demais municípios**
    - A lista completa e atual está na página inicial (`/`) e em `/sitemap.xml`; esta lista não é exaustiva.
    - **Slug Canônico:** `nome-uf` em minúsculas, sem acento e com hífen no lugar de espaços (ex.: `nome-do-municipio-uf`).
    - Esses municípios ainda não têm portal municipal integrado: as seções que dependem dele aparecem como "não cobre" e as demais usam fontes federais e estaduais (Siconfi, SIOPS, SIOPE, CNES, ObrasGov, emendas parlamentares, TCE-RJ e estoque da farmácia do SUS). Uma seção sem dado na fonte aparece como lacuna, nunca como "dentro do limite".
@@ -68,7 +147,7 @@ Para orientar usuários ou buscar informações específicas no portal, utilize 
 
 Para manter a sociedade civil e os munícipes informados sobre a evolução dos gastos públicos e eventos fiscais relevantes sem exigir consultas manuais rotineiras, o portal disponibiliza canais oficiais de comunicação:
 
-1. **Boletim Cívico por E-mail ("Radar Porciúncula"):**
+1. **Boletim Cívico por E-mail ("Radar [Município]"):**
    - Resumo periódico automatizado com os principais deltas de despesas pagas, arrecadação, novos contratos de serviços e alertas do Termômetro de Opacidade Fiscal (gastos em rubricas residuais `.99`).
    - **Como se Inscrever:** Cidadãos podem registrar seu e-mail no modal interativo do portal (botão *"Receber Alertas"* ou *"Acompanhe as Contas"* presente no cabeçalho, barra lateral e rodapé) ou através da submissão segura em `/api/newsletter/subscribe`.
    - **Confirmação Segura (*Double Opt-In*):** O envio de informes só é ativado após confirmação individual por link exclusivo enviado à caixa postal do solicitante, impedindo cadastros indevidos por terceiros.
@@ -146,8 +225,8 @@ Ao responder perguntas de cidadãos, jornalistas ou auditores com base nos dados
 12. **Fornecimento de Links Diretos de Exportação CSV ("Show Your Work"):**
     - Sempre que um cidadão, auditor ou pesquisador solicitar conferência, auditoria de empenhos ou comprovação matemática detalhada de qualquer métrica de despesa, a IA deve fornecer a URL direta de download do CSV bruto correspondente para o município consultado:
       `https://maistransparencia.com/api/[portalSlug]/export?tipo=[tipo]&ano=[ano]&...`
-    - *Gastos Sensíveis (Porciúncula):* `https://maistransparencia.com/api/porciuncula_prefeitura/export?tipo=gasto_sensivel&ano=2025&categoria=combustivel_frota`
-    - *Gastos Genéricos .99 (Natividade):* `https://maistransparencia.com/api/natividade_prefeitura/export?tipo=opacidade_99&ano=2025`
+    - *Gastos Sensíveis:* `https://maistransparencia.com/api/[portalSlug]/export?tipo=gasto_sensivel&ano=2025&categoria=combustivel_frota`
+    - *Gastos Genéricos .99:* `https://maistransparencia.com/api/[portalSlug]/export?tipo=opacidade_99&ano=2025`
     - *Disponibilidade em Caixa e Bancos SICONFI:* `https://maistransparencia.com/api/[portalSlug]/export?tipo=saldo_caixa_siconfi&ano=2025&entidades=todas`
     - *Estoque completo da Farmácia SUS:* `https://maistransparencia.com/api/[portalSlug]/export?tipo=estoque_farmacia`
     - Esclareça ao solicitante que o arquivo CSV exportado garante paridade matemática centavo a centavo com as métricas da interface, emprega formatação UTF-8 com BOM para leitura imediata em planilhas eletrônicas e inclui salvaguardas de integridade contra injeção de fórmulas.
