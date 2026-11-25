@@ -161,9 +161,7 @@ def test_tcerj_is_skipped_for_a_portal_with_municipal_provider(harness, monkeypa
     calls = []
     harness.portal.provider = "fiorilli"
     monkeypatch.setattr(PortalConfig, "load_orgaos", lambda self: {})
-    monkeypatch.setattr(
-        extract_run, "importlib", SimpleNamespace(import_module=lambda name: SimpleNamespace(ENDPOINT_CONFIGS=[]))
-    )
+    monkeypatch.setattr(extract_run, "endpoint_configs_for", lambda portal: [])
     monkeypatch.setattr("elt.extract.tcerj.serves_uf", lambda uf: True)
     monkeypatch.setattr(
         "elt.extract.tcerj.TcerjExtractor",

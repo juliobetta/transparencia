@@ -65,13 +65,13 @@ elt/extract-csv:
 ifndef PORTAL
 	$(error PORTAL is required. Usage: make elt/extract-csv PORTAL=<slug>)
 endif
-	PYTHONPATH=. uv run --project elt python elt/extract/fiorilli/$(PORTAL)/receitas_csv.py
+	PYTHONPATH=. uv run --project elt python elt/extract/fiorilli/receitas_downloader.py --portal $(PORTAL)
 
 elt/load-csv:
 ifndef PORTAL
 	$(error PORTAL is required. Usage: make elt/load-csv PORTAL=<slug>)
 endif
-	PYTHONPATH=. uv run --project elt python elt/load/fiorilli/$(PORTAL)/load_receitas_csv.py
+	PYTHONPATH=. uv run --project elt python elt/load/fiorilli/receitas_loader.py --portal $(PORTAL)
 
 elt/siconfi:
 ifndef PORTAL

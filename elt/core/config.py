@@ -22,6 +22,11 @@ def resolve_raw_schema(portal: Any) -> str:
     return f"raw_{portal.provider}"
 
 
+def seed_name_for(slug: str) -> str:
+    """Nome de seed do dbt é identificador: o hífen do slug `nome-uf` vira sublinhado."""
+    return slug.replace("-", "_")
+
+
 def resolve_key_cols(key_cols: list[str]) -> list[str]:
     """Chave da tabela raw: portal_slug sempre à frente."""
     return list(key_cols) if "portal_slug" in key_cols else ["portal_slug", *key_cols]
@@ -51,9 +56,14 @@ class PortalConfig:
     cnpj_prefeitura: str | None = None
 
     @property
+    def seed_name(self) -> str:
+        """Identificador do slug para nomes de seed do dbt: `nome-uf` vira `nome_uf`."""
+        return seed_name_for(self.slug)
+
+    @property
     def orgaos_csv_path(self) -> Path:
         root = Path(__file__).resolve().parent.parent.parent
-        return root / "elt" / "transform" / "seeds" / f"seed_{self.slug}_orgaos.csv"
+        return root / "elt" / "transform" / "seeds" / f"seed_{self.seed_name}_orgaos.csv"
 
     def nomes_entidade(self, empresa_id: str, nome: str) -> list[str]:
         """Nome do seed seguido dos nomes que o portal usou em outros exercícios."""

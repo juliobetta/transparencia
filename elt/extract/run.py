@@ -2,16 +2,15 @@
 
 import argparse
 import csv
-import importlib
 import json
 import logging
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from elt.core.competencias import parse_competencias
 from elt.core.config import PortalConfig
-from elt.extract.base import EndpointConfig
+from elt.extract.endpoints import endpoint_configs_for
 from elt.extract.errors import UNEXPECTED_ERROR, classify_error
 from elt.load.coletas import MUNICIPAL_PORTAL_SOURCE
 
@@ -75,24 +74,7 @@ def main() -> None:
     portal = PortalConfig.load(args.portal)
     if not portal.provider:
         logger.info("Portal %s has no municipal provider; running national sources only", portal.slug)
-        endpoints: list[EndpointConfig] = []
-    else:
-        try:
-            mod = importlib.import_module(f"elt.extract.{portal.provider}.{portal.slug}.api_endpoints")
-            endpoints = cast(list[EndpointConfig], mod.ENDPOINT_CONFIGS)
-        except ModuleNotFoundError:
-            logger.info(
-                "Módulo de endpoints específico para %s não encontrado. Usando fallback genérico Fiorilli.",
-                portal.slug,
-            )
-            from elt.extract.fiorilli.api_endpoints import get_endpoint_configs
-
-            endpoints = get_endpoint_configs(
-                base_url=portal.base_host,
-                portal_slug=portal.slug,
-                cod_ibge=portal.cod_ibge,
-                ano_inicial=portal.ano_inicial,
-            )
+    endpoints = endpoint_configs_for(portal)
 
     years = args.years or list(range(portal.ano_inicial, date.today().year + 1))
 

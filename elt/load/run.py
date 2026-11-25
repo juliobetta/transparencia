@@ -2,7 +2,6 @@
 
 import argparse
 import csv
-import importlib
 import json
 import logging
 import re
@@ -11,7 +10,6 @@ import time
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
-from typing import cast
 
 from dotenv import load_dotenv
 from sqlalchemy import MetaData, Table, text
@@ -19,7 +17,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from elt.core.config import PortalConfig, resolve_key_cols, resolve_raw_schema, tag_rows_with_portal
 from elt.core.db import get_engine
-from elt.extract.base import EndpointConfig
+from elt.extract.endpoints import endpoint_configs_for
 from elt.extract.errors import SUSPICIOUS_EMPTY, UNEXPECTED_ERROR
 from elt.load.coletas import (
     MUNICIPAL_PORTAL_SOURCE,
@@ -251,8 +249,7 @@ def main() -> None:
     started_at = time.monotonic()
     portal = PortalConfig.load(args.portal)
     if portal.provider:
-        mod = importlib.import_module(f"elt.extract.{portal.provider}.{portal.slug}.api_endpoints")
-        endpoint_configs = cast(list[EndpointConfig], mod.ENDPOINT_CONFIGS)
+        endpoint_configs = endpoint_configs_for(portal)
         schema = resolve_raw_schema(portal)
     else:
         logger.info("Portal %s has no municipal provider; loading national sources only", portal.slug)

@@ -109,9 +109,7 @@ def _run_main(
     portal = SimpleNamespace(slug="portal_a", provider=provider)
     monkeypatch.setattr(sys, "argv", ["run", "--portal", "portal_a", "--dir", str(run_dir)])
     monkeypatch.setattr(load_run.PortalConfig, "load", lambda slug: portal)
-    monkeypatch.setattr(
-        load_run, "importlib", SimpleNamespace(import_module=lambda name: SimpleNamespace(ENDPOINT_CONFIGS=[]))
-    )
+    monkeypatch.setattr(load_run, "endpoint_configs_for", lambda portal: [])
     monkeypatch.setattr(load_run, "get_engine", lambda: engine)
     monkeypatch.setattr(load_run, "_upsert_raw", lambda *args, **kwargs: (upserts or []).append(args) or 0)
     monkeypatch.setattr("elt.load.farmacia_sus.load_farmacia_sus_dir", lambda *args: farmacia_rows)
@@ -431,13 +429,11 @@ def test_main_flags_suspicious_empty_portal_municipal(monkeypatch, engine, tmp_p
     (run_dir / "raw_receitas").mkdir(parents=True)
     (run_dir / "raw_receitas" / "1_2026.json").write_text("[]")
     endpoint = SimpleNamespace(table="raw_receitas", key_cols=["id"], post_process=None)
-    monkeypatch.setattr(
-        load_run, "importlib", SimpleNamespace(import_module=lambda name: SimpleNamespace(ENDPOINT_CONFIGS=[endpoint]))
-    )
+    monkeypatch.setattr(load_run, "endpoint_configs_for", lambda portal: [endpoint])
     upserts = []
 
     def run():
-        # _run_main reinstala o importlib de dublê; reaplica o endpoint depois dele.
+        # _run_main reinstala o dublê dos endpoints; reaplica o endpoint depois dele.
         original = load_run.main
         monkeypatch.setattr(sys, "argv", ["run", "--portal", "portal_a", "--dir", str(run_dir)])
         monkeypatch.setattr(

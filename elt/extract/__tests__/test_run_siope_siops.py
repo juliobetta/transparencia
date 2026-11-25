@@ -28,9 +28,7 @@ def harness(monkeypatch, tmp_path):
         load_orgaos=lambda: {},
     )
     monkeypatch.setattr(extract_run.PortalConfig, "load", lambda slug: portal)
-    monkeypatch.setattr(
-        extract_run, "importlib", SimpleNamespace(import_module=lambda name: SimpleNamespace(ENDPOINT_CONFIGS=[]))
-    )
+    monkeypatch.setattr(extract_run, "endpoint_configs_for", lambda portal: [])
     calls = {"siope": 0, "siops": 0}
 
     def fake(source, rows=None, error=None):

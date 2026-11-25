@@ -47,22 +47,6 @@ EXCEPTIONS: tuple[tuple[str, str], ...] = (
     ("apps/web/public/brasoes/", "arquivos de imagem por cidade, nomeados pelo slug do cadastro"),
     ("apps/web/lib/estados-brasileiros.ts", "tabela de referência das 27 UFs (dado nacional, não escolha de tenant)"),
     (
-        "elt/extract/fiorilli/porciuncula_prefeitura/",
-        "diretório de extrator nomeado pelo slug, com defaults reais de slug/IBGE no extrator a remover na story 28.11 (tarefa registrada no spec da 28.11)",
-    ),
-    (
-        "elt/extract/fiorilli/natividade_prefeitura/",
-        "diretório de extrator nomeado pelo slug, com defaults reais de slug/IBGE no extrator a remover na story 28.11 (tarefa registrada no spec da 28.11)",
-    ),
-    (
-        "elt/load/fiorilli/porciuncula_prefeitura/",
-        "diretório de carga nomeado pelo slug, só com a constante PORTAL_SLUG do script da cidade: renome/generalização na story 28.11",
-    ),
-    (
-        "elt/load/fiorilli/natividade_prefeitura/",
-        "diretório de carga nomeado pelo slug, só com a constante PORTAL_SLUG do script da cidade: renome/generalização na story 28.11",
-    ),
-    (
         "elt/transform/models/intermediate/int_orgaos_consolidadas.sql",
         "união de seeds por cidade (exceção da Regra 23)",
     ),
@@ -181,7 +165,7 @@ def test_the_guard_reads_city_names_and_ufs_from_the_registry():
 @pytest.mark.parametrize(
     "line",
     [
-        'slug = "porciuncula_prefeitura"',
+        'slug = "porciuncula-rj"',
         'label = "Prefeitura de Natividade"',
         'uf = "MG"',
         "uf = 'SP'",
