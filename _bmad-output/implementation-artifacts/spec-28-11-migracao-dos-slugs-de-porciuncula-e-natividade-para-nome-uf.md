@@ -44,14 +44,18 @@ context:
 
 ## Open Questions
 
-1. **28.13 antes da 28.11?** Recomendado sim (ver 28.13, Q1): remove ~12 pontos de código que seriam reescritos duas vezes e cria `slugs_legados` no cadastro. Branch separada para cada uma.
-2. **301 ou 308?** O Next `permanent: true` emite **308** (hoje `llms.txt` já diz 308). 308 é permanente como o 301 e preserva o método (a API POST de newsletter/push não vira GET). Opções: (a) 308 (recomendado, igual ao que já existe); (b) 301 forçado só nas páginas GET (mais código, sem ganho de SEO).
-3. **Por quanto tempo manter o redirect?** Opções: (a) indefinido, custo ~0 (recomendado: link compartilhado e e-mails já enviados não expiram); (b) 12 meses e depois 404/410.
-4. **Mecanismo do redirect:** (a) `next.config.js` lendo arquivo gerado de `slugs_legados` dos yml (recomendado: cobre página, `/api`, OG, query e `:path*`; teste de sincronia); (b) `permanentRedirect` no layout/handler via banco (duas camadas, não cobre imagens estáticas).
-5. **Schemas legados `raw_porciuncula_prefeitura` e `raw_natividade_prefeitura`** (5 tabelas cada; 51.612 e 17.100 linhas, subconjunto antigo e desatualizado de `raw_fiorilli`: ex. `receita_orcamentaria` 3.055 contra 3.371; nada no dbt lê deles). Opções: (a) arquivar em backup e remover (recomendado, evita renome sem uso); (b) renomear para o slug novo (schema com hífen, exige aspas); (c) manter. Precisa do Julio, porque é remoção.
-6. **Linhas com IBGE 3303401 em `raw_siconfi.siconfi_msc_patrimonial` com slug de Natividade** (12.311 no local, achado da 28.7; os marts já ignoram). Opções: (a) migrar como estão, só registrar na paridade (recomendado, a migração não corrige dado); (b) separar numa limpeza própria depois.
-7. **Produção: janela e responsável.** Quem roda, em que horário, com qual aviso de manutenção. Decisão do Julio; este spec só entrega o plano (seção abaixo).
-8. **Slug novo exato.** `porciuncula-rj` e `natividade-rj` pela regra da 28.1 (`build_slug`); o cadastro em lote já acusa os dois como `conflito_slug`. Confirmar com `make elt/registrar-municipios MESORREGIAO=3301 DRY_RUN=1` antes de gravar.
+**Decididas pelo Julio (2026-11-23; ver "Decisões do Julio" no fim):** ordem 28.13 antes (feita), 308, redirect indefinido, arquivo gerado de `slugs_legados`, arquivar e remover os schemas legados, 12.311 linhas do IBGE 3303401 só registradas, produção por UPDATE com Julio responsável, slugs `porciuncula-rj` e `natividade-rj`.
+
+**Ainda abertas (planning de 2026-11-25), com recomendação:**
+
+1. **Backup de produção cobre `public`?** `make db/backup` faz `pg_dump -n 'raw*'`: **não inclui `public`** (newsletter, push, feedback) nem `analytics`. Opções: (a) `pg_dump` extra só de `public.newsletter_subscribers`, `push_subscriptions`, `feedback_reports` e `analytics` na janela (recomendado: é o único lugar com pessoas reais); (b) ampliar o `db/backup` para incluir `public`. Recomendo (a) agora e (b) como melhoria pequena na parte 1.
+2. **Janela de produção: qual raw/analytics migra por UPDATE e qual recarrega?** Opções: (a) UPDATE nos raw + `public.*` e `dbt seed` + `dbt run` só dos dois portais para o `analytics` (recomendado: `analytics` é reconstruível, menos risco de chave divergente); (b) UPDATE em tudo, inclusive `analytics`. Confirmar com o Julio/Mary; afeta a duração da indisponibilidade.
+3. **Chaves que contêm o slug.** O dry-run deve varrer **colunas de texto** (não só `portal_slug`) com o valor antigo (ex.: `registro_coletas`, ids/hash em raw). Surrogate keys do dbt recalculam na recarga; chave de raw escrita à mão, não. Sem decisão agora: o dry-run da parte 1 decide; se achar, vira Open Question nova.
+4. **Cookie e localStorage `preferred_portal` com o slug antigo.** `apps/web/app/page.tsx:29` e `municipal-landing-client.tsx:33` só redirecionam se o slug está em `getCachedAllPortais()`; com slug antigo caem na landing (degrada sem erro, mas perde a preferência). Opções: (a) aceitar, o cidadão escolhe de novo (recomendado: custo ~0, uma vez); (b) resolver o apelido por `slugs_legados` na landing (código novo para um caso único). Também `push_prompt_dismissed_at_<slug>` zera o período de silêncio (o prompt reaparece uma vez): aceitar.
+5. **R2 (`sync_r2.py`, prefixo `raw_runs/<slug>`) e pastas locais `data/raw*/<slug>`.** Renomear no bucket exige copiar objetos (custo e risco). Opções: (a) renomear só no local; no R2 manter o prefixo antigo como arquivo morto e gravar novo prefixo daqui para frente (recomendado, nada apagado); (b) copiar e depois remover do R2. Precisa do Julio (remoção). Também decidir se `data/csv/receitas` (carga manual) muda de pasta: pelo que vi, não tem o slug no caminho, só conferir.
+6. **Fixtures `schema.sql.gz` (Regra 21)** trazem o slug? Se sim, só `make db/test/build` com TEST_DATABASE_URL (5545) as refaz; nunca no 5544. A confirmar na execução, não bloqueia a decisão.
+7. **Comparação antes/depois do PNCP nas duas cidades (herdada da 28.15).** Depende de rodar o PNCP (rede), só com autorização. Opções: (a) tirar a foto do objeto/valor agora (`SELECT`, sem rede: 43 compras em Porciúncula e 29 em Natividade em `fct_pncp_compras`), rodar o PNCP só dessas duas cidades **antes** da migração (slug ainda antigo) e comparar (recomendado: isola a mudança de extrator da troca de slug); (b) fazer depois da migração (mistura causas se algo divergir); (c) adiar para a 28.15b. Precisa do Julio.
+8. **Texto de aviso "endereço mudou"** (editor-cidadao): recomendo **sem aviso** (308 é transparente); só se a Mary quiser nota no e-mail seguinte da newsletter.
 
 ## Inventário (banco local 5544, somente leitura, 2026-11-23)
 
@@ -82,15 +86,62 @@ Também citam o slug (inventário por busca no código, ~250 arquivos): `elt/por
 - `apps/web/app/layout.tsx:42-69` -- caches de 24 h (`portal-config`, `all-portais`, `entidades`): após migrar, `revalidateTag` (workflow `revalidate-cache.yml` e `make cache/revalidate`) senão o slug antigo vive até 24 h.
 - Não mudar: contratos de dado, marts além do `portal_slug`.
 
-## Plano (execução, depois das decisões)
+## Estado atual do código (verificado em 2026-11-25, branch feature/epic28-story-28-11)
 
-1. **Pré-condição:** 28.13 mesclada; Q2 a Q8 respondidas.
-2. **Local:** `make db/backup`; `--dry-run` do script (inventário e plano); snapshot de contagens e somas por tabela e slug.
-3. **Migrar na ordem:** seeds/yml (renome dos arquivos e `ref`) → raw por schema (UPDATE do `portal_slug` e das chaves que o contêm, em transação) → `public.*` e `raw_coletas` → `dbt seed` + `dbt run` só desses portais (recarga isolada) → verificação.
-4. **Verificar:** contagens e somas iguais (antigo antes = novo depois) em todas as tabelas; amostra de telas via redirect; `make test`, `make check`, `make test/ts`, `pnpm typecheck`.
-5. **Redirect e referências:** arquivo de aliases, `next.config.js`, `llms*.txt` (gerados), `Makefile`, workflows, TypeScript, testes e fixtures (Regra 21: construídas por `make db/test/build`, sem dump).
-6. **Reversão:** script `--reverse` (mesmo mapa invertido) + restauração do backup; testar a ida e a volta no local; no Git, `git revert` do merge.
-7. **Produção (etapa separada, só com autorização):** backup, contagem somente leitura (inclui `public.*`), janela combinada, migração, `revalidate` do cache, conferência das contagens, monitorar 404 do slug antigo; reversão preparada.
+- **A 28.13 já entregou:** coluna `slugs_legados` em `seed_portais` e nos yml; `apps/web/lib/legacy-slug-redirects.js` + `.json` (gerado por `pnpm --filter web redirects:generate`, teste de sincronia) e `next.config.js` já lê o JSON; `resolvePortalSlug`/`getPortalConfig` (`packages/db/src/queries/metadata.ts:169`) resolvem apelido legado no banco. **Hoje o JSON tem 4 redirects que apontam para o slug antigo** (`/porciuncula`, `/porciuncula-prefeitura` → `/porciuncula_prefeitura`; idem Natividade): após a troca eles têm que apontar direto para o novo (sem cadeia).
+- **Makefile e `.github/workflows` não citam mais o slug** (o inventário de 11-23 estava defasado nisso). Sem trabalho ali, exceto o `db/backup` (Open Question 1).
+- **TypeScript fora de teste:** só `packages/db/src/test-helpers.ts:1` (`PORTAL_SLUG`) e o JSON gerado. O resto são specs/fixtures.
+- **Python:** `elt/conftest.py:19`; pacotes `elt/extract|load/fiorilli/{porciuncula,natividade}_prefeitura/` (extractor com slug, IBGE 3304102 e ano 2021 chumbados, `PortalConfig.load("...")`, `receitas_csv.py`, `load_receitas_csv.py`); exceções em `elt/tests/test_tenant_literal_guard.py:50-62`.
+- **dbt:** os staging são por fonte (sem pasta por slug); ocorrências em ~35 `_*.yml` de unit tests, `seeds.yml`, `seed_portais.csv`, `seed_{porciuncula,natividade}_prefeitura_{orgaos,siconfi_orgaos}.csv` (nomes por slug), `seed_fiorilli_pessoal_empresa.csv`, `seed_pncp_licitacoes_mapeamento.csv` (26 linhas; ainda lido por `int_licitacoes.sql:56` e `fct_licitacoes_itens.sql:20`), `int_orgaos_consolidadas.sql` e `int_siconfi_orgaos_consolidadas.sql` (aqui o literal é permitido: união de fontes).
+- **Histórico (não mudar):** `elt/migrations/manual/*`, CHANGELOG, `_bmad-output`.
+- **PNCP local (5544, SELECT):** `fct_pncp_compras` com 43 linhas de Porciúncula (2024-06-20 a 2026-11-17) e 29 de Natividade (2024-06-03 a 2026-11-12). Os dois usam o extrator novo da 28.15 por decisão do Julio, mas a carga nova **não foi rodada** neles: a comparação do objeto/valor está pendente (Open Question 7).
+- **Banco local:** ainda 159 tabelas base com `portal_slug`; inventário de 11-23 vale como ordem de grandeza, o `--dry-run` refaz o número exato.
+
+## Plano em partes entregáveis
+
+### Parte A: ferramenta e código, tudo local (entregável sozinha, sem tocar produção)
+
+1. **Pré-condição:** branch a partir de feature/epic28 (28.13/14/15 mescladas); Open Questions 1 a 8 sem bloqueio (as de 3, 6 e 7 se resolvem na execução).
+2. `make db/backup` (local 5544). Snapshot de contagem e soma por tabela e slug.
+3. **`elt/scripts/migrar_slug_portal.py`** + testes em `elt/tests/`: `--map` (arquivo `de → para`, lido de `slugs_legados`/yml, sem literal), `--dry-run`, `--verify`, `--reverse`; descobre tabelas por `information_schema`, **inclui colunas de texto com o valor antigo** (Open Question 3); transação por schema; aborta se o slug novo já tem linhas; reexecução é no-op; schemas legados `raw_porciuncula_prefeitura`/`raw_natividade_prefeitura` só no passo "arquivar e remover" (dump antes; confirmação do Julio na execução).
+4. **Renome mecânico:** yml (`slug` e `slugs_legados` com o slug antigo e os apelidos: `porciuncula`, `porciuncula-prefeitura`, `porciuncula_prefeitura`), `seed_portais`, seeds nomeados por slug, `seeds.yml`, `seed_pncp_licitacoes_mapeamento`, unit tests dbt, `test-helpers.ts`, `conftest.py`, `llms*.txt` (verificar se são gerados), docs (`webpush-infraestrutura-guia.md`, README, skills).
+5. **Herdado da 28.13:** generalizar o extrator Fiorilli guiado pelo yml (sem slug, IBGE ou ano no código), renomear `elt/extract|load/fiorilli/<slug>/` e **remover as exceções** de `test_tenant_literal_guard.py`.
+6. **Redirect:** `slugs_legados` preenchido → `pnpm --filter web redirects:generate`; conferir que os 4 apelidos antigos e os 2 slugs antigos apontam direto aos novos (sem cadeia); testes de caminho + query + `/api` + OG.
+7. **Ida e volta no local:** migra, verifica paridade, `--reverse`, verifica igual ao snapshot; depois migra de novo. `dbt seed` + `dbt run` só dos 2 portais; `make test`, `make check`, `make test/ts`, `pnpm typecheck`. Fixtures (Regra 21) só por `make db/test/build` com TEST_DATABASE_URL (5545).
+8. **Teste com linhas sintéticas** em `newsletter_subscribers`, `push_subscriptions`, `feedback_reports` no banco local (contagem por município igual).
+9. **Guia** `docs/` (novo): passos, reversão, produção (resumo da Parte B).
+
+### Parte B: plano de produção (documento; **NÃO executável sem autorização explícita do Julio, Regra 15**)
+
+Responsável: Julio. Nada abaixo roda em nome de agente. Antes de autorizar cada item, o agente só prepara os comandos.
+
+**Ordem de deploy (decisão do planning):** o redirect precisa estar no ar **antes ou junto** da troca de slug no banco, nunca depois. Como `next.config.js` é build-time e o banco é runtime, a ordem segura é:
+1. **Não subir o site com redirect antes do banco.** Com o banco antigo `/porciuncula-rj` não existe e o 308 levaria a 404. Por isso o deploy da Parte A só entra em produção **junto** da migração na mesma janela (banco primeiro, em segundos, e deploy em seguida), ou com o redirect atrás de flag. **Recomendação:** janela única de baixo tráfego, na ordem: (1) pausar cargas/cron e a ingestão; (2) backup; (3) contagens antes; (4) migração (UPDATE) do banco; (5) merge/deploy do site; (6) `revalidate` do cache; (7) contagens depois e testes de fumaça. Entre 4 e 5 o slug antigo responde 404 por poucos minutos: aviso de manutenção. A alternativa de zero indisponibilidade (dim_portais com os dois slugs durante a janela) fica como item opcional se o Julio quiser, com custo de código.
+2. A produção segue o runbook `docs/runbook-fallbacks-de-tenant-pncp-e-deploy.md` (dbt antes do site); esta troca é a mesma lógica: banco primeiro, site em seguida, na mesma janela.
+
+**Checklist da janela** (marcar com data/hora):
+- [ ] Autorização escrita do Julio para a janela e para cada item destrutivo (remoção dos schemas legados).
+- [ ] Aviso de manutenção publicado; cargas, cron e workflows de ingestão pausados.
+- [ ] Backup: `pg_dump` de `raw*` (`make db/backup`) **mais** `public.{newsletter_subscribers,push_subscriptions,feedback_reports}` e `analytics`; confirmar tamanho e restauração de amostra.
+- [ ] Contagens antes, SOMENTE LEITURA (anotar): por slug em `public.*` (por município), `raw_fiorilli`, `raw_siconfi` (incluindo as 12.311 de IBGE 3303401, só registradas), `raw_coletas`, demais raw, e soma por tabela do script.
+- [ ] `--dry-run` do script contra produção (somente leitura; sem escrever).
+- [ ] Migração por transação por schema; `UPDATE public.*` na mesma janela.
+- [ ] `dbt seed` + `dbt run` só dos dois portais (ou UPDATE em `analytics`, Open Question 2); `dbt test`.
+- [ ] Contagens depois = antes (novo slug = antigo antes), em todas as tabelas e nas três de `public`, por município.
+- [ ] Deploy do site; `revalidate` do cache (`make cache/revalidate PORTAL=<novo>` ou workflow; layout tem cache de 24 h).
+- [ ] Fumaça: `/porciuncula_prefeitura/receitas?modal=x&ano=2025` → 308 → 200; `/api/...`, imagem OG, `llms.txt`, newsletter (inscrição/cancelamento), push (inscrição/cancelamento), seletor de cidade; monitorar 404 do slug antigo por 48 h.
+- [ ] Só depois: arquivar e remover `raw_porciuncula_prefeitura`/`raw_natividade_prefeitura` (dump guardado), com confirmação.
+
+**Plano de rollback:**
+- *Antes do deploy do site (só banco migrado):* `--reverse` (mesmo mapa invertido), conferir contagens iguais ao "antes"; site antigo continua servindo.
+- *Depois do deploy:* `--reverse` do banco **e** `git revert` do merge + redeploy; `revalidate` do cache. O redirect 308 já em cache de navegador aponta ao slug novo: por isso o rollback pós-deploy é o pior caso; **não abrir a janela sem testar a volta no local**.
+- *Falha na contagem:* não seguir; restaurar do dump (`raw*` e `public`) e reabrir.
+- `public.*` é o único dado que não se recarrega: rollback dele é o `--reverse` ou o dump extra (Open Question 1).
+
+**Contagens a conferir (produção e local):** linhas por `portal_slug` em cada tabela das 159 (ou as ~144 com linhas) e soma das colunas numéricas; `public.newsletter_subscribers`, `push_subscriptions`, `feedback_reports` por município; `raw_siconfi.siconfi_msc_patrimonial` com IBGE 3303401 e slug de Natividade (12.311 no local; registrar, não corrigir); totais de contador (despesa, receita, RCL, previdência) em 2021 em diante; `fct_pncp_compras` (43 e 29 no local).
+
+### Parte C: depois da migração
+- Fim do período de monitoramento; remoção dos schemas legados (se não feita); decisão R2 (Open Question 5); comparação do PNCP (Open Question 7) se adiada.
 
 ## Tasks & Acceptance
 
@@ -139,3 +190,16 @@ Também citam o slug (inventário por busca no código, ~250 arquivos): `elt/por
 6. As 12.311 linhas do `cod_ibge` 3303401 com slug de Natividade no MSC patrimonial: só registrar, não corrigir na migração (não entram nos marts, verificado na 28.7).
 7. Produção: o Julio é o responsável; janela de baixo tráfego, backup antes, contagens somente leitura antes e depois; `UPDATE` do slug em `newsletter_subscribers`, `push_subscriptions` e `feedback_reports` na mesma janela. Só com autorização explícita (Regra 15).
 8. Slugs novos `porciuncula-rj` e `natividade-rj`, confirmados pelo `--dry-run` do cadastro.
+
+## Decisões do Julio sobre as Open Questions restantes (2026-11-25, seguindo as recomendações da Mary)
+
+1. **Backup:** `pg_dump` extra de `public.*` (e `analytics`) na janela de produção; ampliar `make db/backup` fica como melhoria posterior.
+2. **UPDATE em produção:** nas tabelas raw e em `public`; o `analytics` dos dois portais é reconstruído pelo dbt, sem UPDATE manual.
+3. **Chaves com o slug em colunas de texto:** o dry-run varre e decide; achado novo vira pergunta nova.
+4. **`preferred_portal` antigo:** aceitar a queda na landing uma vez; `push_prompt_dismissed` reseta uma vez.
+5. **R2 e `data/raw*`:** renomear só o local; manter o prefixo antigo do R2 como arquivo morto; copiar e remover só com autorização posterior do Julio.
+6. **Fixtures:** só via `make db/test/build` com `TEST_DATABASE_URL` na porta 5545.
+7. **PNCP antes e depois (Porciúncula e Natividade):** foto por `SELECT` agora; rodar o PNCP só nessas duas cidades, antes da migração, gravando só no 5544; comparar objeto e valor. Autorizado pelo Julio nesta decisão, apenas para o banco local.
+8. **Aviso de endereço:** sem aviso (o 308 é transparente).
+
+A Parte B (produção) continua não executável sem autorização explícita do Julio (Regra 15), com janela e responsável por ele definidos.
