@@ -4894,13 +4894,16 @@ So that the portal can cover every city without taking days to load.
 
 **Origem:** o piloto do PNCP das cidades sem provedor levou 38 a 71 min por cidade (85% das requisições são consultas de resultado por item); a medição de leitura da 28.13 (seção 8 do runbook) mostrou que o cabeçalho por município custa ~9,8 min por cidade (~5 min a partir de 2024) e a rotina incremental por data de atualização ~1,6 min. Decisões do Julio (2026-11-24): cabeçalho **a partir de 2024**; **só a Prefeitura** por enquanto (sem fundos, Câmara e consórcios); compra lançada sob o CNPJ do Estado com unidade municipal só é registrada; CNPJ de Bom Jesus corrigido para o usado no PNCP.
 
+**Decisão do Julio (2026-11-24, após o spike `spike-pncp-escala.md`, opção A):** paralelismo refutado (429 com 4 requisições simultâneas, sem `Retry-After`); a consulta é **serial, com fila e retomada**, e roda como tarefa de servidor, não de laptop interativo. **Primeira carga de 12 meses** (não 2024 em diante), depois só o incremental: RJ por município ≈ 2,1 h; **MG só entra com plano próprio pela consulta por UF** (≈ 10 h para 12 meses; 58 mil compras no RJ e 139 mil em MG por ano). Compras.gov.br descartada (cobertura parcial). Carga sob demanda como complemento e link "Ver compras no PNCP" como fallback para cidade ainda não carregada. Estimativas NÃO MEDIDAS (latência de 5 a 40 s por requisição muda a conta em uma ordem de grandeza).
+
 **Escopo (a detalhar no planning):**
 - Cabeçalho das compras pela consulta por município (`codigoMunicipioIbge`), janelas de 365 dias e 13 modalidades, página de 50, como lista exata (fim da varredura cega), com processo, modalidade, datas (inclusive abertura), valores, situação e órgão. **Rodada lenta e separada**: 1 s entre requisições e espera de 30 s por 429 (o limite oficial é NÃO VERIFICADO); filtro por Prefeitura pelo CNPJ do cadastro (a Prefeitura pode vir como esfera M e poder E).
 - **Sem itens e sem resultados** (decisão do Julio, 2026-11-24): o PNCP deixa de extrair itens e resultados por compra; o cidadão vê a descrição completa e os valores no portal e os itens no link do PNCP. A extração de itens e resultados sai do extrator e do runner; os dados já carregados nas cidades não são apagados nesta story, e `fct_licitacoes_itens` segue servindo só as cidades com provedor.
 - Rotina incremental pela consulta de atualização (`consulta/v1/contratacoes/atualizacao`); carga completa mensal.
 - Registrar no log as requisições e retentativas por cidade (hoje não há), para separar intervalo imposto de lentidão do servidor.
 - Compras sob CNPJ do Estado e cidades que não publicam (Cambuci, Italva, Laje do Muriaé): registrar o caso, sem tratar.
-- Estimativa para 92 cidades, sem itens: primeira carga ~7,5 h (~5 min por cidade) e rodada incremental ~2,5 h (NÃO MEDIDO fora das 8 cidades medidas).
+- Estimativa para 92 cidades, sem itens, 12 meses: primeira carga ~2,1 h (~1,4 min por cidade) e rodada incremental ~2 h (NÃO MEDIDO; ver spike). Fila com retomada por cidade e janela; parar no primeiro 429 repetido e aguardar; medir N=2 só se for preciso ganhar tempo.
+- Carga sob demanda de uma cidade ainda não carregada (complemento) e fallback de link quando não há dado.
 
 **Dependências:** 28.13. A 28.14 (visual das licitações) vem **depois** desta, porque o adaptador do modal depende de quais dados existem.
 
