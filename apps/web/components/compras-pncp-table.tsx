@@ -6,6 +6,7 @@ import {
   DenseTable,
   fmtCurrency,
   fmtDate,
+  fmtPercent,
 } from "@transparencia/ui";
 import { ExternalLink } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -150,12 +151,12 @@ function BlocoItens({ compra }: { compra: CompraPncpLinha }) {
 const fraseAnomalia = (compra: CompraPncpLinha): string => {
   const { anomaliaDesconto } = compra;
   if (anomaliaDesconto.situacao === "nao_avaliada") {
-    return "Não avaliada: esta compra não tem itens registrados.";
+    return "Desconto nos itens não avaliado: a compra não é homologada, é registro de preços ou não tem itens registrados.";
   }
   const desconto = anomaliaDesconto.percentualDesconto;
   return desconto === null
     ? "Calculado pela soma dos itens registrados; sem base para o desconto."
-    : `Desconto de ${desconto.toFixed(1)}% sobre o estimado. Calculado pela soma dos itens registrados.`;
+    : `Desconto de ${fmtPercent(desconto, 1)} sobre o estimado. Calculado pela soma dos itens registrados.`;
 };
 
 /** Compras do PNCP: mesma tabela e mesmo modal das licitações das cidades com portal municipal, sem o bloco de itens. */
@@ -180,6 +181,22 @@ export function ComprasPncpTable({ compras }: ComprasPncpTableProps) {
       ? compras.find((compra) => compra.numeroControlePncp === controle)
       : undefined;
     if (encontrada) setSelecionada(encontrada);
+  }, [compras]);
+
+  useEffect(() => {
+    const aoVoltar = () => {
+      const controle = new URLSearchParams(window.location.search).get(
+        PARAMETRO_COMPRA,
+      );
+      setSelecionada(
+        controle
+          ? (compras.find((compra) => compra.numeroControlePncp === controle) ??
+              null)
+          : null,
+      );
+    };
+    window.addEventListener("popstate", aoVoltar);
+    return () => window.removeEventListener("popstate", aoVoltar);
   }, [compras]);
 
   const colunas = criarColunas(abrir);

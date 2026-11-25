@@ -147,7 +147,7 @@ describe("LicitacoesPncpSection", () => {
       screen.getByText(/A lista de itens desta compra está no/),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Não avaliada: esta compra não tem itens/),
+      screen.getByText(/Desconto nos itens não avaliado/),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Detalhes da Compra/)).toBeNull();
     expect(screen.queryByText("Economia Obtida")).toBeNull();

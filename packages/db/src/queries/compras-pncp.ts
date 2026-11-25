@@ -119,7 +119,10 @@ const normalizarCaixa = (texto: string | null): string | null => {
       const minuscula = palavra.toLowerCase();
       if (SIGLAS.has(palavra.toUpperCase())) return palavra.toUpperCase();
       if (indice > 0 && PREPOSICOES.has(minuscula)) return minuscula;
-      return minuscula.charAt(0).toUpperCase() + minuscula.slice(1);
+      return minuscula
+        .split("-")
+        .map((parte) => parte.charAt(0).toUpperCase() + parte.slice(1))
+        .join("-");
     })
     .join(" ");
 };
@@ -193,6 +196,7 @@ interface SomaItensLicitacao {
 
 const chaveItens = (ano: number, numero: string): string => `${ano}|${numero}`;
 
+/** Desconto pela soma dos itens só vale para compra homologada e fora de registro de preços. */
 const anomaliaDaCompra = (
   somas: Map<string, SomaItensLicitacao>,
   ano: number,
@@ -368,10 +372,13 @@ export async function getComprasPncp({
           valorEstimado,
           valorHomologado,
         ),
-        anomaliaDesconto: anomaliaDaCompra(itensPorCompra, Number(linha.ano), [
-          linha.numero_compra,
-          linha.processo,
-        ]),
+        anomaliaDesconto: anomaliaDaCompra(
+          itensPorCompra,
+          Number(linha.ano),
+          linha.situacao_compra === SITUACAO_HOMOLOGADA && !registroDePrecos
+            ? [linha.numero_compra, linha.processo]
+            : [],
+        ),
       };
     }),
     ultimoAnoComCompras: toNullableNumber(ultimoAno?.ultimo_ano),
