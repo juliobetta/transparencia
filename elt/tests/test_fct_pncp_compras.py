@@ -89,3 +89,32 @@ def test_years_before_2021_stay_out_and_srp_becomes_boolean(conn, raw):
     rows = _rows(conn)
     assert [row.numero_controle_pncp for row in rows] == ["nova"]
     assert rows[0].registro_de_precos is True
+
+
+def test_header_columns_from_the_consulta_pass_through_with_official_object(conn, raw):
+    raw(
+        [
+            {
+                **_purchase(control="cabecalho"),
+                "objeto_compra": "  Aquisição de merenda escolar  ",
+                "razao_social_orgao": "MUNICIPIO DE NATIVIDADE",
+                "nome_unidade_orgao": "Secretaria de Educação",
+                "data_atualizacao_global": "2026-11-20T10:00:00",
+            },
+            _purchase(control="sem-cabecalho", sequential="2"),
+        ]
+    )
+    rows = {
+        row.numero_controle_pncp: row
+        for row in conn.execute(
+            text(
+                "SELECT numero_controle_pncp, objeto, razao_social_orgao, nome_unidade_orgao, data_atualizacao_global "
+                "FROM analytics.fct_pncp_compras"
+            )
+        ).fetchall()
+    }
+    assert rows["cabecalho"].objeto == "Aquisição de merenda escolar"
+    assert rows["cabecalho"].razao_social_orgao == "MUNICIPIO DE NATIVIDADE"
+    assert rows["cabecalho"].nome_unidade_orgao == "Secretaria de Educação"
+    assert rows["cabecalho"].data_atualizacao_global == "2026-11-20T10:00:00"
+    assert rows["sem-cabecalho"].razao_social_orgao is None

@@ -110,7 +110,7 @@ elt/emendas-estaduais:
 	PYTHONPATH=. uv run --project elt python elt/extract/emendas_estaduais.py $(if $(FONTE),--fonte $(FONTE)) $(if $(DRY_RUN),--dry-run)
 
 elt/pncp:
-	PYTHONPATH=. uv run --project elt python elt/extract/pncp.py --with-db --cnpj $(or $(CNPJ),$(error CNPJ is required. Usage: make elt/pncp CNPJ=<cnpj do orgao> [YEARS="2024 2025"])) $(if $(YEARS),--years $(YEARS))
+	PYTHONPATH=. uv run --project elt python elt/extract/pncp.py --with-db --cnpj $(or $(CNPJ),$(error CNPJ is required. Usage: make elt/pncp CNPJ=<cnpj da prefeitura> COD_IBGE=<codigo ibge> [MODO=incremental])) --cod-ibge $(or $(COD_IBGE),$(error COD_IBGE is required)) $(if $(MODO),--modo $(MODO))
 
 # Cadastro de municípios novos (tenant `nome-uf`, seed, yml e brasão). Sempre rode antes com DRY_RUN=1 e confira a tabela.
 # Uso: make elt/registrar-municipios MESORREGIAO=<id> [COD_IBGE="<código> ..."] [DRY_RUN=1]

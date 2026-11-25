@@ -28,6 +28,9 @@ sources:
           - name: valor_total_homologado
           - name: informacao_complementar
           - name: srp
+          - name: razao_social_orgao
+          - name: nome_unidade_orgao
+          - name: data_atualizacao_global
           - name: data_extracao
 
       - name: itens

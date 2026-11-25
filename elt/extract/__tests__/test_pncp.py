@@ -1,317 +1,464 @@
+import json
+from datetime import date, datetime, timezone
 from unittest.mock import MagicMock, patch
 
 import pytest
+import requests
+from elt.extract import pncp as pncp_module
 from elt.extract.pncp import (
+    MODALIDADES,
     PncpExtractor,
-    extract_and_load_pncp,
+    PncpRateLimited,
+    PncpRequestError,
+    compute_window,
+    extract_compras_por_municipio,
+    rate_limit_pause_seconds,
 )
 from elt.load.pncp import (
     ensure_pncp_tables,
     load_pncp_compras,
-    load_pncp_itens,
-    load_pncp_itens_resultados,
+    read_last_extraction,
 )
+from sqlalchemy import text
 
-CNPJ_EXEMPLO = "11222333000181"
-
-
-def test_pncp_extractor_fetch_publicacoes():
-    extractor = PncpExtractor(min_interval_seconds=0)
-
-    mock_resp = MagicMock()
-    mock_resp.status_code = 200
-    mock_resp.json.return_value = {"totalRegistros": 1, "data": [{"numeroCompra": "001/2024"}]}
-
-    with patch("requests.get", return_value=mock_resp) as mock_get:
-        res = extractor.fetch_publicacoes("20240101", "20240131", CNPJ_EXEMPLO)
-        assert res is not None
-        assert res["totalRegistros"] == 1
-        assert mock_get.call_count == 1
-        call_kwargs = mock_get.call_args.kwargs
-        assert call_kwargs["params"]["dataInicial"] == "20240101"
-        assert call_kwargs["params"]["cnpj"] == CNPJ_EXEMPLO
+CNPJ_PREFEITURA = "11222333000181"
+CNPJ_OUTRO_ORGAO = "99888777000166"
+COD_IBGE = "3302205"
+HOJE = date(2026, 11, 25)
 
 
-def test_pncp_extractor_fetch_compra_and_itens():
-    extractor = PncpExtractor(min_interval_seconds=0)
-
-    mock_resp_compra = MagicMock()
-    mock_resp_compra.status_code = 200
-    mock_resp_compra.json.return_value = {"numeroControlePNCP": "123", "objetoCompra": "Objeto completo"}
-
-    mock_resp_itens = MagicMock()
-    mock_resp_itens.status_code = 200
-    mock_resp_itens.json.return_value = [{"numeroItem": 1, "descricaoItem": "Item A"}]
-
-    with patch("requests.get", side_effect=[mock_resp_compra, mock_resp_itens]):
-        compra = extractor.fetch_compra(CNPJ_EXEMPLO, 2024, 1)
-        assert compra["objetoCompra"] == "Objeto completo"
-
-        itens = extractor.fetch_itens(CNPJ_EXEMPLO, 2024, 1)
-        assert len(itens) == 1
-        assert itens[0]["descricaoItem"] == "Item A"
+@pytest.fixture(autouse=True)
+def no_sleep(monkeypatch):
+    monkeypatch.setattr(pncp_module.time, "sleep", lambda _seconds: None)
 
 
-def test_pncp_extractor_fetch_itens_pagination():
-    extractor = PncpExtractor(min_interval_seconds=0)
-
-    page1_items = [{"numeroItem": i, "descricaoItem": f"Item {i}"} for i in range(1, 11)]
-    page2_items = [{"numeroItem": i, "descricaoItem": f"Item {i}"} for i in range(11, 16)]
-
-    mock_resp_p1 = MagicMock()
-    mock_resp_p1.status_code = 200
-    mock_resp_p1.json.return_value = page1_items
-
-    mock_resp_p2 = MagicMock()
-    mock_resp_p2.status_code = 200
-    mock_resp_p2.json.return_value = page2_items
-
-    with patch("requests.get", side_effect=[mock_resp_p1, mock_resp_p2]) as mock_get:
-        itens = extractor.fetch_itens(CNPJ_EXEMPLO, 2024, 1, tamanho_pagina=10)
-        assert len(itens) == 15
-        assert itens[0]["numeroItem"] == 1
-        assert itens[14]["numeroItem"] == 15
-        assert mock_get.call_count == 2
+def _response(status=200, payload=None):
+    resp = MagicMock()
+    resp.status_code = status
+    resp.json.return_value = payload
+    return resp
 
 
-def test_pncp_extractor_fetch_itens_explicit_page():
-    extractor = PncpExtractor(min_interval_seconds=0)
-
-    page2_items = [{"numeroItem": i, "descricaoItem": f"Item {i}"} for i in range(11, 21)]
-
-    mock_resp = MagicMock()
-    mock_resp.status_code = 200
-    mock_resp.json.return_value = page2_items
-
-    with patch("requests.get", return_value=mock_resp) as mock_get:
-        itens = extractor.fetch_itens(CNPJ_EXEMPLO, 2024, 1, pagina=2)
-        assert len(itens) == 10
-        assert itens[0]["numeroItem"] == 11
-        assert mock_get.call_count == 1
-        call_kwargs = mock_get.call_args.kwargs
-        assert call_kwargs["params"]["pagina"] == 2
-
-
-def test_pncp_normalization():
-    compra_raw = {
-        "numeroControlePNCP": "11222333000181-1-000001/2024",
-        "cnpjOrgao": "11222333000181",
-        "anoCompra": 2024,
-        "sequencialCompra": 1,
-        "numeroCompra": "001/2024",
-        "objetoCompra": "Aquisição integral de medicamentos",
-        "linkSistemaOrigem": "https://pncp.gov.br/app/editais/1",
-        "valorTotalEstimado": 150000.5,
+def _header(numero, cnpj=CNPJ_PREFEITURA, esfera="M", poder="E", **extra):
+    return {
+        "numeroControlePNCP": f"{cnpj}-1-{numero:06d}/2026",
+        "anoCompra": 2026,
+        "sequencialCompra": numero,
+        "numeroCompra": f"{numero:03d}/2026",
+        "processo": f"PROC-{numero}",
+        "objetoCompra": f"Objeto oficial {numero}",
+        "modalidadeId": 6,
+        "modalidadeNome": "Pregão - Eletrônico",
+        "situacaoCompraId": 1,
+        "situacaoCompraNome": "Divulgada no PNCP",
+        "dataPublicacaoPncp": "2026-10-01T10:00:00",
+        "dataAberturaProposta": "2026-10-10T09:00:00",
+        "dataAtualizacaoGlobal": "2026-10-02T10:00:00",
+        "valorTotalEstimado": 1000.5,
+        "srp": False,
+        "linkSistemaOrigem": "   ",
+        "orgaoEntidade": {"cnpj": cnpj, "razaoSocial": "MUNICIPIO X", "esferaId": esfera, "poderId": poder},
+        "unidadeOrgao": {"nomeUnidade": "Secretaria de Saúde"},
+        **extra,
     }
-    norm_compra = PncpExtractor.normalize_compra(compra_raw)
-    assert norm_compra["numero_controle_pncp"] == "11222333000181-1-000001/2024"
-    assert norm_compra["objeto_compra"] == "Aquisição integral de medicamentos"
-    assert norm_compra["link_sistema_origem"] == "https://pncp.gov.br/app/editais/1"
 
-    item_raw = {
-        "numeroControlePNCP": "11222333000181-1-000001/2024",
-        "numeroItem": 1,
-        "descricaoItem": "Dipirona 500mg",
-        "quantidade": 1000,
-        "unidadeMedida": "cx",
-        "valorUnitarioEstimado": 10.5,
-        "valorTotalEstimado": 10500.0,
+
+def _page(records, total_paginas=1, total=None):
+    return {
+        "data": records,
+        "totalPaginas": total_paginas,
+        "totalRegistros": total if total is not None else len(records),
     }
-    norm_item = PncpExtractor.normalize_item(item_raw)
-    assert norm_item["numero_item"] == "1"
-    assert norm_item["descricao"] == "Dipirona 500mg"
-
-    res_raw = {
-        "numeroControlePNCP": "11222333000181-1-000001/2024",
-        "numeroItem": 1,
-        "sequencialResultado": 1,
-        "fornecedor_nome": "Farma Distribuidora LTDA",
-        "fornecedor_cnpj_cpf": "11.222.333/0001-44",
-        "valorUnitarioHomologado": 9.5,
-        "valorTotalHomologado": 9500.0,
-        "percentualDesconto": 9.52,
-    }
-    norm_res = PncpExtractor.normalize_item_resultado(res_raw)
-    assert norm_res["fornecedor_nome"] == "Farma Distribuidora LTDA"
-    assert norm_res["valor_total_homologado"] == "9500.0"
 
 
-def test_pncp_load_into_db(engine):
+def _serve(by_modalidade):
+    """`requests.get` falso: devolve as páginas por modalidade (lista de páginas); modalidade ausente = 204."""
+    calls = []
+
+    def fake_get(url, params, headers, timeout):
+        calls.append({"url": url, **params, "timeout": timeout})
+        pages = by_modalidade.get(params["codigoModalidadeContratacao"])
+        if not pages:
+            return _response(204)
+        return _response(200, pages[params["pagina"] - 1])
+
+    return fake_get, calls
+
+
+def _extractor():
+    return PncpExtractor(min_interval_seconds=0)
+
+
+def test_fetch_consulta_usa_a_base_da_consulta_pagina_de_50_e_timeout_de_90s():
+    fake_get, calls = _serve({6: [_page([_header(1)])]})
+    with patch("requests.get", side_effect=fake_get):
+        res = _extractor().fetch_consulta("v1/contratacoes/publicacao", COD_IBGE, 6, (date(2025, 11, 26), HOJE))
+    assert res["data"][0]["processo"] == "PROC-1"
+    assert calls[0]["url"] == "https://pncp.gov.br/api/consulta/v1/contratacoes/publicacao"
+    assert calls[0]["codigoMunicipioIbge"] == COD_IBGE
+    assert (calls[0]["dataInicial"], calls[0]["dataFinal"]) == ("20251126", "20261125")
+    assert (calls[0]["tamanhoPagina"], calls[0]["timeout"]) == (50, 90)
+
+
+def test_204_e_vazio():
+    with patch("requests.get", return_value=_response(204)):
+        assert _extractor().fetch_consulta("e", COD_IBGE, 1, (HOJE, HOJE)) is None
+
+
+def test_pagina_ate_total_paginas():
+    fake_get, calls = _serve({6: [_page([_header(n)], 3, total=3) for n in (1, 2, 3)]})
+    with patch("requests.get", side_effect=fake_get):
+        records = _extractor().fetch_consulta_todas_paginas("e", COD_IBGE, 6, (HOJE, HOJE))
+    assert [r["sequencialCompra"] for r in records] == [1, 2, 3]
+    assert [c["pagina"] for c in calls] == [1, 2, 3]
+
+
+def test_429_isolado_espera_30s_repete_e_conta():
+    extractor = _extractor()
+    sleeps = []
+    with (
+        patch.object(pncp_module.time, "sleep", sleeps.append),
+        patch("requests.get", side_effect=[_response(429), _response(200, _page([_header(1)]))]),
+    ):
+        res = extractor.fetch_consulta("e", COD_IBGE, 6, (HOJE, HOJE))
+    assert res["data"]
+    assert sleeps == [30]
+    assert (extractor.log.requests, extractor.log.retries, extractor.log.responses_429) == (2, 1, 1)
+    assert extractor.log.imposed_wait_seconds >= 30
+
+
+def test_segundo_429_seguido_levanta_rate_limited():
+    extractor = _extractor()
+    with patch("requests.get", side_effect=[_response(429), _response(429)]):
+        with pytest.raises(PncpRateLimited):
+            extractor.fetch_consulta("e", COD_IBGE, 6, (HOJE, HOJE))
+    assert extractor.log.responses_429 == 2
+
+
+def test_timeout_conta_e_esgotadas_as_tentativas_levanta_erro():
+    extractor = _extractor()
+    with patch("requests.get", side_effect=requests.Timeout("lento")):
+        with pytest.raises(PncpRequestError):
+            extractor.fetch_consulta("e", COD_IBGE, 6, (HOJE, HOJE))
+    assert extractor.log.timeouts == extractor.max_retries
+
+
+def test_normaliza_cabecalho_com_colunas_novas_e_link_vazio_vira_nulo():
+    row = PncpExtractor.normalize_compra_consulta(_header(7, cnpj="11.222.333/0001-81"))
+    assert row["cnpj_orgao"] == CNPJ_PREFEITURA
+    assert row["processo"] == "PROC-7"
+    assert row["modalidade_id"] == "6"
+    assert row["data_abertura_proposta"] == "2026-10-10T09:00:00"
+    assert row["valor_total_estimado"] == "1000.5"
+    assert row["link_sistema_origem"] is None
+    assert row["razao_social_orgao"] == "MUNICIPIO X"
+    assert row["nome_unidade_orgao"] == "Secretaria de Saúde"
+    assert row["data_atualizacao_global"] == "2026-10-02T10:00:00"
+    assert PncpExtractor.normalize_compra_consulta({})["cnpj_orgao"] is None
+
+
+def test_carga_completa_filtra_pelo_cnpj_da_prefeitura_e_conta_o_descarte_por_esfera_e_poder(tmp_path):
+    fake_get, calls = _serve(
+        {
+            6: [_page([_header(1), _header(2, cnpj=CNPJ_OUTRO_ORGAO, esfera="E", poder="L")])],
+            8: [_page([_header(3), _header(4, cnpj=CNPJ_OUTRO_ORGAO, esfera="E", poder="L")])],
+        }
+    )
+    with patch("requests.get", side_effect=fake_get):
+        counts = extract_compras_por_municipio(
+            CNPJ_PREFEITURA, COD_IBGE, extractor=_extractor(), run_dir=tmp_path, hoje=HOJE
+        )
+
+    assert [c["codigoModalidadeContratacao"] for c in calls[: len(MODALIDADES)]] == list(MODALIDADES)
+    assert len(MODALIDADES) == 13
+    rows = json.loads((tmp_path / "pncp" / "compras.json").read_text())
+    assert {r["cnpj_orgao"] for r in rows} == {CNPJ_PREFEITURA}
+    assert len(rows) == 2 and counts["reason"] is None
+    log = json.loads((tmp_path / "pncp" / "requests.json").read_text())
+    assert log["discarded_other_organ"] == {"esfera_E_poder_L": 2}
+    assert log["requests"] == 13
+    assert not (tmp_path / "pncp" / "itens.json").exists()
+    assert not (tmp_path / "pncp" / "itens_resultados.json").exists()
+
+
+def test_so_orgao_de_outro_cnpj_vira_cnpj_nao_confere_e_nada_e_atribuido(tmp_path):
+    fake_get, _ = _serve({6: [_page([_header(1, cnpj=CNPJ_OUTRO_ORGAO)])]})
+    with patch("requests.get", side_effect=fake_get):
+        counts = extract_compras_por_municipio(
+            CNPJ_PREFEITURA, COD_IBGE, extractor=_extractor(), run_dir=tmp_path, hoje=HOJE
+        )
+    assert counts["reason"] == "cnpj_cadastro_nao_confere"
+    assert json.loads((tmp_path / "pncp" / "compras.json").read_text()) == []
+
+
+def test_municipio_sem_publicacao_tem_motivo_proprio(tmp_path):
+    with patch("requests.get", return_value=_response(204)):
+        counts = extract_compras_por_municipio(
+            CNPJ_PREFEITURA, COD_IBGE, extractor=_extractor(), run_dir=tmp_path, hoje=HOJE
+        )
+    assert counts["reason"] == "sem_publicacao_no_periodo"
+
+
+@pytest.mark.parametrize(
+    ("cnpj", "ibge", "reason"), [("", COD_IBGE, "sem_cnpj"), (CNPJ_PREFEITURA, None, "sem_cod_ibge")]
+)
+def test_sem_cnpj_ou_sem_cod_ibge_nao_chama_nada(tmp_path, cnpj, ibge, reason):
+    with patch("requests.get") as mock_get:
+        counts = extract_compras_por_municipio(cnpj, ibge, extractor=_extractor(), run_dir=tmp_path)
+    assert counts["reason"] == reason
+    mock_get.assert_not_called()
+
+
+def test_rate_limited_nao_grava_compras_mas_grava_o_log(tmp_path):
+    with patch("requests.get", side_effect=[_response(429), _response(429)]):
+        with pytest.raises(PncpRateLimited):
+            extract_compras_por_municipio(
+                CNPJ_PREFEITURA, COD_IBGE, extractor=_extractor(), run_dir=tmp_path, hoje=HOJE
+            )
+    assert not (tmp_path / "pncp" / "compras.json").exists()
+    log = json.loads((tmp_path / "pncp" / "requests.json").read_text())
+    assert log["rate_limited"] is True and log["responses_429"] == 2
+
+
+def test_janela_incremental_parte_da_ultima_carga_menos_2_dias_e_limita_em_365():
+    janela, modo = compute_window("incremental", datetime(2026, 11, 20, 8, 0), HOJE)
+    assert (janela, modo) == ((date(2026, 11, 18), HOJE), "incremental")
+    janela_antiga, _ = compute_window("incremental", datetime(2024, 1, 1), HOJE)
+    assert janela_antiga == (date(2025, 11, 26), HOJE)
+    assert compute_window("incremental", None, HOJE)[1] == "completo"
+    assert compute_window("completo", datetime(2026, 11, 20), HOJE)[0] == (date(2025, 11, 26), HOJE)
+
+
+def test_incremental_usa_o_endpoint_de_atualizacao(tmp_path):
+    fake_get, calls = _serve({})
+    with patch("requests.get", side_effect=fake_get):
+        extract_compras_por_municipio(
+            CNPJ_PREFEITURA,
+            COD_IBGE,
+            modo="incremental",
+            desde=datetime(2026, 11, 20),
+            extractor=_extractor(),
+            run_dir=tmp_path,
+            hoje=HOJE,
+        )
+    assert calls[0]["url"].endswith("v1/contratacoes/atualizacao")
+    assert calls[0]["dataInicial"] == "20261118"
+
+
+def test_mesmo_cabecalho_duas_vezes_e_upsert_sem_duplicar(engine, tmp_path):
     ensure_pncp_tables(engine)
-
-    compra = PncpExtractor.normalize_compra(
-        {
-            "numeroControlePNCP": "11222333000181-1-000001/2024",
-            "anoCompra": 2024,
-            "numeroCompra": "001/2024",
-            "objetoCompra": "Objeto completo PNCP",
-            "linkSistemaOrigem": "https://pncp.gov.br/app/editais/test",
-        }
-    )
-    count_compra = load_pncp_compras(engine, [compra])
-    assert count_compra == 1
-
-    item = PncpExtractor.normalize_item(
-        {
-            "numeroControlePNCP": "11222333000181-1-000001/2024",
-            "anoCompra": 2024,
-            "numeroCompra": "001/2024",
-            "numeroItem": 1,
-            "descricaoItem": "Item Teste",
-            "quantidade": 10,
-            "valorTotalEstimado": 100.0,
-        }
-    )
-    count_item = load_pncp_itens(engine, [item])
-    assert count_item == 1
-
-    resultado = PncpExtractor.normalize_item_resultado(
-        {
-            "numeroControlePNCP": "11222333000181-1-000001/2024",
-            "anoCompra": 2024,
-            "numeroItem": 1,
-            "sequencialResultado": 1,
-            "fornecedor_nome": "Vencedor Teste",
-            "valorTotalHomologado": 90.0,
-            "percentualDesconto": 10.0,
-        }
-    )
-    count_res = load_pncp_itens_resultados(engine, [resultado])
-    assert count_res == 1
+    fake_get, _ = _serve({6: [_page([_header(1), _header(1), _header(2)])]})
+    with patch("requests.get", side_effect=fake_get):
+        first = extract_compras_por_municipio(
+            CNPJ_PREFEITURA, COD_IBGE, db=engine, extractor=_extractor(), run_dir=tmp_path, hoje=HOJE
+        )
+        second = extract_compras_por_municipio(
+            CNPJ_PREFEITURA, COD_IBGE, db=engine, extractor=_extractor(), run_dir=tmp_path, hoje=HOJE
+        )
+    assert first["compras"] == second["compras"] == 2
+    with engine.connect() as conn:
+        total = conn.execute(
+            text("select count(*) from raw_pncp.compras where cnpj_orgao = :c"),
+            {"c": CNPJ_PREFEITURA},
+        ).scalar_one()
+        itens = conn.execute(
+            text("select count(*) from raw_pncp.itens where cnpj_orgao = :c"),
+            {"c": CNPJ_PREFEITURA},
+        ).scalar_one()
+    assert total == 2 and itens == 0
 
 
-def test_normalize_item_sem_cnpj_fica_sem_orgao_em_vez_de_receber_um_padrao():
-    assert PncpExtractor.normalize_item({"numeroControlePNCP": "x", "numeroItem": 1})["cnpj_orgao"] is None
-    assert PncpExtractor.normalize_item_resultado({"numeroControlePNCP": "x"})["cnpj_orgao"] is None
-    assert PncpExtractor.normalize_item({"cnpjOrgao": CNPJ_EXEMPLO})["cnpj_orgao"] == CNPJ_EXEMPLO
-
-
-def test_normalize_compra_sem_cnpj_nao_inventa_orgao():
-    assert PncpExtractor.normalize_compra({"anoCompra": 2024, "sequencialCompra": 1})["cnpj_orgao"] is None
-
-
-@pytest.mark.parametrize("cnpj", ["", "   ", None])
-def test_extract_and_load_exige_cnpj(cnpj):
-    with pytest.raises(ValueError, match="CNPJ do órgão é obrigatório"):
-        extract_and_load_pncp(cnpj=cnpj, years=[2024], extractor=MagicMock(), save_raw=False)
-
-
-def test_varredura_nao_para_nos_60_e_avisa_quando_chega_no_teto(monkeypatch, caplog):
-    import logging
-
-    from elt.extract import pncp
-
-    monkeypatch.setattr(pncp, "MAX_SEQUENCIAL", 3)
-    extractor = MagicMock()
-    extractor.fetch_itens.return_value = [{"numeroItem": 1}]
-    extractor.fetch_item_resultados.return_value = []
-    extractor.fetch_arquivos.return_value = []
-    extractor.normalize_item.side_effect = lambda raw: {"cnpj_orgao": CNPJ_EXEMPLO}
-    extractor.normalize_compra.side_effect = lambda raw: {"cnpj_orgao": CNPJ_EXEMPLO}
-
-    with caplog.at_level(logging.WARNING):
-        counts = extract_and_load_pncp(cnpj=CNPJ_EXEMPLO, years=[2025], extractor=extractor, save_raw=False)
-
-    assert extractor.fetch_itens.call_count == 3
-    assert any("teto" in r.message and "NÃO foram lidas" in r.message for r in caplog.records)
-    assert counts["rejeitados_sem_cnpj"] == 0
-
-
-def test_varredura_passa_de_60_compras_quando_a_cidade_tem_mais(monkeypatch):
-    extractor = MagicMock()
-    extractor.fetch_itens.side_effect = lambda cnpj, year, seq: [{"numeroItem": 1}] if seq <= 110 else []
-    extractor.fetch_item_resultados.return_value = []
-    extractor.fetch_arquivos.return_value = []
-    extractor.normalize_item.side_effect = lambda raw: {"cnpj_orgao": CNPJ_EXEMPLO}
-    extractor.normalize_compra.side_effect = lambda raw: {"cnpj_orgao": CNPJ_EXEMPLO}
-
-    extract_and_load_pncp(cnpj=CNPJ_EXEMPLO, years=[2025], extractor=extractor, save_raw=False)
-
-    assert extractor.normalize_compra.call_count == 110
-
-
-def _fake_extractor(itens_por_sequencial: dict[int, list[dict]]) -> MagicMock:
-    extractor = MagicMock()
-    extractor.fetch_itens.side_effect = lambda cnpj, year, seq: itens_por_sequencial.get(seq, [])
-    extractor.fetch_item_resultados.return_value = []
-    extractor.fetch_arquivos.return_value = []
-    extractor.normalize_item.side_effect = lambda raw: {"cnpj_orgao": CNPJ_EXEMPLO}
-    extractor.normalize_compra.side_effect = lambda raw: {"cnpj_orgao": CNPJ_EXEMPLO}
-    return extractor
-
-
-def test_item_sem_resultado_nao_gera_consulta_de_resultado_e_item_sem_o_campo_gera():
-    extractor = _fake_extractor(
-        {1: [{"numeroItem": 1, "temResultado": False}, {"numeroItem": 2, "temResultado": True}, {"numeroItem": 3}]}
-    )
-
-    extract_and_load_pncp(cnpj=CNPJ_EXEMPLO, years=[2025], extractor=extractor, save_raw=False)
-
-    consultados = [call.args[3] for call in extractor.fetch_item_resultados.call_args_list]
-    assert consultados == [2, 3]
-
-
-def test_carga_incremental_ignora_compras_encerradas_sem_gastar_requisicao_e_le_as_novas():
-    extractor = _fake_extractor({seq: [{"numeroItem": 1}] for seq in range(1, 6)})
-
-    counts = extract_and_load_pncp(
-        cnpj=CNPJ_EXEMPLO, years=[2025], extractor=extractor, save_raw=False, settled={(2025, 1), (2025, 2), (2025, 4)}
-    )
-
-    lidas = [call.args[2] for call in extractor.fetch_itens.call_args_list if call.args[2] <= 5]
-    assert lidas == [3, 5]
-    assert counts["ignoradas_ja_encerradas"] == 3
-
-
-def test_compra_encerrada_no_fim_da_serie_nao_conta_como_ausente_para_a_parada():
-    extractor = _fake_extractor({})
-
-    extract_and_load_pncp(
-        cnpj=CNPJ_EXEMPLO,
-        years=[2025],
-        extractor=extractor,
-        save_raw=False,
-        settled={(2025, seq) for seq in range(1, 31)},
-    )
-
-    # 30 encerradas não esgotam a paciência; só as 20 ausências seguidas depois delas encerram a varredura
-    assert extractor.fetch_itens.call_count == 20
-
-
-def test_retry_after_numerico_amplia_a_espera_e_formato_invalido_vira_zero():
-    from elt.extract.pncp import _retry_after_seconds
-
-    assert _retry_after_seconds(MagicMock(headers={"Retry-After": "30"})) == 30
-    assert _retry_after_seconds(MagicMock(headers={"Retry-After": "amanhã"})) == 0
-    assert _retry_after_seconds(MagicMock(headers={})) == 0
-
-
-def test_read_settled_compras_so_devolve_compra_sem_item_em_andamento(engine):
-    from elt.load.pncp import read_settled_compras
-
+def test_duas_cidades_com_o_mesmo_sequencial_ficam_cada_uma_no_seu_cnpj(engine, tmp_path):
     ensure_pncp_tables(engine)
+    cnpj_a, cnpj_b = "77777777000177", "88888888000188"
+    for cnpj in (cnpj_a, cnpj_b):
+        fake_get, _ = _serve({6: [_page([_header(1, cnpj=cnpj)])]})
+        with patch("requests.get", side_effect=fake_get):
+            extract_compras_por_municipio(
+                cnpj, COD_IBGE, db=engine, extractor=_extractor(), run_dir=tmp_path, hoje=HOJE
+            )
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text("select cnpj_orgao, sequencial_compra from raw_pncp.compras where cnpj_orgao in (:a, :b) order by 1"),
+            {"a": cnpj_a, "b": cnpj_b},
+        ).all()
+    assert [(r[0], r[1]) for r in rows] == [(cnpj_a, "1"), (cnpj_b, "1")]
+
+
+def test_ensure_cria_colunas_novas_e_mantem_itens_e_resultados(engine):
+    ensure_pncp_tables(engine)
+    with engine.connect() as conn:
+        columns = {
+            r[0]
+            for r in conn.execute(
+                text("select column_name from information_schema.columns where table_schema='raw_pncp'")
+            )
+        }
+    assert {"razao_social_orgao", "nome_unidade_orgao", "data_atualizacao_global"} <= columns
+
+
+def test_read_last_extraction_devolve_a_maior_data_do_orgao_e_none_sem_carga(engine):
+    ensure_pncp_tables(engine)
+    cnpj = "55555555000155"
+    assert read_last_extraction(engine, cnpj) is None
     rows = [
-        ("A", 1, "2"),  # homologado
-        ("A", 2, "1"),  # em andamento
-        ("B", 3, "2"),  # outra compra, outro item
-        ("B", 3, "1"),  # ... um item em andamento: compra inteira continua aberta
-        ("C", 4, "2"),
+        {**PncpExtractor.normalize_compra_consulta(_header(n, cnpj=cnpj), f"2026-11-0{n}T10:00:00+00:00")}
+        for n in (1, 2)
     ]
-    load_pncp_itens(
+    load_pncp_compras(engine, rows)
+    assert read_last_extraction(engine, cnpj).day == 2
+
+
+def test_404_nao_e_vazio_e_4xx_nao_repete():
+    extractor = _extractor()
+    with patch("requests.get", return_value=_response(404)) as mock_get:
+        with pytest.raises(PncpRequestError, match="HTTP 404"):
+            extractor.fetch_consulta("e", COD_IBGE, 6, (HOJE, HOJE))
+    assert mock_get.call_count == 1
+    with patch("requests.get", return_value=_response(403)) as mock_get:
+        with pytest.raises(PncpRequestError):
+            extractor.fetch_consulta("e", COD_IBGE, 6, (HOJE, HOJE))
+    assert mock_get.call_count == 1
+
+
+def test_5xx_repete_mas_nao_dorme_depois_da_ultima_tentativa():
+    extractor = PncpExtractor(min_interval_seconds=0, max_retries=3)
+    sleeps = []
+    with (
+        patch.object(pncp_module.time, "sleep", sleeps.append),
+        patch("requests.get", return_value=_response(503)),
+    ):
+        with pytest.raises(PncpRequestError):
+            extractor.fetch_consulta("e", COD_IBGE, 6, (HOJE, HOJE))
+    assert sleeps == [2, 4]
+
+
+def test_429_na_ultima_tentativa_pausa_a_rodada_em_vez_de_virar_erro():
+    extractor = PncpExtractor(min_interval_seconds=0, max_retries=2)
+    with patch("requests.get", side_effect=[_response(500), _response(429)]):
+        with pytest.raises(PncpRateLimited):
+            extractor.fetch_consulta("e", COD_IBGE, 6, (HOJE, HOJE))
+
+
+def test_pausa_por_429_e_configuravel_e_o_padrao_e_90s(monkeypatch):
+    monkeypatch.delenv("PNCP_RATE_LIMIT_PAUSE_SECONDS", raising=False)
+    assert rate_limit_pause_seconds() == 90
+    monkeypatch.setenv("PNCP_RATE_LIMIT_PAUSE_SECONDS", "200")
+    assert PncpRateLimited().wait_seconds == 200
+    monkeypatch.setenv("PNCP_RATE_LIMIT_PAUSE_SECONDS", "abc")
+    assert rate_limit_pause_seconds() == 90
+
+
+def test_pagina_seguinte_vazia_e_resposta_incompleta():
+    fake = [_response(200, _page([_header(1)], 2, total=2)), _response(204)]
+    with patch("requests.get", side_effect=fake):
+        with pytest.raises(PncpRequestError, match="página 2"):
+            _extractor().fetch_consulta_todas_paginas("e", COD_IBGE, 6, (HOJE, HOJE))
+
+
+def test_total_paginas_ausente_com_registros_e_erro():
+    page = {"data": [_header(1)], "totalRegistros": 1}
+    with patch("requests.get", return_value=_response(200, page)):
+        with pytest.raises(PncpRequestError, match="totalPaginas"):
+            _extractor().fetch_consulta_todas_paginas("e", COD_IBGE, 6, (HOJE, HOJE))
+
+
+def test_total_coletado_diferente_de_total_registros_e_erro():
+    page = {"data": [_header(1)], "totalPaginas": 1, "totalRegistros": 3}
+    with patch("requests.get", return_value=_response(200, page)):
+        with pytest.raises(PncpRequestError, match="1 de 3"):
+            _extractor().fetch_consulta_todas_paginas("e", COD_IBGE, 6, (HOJE, HOJE))
+
+
+def test_erro_de_requisicao_grava_o_log_com_o_erro_e_nao_grava_compras(tmp_path):
+    with patch("requests.get", side_effect=requests.Timeout("lento")):
+        with pytest.raises(PncpRequestError):
+            extract_compras_por_municipio(
+                CNPJ_PREFEITURA, COD_IBGE, extractor=_extractor(), run_dir=tmp_path, hoje=HOJE
+            )
+    log = json.loads((tmp_path / "pncp" / "requests.json").read_text())
+    assert log["timeouts"] == 4 and log["retries"] == 3 and "tentativas falharam" in log["error"]
+    assert not (tmp_path / "pncp" / "compras.json").exists()
+
+
+def test_incremental_com_so_outros_orgaos_e_sem_publicacao_e_nao_cnpj_nao_confere(tmp_path):
+    fake_get, _ = _serve({6: [_page([_header(1, cnpj=CNPJ_OUTRO_ORGAO)])]})
+    with patch("requests.get", side_effect=fake_get):
+        counts = extract_compras_por_municipio(
+            CNPJ_PREFEITURA,
+            COD_IBGE,
+            modo="incremental",
+            desde=datetime(2026, 11, 20),
+            extractor=_extractor(),
+            run_dir=tmp_path,
+            hoje=HOJE,
+        )
+    assert counts["reason"] == "sem_publicacao_no_periodo"
+
+
+def test_chave_de_descarte_nao_tem_none_e_registro_sem_numero_de_controle_e_contado(tmp_path):
+    sem_controle = _header(2)
+    sem_controle["numeroControlePNCP"] = None
+    sem_esfera = _header(3, cnpj=CNPJ_OUTRO_ORGAO)
+    sem_esfera["orgaoEntidade"].update(esferaId=None, poderId=None)
+    fake_get, _ = _serve({6: [_page([_header(1), sem_controle, sem_esfera])]})
+    with patch("requests.get", side_effect=fake_get):
+        extract_compras_por_municipio(CNPJ_PREFEITURA, COD_IBGE, extractor=_extractor(), run_dir=tmp_path, hoje=HOJE)
+    log = json.loads((tmp_path / "pncp" / "requests.json").read_text())
+    assert log["without_control_number"] == 1
+    assert log["discarded_other_organ"] == {"esfera_nao_informada_poder_nao_informado": 1}
+
+
+def test_cod_ibge_precisa_ter_7_digitos(tmp_path):
+    with patch("requests.get") as mock_get:
+        counts = extract_compras_por_municipio(CNPJ_PREFEITURA, "33022", extractor=_extractor(), run_dir=tmp_path)
+    assert counts["reason"] == "cod_ibge_invalido"
+    mock_get.assert_not_called()
+
+
+def test_janela_usa_a_data_de_brasilia_para_a_ultima_carga():
+    # 01:00 UTC de 21/11 ainda é 22:00 de 20/11 em Brasília.
+    janela, _ = compute_window("incremental", datetime(2026, 11, 21, 1, 0, tzinfo=timezone.utc), HOJE)
+    assert janela[0] == date(2026, 11, 18)
+
+
+def test_migracao_adiciona_as_colunas_novas_a_uma_tabela_antiga(engine):
+    with engine.begin() as conn:
+        conn.execute(text("DROP SCHEMA IF EXISTS raw_pncp_antigo CASCADE"))
+        conn.execute(text("CREATE SCHEMA raw_pncp_antigo"))
+        conn.execute(
+            text(
+                'CREATE TABLE raw_pncp_antigo.compras ("numero_controle_pncp" TEXT NOT NULL PRIMARY KEY, "objeto_compra" TEXT)'
+            )
+        )
+        conn.execute(text("INSERT INTO raw_pncp_antigo.compras VALUES ('x', 'objeto antigo')"))
+    ensure_pncp_tables(engine, schema="raw_pncp_antigo")
+    with engine.connect() as conn:
+        columns = {
+            r[0]
+            for r in conn.execute(
+                text("select column_name from information_schema.columns where table_schema='raw_pncp_antigo'")
+            )
+        }
+        kept = conn.execute(text("select objeto_compra, razao_social_orgao from raw_pncp_antigo.compras")).one()
+        conn.execute(text("DROP SCHEMA raw_pncp_antigo CASCADE"))
+    assert {"razao_social_orgao", "nome_unidade_orgao", "data_atualizacao_global"} <= columns
+    assert tuple(kept) == ("objeto antigo", None)
+
+
+def test_read_last_extraction_normaliza_cnpj_compara_como_timestamp_e_ignora_lixo(engine):
+    ensure_pncp_tables(engine)
+    cnpj = "66666666000166"
+    base = PncpExtractor.normalize_compra_consulta(_header(1, cnpj=cnpj))
+    load_pncp_compras(
         engine,
         [
-            PncpExtractor.normalize_item(
-                {
-                    "numeroControlePNCP": f"{CNPJ_EXEMPLO}-1-00000{seq}/2025-{n}",
-                    "cnpj_orgao": CNPJ_EXEMPLO if grupo != "C" else "99999999000199",
-                    "anoCompra": 2025,
-                    "sequencial_compra": seq,
-                    "numeroItem": n,
-                    "situacaoCompraItem": situacao,
-                }
-            )
-            for n, (grupo, seq, situacao) in enumerate(rows, start=1)
+            {**base, "numero_controle_pncp": "a", "data_extracao": "2026-11-19"},
+            {**base, "numero_controle_pncp": "b", "data_extracao": "2026-11-20T23:00:00-03:00"},
+            {**base, "numero_controle_pncp": "c", "data_extracao": "2026-11-21T01:00:00+00:00"},
+            {**base, "numero_controle_pncp": "d", "data_extracao": "lixo"},
         ],
     )
-
-    assert read_settled_compras(engine, CNPJ_EXEMPLO) == {(2025, 1)}
+    last = read_last_extraction(engine, "66.666.666/0001-66")
+    # 21/11 01:00 UTC é anterior a 20/11 23:00 -03 (= 21/11 02:00 UTC): vence o segundo, como instante e não como texto.
+    assert last is not None and last.astimezone(timezone.utc).hour == 2

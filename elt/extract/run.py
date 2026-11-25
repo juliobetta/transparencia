@@ -226,8 +226,6 @@ def main() -> None:
                 _log_failed(run_dir, "siconfi_rgf", str(portal.cod_ibge), year, exc, fonte="siconfi_rgf")
 
     if not only or only & pncp_keys:
-        from elt.extract.pncp import extract_and_load_pncp
-
         # O CNPJ vem do cadastro (cnpj_prefeitura); sem ele, da entidade padrão do seed de órgãos da cidade.
         portal_cnpj = portal.cnpj_prefeitura or None
         if not portal_cnpj and portal.has_municipal_provider:
@@ -244,24 +242,43 @@ def main() -> None:
             except OSError:
                 portal_cnpj = None
 
+        portal_cnpj = "".join(ch for ch in str(portal_cnpj or "") if ch.isdigit()) or None
+        if args.years:
+            logger.warning(
+                "pncp / %s: --years não vale para o PNCP (janela fixa de 12 meses a partir de hoje); "
+                "compras mais antigas já carregadas não são atualizadas",
+                portal.slug,
+            )
+
         if not portal_cnpj:
             logger.warning(
                 "Skipped: pncp / %s: sem CNPJ no cadastro (cnpj_prefeitura) nem no seed de órgãos", portal.slug
             )
         else:
-            logger.info("Extracting PNCP data for %s (CNPJ: %s)...", portal.slug, portal_cnpj)
+            logger.info(
+                "Extracting PNCP headers for %s (CNPJ: %s, IBGE: %s)...", portal.slug, portal_cnpj, portal.cod_ibge
+            )
             try:
-                settled = None
+                from elt.extract.pncp import MODE_FULL, MODE_INCREMENTAL, PncpRateLimited, extract_compras_por_municipio
+
+                since = None
                 if args.incremental:
                     from elt.core.db import get_engine
-                    from elt.load.pncp import read_settled_compras
+                    from elt.load.pncp import read_last_extraction
 
-                    settled = read_settled_compras(get_engine(), portal_cnpj)
-                    logger.info("PNCP incremental: %d compras já encerradas serão ignoradas", len(settled))
-                extract_and_load_pncp(
-                    cnpj=portal_cnpj, years=years, run_dir=run_dir, save_raw=True, db=None, settled=settled
-                )
-                logger.info("Extracted PNCP data for %s", portal.slug)
+                    since = read_last_extraction(get_engine(), portal_cnpj)
+                try:
+                    counts = extract_compras_por_municipio(
+                        cnpj=portal_cnpj,
+                        cod_ibge=portal.cod_ibge,
+                        modo=MODE_INCREMENTAL if args.incremental else MODE_FULL,
+                        desde=since,
+                        run_dir=run_dir,
+                    )
+                    logger.info("Extracted PNCP headers for %s: %s", portal.slug, counts)
+                except PncpRateLimited as exc:
+                    # O motivo e a pausa ficam em pncp/requests.json; o runner pausa a rodada e a retomada recomeça aqui.
+                    logger.warning("PNCP rate limited: %s / %s: %s", portal.slug, "pncp", exc)
             except Exception as exc:
                 logger.warning("Failed: pncp / %s: %s", portal.slug, exc)
                 _log_failed(run_dir, "pncp", portal.slug, years[-1] if years else 0, exc, fonte="pncp")

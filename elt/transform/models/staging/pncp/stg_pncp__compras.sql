@@ -46,7 +46,10 @@ renamed as (
             else null
         end as valor_total_homologado,
         nullif(trim(informacao_complementar::text), '') as informacao_complementar,
-        nullif(trim(srp::text), '') as srp
+        nullif(trim(srp::text), '') as srp,
+        nullif(trim(razao_social_orgao::text), '') as razao_social_orgao,
+        nullif(trim(nome_unidade_orgao::text), '') as nome_unidade_orgao,
+        nullif(trim(data_atualizacao_global::text), '') as data_atualizacao_global
     from source
 )
 
@@ -70,7 +73,10 @@ select
     r.valor_total_estimado,
     r.valor_total_homologado,
     r.informacao_complementar,
-    r.srp
+    r.srp,
+    r.razao_social_orgao,
+    r.nome_unidade_orgao,
+    r.data_atualizacao_global
 from renamed r
 left join orgaos_dedup o
     on o.cnpj_clean = regexp_replace(coalesce(r.cnpj_orgao, ''), '[^0-9]', '', 'g')
