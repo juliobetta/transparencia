@@ -1,7 +1,7 @@
 version: 2
 
 seeds:
-  - name: seed_porciuncula_prefeitura_orgaos
+  - name: seed_porciuncula_rj_orgaos
     description: "Entidades municipais de Porciúncula (prefeitura + fundos)"
     config:
       column_types:
@@ -10,7 +10,7 @@ seeds:
         nome: text
         cnpj: text
 
-  - name: seed_natividade_prefeitura_orgaos
+  - name: seed_natividade_rj_orgaos
     description: "Entidades municipais de Natividade"
     config:
       column_types:
@@ -19,7 +19,7 @@ seeds:
         nome: text
         cnpj: text
 
-  - name: seed_porciuncula_prefeitura_siconfi_orgaos
+  - name: seed_porciuncula_rj_siconfi_orgaos
     description: "Vínculo entre grupos de destinação contábil da MSC SICONFI e órgãos de Porciúncula"
     config:
       column_types:
@@ -29,7 +29,7 @@ seeds:
         empresa_id: text
         descricao: text
 
-  - name: seed_natividade_prefeitura_siconfi_orgaos
+  - name: seed_natividade_rj_siconfi_orgaos
     description: "Vínculo entre grupos de destinação contábil da MSC SICONFI e órgãos de Natividade"
     config:
       column_types:

@@ -11,9 +11,9 @@ def test_from_env_requires_portal_slug_without_any_default(monkeypatch):
 
 
 def test_from_env_reads_the_slug_from_the_environment(monkeypatch):
-    monkeypatch.setenv("PORTAL_SLUG", "porciuncula_prefeitura")
+    monkeypatch.setenv("PORTAL_SLUG", "porciuncula-rj")
 
-    assert PortalConfig.from_env().slug == "porciuncula_prefeitura"
+    assert PortalConfig.from_env().slug == "porciuncula-rj"
 
 
 @pytest.mark.parametrize("slug", ["", "   ", None])

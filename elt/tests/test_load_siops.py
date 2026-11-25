@@ -44,24 +44,24 @@ def test_carga_do_siops_e_idempotente_e_isola_portais(conn):
     ensure_siops_table(conn, _SCHEMA)
     conn.commit()
     linhas = [
-        _linha("porciuncula_prefeitura", "tabnet", Decimal("20.18")),
-        _linha("porciuncula_prefeitura", "consulta_ano", Decimal("20.18")),
-        _linha("natividade_prefeitura", "tabnet", None),
+        _linha("porciuncula-rj", "tabnet", Decimal("20.18")),
+        _linha("porciuncula-rj", "consulta_ano", Decimal("20.18")),
+        _linha("natividade-rj", "tabnet", None),
     ]
 
     assert load_siops_indicadores(conn, linhas, schema=_SCHEMA) == 3
     assert load_siops_indicadores(conn, linhas, schema=_SCHEMA) == 3
     assert _contar(conn) == 3
 
-    atualizada = [_linha("porciuncula_prefeitura", "tabnet", Decimal("21.00"))]
+    atualizada = [_linha("porciuncula-rj", "tabnet", Decimal("21.00"))]
     assert load_siops_indicadores(conn, atualizada, schema=_SCHEMA) == 1
 
     valores = dict(
         conn.execute(text(f'SELECT portal_slug || \'/\' || via, valor FROM "{_SCHEMA}"."{TABLE_NAME}"')).all()
     )
-    assert valores["porciuncula_prefeitura/tabnet"] == Decimal("21.00")
-    assert valores["porciuncula_prefeitura/consulta_ano"] == Decimal("20.18")
-    assert valores["natividade_prefeitura/tabnet"] is None
+    assert valores["porciuncula-rj/tabnet"] == Decimal("21.00")
+    assert valores["porciuncula-rj/consulta_ano"] == Decimal("20.18")
+    assert valores["natividade-rj/tabnet"] is None
 
 
 def test_ensure_siops_table_repetido_nao_falha(conn):

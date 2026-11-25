@@ -19,8 +19,8 @@ Só roda no banco local (Regra 15): `--allow-remote` é a trava explícita, de u
 
 Uso: PYTHONPATH=. uv run --project elt python elt/scripts/migrar_slug_portal.py --from-portais --dry-run
      PYTHONPATH=. uv run --project elt python elt/scripts/migrar_slug_portal.py --from-portais --snapshot-out foto.json
-     PYTHONPATH=. uv run --project elt python elt/scripts/migrar_slug_portal.py --from-portais --verify --snapshot foto.json
-     PYTHONPATH=. uv run --project elt python elt/scripts/migrar_slug_portal.py --from-portais --reverse
+     PYTHONPATH=. uv run --project elt python elt/scripts/migrar_slug_portal.py --from-snapshot foto.json --verify
+     PYTHONPATH=. uv run --project elt python elt/scripts/migrar_slug_portal.py --from-snapshot foto.json --reverse
 """
 
 import argparse
@@ -197,10 +197,10 @@ def scan_text_mentions(conn, tables: list[TableRef], slug: str) -> list[dict]:
             )
             for (column,) in cur.fetchall():
                 cur.execute(
-                    sql.SQL("SELECT COUNT(*) FROM {} WHERE {}::text LIKE %s").format(
+                    sql.SQL("SELECT COUNT(*) FROM {} WHERE strpos({}::text, %s) > 0").format(
                         table.identifier, sql.Identifier(column)
                     ),
-                    (f"%{slug}%",),
+                    (slug,),
                 )
                 matches = cur.fetchone()[0]
                 if matches:
@@ -229,8 +229,8 @@ def _table_diff(name: str, expected: dict, actual: dict) -> str:
 
 
 def schema_exclusions(mapping: dict[str, str], extra: list[str]) -> tuple[str, ...]:
-    """Schemas legados `raw_<slug antigo>` ficam de fora (arquivados e removidos à parte)."""
-    return tuple(extra) + tuple(f"raw_{de}" for de in mapping)
+    """Schemas legados `raw_<slug>` (de qualquer lado do mapa, para valer também na reversão) ficam de fora (arquivados e removidos à parte)."""
+    return tuple(extra) + tuple(f"raw_{slug}" for slug in (*mapping, *mapping.values()))
 
 
 def migrate_slug(conn, tables: list[TableRef], de: str, para: str) -> dict[str, dict]:
@@ -286,8 +286,14 @@ def classify_state(conn, tables: list[TableRef], de: str, para: str) -> str:
 # --- foto em arquivo e verificação -----------------------------------------------------------------------------
 
 
-def write_snapshot(path: Path, snapshot: dict[str, dict[str, dict]]) -> None:
-    path.write_text(json.dumps(snapshot, indent=2, sort_keys=True), encoding="utf-8")
+def write_snapshot(path: Path, mapping: dict[str, str], photos: dict[str, dict[str, dict]]) -> None:
+    """Foto em arquivo: o mapa `de -> para` vai junto, para verificar e reverter sem depender do banco."""
+    path.write_text(json.dumps({"map": mapping, "photos": photos}, indent=2, sort_keys=True), encoding="utf-8")
+
+
+def read_snapshot(path: Path) -> tuple[dict[str, str], dict[str, dict[str, dict]]]:
+    content = json.loads(path.read_text(encoding="utf-8"))
+    return content["map"], content["photos"]
 
 
 def verify_against_snapshot(conn, tables: list[TableRef], mapping: dict[str, str], snapshot: dict) -> dict[str, str]:
@@ -326,10 +332,14 @@ def build_parser() -> argparse.ArgumentParser:
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--map", type=Path, help="arquivo `de,para` (CSV) ou JSON {de: para}")
     source.add_argument("--from-portais", action="store_true", help="deriva o mapa de `slugs_legados` dos yml")
+    source.add_argument(
+        "--from-snapshot", type=Path, help="mapa e foto gravados por --snapshot-out (verifica e reverte)"
+    )
     parser.add_argument("--reverse", action="store_true", help="troca o sentido do mapa (volta ao slug antigo)")
     parser.add_argument("--dry-run", action="store_true", help="só relata contagens por schema e menções no texto")
-    parser.add_argument("--verify", action="store_true", help="confere o estado atual contra `--snapshot`")
-    parser.add_argument("--snapshot", type=Path, help="foto (JSON) usada por --verify")
+    parser.add_argument(
+        "--verify", action="store_true", help="confere o estado atual contra a foto de `--from-snapshot`"
+    )
     parser.add_argument("--snapshot-out", type=Path, help="grava a foto do slug antigo antes de migrar")
     parser.add_argument("--exclude-schema", action="append", default=[], help="schema fora da migração (repetível)")
     parser.add_argument("--no-scan-text", action="store_true", help="não varre colunas de texto no dry-run")
@@ -338,7 +348,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def resolve_mapping(args, conn) -> dict[str, str]:
-    if args.map:
+    if args.from_snapshot:
+        mapping = read_snapshot(args.from_snapshot)[0]
+    elif args.map:
         mapping = read_map_file(args.map)
     else:
         tables = discover_tables(conn, tuple(args.exclude_schema))
@@ -367,10 +379,10 @@ def run(args) -> int:
 
 def _execute(args, conn, tables: list[TableRef], mapping: dict[str, str]) -> int:
     if args.verify:
-        if not args.snapshot:
-            raise SlugMigrationError("--verify exige --snapshot")
-        snapshot = json.loads(args.snapshot.read_text(encoding="utf-8"))
-        states = verify_against_snapshot(conn, tables, _snapshot_map(mapping, args.reverse), snapshot)
+        if not args.from_snapshot:
+            raise SlugMigrationError("--verify exige --from-snapshot")
+        mapping, photos = read_snapshot(args.from_snapshot)
+        states = verify_against_snapshot(conn, tables, mapping, photos)
         print("verificado:", ", ".join(f"{de}={state}" for de, state in states.items()))
         return 0
     if args.dry_run:
@@ -391,13 +403,8 @@ def _execute(args, conn, tables: list[TableRef], mapping: dict[str, str]) -> int
         snapshot[de] = migrate_slug(conn, tables, de, para)
         print(f"{de} -> {para}: migrado, {len(snapshot[de])} tabelas com paridade")
     if args.snapshot_out and snapshot:
-        write_snapshot(args.snapshot_out, snapshot)
+        write_snapshot(args.snapshot_out, mapping, snapshot)
     return 0
-
-
-def _snapshot_map(mapping: dict[str, str], reverse: bool) -> dict[str, str]:
-    """A foto é indexada pelo slug de origem da ida; na verificação de uma reversão o mapa volta ao sentido da ida."""
-    return reverse_map(mapping) if reverse else mapping
 
 
 def main() -> int:

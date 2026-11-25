@@ -14,7 +14,7 @@ describe("POST /api/push/subscribe", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetPortalConfig.mockResolvedValue({
-      slug: "porciuncula_prefeitura",
+      slug: "porciuncula-rj",
       name: "Porciúncula",
     });
   });
@@ -61,7 +61,7 @@ describe("POST /api/push/subscribe", () => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         subscription: {
           endpoint: "not-a-valid-url",
         },
@@ -85,7 +85,7 @@ describe("POST /api/push/subscribe", () => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         subscription: {
           endpoint: "https://fcm.googleapis.com/fcm/send/test-token",
           keys: {
@@ -105,7 +105,7 @@ describe("POST /api/push/subscribe", () => {
     expect(data.message).toBe("Subscription saved");
 
     expect(mockSavePushSubscription).toHaveBeenCalledWith({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       endpoint: "https://fcm.googleapis.com/fcm/send/test-token",
       p256dh: "key-p256dh",
       auth: "key-auth",
@@ -123,7 +123,7 @@ describe("POST /api/push/subscribe", () => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         subscription: {
           endpoint: "https://fcm.googleapis.com/fcm/send/test-token",
           keys: {

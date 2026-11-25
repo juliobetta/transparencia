@@ -30,7 +30,7 @@ describe("social-publisher module", () => {
   });
 
   const mockMetrics = {
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     ano: 2025,
     posicaoFiscal: {
       totalArrecadado: 120000000,
@@ -53,7 +53,7 @@ describe("social-publisher module", () => {
 
   it("deve despachar boletim fiscal para todos os canais por padrão (x e facebook)", async () => {
     vi.mocked(db.getPortalConfig).mockResolvedValueOnce({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       displayName: "Prefeitura de Porciúncula",
       cidadeClean: "Porciúncula",
       estado: "RJ",
@@ -71,7 +71,7 @@ describe("social-publisher module", () => {
       .mockResolvedValueOnce({ success: true, postId: "fb-post-456" });
 
     const result = await publishSocial({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       type: "fiscal_digest",
       ano: 2025,
     });
@@ -85,7 +85,7 @@ describe("social-publisher module", () => {
 
   it("deve filtrar despacho apenas para o canal especificado", async () => {
     vi.mocked(db.getPortalConfig).mockResolvedValueOnce({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       displayName: "Porciúncula",
     } as never);
 
@@ -95,7 +95,7 @@ describe("social-publisher module", () => {
     const postFbSpy = vi.spyOn(facebookBot, "postFacebookPost");
 
     const result = await publishSocial({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       type: "extraction",
       channels: ["x"],
       ano: 2025,
@@ -117,7 +117,7 @@ describe("social-publisher module", () => {
       .mockResolvedValueOnce({ success: true, postId: "fb-release" });
 
     const result = await publishSocial({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       type: "release",
       version: "v3.0.0",
       summary: "Novas funcionalidades de auditoria cívica.",
@@ -146,7 +146,7 @@ describe("social-publisher module", () => {
       .mockResolvedValueOnce({ success: true, postId: "fb-custom" });
 
     const result = await publishSocial({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       type: "custom",
       text: "Comunicado oficial extraordinário à população.",
     });
@@ -158,7 +158,7 @@ describe("social-publisher module", () => {
 
   it("deve garantir resiliência independente se uma das redes sociais falhar", async () => {
     vi.mocked(db.getPortalConfig).mockResolvedValueOnce({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       displayName: "Porciúncula",
     } as never);
 
@@ -172,7 +172,7 @@ describe("social-publisher module", () => {
     });
 
     const result = await publishSocial({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       type: "extraction",
       ano: 2025,
     });
@@ -195,7 +195,7 @@ describe("social-publisher module", () => {
       .mockResolvedValueOnce({ success: true, postId: "dry-run-id" });
 
     const result = await publishSocial({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       type: "custom",
       text: "Simulação dry-run",
       dryRun: true,
@@ -214,14 +214,14 @@ describe("social-publisher module", () => {
 
   it("deve despachar alerta cívico crítico para X e Facebook quando type for civic_anomaly", async () => {
     vi.mocked(db.getPortalConfig).mockResolvedValueOnce({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       displayName: "Prefeitura de Porciúncula",
       cidadeClean: "Porciúncula",
     } as never);
 
     const mockAlerta = {
       anomaliaId: "crit-1",
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2025,
       tipoAnomalia: "explosao_comissionados" as const,
       dimensaoReferencia: "comissionados",
@@ -245,7 +245,7 @@ describe("social-publisher module", () => {
       .mockResolvedValueOnce({ success: true, postId: "fb-crit-1" });
 
     const result = await publishSocial({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       type: "civic_anomaly",
       ano: 2025,
     });
@@ -268,14 +268,14 @@ describe("social-publisher module", () => {
 
   it("deve retornar erro e success: false se nenhuma anomalia crítica for encontrada para civic_anomaly", async () => {
     vi.mocked(db.getPortalConfig).mockResolvedValueOnce({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       displayName: "Prefeitura de Porciúncula",
     } as never);
 
     vi.mocked(db.getRadarCivicoAlertas).mockResolvedValueOnce([]);
 
     const result = await publishSocial({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       type: "civic_anomaly",
       ano: 2025,
     });
@@ -289,11 +289,11 @@ describe("social-publisher module", () => {
 
   it("buildCivicAnomalyTweet gera tweet com limite <= 280 caracteres e hashtags oficiais", () => {
     const tweet = buildCivicAnomalyTweet({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       municipioNome: "Porciúncula",
       alerta: {
         anomaliaId: "crit-1",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2025,
         tipoAnomalia: "explosao_comissionados",
         dimensaoReferencia: "comissionados",
@@ -315,11 +315,11 @@ describe("social-publisher module", () => {
 
   it("buildCivicAnomalyFacebookPost gera post estruturado com métricas e deep link", () => {
     const post = buildCivicAnomalyFacebookPost({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       municipioNome: "Porciúncula",
       alerta: {
         anomaliaId: "crit-1",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2025,
         tipoAnomalia: "explosao_comissionados",
         dimensaoReferencia: "comissionados",
@@ -338,20 +338,20 @@ describe("social-publisher module", () => {
     expect(post.message).toContain("165 cargos");
     expect(post.message).toContain("+65%");
     expect(post.link).toContain(
-      "/porciuncula_prefeitura/pessoal?ano=2025#comissionados",
+      "/porciuncula-rj/pessoal?ano=2025#comissionados",
     );
   });
 
   it("deve selecionar anomalia especificada por anomaliaId quando fornecida", async () => {
     vi.mocked(db.getPortalConfig).mockResolvedValueOnce({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       displayName: "Prefeitura de Porciúncula",
     } as never);
 
     vi.mocked(db.getRadarCivicoAlertas).mockResolvedValueOnce([
       {
         anomaliaId: "crit-1",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2025,
         tipoAnomalia: "explosao_comissionados",
         grauSeveridade: "critico",
@@ -359,7 +359,7 @@ describe("social-publisher module", () => {
       } as never,
       {
         anomaliaId: "crit-2",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2025,
         tipoAnomalia: "concentracao_dispensa",
         grauSeveridade: "critico",
@@ -374,7 +374,7 @@ describe("social-publisher module", () => {
       .mockResolvedValueOnce({ success: true, postId: "fb-crit-2" });
 
     const result = await publishSocial({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       type: "civic_anomaly",
       channels: ["facebook"],
       ano: 2025,
@@ -397,10 +397,10 @@ describe("social-publisher module", () => {
         ano: 2025,
       },
       "https://maistransparencia.com/",
-      "porciuncula_prefeitura",
+      "porciuncula-rj",
     );
     expect(link).toBe(
-      "https://maistransparencia.com/porciuncula_prefeitura/pessoal?ano=2025#comissionados",
+      "https://maistransparencia.com/porciuncula-rj/pessoal?ano=2025#comissionados",
     );
     expect(link).not.toContain(".com//");
   });
@@ -412,20 +412,20 @@ describe("social-publisher module", () => {
         ano: 2025,
       },
       "https://maistransparencia.com",
-      "porciuncula_prefeitura",
+      "porciuncula-rj",
     );
     expect(link).toBe(
-      "https://maistransparencia.com/porciuncula_prefeitura/previdencia?ano=2025#patrimonio",
+      "https://maistransparencia.com/porciuncula-rj/previdencia?ano=2025#patrimonio",
     );
   });
 
   it("buildCivicAnomalyFacebookPost formata sinal negativo para desidratacao_patrimonio_rpps", () => {
     const post = buildCivicAnomalyFacebookPost({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       municipioNome: "Porciúncula",
       alerta: {
         anomaliaId: "crit-desidratacao",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2025,
         tipoAnomalia: "desidratacao_patrimonio_rpps",
         dimensaoReferencia: "patrimonio_previdenciario",
@@ -443,7 +443,7 @@ describe("social-publisher module", () => {
     expect(post.message).toContain("-20.8%");
     expect(post.message).toContain("patrimônio financeiro da previdência");
     expect(post.link).toContain(
-      "/porciuncula_prefeitura/previdencia?ano=2025#patrimonio",
+      "/porciuncula-rj/previdencia?ano=2025#patrimonio",
     );
   });
 });

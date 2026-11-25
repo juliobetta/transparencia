@@ -30,7 +30,7 @@ function makeRaw(
   const { saude: saudeOverride, ...rest } = overrides;
   const { orcamento: orcamentoOverride, ...saudeRest } = saudeOverride ?? {};
   return {
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     context: { selectedYear: 2024, isCurrentYear: false },
     farmaciaResumo: {
       status: "indisponivel",
@@ -40,7 +40,7 @@ function makeRaw(
       totalEssenciais: null,
     },
     minimoSaude: {
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2024,
       atual: null,
       minimo: {
@@ -111,7 +111,7 @@ function makeRaw(
 }
 
 const props = {
-  params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+  params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
   searchParams: Promise.resolve({}),
 };
 
@@ -193,7 +193,7 @@ describe("SaudePage", () => {
     loadSaudeDataMock.mockResolvedValue(
       makeRaw({
         minimoSaude: {
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2024,
           atual: anoEncerrado,
           minimo: {

@@ -22,8 +22,8 @@ _ANOS = [
     _ANO_LIMITE,
     _ANO_UMA_VIA_NULA,
 ]
-_PORTAL = "porciuncula_prefeitura"
-_OUTRO_PORTAL = "natividade_prefeitura"
+_PORTAL = "porciuncula-rj"
+_OUTRO_PORTAL = "natividade-rj"
 
 # (portal, ano, periodo, tipo_periodo, via, indicador, unidade, valor)
 _LINHAS = [

@@ -80,20 +80,20 @@ unit_tests:
       - input: ref('fct_despesas')
         rows:
           # Linha de fornecimento comercial (Material de Consumo 30) - DEVE SER INCLUÍDA
-          - { portal_slug: "porciuncula_prefeitura", empresa_id: "1", ano: 2025, fornecedor_cpf_cnpj: "11.111.111/0001-11", fornecedor_nome: "LOJA LOCAL", fonte: "exercicio", elemento: "30", empenhado_liquido: 1000.00, pago: 800.00 }
+          - { portal_slug: "porciuncula-rj", empresa_id: "1", ano: 2025, fornecedor_cpf_cnpj: "11.111.111/0001-11", fornecedor_nome: "LOJA LOCAL", fonte: "exercicio", elemento: "30", empenhado_liquido: 1000.00, pago: 800.00 }
           # Linha de fornecimento comercial (Serviços Terceiros 39) - DEVE SER INCLUÍDA
-          - { portal_slug: "porciuncula_prefeitura", empresa_id: "1", ano: 2025, fornecedor_cpf_cnpj: "11.111.111/0001-11", fornecedor_nome: "LOJA LOCAL", fonte: "exercicio", elemento: "39", empenhado_liquido: 2000.00, pago: 1500.00 }
+          - { portal_slug: "porciuncula-rj", empresa_id: "1", ano: 2025, fornecedor_cpf_cnpj: "11.111.111/0001-11", fornecedor_nome: "LOJA LOCAL", fonte: "exercicio", elemento: "39", empenhado_liquido: 2000.00, pago: 1500.00 }
           # Linha de encargo patronal (Elemento 13) - DEVE SER IGNORADA
-          - { portal_slug: "porciuncula_prefeitura", empresa_id: "1", ano: 2025, fornecedor_cpf_cnpj: "11.111.111/0001-11", fornecedor_nome: "LOJA LOCAL", fonte: "exercicio", elemento: "13", empenhado_liquido: 50000.00, pago: 50000.00 }
+          - { portal_slug: "porciuncula-rj", empresa_id: "1", ano: 2025, fornecedor_cpf_cnpj: "11.111.111/0001-11", fornecedor_nome: "LOJA LOCAL", fonte: "exercicio", elemento: "13", empenhado_liquido: 50000.00, pago: 50000.00 }
       - input: ref('fct_despesas_por_fornecedor')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, descricao: "LOJA LOCAL", fornecedor_cidade_clean: "PORCIUNCULA" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, descricao: "LOJA LOCAL", fornecedor_cidade_clean: "PORCIUNCULA" }
       - input: ref('dim_portais')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", cidade_clean: "PORCIUNCULA" }
+          - { portal_slug: "porciuncula-rj", cidade_clean: "PORCIUNCULA" }
     expect:
       rows:
-        - { portal_slug: "porciuncula_prefeitura", empresa_id: "1", ano: 2025, fornecedor_codigo: "11.111.111/0001-11", fornecedor_nome: "LOJA LOCAL", fornecedor_cidade_clean: "PORCIUNCULA", total_empenhado: 3000.00, total_pago: 2300.00 }
+        - { portal_slug: "porciuncula-rj", empresa_id: "1", ano: 2025, fornecedor_codigo: "11.111.111/0001-11", fornecedor_nome: "LOJA LOCAL", fornecedor_cidade_clean: "PORCIUNCULA", total_empenhado: 3000.00, total_pago: 2300.00 }
 
   - name: test_fornecedores_cidade_do_cadastro_do_portal
     description: "Fornecedor sem cidade herda a cidade do cadastro do próprio portal; portal fora do cadastro vira NAO_INFORMADO (nunca outra cidade)"

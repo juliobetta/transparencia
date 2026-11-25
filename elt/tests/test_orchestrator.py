@@ -33,14 +33,14 @@ def test_send_alert():
     with patch("elt.orchestrator.requests.post", mock_post):
         send_alert(
             "http://example.com/alert",
-            portal="porciuncula_prefeitura",
+            portal="porciuncula-rj",
             step="extract",
             error="Connection timeout",
             tb_str="Traceback...",
         )
     assert mock_post.call_count == 1
     call_json = mock_post.call_args[1]["json"]
-    assert call_json["portal"] == "porciuncula_prefeitura"
+    assert call_json["portal"] == "porciuncula-rj"
     assert call_json["step"] == "extract"
     assert call_json["error"] == "Connection timeout"
     assert call_json["status"] == "failure"
@@ -49,7 +49,7 @@ def test_send_alert():
 def test_log_event_structure(capsys):
     event = log_event(
         level="INFO",
-        portal="porciuncula_prefeitura",
+        portal="porciuncula-rj",
         step="extract",
         duration_ms=120,
         records_count=50,
@@ -60,7 +60,7 @@ def test_log_event_structure(capsys):
     parsed = json.loads(line)
 
     assert parsed["level"] == "INFO"
-    assert parsed["portal"] == "porciuncula_prefeitura"
+    assert parsed["portal"] == "porciuncula-rj"
     assert parsed["step"] == "extract"
     assert parsed["duration_ms"] == 120
     assert parsed["records_count"] == 50
@@ -100,7 +100,7 @@ def test_run_pipeline_success(monkeypatch):
         patch("elt.orchestrator.count_records_in_latest_run", return_value=123),
     ):
         code = run_pipeline(
-            portal="porciuncula_prefeitura",
+            portal="porciuncula-rj",
             years=[2024, 2025],
             notify_webhook=True,
         )
@@ -122,7 +122,7 @@ def test_run_pipeline_success(monkeypatch):
     assert call_args[0][0] == webhook_url
     assert call_args[1]["headers"]["Authorization"] == f"Bearer {token}"
     sent_payload = call_args[1]["json"]
-    assert sent_payload["portalSlug"] == "porciuncula_prefeitura"
+    assert sent_payload["portalSlug"] == "porciuncula-rj"
     assert sent_payload["status"] == "success"
     assert sent_payload["recordsProcessed"] == 123
     assert sent_payload["durationMs"] >= 0
@@ -144,7 +144,7 @@ def test_run_pipeline_failure_triggers_alert_and_webhook(monkeypatch):
         patch("elt.orchestrator.requests.post", mock_post),
     ):
         code = run_pipeline(
-            portal="porciuncula_prefeitura",
+            portal="porciuncula-rj",
             years=[2025],
             notify_webhook=True,
         )
@@ -159,14 +159,14 @@ def test_run_pipeline_failure_triggers_alert_and_webhook(monkeypatch):
     # Check alert payload
     alert_call = next(call for call in mock_post.call_args_list if call[0][0] == alert_url)
     alert_json = alert_call[1]["json"]
-    assert alert_json["portal"] == "porciuncula_prefeitura"
+    assert alert_json["portal"] == "porciuncula-rj"
     assert alert_json["step"] == "extract"
     assert alert_json["status"] == "failure"
 
     # Check webhook payload
     webhook_call = next(call for call in mock_post.call_args_list if call[0][0] == webhook_url)
     webhook_json = webhook_call[1]["json"]
-    assert webhook_json["portalSlug"] == "porciuncula_prefeitura"
+    assert webhook_json["portalSlug"] == "porciuncula-rj"
     assert webhook_json["status"] == "failure"
     assert "extract" in webhook_json["errorMessage"]
 
@@ -180,7 +180,7 @@ def test_run_pipeline_dry_run_executes_no_mutations(monkeypatch):
         patch("elt.orchestrator.subprocess.run", mock_run),
         patch("elt.orchestrator.requests.post", mock_post),
     ):
-        code = run_pipeline(portal="porciuncula_prefeitura", dry_run=True)
+        code = run_pipeline(portal="porciuncula-rj", dry_run=True)
 
     assert code == 0
     assert mock_run.call_count == 0
@@ -199,7 +199,7 @@ def test_main_cli(monkeypatch):
         [
             "orchestrator.py",
             "--portal",
-            "porciuncula_prefeitura",
+            "porciuncula-rj",
             "--years",
             "2024",
             "2025",
@@ -215,7 +215,7 @@ def test_main_cli(monkeypatch):
 
     assert exc_info.value.code == 0
     mock_run_pipeline.assert_called_once_with(
-        portal="porciuncula_prefeitura",
+        portal="porciuncula-rj",
         years=[2024, 2025],
         only=None,
         dry_run=True,

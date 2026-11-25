@@ -13,7 +13,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
   const sampleItems: LicitacaoEmAndamentoDTO[] = [
     {
       licitacaoId: "lic-001",
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2025,
       empresaId: "1",
       licitacaoNumero: "PE 001/2025",
@@ -32,7 +32,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     },
     {
       licitacaoId: "lic-002",
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2025,
       empresaId: "1",
       licitacaoNumero: "CP 002/2025",
@@ -218,7 +218,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
         itemId: "item-1",
         licitacaoNumero: "PE 001/2025",
         ano: 2025,
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         numeroItem: 1,
         descricao: "Paracetamol 500mg comprimido",
         quantidade: 1000,
@@ -433,7 +433,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
         itemId: "item-1",
         licitacaoNumero: "PE 001/2025",
         ano: 2025,
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         numeroItem: 1,
         descricao: "Item de Teste Deep Link",
         quantidade: 10,
@@ -505,13 +505,13 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     window.history.replaceState(
       null,
       "",
-      "/porciuncula_prefeitura/licitacoes?ano=2026",
+      "/porciuncula-rj/licitacoes?ano=2026",
     );
 
     render(
       <LicitacoesEmAndamentoSection
         licitacoes={sampleItems}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2026}
       />,
     );
@@ -537,14 +537,14 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     expect(link).toBeInTheDocument();
     expect(link).toHaveAttribute(
       "href",
-      "/porciuncula_prefeitura/licitacoes?ano=2024&numero=PE%20001%2F2024#licitacoes-em-andamento",
+      "/porciuncula-rj/licitacoes?ano=2024&numero=PE%20001%2F2024#licitacoes-em-andamento",
     );
 
     // Simula a URL intermediária aplicada pelo Spotlight ao selecionar o item de 2024
     Object.defineProperty(window, "location", {
       writable: true,
       value: new URL(
-        "http://localhost:3000/porciuncula_prefeitura/licitacoes?ano=2024&numero=PE%20001%2F2024#licitacoes-em-andamento",
+        "http://localhost:3000/porciuncula-rj/licitacoes?ano=2024&numero=PE%20001%2F2024#licitacoes-em-andamento",
       ),
     });
 
@@ -576,7 +576,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     render(
       <LicitacoesEmAndamentoSection
         licitacoes={sampleItems}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2026}
       />,
     );
@@ -601,7 +601,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
   it("exibe botão 'Voltar ao Contrato' e reabre o contrato ao clicar quando aberto a partir de um contrato", async () => {
     Object.defineProperty(window, "location", {
       writable: true,
-      value: new URL("http://localhost:3000/porciuncula_prefeitura/licitacoes"),
+      value: new URL("http://localhost:3000/porciuncula-rj/licitacoes"),
     });
 
     const contratoSelectedListener = vi.fn();
@@ -610,7 +610,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     render(
       <LicitacoesEmAndamentoSection
         licitacoes={sampleItems}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -618,11 +618,11 @@ describe("LicitacoesEmAndamentoSection Component", () => {
       new CustomEvent("licitacao:selected", {
         detail: {
           numero: "PE 001/2025",
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           fromContrato: {
             contratoNumero: "0462/25",
             ano: 2025,
-            portalSlug: "porciuncula_prefeitura",
+            portalSlug: "porciuncula-rj",
           },
         },
       }),
@@ -642,7 +642,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
           detail: expect.objectContaining({
             contratoNumero: "0462/25",
             ano: 2025,
-            portalSlug: "porciuncula_prefeitura",
+            portalSlug: "porciuncula-rj",
           }),
         }),
       );
@@ -655,14 +655,14 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     Object.defineProperty(window, "location", {
       writable: true,
       value: new URL(
-        "http://localhost:3000/porciuncula_prefeitura/licitacoes?numero=PE 001/2025",
+        "http://localhost:3000/porciuncula-rj/licitacoes?numero=PE 001/2025",
       ),
     });
 
     render(
       <LicitacoesEmAndamentoSection
         licitacoes={sampleItems}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -673,7 +673,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     // Simula clique em voltar no navegador: a URL muda e remove o param ?numero=
     Object.defineProperty(window, "location", {
       writable: true,
-      value: new URL("http://localhost:3000/porciuncula_prefeitura/licitacoes"),
+      value: new URL("http://localhost:3000/porciuncula-rj/licitacoes"),
     });
 
     window.dispatchEvent(new PopStateEvent("popstate"));
@@ -689,7 +689,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
         itemId: "item-1",
         licitacaoNumero: "PE 001/2025",
         ano: 2025,
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         numeroItem: 1,
         descricao: "Item de Teste Scroll",
         quantidade: 10,
@@ -743,7 +743,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     render(
       <LicitacoesEmAndamentoSection
         licitacoes={sampleItems}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2026}
       />,
     );

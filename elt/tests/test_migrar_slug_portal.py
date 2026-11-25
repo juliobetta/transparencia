@@ -1,7 +1,5 @@
 """Migração de `portal_slug`: paridade por tabela, colisão, reexecução, reversão e linhas de `public`."""
 
-import json
-
 import psycopg2
 import pytest
 import testing.postgresql
@@ -118,11 +116,12 @@ def test_reexecucao_e_estado_migrado(conn):
 def test_ida_volta_e_verificacao_contra_a_foto(conn, tmp_path):
     foto_path = tmp_path / "foto.json"
     antes = migracao.migrate_slug(conn, tabelas(conn), ANTIGO, NOVO)
-    migracao.write_snapshot(foto_path, {ANTIGO: antes})
-    snapshot = json.loads(foto_path.read_text())
-    assert migracao.verify_against_snapshot(conn, tabelas(conn), MAPA, snapshot) == {ANTIGO: "migrado"}
+    migracao.write_snapshot(foto_path, MAPA, {ANTIGO: antes})
+    mapa, fotos = migracao.read_snapshot(foto_path)
+    assert mapa == MAPA
+    assert migracao.verify_against_snapshot(conn, tabelas(conn), mapa, fotos) == {ANTIGO: "migrado"}
     migracao.migrate_slug(conn, tabelas(conn), NOVO, ANTIGO)
-    assert migracao.verify_against_snapshot(conn, tabelas(conn), MAPA, snapshot) == {ANTIGO: "original"}
+    assert migracao.verify_against_snapshot(conn, tabelas(conn), mapa, fotos) == {ANTIGO: "original"}
 
 
 def test_verificacao_acusa_diferenca(conn):
@@ -188,3 +187,11 @@ def test_recusa_banco_remoto(monkeypatch):
     args = migracao.build_parser().parse_args(["--map", "x.csv", "--dry-run"])
     with pytest.raises(Exception, match="só roda no banco local"):
         migracao.run(args)
+
+
+def test_varredura_de_texto_nao_trata_sublinhado_como_curinga(conn):
+    with conn.cursor() as cur:
+        cur.execute("INSERT INTO raw_a.despesas VALUES ('x', 2021, 1, 'cidade-antiga-2')")
+    conn.commit()
+    achados = migracao.scan_text_mentions(conn, tabelas(conn), ANTIGO)
+    assert {"table": "raw_a.despesas", "column": "chave", "rows": 1} in achados

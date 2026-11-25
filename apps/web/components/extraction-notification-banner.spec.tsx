@@ -133,7 +133,7 @@ describe("ExtractionNotificationBanner Component", () => {
     expect(posthog.capture).not.toHaveBeenCalled();
   });
 
-  it("transitions seamlessly from root ('/') to portal ('/porciuncula_prefeitura') without hook errors", () => {
+  it("transitions seamlessly from root ('/') to portal ('/porciuncula-rj') without hook errors", () => {
     mockPathname = "/";
     localStorage.setItem(storageKey, "2026-08-01");
 

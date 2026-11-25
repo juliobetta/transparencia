@@ -14,7 +14,7 @@ vi.mock("./loader", () => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
-  usePathname: () => "/porciuncula_prefeitura/obras",
+  usePathname: () => "/porciuncula-rj/obras",
   useSearchParams: () => new URLSearchParams({ ano: "2026" }),
 }));
 
@@ -22,7 +22,7 @@ const { default: ObrasPage } = await import("./page");
 
 function makeRawObrasData(): RawData {
   return {
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     portalConfig: {
       displayName: "Porciúncula",
       uf: "RJ",
@@ -55,7 +55,7 @@ function makeRawObrasData(): RawData {
     obras: [
       {
         idProjeto: "OBR-001",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         nomeObra: "Construção de Escola Modelo",
         situacao: "em_execucao",
         orgaoResponsavel: "Secretaria de Educação",
@@ -71,7 +71,7 @@ function makeRawObrasData(): RawData {
       },
       {
         idProjeto: "OBR-002",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         nomeObra: "Reforma da Ponte do Rio Carangola",
         situacao: "paralisada",
         orgaoResponsavel: "Secretaria de Obras",
@@ -86,7 +86,7 @@ function makeRawObrasData(): RawData {
       },
       {
         idProjeto: "OBR-003",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         nomeObra: "Revitalização da Praça da Matriz",
         situacao: "concluida",
         orgaoResponsavel: "Secretaria de Turismo",
@@ -101,7 +101,7 @@ function makeRawObrasData(): RawData {
       },
       {
         idProjeto: "OBR-004",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         nomeObra: "Extensão da Rede de Iluminação Rural",
         situacao: "em_execucao",
         orgaoResponsavel: "Secretaria de Agricultura",
@@ -127,7 +127,7 @@ describe("ObrasPage Component", () => {
     loadObrasDataMock.mockResolvedValue(makeRawObrasData());
 
     const page = await ObrasPage({
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
       searchParams: Promise.resolve({ ano: "2026" }),
     });
 
@@ -155,7 +155,7 @@ describe("ObrasPage Component", () => {
     loadObrasDataMock.mockResolvedValue(makeRawObrasData());
 
     const page = await ObrasPage({
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
       searchParams: Promise.resolve({}),
     });
 
@@ -190,7 +190,7 @@ describe("ObrasPage Component", () => {
     loadObrasDataMock.mockResolvedValue(makeRawObrasData());
 
     const page = await ObrasPage({
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
       searchParams: Promise.resolve({}),
     });
 
@@ -212,7 +212,7 @@ describe("ObrasPage Component", () => {
     loadObrasDataMock.mockResolvedValue(makeRawObrasData());
 
     const page = await ObrasPage({
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
       searchParams: Promise.resolve({}),
     });
 
@@ -254,7 +254,7 @@ describe("ObrasPage Component", () => {
     loadObrasDataMock.mockResolvedValue(makeRawObrasData());
 
     const page = await ObrasPage({
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
       searchParams: Promise.resolve({}),
     });
 
@@ -302,7 +302,7 @@ describe("ObrasPage Component", () => {
     loadObrasDataMock.mockResolvedValue(makeRawObrasData());
 
     const page = await ObrasPage({
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
       searchParams: Promise.resolve({}),
     });
 
@@ -340,7 +340,7 @@ describe("ObrasPage Component", () => {
     loadObrasDataMock.mockResolvedValue(makeRawObrasData());
 
     const page = await ObrasPage({
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
       searchParams: Promise.resolve({}),
     });
 

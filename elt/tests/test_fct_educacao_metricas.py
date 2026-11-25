@@ -40,7 +40,7 @@ def test_fct_educacao_metricas_porciuncula_growth(conn):
                 saeb_lingua_portuguesa,
                 variacao_saeb_portugues
             FROM analytics.fct_educacao_metricas
-            WHERE portal_slug = 'porciuncula_prefeitura'
+            WHERE portal_slug = 'porciuncula-rj'
               AND etapa_ensino = 'anos_iniciais'
             ORDER BY ano
             """
@@ -94,7 +94,7 @@ def test_fct_educacao_metricas_natividade_and_tenant_isolation(conn):
                 nota_ideb,
                 crescimento_pontos_ideb
             FROM analytics.fct_educacao_metricas
-            WHERE portal_slug = 'natividade_prefeitura'
+            WHERE portal_slug = 'natividade-rj'
               AND etapa_ensino = 'anos_iniciais'
             ORDER BY ano
             """

@@ -89,13 +89,13 @@ def test_upsert_replaces_on_conflict(conn):
 
 
 def test_set_and_get_metadata(conn):
-    db.set_metadata(conn, "test_key", "test_value", "porciuncula_prefeitura")
-    result = db.get_metadata(conn, "test_key", "porciuncula_prefeitura")
+    db.set_metadata(conn, "test_key", "test_value", "porciuncula-rj")
+    result = db.get_metadata(conn, "test_key", "porciuncula-rj")
     assert result == "test_value"
 
 
 def test_get_metadata_returns_none_for_missing_key(conn):
-    result = db.get_metadata(conn, "nonexistent_key_xyz", "porciuncula_prefeitura")
+    result = db.get_metadata(conn, "nonexistent_key_xyz", "porciuncula-rj")
     assert result is None
 
 
@@ -153,7 +153,7 @@ def test_fct_licitacoes_enrichment_columns(conn):
         text(
             """
             INSERT INTO "raw_fiorilli"."licitacoes" (portal_slug, ano, empresa, numero, discr, valor, situacao)
-            VALUES ('porciuncula_prefeitura', 2025, '1', 'PE 099/2025', 'Objeto truncado municipal', '1000.00', 'em_andamento')
+            VALUES ('porciuncula-rj', 2025, '1', 'PE 099/2025', 'Objeto truncado municipal', '1000.00', 'em_andamento')
             ON CONFLICT (portal_slug, ano, empresa, numero) DO UPDATE SET discr = EXCLUDED.discr;
             """
         )
@@ -218,7 +218,7 @@ def test_fct_licitacoes_situacao_codigo(conn):
                 text(
                     """
                     INSERT INTO "raw_fiorilli"."licitacoes" (portal_slug, ano, empresa, numero, discr, valor, situacao)
-                    VALUES ('porciuncula_prefeitura', 2025, '1', :numero, 'Objeto de teste', '1000.00', :situacao)
+                    VALUES ('porciuncula-rj', 2025, '1', :numero, 'Objeto de teste', '1000.00', :situacao)
                     ON CONFLICT (portal_slug, ano, empresa, numero) DO UPDATE SET situacao = EXCLUDED.situacao;
                     """
                 ),
@@ -257,7 +257,7 @@ def test_fct_licitacoes_situacao_codigo(conn):
         conn.execute(
             text(
                 """DELETE FROM "raw_fiorilli"."licitacoes"
-                WHERE portal_slug = 'porciuncula_prefeitura' AND ano = 2025 AND numero = ANY(:numeros)"""
+                WHERE portal_slug = 'porciuncula-rj' AND ano = 2025 AND numero = ANY(:numeros)"""
             ),
             {"numeros": [n for n, _ in municipais]},
         )
@@ -337,11 +337,11 @@ def test_fct_obras_exists_and_partitioned(conn):
                 natureza_intervencao, especie_intervencao, executores_json, repassadores_json,
                 situacao, organizacao_resp, valor_investimento_previsto, dt_inicial_prevista, dt_final_prevista
             ) VALUES
-                ('porciuncula_prefeitura', 'OBRA-POR-1', 'Ponte Municipal', 'Benefício rural', 'Construção de ponte de concreto',
+                ('porciuncula-rj', 'OBRA-POR-1', 'Ponte Municipal', 'Benefício rural', 'Construção de ponte de concreto',
                  'Obra', 'Construção', '[{"organizacao_executor": "Sec Obras", "cnpj_executor": "12345678000199"}]',
                  '[{"organizacao_repassador": "Gov Federal", "cnpj_repassador": "00000000000100"}]',
                  'Paralisada', 'Sec Obras', '250000.00', '2023-01-01', '2023-12-31'),
-                ('natividade_prefeitura', 'OBRA-NAT-1', 'Asfalto Bairro Novo', 'Melhoria de tráfego', 'Pavimentação asfáltica',
+                ('natividade-rj', 'OBRA-NAT-1', 'Asfalto Bairro Novo', 'Melhoria de tráfego', 'Pavimentação asfáltica',
                  'Obra', 'Pavimentação', NULL, NULL,
                  'Em Execução', 'Sec Infra', '180000.00', '2024-02-01', '2024-11-30')
             ON CONFLICT (portal_slug, id_projeto_investimento) DO NOTHING;
@@ -349,24 +349,24 @@ def test_fct_obras_exists_and_partitioned(conn):
             INSERT INTO "raw_obrasgov"."geometrias" (
                 portal_slug, id_projeto_investimento, id_geometria, latitude, longitude, origem_geometria
             ) VALUES
-                ('porciuncula_prefeitura', 'OBRA-POR-1', '0', '-20.95847000', '-42.03242000', 'pin'),
-                ('porciuncula_prefeitura', 'OBRA-POR-1', '1', '-20.95000000', '-42.03000000', 'pin'),
-                ('natividade_prefeitura', 'OBRA-NAT-1', '0', '-21.04000000', '-41.97000000', 'pin')
+                ('porciuncula-rj', 'OBRA-POR-1', '0', '-20.95847000', '-42.03242000', 'pin'),
+                ('porciuncula-rj', 'OBRA-POR-1', '1', '-20.95000000', '-42.03000000', 'pin'),
+                ('natividade-rj', 'OBRA-NAT-1', '0', '-21.04000000', '-41.97000000', 'pin')
             ON CONFLICT (portal_slug, id_projeto_investimento, id_geometria) DO NOTHING;
 
             INSERT INTO "raw_obrasgov"."execucoes_fisicas" (
                 portal_slug, id_projeto_investimento, id_execucao_fisica, percentual_execucao_fisica, data_medicao
             ) VALUES
-                ('porciuncula_prefeitura', 'OBRA-POR-1', '1', '30.00', '2023-03-01'),
-                ('porciuncula_prefeitura', 'OBRA-POR-1', '2', '55.00', '2023-06-01'),
-                ('natividade_prefeitura', 'OBRA-NAT-1', '1', '80.00', '2024-05-10')
+                ('porciuncula-rj', 'OBRA-POR-1', '1', '30.00', '2023-03-01'),
+                ('porciuncula-rj', 'OBRA-POR-1', '2', '55.00', '2023-06-01'),
+                ('natividade-rj', 'OBRA-NAT-1', '1', '80.00', '2024-05-10')
             ON CONFLICT (portal_slug, id_projeto_investimento, id_execucao_fisica) DO NOTHING;
 
             INSERT INTO "raw_obrasgov"."historico_paralisacoes" (
                 portal_slug, id_projeto_investimento, id_historico_situacao_investimento,
                 descricao_historico_situacao_investimento, data_historico_situacao_investimento, justificativa_cancelada_paralisada
             ) VALUES
-                ('porciuncula_prefeitura', 'OBRA-POR-1', '1', 'Paralisada', '2023-05-15', 'Falta de repasse estadual')
+                ('porciuncula-rj', 'OBRA-POR-1', '1', 'Paralisada', '2023-05-15', 'Falta de repasse estadual')
             ON CONFLICT (portal_slug, id_projeto_investimento, id_historico_situacao_investimento) DO NOTHING;
             """
         )
@@ -382,7 +382,7 @@ def test_fct_obras_exists_and_partitioned(conn):
                    funcao_social, descricao_intervencao, natureza_intervencao, especie_intervencao,
                    executor_nome, executor_cnpj, repassador_nome, repassador_cnpj
             FROM analytics.fct_obras
-            WHERE portal_slug = 'porciuncula_prefeitura' AND id_projeto = 'OBRA-POR-1'
+            WHERE portal_slug = 'porciuncula-rj' AND id_projeto = 'OBRA-POR-1'
             """
         )
     ).fetchall()
@@ -415,7 +415,7 @@ def test_fct_obras_exists_and_partitioned(conn):
             """
             SELECT id_projeto, nome_obra, situacao, percentual_execucao_fisica, motivo_paralisacao
             FROM analytics.fct_obras
-            WHERE portal_slug = 'natividade_prefeitura'
+            WHERE portal_slug = 'natividade-rj'
             """
         )
     ).fetchall()

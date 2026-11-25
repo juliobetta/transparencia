@@ -22,7 +22,7 @@ const { default: OrcamentoPage } = await import("./page");
 
 function makeRaw(overrides: Record<string, unknown> = {}): RawData {
   return {
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     context: {
       selectedYear: 2024,
       isCurrentYear: false,
@@ -47,7 +47,7 @@ function makeRaw(overrides: Record<string, unknown> = {}): RawData {
 }
 
 const props = {
-  params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+  params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
   searchParams: Promise.resolve({}),
 };
 
@@ -165,7 +165,7 @@ describe("OrcamentoPage", () => {
     loadOrcamentoDataMock.mockResolvedValue(
       makeRaw({
         posicaoFinanceira: {
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2024,
           mesMaisRecente: 12,
           dataHomologacao: "2024-12-31",
@@ -240,7 +240,7 @@ describe("OrcamentoPage", () => {
           entidadesIds: ["1"],
         },
         posicaoFinanceira: {
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2024,
           mesMaisRecente: 12,
           dataHomologacao: "2024-12-31",
@@ -280,7 +280,7 @@ describe("OrcamentoPage", () => {
     loadOrcamentoDataMock.mockResolvedValue(
       makeRaw({
         posicaoFinanceira: {
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2024,
           mesMaisRecente: 12,
           dataHomologacao: "2024-12-31",
@@ -306,7 +306,7 @@ describe("OrcamentoPage", () => {
           previdencia: [],
         },
         evolucaoMensal: {
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2024,
           pontos: [
             {

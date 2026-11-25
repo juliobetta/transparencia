@@ -36,9 +36,7 @@ describe("educacao/loader", () => {
     });
 
     it("retorna o slug limpo quando válido", () => {
-      expect(requirePortalSlug(" porciuncula_prefeitura ")).toBe(
-        "porciuncula_prefeitura",
-      );
+      expect(requirePortalSlug(" porciuncula-rj ")).toBe("porciuncula-rj");
     });
   });
 
@@ -76,7 +74,7 @@ describe("educacao/loader", () => {
   describe("loadEducacaoData", () => {
     it("carrega métricas, contratos, resumo e portalConfig em paralelo", async () => {
       const mockPortalConfig = {
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         displayName: "Prefeitura Municipal de Porciúncula",
         cidadeClean: "Porciúncula",
         uf: "RJ",
@@ -84,7 +82,7 @@ describe("educacao/loader", () => {
       const mockMetrics = [
         {
           educacaoMetricaId: "1",
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           codIbge: 3304102,
           ano: 2025,
           rede: "municipal",
@@ -101,7 +99,7 @@ describe("educacao/loader", () => {
         },
       ];
       const mockResumo = {
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2025,
         notaIdeb: 5.9,
         metaIdeb: null,
@@ -117,7 +115,7 @@ describe("educacao/loader", () => {
       const mockContratos = [
         {
           contratoId: "ctr_1",
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2025,
           empresaId: "1",
           contratoNumero: "0443/25",
@@ -168,7 +166,7 @@ describe("educacao/loader", () => {
         anosFinais: {},
       });
       vi.mocked(dbModule.getEducacaoOrigemRecursos).mockResolvedValue({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2025,
         nomeOrgao: "Fundo Municipal de Educação",
         anoMin: 2020,
@@ -199,28 +197,28 @@ describe("educacao/loader", () => {
         totalMunicipiosCicloAnterior: 92,
       });
 
-      const data = await loadEducacaoData("porciuncula_prefeitura", {
+      const data = await loadEducacaoData("porciuncula-rj", {
         ano: "2025",
         contratoNumero: "0443/25",
       });
 
       expect(data.execucaoAnual[0].pago).toBe(1200);
       expect(dbModule.getTopFornecedoresEducacaoMetrics).toHaveBeenCalledWith({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         year: 2025,
         limit: 5,
       });
       expect(dbModule.getEducacaoRankingEstadual).toHaveBeenCalledWith(
-        "porciuncula_prefeitura",
+        "porciuncula-rj",
         expect.objectContaining({ etapaEnsino: "anosIniciais" }),
       );
       expect(dbModule.getEducacaoRankingEstadual).toHaveBeenCalledWith(
-        "porciuncula_prefeitura",
+        "porciuncula-rj",
         expect.objectContaining({ etapaEnsino: "anosFinais" }),
       );
       expect(data.rankingAnosFinais?.totalMunicipios).toBe(92);
 
-      expect(data.portalSlug).toBe("porciuncula_prefeitura");
+      expect(data.portalSlug).toBe("porciuncula-rj");
       expect(data.portalConfig?.cidadeClean).toBe("Porciúncula");
       expect(data.allMetrics).toHaveLength(1);
       expect(data.resumo?.notaIdeb).toBe(5.9);
@@ -230,40 +228,38 @@ describe("educacao/loader", () => {
         "Fundo Municipal de Educação",
       );
       expect(dbModule.getEducacaoSiope).toHaveBeenCalledWith({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2025,
       });
       expect(dbModule.getEducacaoMatriculas).toHaveBeenCalledWith({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2025,
       });
       expect(dbModule.getEducacaoOrigemRecursos).toHaveBeenCalledWith({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2025,
       });
       expect(data.context.selectedYear).toBe(2025);
       expect(data.searchParams.contratoNumero).toBe("0443/25");
 
-      expect(dbModule.getPortalConfig).toHaveBeenCalledWith(
-        "porciuncula_prefeitura",
-      );
+      expect(dbModule.getPortalConfig).toHaveBeenCalledWith("porciuncula-rj");
       expect(dbModule.getEducacaoMetrics).toHaveBeenCalledWith(
-        "porciuncula_prefeitura",
+        "porciuncula-rj",
       );
       expect(dbModule.getResumoEducacao).toHaveBeenCalledWith(
-        "porciuncula_prefeitura",
+        "porciuncula-rj",
         2025,
       );
       expect(dbModule.getEducacaoContratos).toHaveBeenCalledWith(
-        "porciuncula_prefeitura",
+        "porciuncula-rj",
         2025,
       );
       expect(dbModule.getEducacaoMediasEstaduais).toHaveBeenCalledWith(
-        "porciuncula_prefeitura",
+        "porciuncula-rj",
       );
       expect(dbModule.getEducacaoMediasNacionais).toHaveBeenCalledTimes(1);
       expect(dbModule.getEducacaoEmendasMetrics).toHaveBeenCalledWith(
-        "porciuncula_prefeitura",
+        "porciuncula-rj",
         2025,
       );
     });
@@ -292,15 +288,15 @@ describe("educacao/loader", () => {
         anosFinais: {},
       });
 
-      const data = await loadEducacaoData("porciuncula_prefeitura");
+      const data = await loadEducacaoData("porciuncula-rj");
       expect(data.context.selectedYear).toBe(currentYear);
       expect(data.context.isCurrentYear).toBe(true);
       expect(dbModule.getResumoEducacao).toHaveBeenCalledWith(
-        "porciuncula_prefeitura",
+        "porciuncula-rj",
         currentYear,
       );
       expect(dbModule.getEducacaoContratos).toHaveBeenCalledWith(
-        "porciuncula_prefeitura",
+        "porciuncula-rj",
         currentYear,
       );
     });

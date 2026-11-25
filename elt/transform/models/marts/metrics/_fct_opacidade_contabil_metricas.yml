@@ -281,14 +281,14 @@ unit_tests:
       - input: ref('fct_despesas')
         rows:
           # Despesa em subitem .99 com desvio sensível (R$ 600)
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, fonte: "exercicio", natureza_despesa_codigo: "3.3.90.39.99", elemento: "39", categoria_gasto_sensivel: "locacao_maquinas_veiculos", categoria_objeto_sugerida: null, pago: 600.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, fonte: "exercicio", natureza_despesa_codigo: "3.3.90.39.99", elemento: "39", categoria_gasto_sensivel: "locacao_maquinas_veiculos", categoria_objeto_sugerida: null, pago: 600.00 }
           # Despesa normal (R$ 400)
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, fonte: "exercicio", natureza_despesa_codigo: "3.3.90.39.12", elemento: "39", categoria_gasto_sensivel: null, categoria_objeto_sugerida: null, pago: 400.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, fonte: "exercicio", natureza_despesa_codigo: "3.3.90.39.12", elemento: "39", categoria_gasto_sensivel: null, categoria_objeto_sugerida: null, pago: 400.00 }
           # Restos a pagar (deve ser ignorado pelo filtro fonte = 'exercicio')
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, fonte: "restos_a_pagar", natureza_despesa_codigo: "3.3.90.39.99", elemento: "39", categoria_gasto_sensivel: "locacao_maquinas_veiculos", categoria_objeto_sugerida: null, pago: 999.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, fonte: "restos_a_pagar", natureza_despesa_codigo: "3.3.90.39.99", elemento: "39", categoria_gasto_sensivel: "locacao_maquinas_veiculos", categoria_objeto_sugerida: null, pago: 999.00 }
     expect:
       rows:
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, total_empenhos: 2, empenhos_residual_99: 1, empenhos_desvio_sensivel_99: 1, taxa_empenhos_opacidade_pct: 50.00, total_pago: 1000.00, pago_residual_99: 600.00, pago_desvio_sensivel_99: 600.00, taxa_valor_opacidade_pct: 60.00, taxa_desvio_sensivel_pct: 100.00, classificacao_risco: "critico" }
+        - { portal_slug: "porciuncula-rj", ano: 2025, total_empenhos: 2, empenhos_residual_99: 1, empenhos_desvio_sensivel_99: 1, taxa_empenhos_opacidade_pct: 50.00, total_pago: 1000.00, pago_residual_99: 600.00, pago_desvio_sensivel_99: 600.00, taxa_valor_opacidade_pct: 60.00, taxa_desvio_sensivel_pct: 100.00, classificacao_risco: "critico" }
 
   - name: test_opacidade_contabil_credores_ranking_e_amostra
     description: "Valida o ranking dos top credores em .99, detecção de categoria predominante sugerida e amostra textual"
@@ -297,24 +297,24 @@ unit_tests:
       - input: ref('fct_despesas')
         rows:
           # Credor A em .99 com consórcios sugerido (R$ 5.000)
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, fonte: "exercicio", fornecedor_cpf_cnpj: "11.111.111/0001-11", fornecedor_nome: "CODESP CONSORCIO", categoria_objeto_sugerida: "consorcios_publicos", categoria_gasto_sensivel: null, descricao: "RATEIO DO CONSORCIO", natureza_despesa_codigo: "3.3.90.39.99", elemento: "39", pago: 5000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, fonte: "exercicio", fornecedor_cpf_cnpj: "11.111.111/0001-11", fornecedor_nome: "CODESP CONSORCIO", categoria_objeto_sugerida: "consorcios_publicos", categoria_gasto_sensivel: null, descricao: "RATEIO DO CONSORCIO", natureza_despesa_codigo: "3.3.90.39.99", elemento: "39", pago: 5000.00 }
           # Credor B em .99 com resíduos sugerido (R$ 2.000)
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, fonte: "exercicio", fornecedor_cpf_cnpj: "22.222.222/0001-22", fornecedor_nome: "COOPERATIVA LIMPEZA", categoria_objeto_sugerida: "limpeza_residuos", categoria_gasto_sensivel: null, descricao: "SERVICO DE CACAMBAS", natureza_despesa_codigo: "3.3.90.39.99", elemento: "39", pago: 2000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, fonte: "exercicio", fornecedor_cpf_cnpj: "22.222.222/0001-22", fornecedor_nome: "COOPERATIVA LIMPEZA", categoria_objeto_sugerida: "limpeza_residuos", categoria_gasto_sensivel: null, descricao: "SERVICO DE CACAMBAS", natureza_despesa_codigo: "3.3.90.39.99", elemento: "39", pago: 2000.00 }
           # Credor E em .99 com locação de equipamentos de saúde sugerido (R$ 3.000)
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, fonte: "exercicio", fornecedor_cpf_cnpj: "55.555.555/0001-55", fornecedor_nome: "PURE AIR LOCACAO", categoria_objeto_sugerida: "locacao_equipamentos_saude", categoria_gasto_sensivel: null, descricao: "LOCACAO DE USINA DE GASES", natureza_despesa_codigo: "3.3.90.39.99", elemento: "39", pago: 3000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, fonte: "exercicio", fornecedor_cpf_cnpj: "55.555.555/0001-55", fornecedor_nome: "PURE AIR LOCACAO", categoria_objeto_sugerida: "locacao_equipamentos_saude", categoria_gasto_sensivel: null, descricao: "LOCACAO DE USINA DE GASES", natureza_despesa_codigo: "3.3.90.39.99", elemento: "39", pago: 3000.00 }
           # Credor F em .99 com assistência domiciliar / home care sugerido (R$ 2.500)
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, fonte: "exercicio", fornecedor_cpf_cnpj: "66.666.666/0001-66", fornecedor_nome: "VITTALIS ASSISTENCIA", categoria_objeto_sugerida: "assistencia_domiciliar_home_care", categoria_gasto_sensivel: null, descricao: "SERVICOS DE HOME CARE", natureza_despesa_codigo: "3.3.90.39.99", elemento: "39", pago: 2500.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, fonte: "exercicio", fornecedor_cpf_cnpj: "66.666.666/0001-66", fornecedor_nome: "VITTALIS ASSISTENCIA", categoria_objeto_sugerida: "assistencia_domiciliar_home_care", categoria_gasto_sensivel: null, descricao: "SERVICOS DE HOME CARE", natureza_despesa_codigo: "3.3.90.39.99", elemento: "39", pago: 2500.00 }
           # Credor C em despesa regular (R$ 10.000) - não deve entrar no mart de .99
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, fonte: "exercicio", fornecedor_cpf_cnpj: "33.333.333/0001-33", fornecedor_nome: "AUTO LOCADORA", categoria_objeto_sugerida: "locacao_maquinas_veiculos", categoria_gasto_sensivel: "locacao_maquinas_veiculos", descricao: "LOCACAO DE VEICULOS", natureza_despesa_codigo: "3.3.90.39.12", elemento: "39", pago: 10000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, fonte: "exercicio", fornecedor_cpf_cnpj: "33.333.333/0001-33", fornecedor_nome: "AUTO LOCADORA", categoria_objeto_sugerida: "locacao_maquinas_veiculos", categoria_gasto_sensivel: "locacao_maquinas_veiculos", descricao: "LOCACAO DE VEICULOS", natureza_despesa_codigo: "3.3.90.39.12", elemento: "39", pago: 10000.00 }
           # Credor D em .99 sem classificação específica (R$ 1.000)
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, fonte: "exercicio", fornecedor_cpf_cnpj: "44.444.444/0001-44", fornecedor_nome: "OUTROS SERVICOS LTDA", categoria_objeto_sugerida: null, categoria_gasto_sensivel: null, descricao: "SERVICOS DIVERSOS", natureza_despesa_codigo: "3.3.90.39.99", elemento: "39", pago: 1000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, fonte: "exercicio", fornecedor_cpf_cnpj: "44.444.444/0001-44", fornecedor_nome: "OUTROS SERVICOS LTDA", categoria_objeto_sugerida: null, categoria_gasto_sensivel: null, descricao: "SERVICOS DIVERSOS", natureza_despesa_codigo: "3.3.90.39.99", elemento: "39", pago: 1000.00 }
     expect:
       rows:
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, credor_codigo: "11.111.111/0001-11", credor_nome: "CODESP CONSORCIO", total_empenhos: 1, total_pago: 5000.00, pago_desvio_sensivel: 5000.00, categoria_predominante: "consorcios_publicos", amostra_objeto: "RATEIO DO CONSORCIO", ranking: 1 }
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, credor_codigo: "55.555.555/0001-55", credor_nome: "PURE AIR LOCACAO", total_empenhos: 1, total_pago: 3000.00, pago_desvio_sensivel: 3000.00, categoria_predominante: "locacao_equipamentos_saude", amostra_objeto: "LOCACAO DE USINA DE GASES", ranking: 2 }
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, credor_codigo: "66.666.666/0001-66", credor_nome: "VITTALIS ASSISTENCIA", total_empenhos: 1, total_pago: 2500.00, pago_desvio_sensivel: 2500.00, categoria_predominante: "assistencia_domiciliar_home_care", amostra_objeto: "SERVICOS DE HOME CARE", ranking: 3 }
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, credor_codigo: "22.222.222/0001-22", credor_nome: "COOPERATIVA LIMPEZA", total_empenhos: 1, total_pago: 2000.00, pago_desvio_sensivel: 2000.00, categoria_predominante: "limpeza_residuos", amostra_objeto: "SERVICO DE CACAMBAS", ranking: 4 }
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, credor_codigo: "44.444.444/0001-44", credor_nome: "OUTROS SERVICOS LTDA", total_empenhos: 1, total_pago: 1000.00, pago_desvio_sensivel: 0.00, categoria_predominante: "sem_classificacao_especifica", amostra_objeto: "SERVICOS DIVERSOS", ranking: 5 }
+        - { portal_slug: "porciuncula-rj", ano: 2025, credor_codigo: "11.111.111/0001-11", credor_nome: "CODESP CONSORCIO", total_empenhos: 1, total_pago: 5000.00, pago_desvio_sensivel: 5000.00, categoria_predominante: "consorcios_publicos", amostra_objeto: "RATEIO DO CONSORCIO", ranking: 1 }
+        - { portal_slug: "porciuncula-rj", ano: 2025, credor_codigo: "55.555.555/0001-55", credor_nome: "PURE AIR LOCACAO", total_empenhos: 1, total_pago: 3000.00, pago_desvio_sensivel: 3000.00, categoria_predominante: "locacao_equipamentos_saude", amostra_objeto: "LOCACAO DE USINA DE GASES", ranking: 2 }
+        - { portal_slug: "porciuncula-rj", ano: 2025, credor_codigo: "66.666.666/0001-66", credor_nome: "VITTALIS ASSISTENCIA", total_empenhos: 1, total_pago: 2500.00, pago_desvio_sensivel: 2500.00, categoria_predominante: "assistencia_domiciliar_home_care", amostra_objeto: "SERVICOS DE HOME CARE", ranking: 3 }
+        - { portal_slug: "porciuncula-rj", ano: 2025, credor_codigo: "22.222.222/0001-22", credor_nome: "COOPERATIVA LIMPEZA", total_empenhos: 1, total_pago: 2000.00, pago_desvio_sensivel: 2000.00, categoria_predominante: "limpeza_residuos", amostra_objeto: "SERVICO DE CACAMBAS", ranking: 4 }
+        - { portal_slug: "porciuncula-rj", ano: 2025, credor_codigo: "44.444.444/0001-44", credor_nome: "OUTROS SERVICOS LTDA", total_empenhos: 1, total_pago: 1000.00, pago_desvio_sensivel: 0.00, categoria_predominante: "sem_classificacao_especifica", amostra_objeto: "SERVICOS DIVERSOS", ranking: 5 }
 
   - name: test_opacidade_contabil_elementos_quebra_e_ranking
     description: "Valida o agrupamento por elemento pai e cálculo do percentual sobre o residual .99"
@@ -322,10 +322,10 @@ unit_tests:
     given:
       - input: ref('fct_despesas')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, fonte: "exercicio", natureza_despesa_codigo: "3.3.90.39.99", elemento: "39", pago: 6000.00 }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, fonte: "exercicio", natureza_despesa_codigo: "3.3.90.30.99", elemento: "30", pago: 3000.00 }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, fonte: "exercicio", natureza_despesa_codigo: "3.3.90.36.99", elemento: "36", pago: 1000.00 }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, fonte: "exercicio", natureza_despesa_codigo: "3.3.90.39.12", elemento: "39", pago: 5000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, fonte: "exercicio", natureza_despesa_codigo: "3.3.90.39.99", elemento: "39", pago: 6000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, fonte: "exercicio", natureza_despesa_codigo: "3.3.90.30.99", elemento: "30", pago: 3000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, fonte: "exercicio", natureza_despesa_codigo: "3.3.90.36.99", elemento: "36", pago: 1000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, fonte: "exercicio", natureza_despesa_codigo: "3.3.90.39.12", elemento: "39", pago: 5000.00 }
       - input: ref('seed_elemento_despesa')
         rows:
           - { elemento_codigo: "39", elemento_descricao: "Outros Serviços de Terceiros - Pessoa Jurídica", categoria_macro: "Serviços de Terceiros" }
@@ -333,6 +333,6 @@ unit_tests:
           - { elemento_codigo: "36", elemento_descricao: "Outros Serviços de Terceiros - Pessoa Física", categoria_macro: "Serviços de Terceiros" }
     expect:
       rows:
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, elemento_codigo: "39", elemento_descricao: "Outros Serviços de Terceiros - Pessoa Jurídica", categoria_macro: "Serviços de Terceiros", tipo_residual: "evitavel", total_empenhos: 1, total_pago: 6000.00, percentual_do_residual_99: 60.00, ranking: 1 }
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, elemento_codigo: "30", elemento_descricao: "Material de Consumo", categoria_macro: "Material", tipo_residual: "evitavel", total_empenhos: 1, total_pago: 3000.00, percentual_do_residual_99: 30.00, ranking: 2 }
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, elemento_codigo: "36", elemento_descricao: "Outros Serviços de Terceiros - Pessoa Física", categoria_macro: "Serviços de Terceiros", tipo_residual: "evitavel", total_empenhos: 1, total_pago: 1000.00, percentual_do_residual_99: 10.00, ranking: 3 }
+        - { portal_slug: "porciuncula-rj", ano: 2025, elemento_codigo: "39", elemento_descricao: "Outros Serviços de Terceiros - Pessoa Jurídica", categoria_macro: "Serviços de Terceiros", tipo_residual: "evitavel", total_empenhos: 1, total_pago: 6000.00, percentual_do_residual_99: 60.00, ranking: 1 }
+        - { portal_slug: "porciuncula-rj", ano: 2025, elemento_codigo: "30", elemento_descricao: "Material de Consumo", categoria_macro: "Material", tipo_residual: "evitavel", total_empenhos: 1, total_pago: 3000.00, percentual_do_residual_99: 30.00, ranking: 2 }
+        - { portal_slug: "porciuncula-rj", ano: 2025, elemento_codigo: "36", elemento_descricao: "Outros Serviços de Terceiros - Pessoa Física", categoria_macro: "Serviços de Terceiros", tipo_residual: "evitavel", total_empenhos: 1, total_pago: 1000.00, percentual_do_residual_99: 10.00, ranking: 3 }

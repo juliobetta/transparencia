@@ -64,18 +64,18 @@ unit_tests:
     given:
       - input: ref('dim_portais')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", previdencia_sigla: "CAPREM", previdencia_cnpj: "01180031000134" }
+          - { portal_slug: "porciuncula-rj", previdencia_sigla: "CAPREM", previdencia_cnpj: "01180031000134" }
       - input: ref('fct_despesas')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, empenho_id: "E-200", elemento: "71", fornecedor_nome: "CAPREM-CAIXA DE PREVIDENCIA MUNICIPAL", descricao: "PAGAMENTO REFERENTE AO ACORDO DE PARCELAMENTO (CADPREV Nº01065/2025)", data_empenho: "2025-05-04", empenhado_liquido: 100000.00, liquidado: 50000.00, pago: 50000.00, tipo_empenho: "ES", fonte: "exercicio" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, empenho_id: "E-200", elemento: "71", fornecedor_nome: "CAPREM-CAIXA DE PREVIDENCIA MUNICIPAL", descricao: "PAGAMENTO REFERENTE AO ACORDO DE PARCELAMENTO (CADPREV Nº01065/2025)", data_empenho: "2025-05-04", empenhado_liquido: 100000.00, liquidado: 50000.00, pago: 50000.00, tipo_empenho: "ES", fonte: "exercicio" }
           # Multa de INSS/RGPS à Receita Federal: usa Elemento 71 mas NÃO é dívida do CAPREM, deve ser excluída
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, empenho_id: "E-201", elemento: "71", fornecedor_nome: "RECEITA FEDERAL", descricao: "PAGAMENTO DE MULTA REFERENTE A DEBITO RELACIONADO A CONTRIBUICAO PREVIDENCIARIA", data_empenho: "2025-01-10", empenhado_liquido: 144369.96, liquidado: 144369.96, pago: 144369.96, tipo_empenho: "ES", fonte: "exercicio" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, empenho_id: "E-201", elemento: "71", fornecedor_nome: "RECEITA FEDERAL", descricao: "PAGAMENTO DE MULTA REFERENTE A DEBITO RELACIONADO A CONTRIBUICAO PREVIDENCIARIA", data_empenho: "2025-01-10", empenhado_liquido: 144369.96, liquidado: 144369.96, pago: 144369.96, tipo_empenho: "ES", fonte: "exercicio" }
           # Descrição com acento diferente (Nº com cedilha/til em CADPREV não se aplica, mas fornecedor com acentuação variada deve casar via unaccent)
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, empenho_id: "E-202", elemento: "71", fornecedor_nome: "CAPREM - CAIXA DE PREVIDÊNCIA MUNICIPAL", descricao: "AMORTIZAÇÃO DE DÍVIDA PREVIDENCIÁRIA", data_empenho: "2025-06-04", empenhado_liquido: 20000.00, liquidado: 20000.00, pago: 20000.00, tipo_empenho: "OR", fonte: "exercicio" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, empenho_id: "E-202", elemento: "71", fornecedor_nome: "CAPREM - CAIXA DE PREVIDÊNCIA MUNICIPAL", descricao: "AMORTIZAÇÃO DE DÍVIDA PREVIDENCIÁRIA", data_empenho: "2025-06-04", empenhado_liquido: 20000.00, liquidado: 20000.00, pago: 20000.00, tipo_empenho: "OR", fonte: "exercicio" }
           # Fornecedor sem sigla no nome mas CNPJ formatado corresponde ao CNPJ do instituto
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, empenho_id: "E-203", elemento: "71", fornecedor_nome: "INSTITUTO MUNICIPAL DE APOSENTADORIA", fornecedor_cpf_cnpj: "01.180.031/0001-34", descricao: "AMORTIZACAO CONFORME TERMO", data_empenho: "2025-07-01", empenhado_liquido: 15000.00, liquidado: 15000.00, pago: 15000.00, tipo_empenho: "OR", fonte: "exercicio" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, empenho_id: "E-203", elemento: "71", fornecedor_nome: "INSTITUTO MUNICIPAL DE APOSENTADORIA", fornecedor_cpf_cnpj: "01.180.031/0001-34", descricao: "AMORTIZACAO CONFORME TERMO", data_empenho: "2025-07-01", empenhado_liquido: 15000.00, liquidado: 15000.00, pago: 15000.00, tipo_empenho: "OR", fonte: "exercicio" }
     expect:
       rows:
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, empenho_id: "E-200", descricao: "PAGAMENTO REFERENTE AO ACORDO DE PARCELAMENTO (CADPREV Nº01065/2025)", data_empenho: "2025-05-04", empenhado: 100000.00, pago: 50000.00 }
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, empenho_id: "E-202", descricao: "AMORTIZAÇÃO DE DÍVIDA PREVIDENCIÁRIA", data_empenho: "2025-06-04", empenhado: 20000.00, pago: 20000.00 }
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, empenho_id: "E-203", descricao: "AMORTIZACAO CONFORME TERMO", data_empenho: "2025-07-01", empenhado: 15000.00, pago: 15000.00 }
+        - { portal_slug: "porciuncula-rj", ano: 2025, empenho_id: "E-200", descricao: "PAGAMENTO REFERENTE AO ACORDO DE PARCELAMENTO (CADPREV Nº01065/2025)", data_empenho: "2025-05-04", empenhado: 100000.00, pago: 50000.00 }
+        - { portal_slug: "porciuncula-rj", ano: 2025, empenho_id: "E-202", descricao: "AMORTIZAÇÃO DE DÍVIDA PREVIDENCIÁRIA", data_empenho: "2025-06-04", empenhado: 20000.00, pago: 20000.00 }
+        - { portal_slug: "porciuncula-rj", ano: 2025, empenho_id: "E-203", descricao: "AMORTIZACAO CONFORME TERMO", data_empenho: "2025-07-01", empenhado: 15000.00, pago: 15000.00 }

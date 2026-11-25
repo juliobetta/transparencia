@@ -129,7 +129,7 @@ def test_parse_consulta_ano_le_transferencias_do_sus_acima_de_100_como_a_fonte_d
 
 
 def test_extrair_transferencias_do_sus_acima_de_100_nao_aborta_a_carga_e_grava_o_valor():
-    portal = PortalConfig.load("porciuncula_prefeitura")
+    portal = PortalConfig.load("porciuncula-rj")
     extrator = SiopsExtractor(min_interval_seconds=0)
     ano_corrente = 2026
 
@@ -160,7 +160,7 @@ def test_extrair_transferencias_do_sus_acima_de_100_nao_aborta_a_carga_e_grava_o
 
 
 def test_extrair_minimo_de_saude_acima_de_100_continua_abortando_a_carga():
-    portal = PortalConfig.load("porciuncula_prefeitura")
+    portal = PortalConfig.load("porciuncula-rj")
     extrator = SiopsExtractor(min_interval_seconds=0)
 
     with (
@@ -232,7 +232,7 @@ def test_vias_incompletas_aponta_so_valor_em_uma_via_e_nao_diverge():
 
 
 def test_tabnet_ainda_nao_publicado_aborta_com_mensagem_clara():
-    portal = PortalConfig.load("porciuncula_prefeitura")
+    portal = PortalConfig.load("porciuncula-rj")
     extrator = SiopsExtractor(min_interval_seconds=0)
     with (
         patch.object(extrator, "baixar_tabnet", side_effect=SiopsError("sem tabela")),
@@ -267,7 +267,7 @@ def test_post_http_nao_transitorio_falha_sem_repetir():
 
 
 def test_extrair_ano_fechado_grava_as_duas_vias_e_ano_corrente_so_o_bimestre_mais_avancado():
-    portal = PortalConfig.load("porciuncula_prefeitura")
+    portal = PortalConfig.load("porciuncula-rj")
     extrator = SiopsExtractor(min_interval_seconds=0)
     ano_corrente = 2026
 
@@ -294,7 +294,7 @@ def test_extrair_ano_fechado_grava_as_duas_vias_e_ano_corrente_so_o_bimestre_mai
 
 
 def test_extrair_ano_fechado_sem_transmissao_grava_nulo_nunca_zero():
-    portal = PortalConfig.load("porciuncula_prefeitura")
+    portal = PortalConfig.load("porciuncula-rj")
     with (
         patch.object(SiopsExtractor, "baixar_tabnet", return_value={"330410": None}),
         patch.object(SiopsExtractor, "consultar_ano", return_value=None),
@@ -304,7 +304,7 @@ def test_extrair_ano_fechado_sem_transmissao_grava_nulo_nunca_zero():
 
 
 def test_extrair_municipio_ausente_no_tabnet_falha():
-    portal = PortalConfig.load("porciuncula_prefeitura")
+    portal = PortalConfig.load("porciuncula-rj")
     with (
         patch.object(SiopsExtractor, "baixar_tabnet", return_value={"999999": Decimal("1")}),
         patch.object(SiopsExtractor, "consultar_ano", return_value=None),
@@ -314,14 +314,14 @@ def test_extrair_municipio_ausente_no_tabnet_falha():
 
 
 def test_extrair_siops_devolve_linhas_do_extrator():
-    portal = PortalConfig.load("porciuncula_prefeitura")
+    portal = PortalConfig.load("porciuncula-rj")
     extrator = MagicMock()
     extrator.extrair.return_value = [{"x": 1}, {"x": 2}]
     assert extrair_siops([portal], [2024], extractor=extrator) == [{"x": 1}, {"x": 2}]
 
 
 def test_extrair_divergencia_do_minimo_entre_vias_falha_e_a_dos_demais_so_avisa():
-    portal = PortalConfig.load("porciuncula_prefeitura")
+    portal = PortalConfig.load("porciuncula-rj")
 
     def consulta(percentual_aplicado, despesa_por_habitante):
         return lambda *_: {

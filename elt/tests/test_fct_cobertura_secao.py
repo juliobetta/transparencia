@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy import text
 
-_MSC_PORTAL = "porciuncula_prefeitura"
+_MSC_PORTAL = "porciuncula-rj"
 
 
 def _utc_today():

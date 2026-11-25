@@ -1,4 +1,4 @@
-slug: porciuncula_prefeitura
+slug: porciuncula-rj
 display_name: Prefeitura de Porciúncula
 uf: RJ
 cod_ibge: 3304102
@@ -16,3 +16,4 @@ assets:
 slugs_legados:
   - porciuncula
   - porciuncula-prefeitura
+  - porciuncula_prefeitura

@@ -10,20 +10,20 @@ _ANO = 2031
 # (schema raw, empresa, codigo, fontestn, valor)
 _LINHAS = [
     # Fundo Municipal de Saúde de Porciúncula
-    ("raw_porciuncula_prefeitura", "2", "1000.00.0.0.00.00", "", "1000,00"),
-    ("raw_porciuncula_prefeitura", "2", "1713.50.1.1.00.00", "1.600 0", "600,00"),
-    ("raw_porciuncula_prefeitura", "2", "2411.50.1.1.00.00", "1.600 0", "50,00"),
+    ("raw_porciuncula-rj", "2", "1000.00.0.0.00.00", "", "1000,00"),
+    ("raw_porciuncula-rj", "2", "1713.50.1.1.00.00", "1.600 0", "600,00"),
+    ("raw_porciuncula-rj", "2", "2411.50.1.1.00.00", "1.600 0", "50,00"),
     # A fonte 1621 aparece nas duas esferas: quem decide é a natureza
-    ("raw_porciuncula_prefeitura", "2", "1713.50.2.1.00.00", "1.621 0", "40,00"),
-    ("raw_porciuncula_prefeitura", "2", "1723.50.1.1.00.00", "1.621 0", "90,00"),
-    ("raw_porciuncula_prefeitura", "2", "1321.01.0.1.00.00", "1.600 0", "20,00"),
+    ("raw_porciuncula-rj", "2", "1713.50.2.1.00.00", "1.621 0", "40,00"),
+    ("raw_porciuncula-rj", "2", "1723.50.1.1.00.00", "1.621 0", "90,00"),
+    ("raw_porciuncula-rj", "2", "1321.01.0.1.00.00", "1.600 0", "20,00"),
     # O total (1000,00) é maior que as folhas (800,00): o resíduo de 200,00 vai para nao_detalhado
     # Entidade que não é órgão de saúde no mesmo portal
-    ("raw_porciuncula_prefeitura", "1", "1000.00.0.0.00.00", "", "9999,00"),
-    ("raw_porciuncula_prefeitura", "1", "1713.50.1.1.00.00", "", "9999,00"),
+    ("raw_porciuncula-rj", "1", "1000.00.0.0.00.00", "", "9999,00"),
+    ("raw_porciuncula-rj", "1", "1713.50.1.1.00.00", "", "9999,00"),
     # Outro portal com o nome do órgão acentuado e os mesmos códigos
-    ("raw_natividade_prefeitura", "3", "1000.00.0.0.00.00", "", "300,00"),
-    ("raw_natividade_prefeitura", "3", "1713.50.1.1.00.00", "", "300,00"),
+    ("raw_natividade-rj", "3", "1000.00.0.0.00.00", "", "300,00"),
+    ("raw_natividade-rj", "3", "1713.50.1.1.00.00", "", "300,00"),
 ]
 
 
@@ -74,7 +74,7 @@ def _por_grupo(conn, portal_slug: str, ano: int = _ANO) -> dict[str, Decimal]:
 
 @pytest.mark.usefixtures("seed_origem")
 def test_esfera_decidida_pela_natureza_e_nao_pela_fonte(conn):
-    assert _por_grupo(conn, "porciuncula_prefeitura") == {
+    assert _por_grupo(conn, "porciuncula-rj") == {
         "uniao": Decimal("690.00"),
         "estado": Decimal("90.00"),
         "outras_receitas": Decimal("20.00"),
@@ -84,7 +84,7 @@ def test_esfera_decidida_pela_natureza_e_nao_pela_fonte(conn):
 
 @pytest.mark.usefixtures("seed_origem")
 def test_residuo_fecha_o_total_com_o_topo(conn):
-    total = sum(_por_grupo(conn, "porciuncula_prefeitura").values(), Decimal("0"))
+    total = sum(_por_grupo(conn, "porciuncula-rj").values(), Decimal("0"))
     assert total == Decimal("1000.00")
 
 
@@ -94,7 +94,7 @@ def test_exclui_entidades_que_nao_sao_saude(conn):
         text(
             """
             SELECT DISTINCT empresa_id FROM analytics.fct_saude_origem_recursos_metricas
-            WHERE portal_slug = 'porciuncula_prefeitura' AND ano = :ano
+            WHERE portal_slug = 'porciuncula-rj' AND ano = :ano
             """
         ),
         {"ano": _ANO},
@@ -104,7 +104,7 @@ def test_exclui_entidades_que_nao_sao_saude(conn):
 
 @pytest.mark.usefixtures("seed_origem")
 def test_isolamento_por_tenant_com_orgao_acentuado(conn):
-    assert _por_grupo(conn, "natividade_prefeitura") == {"uniao": Decimal("300.00")}
+    assert _por_grupo(conn, "natividade-rj") == {"uniao": Decimal("300.00")}
 
 
 @pytest.mark.usefixtures("seed_origem")
@@ -143,13 +143,13 @@ def test_classifica_plano_de_contas_anterior_a_2022(conn):
                     """
                     INSERT INTO raw_fiorilli.receita_orcamentaria
                         (portal_slug, ano, empresa, codigo, fontestn, nome, arrecadado_total, previsao_atualizada)
-                    VALUES ('porciuncula_prefeitura', :ano, '2', :codigo, '', 'Receita sintetica', :valor, '0,00')
+                    VALUES ('porciuncula-rj', :ano, '2', :codigo, '', 'Receita sintetica', :valor, '0,00')
                     """
                 ),
                 {"ano": str(ano), "codigo": codigo, "valor": valor},
             )
         conn.commit()
-        resultado = _por_grupo(conn, "porciuncula_prefeitura", ano)
+        resultado = _por_grupo(conn, "porciuncula-rj", ano)
     finally:
         limpar()
 
@@ -185,19 +185,19 @@ def test_diferenca_da_categoria_fica_na_esfera_em_linha_propria(conn):
                     """
                     INSERT INTO raw_fiorilli.receita_orcamentaria
                         (portal_slug, ano, empresa, codigo, fontestn, nome, arrecadado_total, previsao_atualizada)
-                    VALUES ('porciuncula_prefeitura', :ano, '2', :codigo, '', 'Receita sintetica', :valor, '0,00')
+                    VALUES ('porciuncula-rj', :ano, '2', :codigo, '', 'Receita sintetica', :valor, '0,00')
                     """
                 ),
                 {"ano": str(ano), "codigo": codigo, "valor": valor},
             )
         conn.commit()
-        resultado = _por_grupo(conn, "porciuncula_prefeitura", ano)
+        resultado = _por_grupo(conn, "porciuncula-rj", ano)
         sem_detalhe = conn.execute(
             text(
                 """
                 SELECT grupo_fonte, codigo_natureza, arrecadado_receita
                 FROM analytics.fct_saude_origem_recursos_metricas
-                WHERE portal_slug = 'porciuncula_prefeitura' AND ano = :ano
+                WHERE portal_slug = 'porciuncula-rj' AND ano = :ano
                   AND codigo_natureza LIKE 'sem_detalhe_%'
                 """
             ),
@@ -238,7 +238,7 @@ def test_segmento_com_zero_significativo_nao_vira_pai_do_vizinho(conn):
                     """
                     INSERT INTO raw_fiorilli.receita_orcamentaria
                         (portal_slug, ano, empresa, codigo, fontestn, nome, arrecadado_total, previsao_atualizada)
-                    VALUES ('porciuncula_prefeitura', :ano, '2', :codigo, '', 'Receita sintetica', :valor, '0,00')
+                    VALUES ('porciuncula-rj', :ano, '2', :codigo, '', 'Receita sintetica', :valor, '0,00')
                     """
                 ),
                 {"ano": str(ano), "codigo": codigo, "valor": valor},
@@ -249,7 +249,7 @@ def test_segmento_com_zero_significativo_nao_vira_pai_do_vizinho(conn):
                 """
                 SELECT codigo_natureza
                 FROM analytics.fct_saude_origem_recursos_metricas
-                WHERE portal_slug = 'porciuncula_prefeitura' AND ano = :ano AND grupo_fonte = 'uniao'
+                WHERE portal_slug = 'porciuncula-rj' AND ano = :ano AND grupo_fonte = 'uniao'
                 ORDER BY codigo_natureza
                 """
             ),
@@ -276,7 +276,7 @@ def test_anos_anteriores_a_2021_ficam_fora_do_mart(conn):
                     """
                     INSERT INTO raw_fiorilli.receita_orcamentaria
                         (portal_slug, ano, empresa, codigo, fontestn, nome, arrecadado_total, previsao_atualizada)
-                    VALUES ('porciuncula_prefeitura', :ano, '2', :codigo, '', 'Receita sintetica', :valor, '0,00')
+                    VALUES ('porciuncula-rj', :ano, '2', :codigo, '', 'Receita sintetica', :valor, '0,00')
                     """
                 ),
                 {"ano": str(ano), "codigo": codigo, "valor": valor},
@@ -285,7 +285,7 @@ def test_anos_anteriores_a_2021_ficam_fora_do_mart(conn):
         total = conn.execute(
             text(
                 "SELECT count(*) FROM analytics.fct_saude_origem_recursos_metricas "
-                "WHERE portal_slug = 'porciuncula_prefeitura' AND ano = :ano"
+                "WHERE portal_slug = 'porciuncula-rj' AND ano = :ano"
             ),
             {"ano": ano},
         ).scalar()

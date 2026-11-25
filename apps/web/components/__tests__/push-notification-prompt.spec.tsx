@@ -23,7 +23,7 @@ vi.mock("posthog-js", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/porciuncula_prefeitura",
+  usePathname: () => "/porciuncula-rj",
 }));
 
 vi.mock("@/hooks/use-push-notifications", () => ({
@@ -84,7 +84,7 @@ describe("PushNotificationPrompt", () => {
   });
 
   it("renderiza o card educativo e dispara telemetria de impressão", () => {
-    render(<PushNotificationPrompt portalSlug="porciuncula_prefeitura" />);
+    render(<PushNotificationPrompt portalSlug="porciuncula-rj" />);
 
     expect(
       screen.getByText(/Notificações de Contas Públicas/i),
@@ -104,22 +104,22 @@ describe("PushNotificationPrompt", () => {
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
 
     expect(posthog.capture).toHaveBeenCalledWith("push_prompt_impression", {
-      portal_slug: "porciuncula_prefeitura",
+      portal_slug: "porciuncula-rj",
     });
   });
 
   it("descarta o prompt e persiste timestamp em localStorage ao clicar em 'Agora não'", () => {
-    render(<PushNotificationPrompt portalSlug="porciuncula_prefeitura" />);
+    render(<PushNotificationPrompt portalSlug="porciuncula-rj" />);
 
     const dismissBtn = screen.getByRole("button", { name: "Agora não" });
     fireEvent.click(dismissBtn);
 
     expect(
-      localStorage.getItem("push_prompt_dismissed_at_porciuncula_prefeitura") ??
+      localStorage.getItem("push_prompt_dismissed_at_porciuncula-rj") ??
         localStorage.getItem("push_prompt_dismissed_at"),
     ).toBeTruthy();
     expect(posthog.capture).toHaveBeenCalledWith("push_prompt_dismissed", {
-      portal_slug: "porciuncula_prefeitura",
+      portal_slug: "porciuncula-rj",
     });
     expect(
       screen.queryByText(/Notificações de Contas Públicas/i),
@@ -150,7 +150,7 @@ describe("PushNotificationPrompt", () => {
   });
 
   it("invoca subscribe ao clicar em 'Ativar Notificações'", async () => {
-    render(<PushNotificationPrompt portalSlug="porciuncula_prefeitura" />);
+    render(<PushNotificationPrompt portalSlug="porciuncula-rj" />);
 
     const activateBtn = screen.getByRole("button", {
       name: "Ativar Notificações",
@@ -158,7 +158,7 @@ describe("PushNotificationPrompt", () => {
     fireEvent.click(activateBtn);
 
     expect(posthog.capture).toHaveBeenCalledWith("push_prompt_accepted", {
-      portal_slug: "porciuncula_prefeitura",
+      portal_slug: "porciuncula-rj",
     });
     expect(mockSubscribe).toHaveBeenCalledTimes(1);
 
@@ -170,7 +170,7 @@ describe("PushNotificationPrompt", () => {
   });
 
   it("fecha o prompt ao pressionar tecla Escape", () => {
-    render(<PushNotificationPrompt portalSlug="porciuncula_prefeitura" />);
+    render(<PushNotificationPrompt portalSlug="porciuncula-rj" />);
 
     expect(
       screen.getByText(/Notificações de Contas Públicas/i),
@@ -182,17 +182,14 @@ describe("PushNotificationPrompt", () => {
       screen.queryByText(/Notificações de Contas Públicas/i),
     ).not.toBeInTheDocument();
     expect(posthog.capture).toHaveBeenCalledWith("push_prompt_dismissed", {
-      portal_slug: "porciuncula_prefeitura",
+      portal_slug: "porciuncula-rj",
     });
   });
 
   it("não renderiza na primeira página quando minPageViews for 2", () => {
     // Primeira visualização (session_page_views = 0 antes do mount, vira 1)
     const { container } = render(
-      <PushNotificationPrompt
-        portalSlug="porciuncula_prefeitura"
-        minPageViews={2}
-      />,
+      <PushNotificationPrompt portalSlug="porciuncula-rj" minPageViews={2} />,
     );
     expect(container).toBeEmptyDOMElement();
     expect(
@@ -205,10 +202,7 @@ describe("PushNotificationPrompt", () => {
     sessionStorage.setItem("session_page_views", "1");
 
     render(
-      <PushNotificationPrompt
-        portalSlug="porciuncula_prefeitura"
-        minPageViews={2}
-      />,
+      <PushNotificationPrompt portalSlug="porciuncula-rj" minPageViews={2} />,
     );
 
     expect(
