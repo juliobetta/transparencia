@@ -46,7 +46,7 @@ describe("POST /api/ingestion/webhook", () => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         status: "success",
         timestamp: new Date().toISOString(),
       }),
@@ -66,7 +66,7 @@ describe("POST /api/ingestion/webhook", () => {
         Authorization: "Bearer invalid-token",
       },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         status: "success",
         timestamp: new Date().toISOString(),
       }),
@@ -121,7 +121,7 @@ describe("POST /api/ingestion/webhook", () => {
         Authorization: "Bearer test-internal-secret",
       },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         status: "failure",
         timestamp: new Date().toISOString(),
       }),
@@ -142,7 +142,7 @@ describe("POST /api/ingestion/webhook", () => {
         Authorization: "Bearer test-internal-secret",
       },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         status: "success",
         timestamp: new Date().toISOString(),
         durationMs: 45000,
@@ -158,10 +158,10 @@ describe("POST /api/ingestion/webhook", () => {
       message: "Ingestion recorded successfully",
     });
     expect(mockDispatchPushNotification).toHaveBeenCalledWith({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       title: expect.stringContaining("MaisTransparencia - Atualização Fiscal"),
       body: expect.stringContaining("Art. 48-A da LC 101/2000 (LRF)"),
-      url: "/porciuncula_prefeitura",
+      url: "/porciuncula-rj",
       topic: "extracoes",
     });
   });
@@ -174,7 +174,7 @@ describe("POST /api/ingestion/webhook", () => {
         Authorization: "Bearer test-cron-secret",
       },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         status: "success",
         timestamp: new Date().toISOString(),
       }),
@@ -199,7 +199,7 @@ describe("POST /api/ingestion/webhook", () => {
         Authorization: "Bearer test-internal-secret",
       },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         status: "success",
         timestamp: new Date().toISOString(),
       }),
@@ -222,7 +222,7 @@ describe("POST /api/ingestion/webhook", () => {
         Authorization: "Bearer test-internal-secret",
       },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         status: "failure",
         timestamp: new Date().toISOString(),
         errorMessage: "Timeout ao conectar no portal municipal",
@@ -248,7 +248,7 @@ describe("POST /api/ingestion/webhook", () => {
         Authorization: "bearer test-internal-secret",
       },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         status: "success",
         timestamp: "2026-09-13T02:20:00+00:00",
         durationMs: 4500,
@@ -266,7 +266,7 @@ describe("POST /api/ingestion/webhook", () => {
     mockGetRadarCivicoAlertas.mockResolvedValueOnce([
       {
         anomaliaId: "crit-anom-1",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2025,
         tipoAnomalia: "explosao_comissionados",
         dimensaoReferencia: "comissionados",
@@ -288,7 +288,7 @@ describe("POST /api/ingestion/webhook", () => {
         Authorization: "Bearer test-internal-secret",
       },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         status: "success",
         timestamp: new Date().toISOString(),
       }),
@@ -296,18 +296,15 @@ describe("POST /api/ingestion/webhook", () => {
 
     const res = await POST(req);
     expect(res.status).toBe(200);
-    expect(mockGetRadarCivicoAlertas).toHaveBeenCalledWith(
-      "porciuncula_prefeitura",
-      {
-        ano: new Date().getFullYear(),
-        severidadeMinima: "critico",
-      },
-    );
+    expect(mockGetRadarCivicoAlertas).toHaveBeenCalledWith("porciuncula-rj", {
+      ano: new Date().getFullYear(),
+      severidadeMinima: "critico",
+    });
     expect(mockDispatchPushNotification).toHaveBeenCalledWith({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       title: expect.stringContaining("Alerta Crítico - Radar Cívico"),
       body: expect.stringContaining("cargos comissionados"),
-      url: "/porciuncula_prefeitura/pessoal?ano=2025#comissionados",
+      url: "/porciuncula-rj/pessoal?ano=2025#comissionados",
     });
   });
 
@@ -319,7 +316,7 @@ describe("POST /api/ingestion/webhook", () => {
         Authorization: "Bearer test-internal-secret",
       },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         status: "success",
         timestamp: new Date().toISOString(),
       }),
@@ -328,10 +325,9 @@ describe("POST /api/ingestion/webhook", () => {
     const res = await POST(req);
     expect(res.status).toBe(200);
 
-    expect(mockRevalidateTag).toHaveBeenCalledWith(
-      "portal:porciuncula_prefeitura",
-      { expire: 0 },
-    );
+    expect(mockRevalidateTag).toHaveBeenCalledWith("portal:porciuncula-rj", {
+      expire: 0,
+    });
     expect(mockRevalidateTag).toHaveBeenCalledWith("portal-data", {
       expire: 0,
     });
@@ -347,7 +343,7 @@ describe("POST /api/ingestion/webhook", () => {
     });
 
     expect(mockRevalidatePath).toHaveBeenCalledWith(
-      "/porciuncula_prefeitura",
+      "/porciuncula-rj",
       "layout",
     );
     expect(mockRevalidatePath).toHaveBeenCalledWith("/", "layout");
@@ -361,7 +357,7 @@ describe("POST /api/ingestion/webhook", () => {
         Authorization: "Bearer test-internal-secret",
       },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         status: "success",
         skipNotification: true,
         timestamp: new Date().toISOString(),
@@ -370,10 +366,9 @@ describe("POST /api/ingestion/webhook", () => {
 
     const res = await POST(req);
     expect(res.status).toBe(200);
-    expect(mockRevalidateTag).toHaveBeenCalledWith(
-      "portal:porciuncula_prefeitura",
-      { expire: 0 },
-    );
+    expect(mockRevalidateTag).toHaveBeenCalledWith("portal:porciuncula-rj", {
+      expire: 0,
+    });
     expect(mockDispatchPushNotification).not.toHaveBeenCalled();
   });
 

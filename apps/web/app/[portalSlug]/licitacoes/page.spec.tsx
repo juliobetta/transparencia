@@ -22,7 +22,7 @@ const { default: LicitacoesPage } = await import("./page");
 
 function makeRaw(overrides: Record<string, unknown> = {}): RawData {
   return {
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     context: {
       selectedYear: 2024,
       isCurrentYear: false,
@@ -38,7 +38,7 @@ function makeRaw(overrides: Record<string, unknown> = {}): RawData {
 }
 
 const props = {
-  params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+  params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
   searchParams: Promise.resolve({}),
 };
 
@@ -360,7 +360,7 @@ describe("LicitacoesPage", () => {
           "042/2024": [
             {
               itemId: "item-1",
-              portalSlug: "porciuncula_prefeitura",
+              portalSlug: "porciuncula-rj",
               ano: 2024,
               licitacaoNumero: "042/2024",
               numeroItem: 1,
@@ -417,7 +417,7 @@ describe("LicitacoesPage", () => {
         contratosServicosVigentes: [
           {
             contratoServicoId: "1",
-            portalSlug: "porciuncula_prefeitura",
+            portalSlug: "porciuncula-rj",
             ano: 2024,
             contratoNumero: "0010/24",
             fornecedorNome: "Empresa Limpeza XYZ LTDA",

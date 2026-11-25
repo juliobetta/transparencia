@@ -107,7 +107,7 @@ describe("RadarGastosSensiveis Component", () => {
         itens={sampleItens}
         anoAtual={2026}
         anoAnterior={2025}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -239,7 +239,7 @@ describe("RadarGastosSensiveis Component", () => {
         itens={sampleItens}
         anoAtual={2026}
         anoAnterior={2025}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -261,7 +261,7 @@ describe("RadarGastosSensiveis Component", () => {
         itens={sampleItens}
         anoAtual={2026}
         anoAnterior={2025}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 

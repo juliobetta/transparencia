@@ -80,6 +80,11 @@ function expandPairs(pairs) {
   return pairs.flatMap(({ from, to }) => [
     { source: from, destination: to, permanent: true },
     { source: `${from}/:path*`, destination: `${to}/:path*`, permanent: true },
+    {
+      source: `/api${from}/:path*`,
+      destination: `/api${to}/:path*`,
+      permanent: true,
+    },
   ]);
 }
 

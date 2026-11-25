@@ -48,7 +48,7 @@ vi.mock("@transparencia/db", () => ({
 
 const mockPortais: PortalConfig[] = [
   {
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     displayName: "Prefeitura de Porciúncula",
     uf: "RJ",
     portalUrl: "https://transparencia.porciuncula.rj.gov.br",
@@ -70,7 +70,7 @@ const mockPortais: PortalConfig[] = [
     highlights: [],
   },
   {
-    portalSlug: "natividade_prefeitura",
+    portalSlug: "natividade-rj",
     displayName: "Prefeitura de Natividade",
     uf: "RJ",
     portalUrl: "https://transparencia.natividade.rj.gov.br",
@@ -223,12 +223,10 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
   });
 
   it("deve redirecionar no servidor quando cookie preferred_portal estiver definido", async () => {
-    mockCookiesGet.mockReturnValue({ value: "natividade_prefeitura" });
+    mockCookiesGet.mockReturnValue({ value: "natividade-rj" });
 
-    await expect(RootPage({})).rejects.toThrow(
-      "NEXT_REDIRECT: /natividade_prefeitura",
-    );
-    expect(mockRedirect).toHaveBeenCalledWith("/natividade_prefeitura");
+    await expect(RootPage({})).rejects.toThrow("NEXT_REDIRECT: /natividade-rj");
+    expect(mockRedirect).toHaveBeenCalledWith("/natividade-rj");
   });
 
   it("não deve redirecionar no servidor se o cookie preferred_portal for desconhecido", async () => {
@@ -242,7 +240,7 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
   });
 
   it("não deve redirecionar se o usuário passar ?select=true para escolher outro município", async () => {
-    mockCookiesGet.mockReturnValue({ value: "porciuncula_prefeitura" });
+    mockCookiesGet.mockReturnValue({ value: "porciuncula-rj" });
 
     const pageElement = await RootPage({
       searchParams: Promise.resolve({ select: "true" }),
@@ -254,12 +252,12 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
   });
 
   it("deve acionar redirecionamento seguro e salvar cookie quando usuário tem preferred_portal no localStorage", () => {
-    window.localStorage.setItem("preferred_portal", "natividade_prefeitura");
+    window.localStorage.setItem("preferred_portal", "natividade-rj");
 
     render(<MunicipalLandingClient portais={mockPortais} />);
 
-    expect(mockLocationReplace).toHaveBeenCalledWith("/natividade_prefeitura");
-    expect(document.cookie).toContain("preferred_portal=natividade_prefeitura");
+    expect(mockLocationReplace).toHaveBeenCalledWith("/natividade-rj");
+    expect(document.cookie).toContain("preferred_portal=natividade-rj");
     expect(
       screen.getByText(/redirecionando para o seu município de preferência/i),
     ).toBeInTheDocument();
@@ -322,7 +320,7 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
 
   it("não deve redirecionar no cliente se o usuário passar ?select=true mesmo com preferred_portal no localStorage", () => {
     mockUseSearchParams.mockReturnValue(new URLSearchParams("select=true"));
-    window.localStorage.setItem("preferred_portal", "natividade_prefeitura");
+    window.localStorage.setItem("preferred_portal", "natividade-rj");
 
     render(<MunicipalLandingClient portais={mockPortais} />);
 
@@ -340,12 +338,12 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
     fireEvent.click(natividadeLink);
 
     expect(window.localStorage.getItem("preferred_portal")).toBe(
-      "natividade_prefeitura",
+      "natividade-rj",
     );
-    expect(document.cookie).toContain("preferred_portal=natividade_prefeitura");
-    expect(mockPush).toHaveBeenCalledWith("/natividade_prefeitura");
+    expect(document.cookie).toContain("preferred_portal=natividade-rj");
+    expect(mockPush).toHaveBeenCalledWith("/natividade-rj");
     expect(posthog.capture).toHaveBeenCalledWith("portal_selected_landing", {
-      portal_slug: "natividade_prefeitura",
+      portal_slug: "natividade-rj",
     });
   });
 

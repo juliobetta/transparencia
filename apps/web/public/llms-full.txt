@@ -20,8 +20,8 @@ O MaisTransparencia disponibiliza a fiscalização e auditoria cívica de múlti
 | **Prefeitura de Itaperuna** | RJ | `3302205` | `itaperuna-rj` | nenhum | não cadastrado |
 | **Prefeitura de Laje do Muriaé** | RJ | `3302304` | `laje-do-muriae-rj` | nenhum | não cadastrado |
 | **Prefeitura de Miracema** | RJ | `3303005` | `miracema-rj` | nenhum | não cadastrado |
-| **Prefeitura de Natividade** | RJ | `3303104` | `natividade_prefeitura` | `/natividade`, `/natividade-prefeitura` | NATPREVI (Instituto de Previdência dos Servidores Públicos do Município de Natividade - NATPREVI) |
-| **Prefeitura de Porciúncula** | RJ | `3304102` | `porciuncula_prefeitura` | `/porciuncula`, `/porciuncula-prefeitura` | CAPREM (Caixa de Aposentadoria e Pensões dos Servidores Públicos de Porciúncula) |
+| **Prefeitura de Natividade** | RJ | `3303104` | `natividade-rj` | `/natividade`, `/natividade-prefeitura`, `/natividade_prefeitura` | NATPREVI (Instituto de Previdência dos Servidores Públicos do Município de Natividade - NATPREVI) |
+| **Prefeitura de Porciúncula** | RJ | `3304102` | `porciuncula-rj` | `/porciuncula`, `/porciuncula-prefeitura`, `/porciuncula_prefeitura` | CAPREM (Caixa de Aposentadoria e Pensões dos Servidores Públicos de Porciúncula) |
 | **Prefeitura de Santo Antônio de Pádua** | RJ | `3304706` | `santo-antonio-de-padua-rj` | nenhum | não cadastrado |
 | **Prefeitura de São José de Ubá** | RJ | `3305133` | `sao-jose-de-uba-rj` | nenhum | não cadastrado |
 | **Prefeitura de Varre-Sai** | RJ | `3306156` | `varre-sai-rj` | nenhum | não cadastrado |

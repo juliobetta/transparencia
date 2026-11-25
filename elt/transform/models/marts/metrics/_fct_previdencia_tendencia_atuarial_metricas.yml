@@ -69,8 +69,8 @@ unit_tests:
     given:
       - input: ref('fct_despesas')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", empresa_id: "1", ano: 2025, elemento: "97", empenhado_liquido: 100000.00, pago: 80000.00, fonte: "exercicio" }
-          - { portal_slug: "porciuncula_prefeitura", empresa_id: "1", ano: 2025, elemento: "71", empenhado_liquido: 50000.00, pago: 50000.00, fonte: "exercicio" }
+          - { portal_slug: "porciuncula-rj", empresa_id: "1", ano: 2025, elemento: "97", empenhado_liquido: 100000.00, pago: 80000.00, fonte: "exercicio" }
+          - { portal_slug: "porciuncula-rj", empresa_id: "1", ano: 2025, elemento: "71", empenhado_liquido: 50000.00, pago: 50000.00, fonte: "exercicio" }
     expect:
       rows:
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, aporte_exigido: 100000.00, aporte_quitado: 80000.00, taxa_adimplencia: 80.00, amortizacao_divida: 50000.00 }
+        - { portal_slug: "porciuncula-rj", ano: 2025, aporte_exigido: 100000.00, aporte_quitado: 80000.00, taxa_adimplencia: 80.00, amortizacao_divida: 50000.00 }

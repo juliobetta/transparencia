@@ -161,7 +161,7 @@ describe("Guias de IA para Consumo Público (llms.txt e llms-full.txt)", () => {
 
     // Validação estrita de que todas as URLs de exportação exemplificadas utilizam categorias e parâmetros válidos
     const exportUrlPattern =
-      /https?:\/\/[^\s)>\]"'`]*\/api\/(?:\[portalSlug\]|porciuncula_prefeitura)\/export\?[^\s)>\]"'`]+/g;
+      /https?:\/\/[^\s)>\]"'`]*\/api\/(?:\[portalSlug\]|porciuncula-rj)\/export\?[^\s)>\]"'`]+/g;
     const exportUrls = [
       ...(llmsTxt.match(exportUrlPattern) ?? []),
       ...(llmsFullTxt.match(exportUrlPattern) ?? []),
@@ -171,7 +171,7 @@ describe("Guias de IA para Consumo Público (llms.txt e llms-full.txt)", () => {
     for (const rawUrl of exportUrls) {
       const cleanUrl = rawUrl.replace(/[.,;:>`]+$/, "");
       const parsedUrl = new URL(
-        cleanUrl.replace("/[portalSlug]/", "/porciuncula_prefeitura/"),
+        cleanUrl.replace("/[portalSlug]/", "/porciuncula-rj/"),
       );
       const categoria = parsedUrl.searchParams.get("categoria");
       if (categoria && !categoria.startsWith("[")) {

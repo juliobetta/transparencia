@@ -18,7 +18,7 @@ const { default: VisaoGeralPage } = await import("./page");
 
 function makeRaw(overrides: Record<string, unknown> = {}): RawData {
   return {
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     context: {
       currentYear: 2024,
       selectedYear: 2024,
@@ -60,7 +60,7 @@ function makeRaw(overrides: Record<string, unknown> = {}): RawData {
       totalEmpenhado: 50000,
     },
     posicaoFinanceira: {
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2024,
       mesMaisRecente: 12,
       dataHomologacao: "2024-12-31",
@@ -114,7 +114,7 @@ function makeRaw(overrides: Record<string, unknown> = {}): RawData {
 }
 
 const props = {
-  params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+  params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
   searchParams: Promise.resolve({}),
 };
 
@@ -328,7 +328,7 @@ describe("VisaoGeralPage", () => {
     loadVisaoGeralDataMock.mockResolvedValue(
       makeRaw({
         resumoEducacao: {
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2023,
           notaIdeb: 5.9,
           crescimentoPontosIdeb: 1.4,
@@ -428,7 +428,7 @@ describe("VisaoGeralPage", () => {
       makeRaw({
         resumoFarmacia: { status: "apagao" },
         resumoEducacao: {
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2023,
           notaIdeb: 5.9,
           crescimentoPontosIdeb: 1.4,
@@ -491,7 +491,7 @@ describe("VisaoGeralPage", () => {
         resumoObras: null,
         resumoFarmacia: { status: "indisponivel" },
         resumoEducacao: {
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2023,
           notaIdeb: null,
           crescimentoPontosIdeb: null,

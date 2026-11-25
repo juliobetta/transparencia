@@ -103,8 +103,8 @@ describe("metadata", () => {
     expect(portais.length).toBeGreaterThan(0);
 
     const slugs = portais.map((p) => p.portalSlug);
-    expect(slugs).toContain("porciuncula_prefeitura");
-    expect(slugs).toContain("natividade_prefeitura");
+    expect(slugs).toContain("porciuncula-rj");
+    expect(slugs).toContain("natividade-rj");
 
     // Verificar ordenação estritamente alfabética por display_name
     for (let i = 0; i < portais.length - 1; i++) {
@@ -115,7 +115,7 @@ describe("metadata", () => {
   });
 
   it("deve buscar lista de entidades de Natividade e suportar aliases", async () => {
-    const entidades = await getEntidades("natividade_prefeitura");
+    const entidades = await getEntidades("natividade-rj");
     expect(Array.isArray(entidades)).toBe(true);
     expect(
       entidades.some((e) => e.nome.toUpperCase().includes("NATIVIDADE")),
@@ -128,16 +128,16 @@ describe("metadata", () => {
   it("deve resolver aliases amigaveis em getPortalConfig e lidar com entradas nulas/indefinidas", async () => {
     const config = await getPortalConfig("porciuncula");
     expect(config).not.toBeNull();
-    expect(config?.portalSlug).toBe("porciuncula_prefeitura");
+    expect(config?.portalSlug).toBe("porciuncula-rj");
 
     const configNat = await getPortalConfig("natividade");
-    expect(configNat?.portalSlug).toBe("natividade_prefeitura");
+    expect(configNat?.portalSlug).toBe("natividade-rj");
     expect(configNat?.previdencia.sigla).toBe("NATPREVI");
 
     expect(await resolvePortalSlug(null)).toBeNull();
     expect(await resolvePortalSlug(undefined)).toBeNull();
     expect(await resolvePortalSlug("natividade-prefeitura")).toBe(
-      "natividade_prefeitura",
+      "natividade-rj",
     );
     expect(await resolvePortalSlug("slug-que-nao-existe")).toBeNull();
     expect(await getPortalConfig("slug-que-nao-existe")).toBeNull();
@@ -148,14 +148,14 @@ describe("metadata", () => {
       requirePortalConfig("slug-que-nao-existe"),
     ).rejects.toBeInstanceOf(PortalNotFoundError);
     const config = await requirePortalConfig("natividade");
-    expect(config.portalSlug).toBe("natividade_prefeitura");
+    expect(config.portalSlug).toBe("natividade-rj");
   });
 
   it("deve retornar lista de slugs de portais", async () => {
     const slugs = await getPortalSlugs();
     expect(Array.isArray(slugs)).toBe(true);
     expect(slugs).toContain(PORTAL_SLUG);
-    expect(slugs).toContain("natividade_prefeitura");
+    expect(slugs).toContain("natividade-rj");
   });
 });
 

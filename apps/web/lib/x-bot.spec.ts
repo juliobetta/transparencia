@@ -37,7 +37,7 @@ describe("x-bot module", () => {
 
       // URL longa (> 23 chars)
       const longUrl =
-        "https://transparencia.app/porciuncula_prefeitura/despesas?ano=2025&origem=twitter_bot";
+        "https://transparencia.app/porciuncula-rj/despesas?ano=2025&origem=twitter_bot";
       expect(calculateTweetLength(longUrl)).toBe(23);
 
       // Texto com URL
@@ -62,7 +62,7 @@ describe("x-bot module", () => {
 
     it("deve truncar texto que excede 280 caracteres mantendo links e hashtags intactos", () => {
       const longBody = "A".repeat(300);
-      const url = "https://transparencia.app/porciuncula_prefeitura";
+      const url = "https://transparencia.app/porciuncula-rj";
       const hashtags = "#Porciuncula #TransparenciaFiscal";
       const input = `${longBody} ${url} ${hashtags}`;
 
@@ -100,7 +100,7 @@ describe("x-bot module", () => {
 
   describe("formatadores especializados para o X", () => {
     const mockMetrics: RadarDigestMetricsDTO = {
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2025,
       posicaoFiscal: {
         totalArrecadado: 120000000,
@@ -123,7 +123,7 @@ describe("x-bot module", () => {
 
     it("buildFiscalDigestTweet: deve gerar tweet cívico respeitando 280 caracteres", () => {
       const tweet = buildFiscalDigestTweet({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         municipioNome: "Porciúncula",
         ano: 2025,
         metrics: mockMetrics,
@@ -136,9 +136,7 @@ describe("x-bot module", () => {
         "Restos a Pagar: R$ 30,8 mi / R$ 2,9 mi liquidados",
       );
       expect(tweet).not.toContain("Opacidade");
-      expect(tweet).toContain(
-        "https://transparencia.app/porciuncula_prefeitura",
-      );
+      expect(tweet).toContain("https://transparencia.app/porciuncula-rj");
       expect(tweet).toContain("#Porciuncula");
       expect(tweet).toContain("#TransparenciaFiscal");
       expect(calculateTweetLength(tweet)).toBeLessThanOrEqual(280);
@@ -158,7 +156,7 @@ describe("x-bot module", () => {
 
     it("buildFiscalDigestTweet: deve tratar graciosamente posicaoFiscal nula", () => {
       const tweet = buildFiscalDigestTweet({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         municipioNome: "Porciúncula",
         ano: 2025,
         metrics: {
@@ -174,7 +172,7 @@ describe("x-bot module", () => {
 
     it("buildExtractionTweet: deve gerar tweet de carga de dados concluída <= 280 caracteres", () => {
       const tweet = buildExtractionTweet({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         municipioNome: "Porciúncula",
         ano: 2025,
         baseUrl: "https://transparencia.app",
@@ -182,9 +180,7 @@ describe("x-bot module", () => {
 
       expect(tweet).toContain("Dados Atualizados");
       expect(tweet).toContain("Porciúncula");
-      expect(tweet).toContain(
-        "https://transparencia.app/porciuncula_prefeitura",
-      );
+      expect(tweet).toContain("https://transparencia.app/porciuncula-rj");
       expect(calculateTweetLength(tweet)).toBeLessThanOrEqual(280);
     });
 

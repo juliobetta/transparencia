@@ -664,9 +664,9 @@ describe("searchLicitacoesEContratos", () => {
     );
   });
 
-  it("deve retornar o contrato 0443/25 ao buscar por 'merenda escolar' no portal porciuncula_prefeitura se dados reais existirem", async () => {
+  it("deve retornar o contrato 0443/25 ao buscar por 'merenda escolar' no portal porciuncula-rj se dados reais existirem", async () => {
     const result = await searchLicitacoesEContratos({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       termo: "merenda escolar",
       tipo: "contrato",
     });

@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from scripts.build_test_db import create_raw_schema  # noqa: E402
 
-os.environ.setdefault("PORTAL_SLUG", "porciuncula_prefeitura")
+os.environ.setdefault("PORTAL_SLUG", "porciuncula-rj")
 
 
 _PROFILES_DIR = str(Path(__file__).parent / "transform")

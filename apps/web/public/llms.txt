@@ -68,15 +68,15 @@ O MaisTransparencia é o portal de transparência e prestação de contas públi
    - **RPPS:** não cadastrado
 
 9. **Prefeitura de Natividade (RJ)**
-   - **Slug Canônico:** `natividade_prefeitura`
-   - **Aliases com Redirecionamento 308:** `/natividade`, `/natividade-prefeitura`
+   - **Slug Canônico:** `natividade-rj`
+   - **Aliases com Redirecionamento 308:** `/natividade`, `/natividade-prefeitura`, `/natividade_prefeitura`
    - **Código IBGE:** `3303104`
    - **Cobertura:** com portal municipal integrado
    - **RPPS:** NATPREVI (Instituto de Previdência dos Servidores Públicos do Município de Natividade - NATPREVI)
 
 10. **Prefeitura de Porciúncula (RJ)**
-   - **Slug Canônico:** `porciuncula_prefeitura`
-   - **Aliases com Redirecionamento 308:** `/porciuncula`, `/porciuncula-prefeitura`
+   - **Slug Canônico:** `porciuncula-rj`
+   - **Aliases com Redirecionamento 308:** `/porciuncula`, `/porciuncula-prefeitura`, `/porciuncula_prefeitura`
    - **Código IBGE:** `3304102`
    - **Cobertura:** com portal municipal integrado
    - **RPPS:** CAPREM (Caixa de Aposentadoria e Pensões dos Servidores Públicos de Porciúncula)

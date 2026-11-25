@@ -30,7 +30,7 @@ describe("createPortalMetadata", () => {
   it("gera metadados com imagens OpenGraph dinâmicas de 1200x630 e Twitter Card para rota raiz", async () => {
     const metadata = await createPortalMetadata(
       "Visão Geral",
-      "porciuncula_prefeitura",
+      "porciuncula-rj",
       {
         path: "",
         description: "Visão geral das contas",
@@ -40,36 +40,32 @@ describe("createPortalMetadata", () => {
     expect(metadata.title).toBe("Visão Geral | Prefeitura de Porciúncula");
     expect(metadata.openGraph?.images).toEqual([
       {
-        url: "https://maistransparencia.com/porciuncula_prefeitura/opengraph-image",
+        url: "https://maistransparencia.com/porciuncula-rj/opengraph-image",
         width: 1200,
         height: 630,
         alt: "Visão Geral | Prefeitura de Porciúncula",
       },
     ]);
     expect(metadata.twitter?.images).toEqual([
-      "https://maistransparencia.com/porciuncula_prefeitura/opengraph-image",
+      "https://maistransparencia.com/porciuncula-rj/opengraph-image",
     ]);
   });
 
   it("gera metadados com imagens OpenGraph para sub-rotas como /despesas", async () => {
-    const metadata = await createPortalMetadata(
-      "Despesas",
-      "porciuncula_prefeitura",
-      {
-        path: "/despesas",
-      },
-    );
+    const metadata = await createPortalMetadata("Despesas", "porciuncula-rj", {
+      path: "/despesas",
+    });
 
     expect(metadata.openGraph?.images).toEqual([
       {
-        url: "https://maistransparencia.com/porciuncula_prefeitura/despesas/opengraph-image",
+        url: "https://maistransparencia.com/porciuncula-rj/despesas/opengraph-image",
         width: 1200,
         height: 630,
         alt: "Despesas | Prefeitura de Porciúncula",
       },
     ]);
     expect(metadata.twitter?.images).toEqual([
-      "https://maistransparencia.com/porciuncula_prefeitura/despesas/opengraph-image",
+      "https://maistransparencia.com/porciuncula-rj/despesas/opengraph-image",
     ]);
   });
 
@@ -80,18 +76,14 @@ describe("createPortalMetadata", () => {
     );
     vi.stubEnv("NEXT_PUBLIC_SITE_NAME", "Transparência Aberta");
 
-    const metadata = await createPortalMetadata(
-      "Saúde",
-      "porciuncula_prefeitura",
-      {
-        path: "/saude",
-      },
-    );
+    const metadata = await createPortalMetadata("Saúde", "porciuncula-rj", {
+      path: "/saude",
+    });
 
     expect(metadata.openGraph?.siteName).toBe("Transparência Aberta");
     expect(metadata.openGraph?.images).toEqual([
       {
-        url: "https://transparencia.meumunicipio.gov.br/porciuncula_prefeitura/saude/opengraph-image",
+        url: "https://transparencia.meumunicipio.gov.br/porciuncula-rj/saude/opengraph-image",
         width: 1200,
         height: 630,
         alt: "Saúde | Prefeitura de Porciúncula",

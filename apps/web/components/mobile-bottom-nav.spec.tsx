@@ -34,7 +34,7 @@ describe("MobileBottomNav Component (Início, Saúde, Educação, Obras + Mais)"
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockUsePathname.mockReturnValue("/porciuncula_prefeitura");
+    mockUsePathname.mockReturnValue("/porciuncula-rj");
     mockUseQueryState.mockImplementation(((key: string) => {
       if (key === "ano") return ["2026", vi.fn()];
       if (key === "entidades") return [null, vi.fn()];
@@ -51,30 +51,20 @@ describe("MobileBottomNav Component (Início, Saúde, Educação, Obras + Mais)"
 
   describe("Helper Functions", () => {
     it("isTabActive deve reconhecer corretamente páginas e sub-rotas", () => {
-      expect(isTabActive("/", "/", "porciuncula_prefeitura")).toBe(true);
+      expect(isTabActive("/", "/", "porciuncula-rj")).toBe(true);
+      expect(isTabActive("/porciuncula-rj", "/", "porciuncula-rj")).toBe(true);
       expect(
-        isTabActive("/porciuncula_prefeitura", "/", "porciuncula_prefeitura"),
+        isTabActive("/porciuncula-rj/receitas", "/receitas", "porciuncula-rj"),
       ).toBe(true);
       expect(
         isTabActive(
-          "/porciuncula_prefeitura/receitas",
-          "/receitas",
-          "porciuncula_prefeitura",
-        ),
-      ).toBe(true);
-      expect(
-        isTabActive(
-          "/porciuncula_prefeitura/despesas/subitem/123",
+          "/porciuncula-rj/despesas/subitem/123",
           "/despesas",
-          "porciuncula_prefeitura",
+          "porciuncula-rj",
         ),
       ).toBe(true);
       expect(
-        isTabActive(
-          "/porciuncula_prefeitura/saude",
-          "/receitas",
-          "porciuncula_prefeitura",
-        ),
+        isTabActive("/porciuncula-rj/saude", "/receitas", "porciuncula-rj"),
       ).toBe(false);
     });
 
@@ -111,13 +101,13 @@ describe("MobileBottomNav Component (Início, Saúde, Educação, Obras + Mais)"
     it("não deve renderizar na página raiz (landing page)", () => {
       mockUsePathname.mockReturnValue("/");
       const { container } = render(
-        <MobileBottomNav portalSlug="porciuncula_prefeitura" />,
+        <MobileBottomNav portalSlug="porciuncula-rj" />,
       );
       expect(container.firstChild).toBeNull();
     });
 
     it("deve renderizar as 4 abas primárias e o botão Mais", () => {
-      render(<MobileBottomNav portalSlug="porciuncula_prefeitura" />);
+      render(<MobileBottomNav portalSlug="porciuncula-rj" />);
 
       for (const tab of PRIMARY_NAV_TABS) {
         const link = screen.getByRole("link", { name: tab.label });
@@ -133,8 +123,8 @@ describe("MobileBottomNav Component (Início, Saúde, Educação, Obras + Mais)"
     });
 
     it("deve marcar Visão Geral como ativa quando estiver na raiz", () => {
-      mockUsePathname.mockReturnValue("/porciuncula_prefeitura");
-      render(<MobileBottomNav portalSlug="porciuncula_prefeitura" />);
+      mockUsePathname.mockReturnValue("/porciuncula-rj");
+      render(<MobileBottomNav portalSlug="porciuncula-rj" />);
 
       const homeLink = screen.getByRole("link", { name: /visão geral/i });
       expect(homeLink).toHaveAttribute("aria-current", "page");
@@ -144,8 +134,8 @@ describe("MobileBottomNav Component (Início, Saúde, Educação, Obras + Mais)"
     });
 
     it("deve marcar Educação como ativa na rota de educação", () => {
-      mockUsePathname.mockReturnValue("/porciuncula_prefeitura/educacao");
-      render(<MobileBottomNav portalSlug="porciuncula_prefeitura" />);
+      mockUsePathname.mockReturnValue("/porciuncula-rj/educacao");
+      render(<MobileBottomNav portalSlug="porciuncula-rj" />);
 
       const educacaoLink = screen.getByRole("link", { name: /^educação$/i });
       expect(educacaoLink).toHaveAttribute("aria-current", "page");
@@ -155,8 +145,8 @@ describe("MobileBottomNav Component (Início, Saúde, Educação, Obras + Mais)"
     });
 
     it("deve ativar o botão Mais ao navegar em seção do menu lateral como Receitas", () => {
-      mockUsePathname.mockReturnValue("/porciuncula_prefeitura/receitas");
-      render(<MobileBottomNav portalSlug="porciuncula_prefeitura" />);
+      mockUsePathname.mockReturnValue("/porciuncula-rj/receitas");
+      render(<MobileBottomNav portalSlug="porciuncula-rj" />);
 
       const moreBtn = screen.getByRole("button", {
         name: /mais opções e seções/i,
@@ -165,7 +155,7 @@ describe("MobileBottomNav Component (Início, Saúde, Educação, Obras + Mais)"
     });
 
     it("deve disparar toggleMenu ao clicar no botão Mais", () => {
-      render(<MobileBottomNav portalSlug="porciuncula_prefeitura" />);
+      render(<MobileBottomNav portalSlug="porciuncula-rj" />);
 
       const moreBtn = screen.getByRole("button", {
         name: /mais opções e seções/i,
@@ -182,7 +172,7 @@ describe("MobileBottomNav Component (Início, Saúde, Educação, Obras + Mais)"
         closeMenu: mockCloseMenu,
       });
 
-      render(<MobileBottomNav portalSlug="porciuncula_prefeitura" />);
+      render(<MobileBottomNav portalSlug="porciuncula-rj" />);
 
       const moreBtn = screen.getByRole("button", {
         name: /fechar menu de seções/i,
@@ -232,7 +222,7 @@ describe("MobileBottomNav Component (Início, Saúde, Educação, Obras + Mais)"
 
     it("deve conter as classes de responsividade mobile e fixação z-30", () => {
       const { container } = render(
-        <MobileBottomNav portalSlug="porciuncula_prefeitura" />,
+        <MobileBottomNav portalSlug="porciuncula-rj" />,
       );
       const nav = container.querySelector("nav");
       expect(nav).toHaveClass("fixed");
@@ -243,7 +233,7 @@ describe("MobileBottomNav Component (Início, Saúde, Educação, Obras + Mais)"
 
     it("deve alternar entre ícone de Menu e X conforme o estado de abertura", () => {
       const { rerender } = render(
-        <MobileBottomNav portalSlug="porciuncula_prefeitura" />,
+        <MobileBottomNav portalSlug="porciuncula-rj" />,
       );
       expect(screen.getByText("Mais")).toBeInTheDocument();
 
@@ -254,16 +244,13 @@ describe("MobileBottomNav Component (Início, Saúde, Educação, Obras + Mais)"
         closeMenu: mockCloseMenu,
       });
 
-      rerender(<MobileBottomNav portalSlug="porciuncula_prefeitura" />);
+      rerender(<MobileBottomNav portalSlug="porciuncula-rj" />);
       expect(screen.getByText("Fechar")).toBeInTheDocument();
     });
 
     it("deve exibir dot de notificação no botão Mais quando radarAlertCount > 0", () => {
       render(
-        <MobileBottomNav
-          portalSlug="porciuncula_prefeitura"
-          radarAlertCount={3}
-        />,
+        <MobileBottomNav portalSlug="porciuncula-rj" radarAlertCount={3} />,
       );
 
       const dot = screen.getByTestId("radar-alert-dot");
@@ -277,10 +264,7 @@ describe("MobileBottomNav Component (Início, Saúde, Educação, Obras + Mais)"
 
     it("não deve exibir dot de notificação quando radarAlertCount for 0 ou indefinido", () => {
       const { rerender } = render(
-        <MobileBottomNav
-          portalSlug="porciuncula_prefeitura"
-          radarAlertCount={0}
-        />,
+        <MobileBottomNav portalSlug="porciuncula-rj" radarAlertCount={0} />,
       );
 
       expect(screen.queryByTestId("radar-alert-dot")).not.toBeInTheDocument();
@@ -288,7 +272,7 @@ describe("MobileBottomNav Component (Início, Saúde, Educação, Obras + Mais)"
         screen.queryByLabelText(/alertas críticos no Radar/i),
       ).not.toBeInTheDocument();
 
-      rerender(<MobileBottomNav portalSlug="porciuncula_prefeitura" />);
+      rerender(<MobileBottomNav portalSlug="porciuncula-rj" />);
       expect(screen.queryByTestId("radar-alert-dot")).not.toBeInTheDocument();
     });
 
@@ -301,7 +285,7 @@ describe("MobileBottomNav Component (Início, Saúde, Educação, Obras + Mais)"
 
       const { rerender } = render(
         <MobileBottomNav
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
           radarAlertsCountByYear={{ 2024: 4, 2026: 0 }}
         />,
       );
@@ -319,7 +303,7 @@ describe("MobileBottomNav Component (Início, Saúde, Educação, Obras + Mais)"
 
       rerender(
         <MobileBottomNav
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
           radarAlertsCountByYear={{ 2024: 4, 2026: 0 }}
         />,
       );
@@ -336,10 +320,7 @@ describe("MobileBottomNav Component (Início, Saúde, Educação, Obras + Mais)"
       });
 
       render(
-        <MobileBottomNav
-          portalSlug="porciuncula_prefeitura"
-          radarAlertCount={3}
-        />,
+        <MobileBottomNav portalSlug="porciuncula-rj" radarAlertCount={3} />,
       );
 
       expect(screen.queryByTestId("radar-alert-dot")).not.toBeInTheDocument();

@@ -3,9 +3,9 @@
 {{ config(materialized='ephemeral') }}
 
 select portal_slug, empresa_id::text as empresa_id, nome, nullif(trim(cnpj), '') as cnpj
-from {{ ref('seed_porciuncula_prefeitura_orgaos') }}
+from {{ ref('seed_porciuncula_rj_orgaos') }}
 
 union all
 
 select portal_slug, empresa_id::text as empresa_id, nome, nullif(trim(cnpj), '') as cnpj
-from {{ ref('seed_natividade_prefeitura_orgaos') }}
+from {{ ref('seed_natividade_rj_orgaos') }}

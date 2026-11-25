@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { PrevidenciaSaldoCaixaCard } from "./previdencia-saldo-caixa-card";
 
 const samplePosicao: SiconfiPosicaoFinanceiraDTO = {
-  portalSlug: "porciuncula_prefeitura",
+  portalSlug: "porciuncula-rj",
   ano: 2024,
   mesMaisRecente: 12,
   dataHomologacao: "2024-12-31",
@@ -40,7 +40,7 @@ describe("PrevidenciaSaldoCaixaCard", () => {
       <PrevidenciaSaldoCaixaCard
         posicaoFinanceira={samplePosicao}
         ano={2024}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 

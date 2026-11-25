@@ -32,7 +32,7 @@ function makeFonte(overrides: Record<string, unknown> = {}) {
 
 function makeRaw(overrides: Record<string, unknown> = {}): RawData {
   return {
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     context: {
       selectedYear: 2024,
       isCurrentYear: false,
@@ -158,7 +158,7 @@ describe("buildReceitasViewModel", () => {
         radarAlertas: [
           {
             anomaliaId: "anomalia-dep-1",
-            portalSlug: "porciuncula_prefeitura",
+            portalSlug: "porciuncula-rj",
             ano: 2024,
             tipoAnomalia: "dependencia_transferencias",
             dimensaoReferencia: "receita_propria",
@@ -188,7 +188,7 @@ describe("buildReceitasViewModel", () => {
     expect(vm.seloFonte).toMatchObject({
       dataVerificacao: "12/11/2026",
       aviso: null,
-      href: "/porciuncula_prefeitura/como-atualizamos",
+      href: "/porciuncula-rj/como-atualizamos",
     });
   });
 

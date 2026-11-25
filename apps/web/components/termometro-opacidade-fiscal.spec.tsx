@@ -5,10 +5,10 @@ import { TermometroOpacidadeFiscal } from "./termometro-opacidade-fiscal";
 
 describe("TermometroOpacidadeFiscal Component", () => {
   const sampleData: OpacidadeContabilMetricsDTO = {
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     ano: 2026,
     exercicioAtual: {
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2026,
       totalEmpenhos: 500,
       empenhosResidual99: 280,
@@ -23,7 +23,7 @@ describe("TermometroOpacidadeFiscal Component", () => {
     },
     historico: [
       {
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2024,
         totalEmpenhos: 300,
         empenhosResidual99: 60,
@@ -37,7 +37,7 @@ describe("TermometroOpacidadeFiscal Component", () => {
         classificacaoRisco: "atencao",
       },
       {
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2025,
         totalEmpenhos: 400,
         empenhosResidual99: 100,
@@ -51,7 +51,7 @@ describe("TermometroOpacidadeFiscal Component", () => {
         classificacaoRisco: "atencao",
       },
       {
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2026,
         totalEmpenhos: 500,
         empenhosResidual99: 280,
@@ -265,7 +265,7 @@ describe("TermometroOpacidadeFiscal Component", () => {
     render(
       <TermometroOpacidadeFiscal
         data={sampleData}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
     const link = screen.getByRole("button", {

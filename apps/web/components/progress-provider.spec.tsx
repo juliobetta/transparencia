@@ -31,7 +31,7 @@ vi.mock("@bprogress/next/app", () => ({
   },
 }));
 
-let currentPathname = "/porciuncula_prefeitura/obras";
+let currentPathname = "/porciuncula-rj/obras";
 let currentSearchParams = new URLSearchParams("");
 
 vi.mock("next/navigation", () => ({
@@ -42,7 +42,7 @@ vi.mock("next/navigation", () => ({
 describe("ProgressProvider", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    currentPathname = "/porciuncula_prefeitura/obras";
+    currentPathname = "/porciuncula-rj/obras";
     currentSearchParams = new URLSearchParams("");
   });
 
@@ -72,7 +72,7 @@ describe("ProgressProvider", () => {
     expect(mockBProgressDone).not.toHaveBeenCalled();
 
     // Simula navegação concluída para outra rota
-    currentPathname = "/porciuncula_prefeitura/contratos";
+    currentPathname = "/porciuncula-rj/contratos";
     rerender(
       <ProgressProvider>
         <div>Nova Página</div>
@@ -85,7 +85,7 @@ describe("ProgressProvider", () => {
   it("dispara BProgress.start ao clicar em link interno para outra rota", () => {
     render(
       <ProgressProvider>
-        <a href="/porciuncula_prefeitura/licitacoes">Ir para Licitações</a>
+        <a href="/porciuncula-rj/licitacoes">Ir para Licitações</a>
       </ProgressProvider>,
     );
 
@@ -110,7 +110,7 @@ describe("ProgressProvider", () => {
   it("dispara BProgress.start ao enviar formulário GET interno", () => {
     render(
       <ProgressProvider>
-        <form method="get" action="/porciuncula_prefeitura/farmacia">
+        <form method="get" action="/porciuncula-rj/farmacia">
           <button type="submit">Buscar</button>
         </form>
       </ProgressProvider>,
@@ -130,7 +130,7 @@ describe("ProgressProvider", () => {
       <ProgressProvider>
         <form
           method="get"
-          action="/porciuncula_prefeitura/farmacia"
+          action="/porciuncula-rj/farmacia"
           onSubmit={(e) => e.preventDefault()}
         >
           <input name="q" defaultValue="dipirona" />
@@ -152,7 +152,7 @@ describe("ProgressProvider", () => {
     const currentPath = `${window.location.pathname}${window.location.search}`;
     render(
       <ProgressProvider>
-        <form method="post" action="/porciuncula_prefeitura/farmacia">
+        <form method="post" action="/porciuncula-rj/farmacia">
           <button type="submit">Post</button>
         </form>
         <form method="get" action="https://google.com/search">
@@ -207,7 +207,7 @@ describe("ProgressProvider", () => {
   it("não dispara BProgress.start quando clicado com tecla modificadora (ctrl/meta/alt/shift)", () => {
     render(
       <ProgressProvider>
-        <a href="/porciuncula_prefeitura/despesas">Despesas em Nova Aba</a>
+        <a href="/porciuncula-rj/despesas">Despesas em Nova Aba</a>
       </ProgressProvider>,
     );
 
@@ -241,7 +241,7 @@ describe("ProgressProvider", () => {
     render(
       <ProgressProvider>
         <a
-          href="/porciuncula_prefeitura/licitacoes"
+          href="/porciuncula-rj/licitacoes"
           onClick={(e) => e.preventDefault()}
         >
           Link Cancelado
@@ -280,7 +280,7 @@ describe("ProgressProvider", () => {
     try {
       render(
         <ProgressProvider>
-          <a href="/porciuncula_prefeitura/receitas">Ir para Receitas</a>
+          <a href="/porciuncula-rj/receitas">Ir para Receitas</a>
         </ProgressProvider>,
       );
 

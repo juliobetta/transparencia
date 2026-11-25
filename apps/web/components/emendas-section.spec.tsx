@@ -84,7 +84,7 @@ describe("EmendasSection", () => {
       <EmendasSection
         ano={2026}
         emendasStats={mockStats}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -104,7 +104,7 @@ describe("EmendasSection", () => {
       <EmendasSection
         ano={2026}
         emendasStats={mockStats}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -133,7 +133,7 @@ describe("EmendasSection", () => {
       <EmendasSection
         ano={2026}
         emendasStats={mockStats}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -176,7 +176,7 @@ describe("EmendasSection", () => {
       <EmendasSection
         ano={2026}
         emendasStats={customStats}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -211,7 +211,7 @@ describe("EmendasSection", () => {
       <EmendasSection
         ano={2026}
         emendasStats={mockStats}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -226,7 +226,7 @@ describe("EmendasSection", () => {
       <EmendasSection
         ano={2026}
         emendasStats={mockStats}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -305,7 +305,7 @@ describe("EmendasSection", () => {
       <EmendasSection
         ano={2026}
         emendasStats={unorderedStats}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 

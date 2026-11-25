@@ -30,6 +30,7 @@ from pathlib import Path
 
 import requests
 import yaml
+from elt.core.config import seed_name_for
 
 ROOT = Path(__file__).resolve().parents[2]
 SEED_PORTAIS = ROOT / "elt" / "transform" / "seeds" / "seed_portais.csv"
@@ -115,7 +116,7 @@ def build_proposals(seed_rows: list[dict[str, str]], entes: list[dict]) -> list[
 
 def registered_entities(portal_slug: str, seeds_dir: Path = SEEDS_DIR) -> list[tuple[str, str, str]] | None:
     """Entidades do seed de órgãos da cidade; `None` quando a cidade não tem seed (não levantado)."""
-    path = seeds_dir / f"seed_{portal_slug}_orgaos.csv"
+    path = seeds_dir / f"seed_{seed_name_for(portal_slug)}_orgaos.csv"
     if not path.exists():
         return None
     with path.open(newline="", encoding="utf-8") as f:

@@ -60,7 +60,7 @@ def test_fetch_entes_pagina_ate_acabar():
 
 
 def test_entidades_sem_seed_ficam_nao_levantadas(tmp_path):
-    (tmp_path / "seed_a-zz_orgaos.csv").write_text(
+    (tmp_path / "seed_a_zz_orgaos.csv").write_text(
         "portal_slug,empresa_id,nome,cnpj\na-zz,1,PREFEITURA,11.111.111/0001-11\n"
     )
 

@@ -30,14 +30,14 @@ vi.mock("posthog-js", () => ({
 
 const mockPortais: PortalConfig[] = [
   {
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     displayName: "Porciúncula",
     uf: "RJ",
     isDefault: true,
     ibgeCode: "3304106",
   } as unknown as PortalConfig,
   {
-    portalSlug: "natividade_prefeitura",
+    portalSlug: "natividade-rj",
     displayName: "Natividade",
     uf: "RJ",
     isDefault: false,
@@ -67,11 +67,11 @@ describe("MunicipalLandingClient", () => {
     fireEvent.click(natividadeLink);
 
     expect(mockBProgressStart).toHaveBeenCalledTimes(1);
-    expect(mockPush).toHaveBeenCalledWith("/natividade_prefeitura");
+    expect(mockPush).toHaveBeenCalledWith("/natividade-rj");
   });
 
   it("não dispara BProgress.start nem router.push se já estiver no mesmo portal", () => {
-    currentPathname = "/porciuncula_prefeitura";
+    currentPathname = "/porciuncula-rj";
     render(<MunicipalLandingClient portais={mockPortais} />);
 
     const porciunculaLink = screen.getByRole("link", {

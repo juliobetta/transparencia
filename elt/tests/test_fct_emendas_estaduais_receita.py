@@ -7,7 +7,7 @@ from sqlalchemy import text
 
 from elt.tests.test_fct_emendas_estaduais import seed_conferencia, seed_emendas  # noqa: F401 - fixtures reutilizadas
 
-_PORTAL = "porciuncula_prefeitura"
+_PORTAL = "porciuncula-rj"
 _SQL = Path(__file__).parents[1] / "transform/models/marts/fct_emendas_estaduais_receita.sql"
 
 # (codigo, fontestn, valor): alínea corrente com total + detalhes em três níveis, alínea de capital só com total.
@@ -29,7 +29,7 @@ def seed_receitas(conn):
                 """
                 INSERT INTO raw_fiorilli.receita_orcamentaria
                     (portal_slug, ano, empresa, codigo, fontestn, nome, arrecadado_total, previsao_atualizada)
-                VALUES ('porciuncula_prefeitura', '2026', '99', :codigo, :fontestn, 'Receita sintetica', :valor, '0,00')
+                VALUES ('porciuncula-rj', '2026', '99', :codigo, :fontestn, 'Receita sintetica', :valor, '0,00')
                 """
             ),
             {"codigo": codigo, "fontestn": fontestn, "valor": valor},

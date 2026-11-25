@@ -62,10 +62,10 @@ unit_tests:
     given:
       - input: ref('fct_pessoal')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, mes: 7, empresa_id: "1", categoria_regime: "efetivo_concurso", proventos: 3000.00 }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, mes: 7, empresa_id: "1", categoria_regime: "efetivo_concurso", proventos: 5000.00 }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, mes: 7, empresa_id: "1", categoria_regime: "comissionado", proventos: 2000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, mes: 7, empresa_id: "1", categoria_regime: "efetivo_concurso", proventos: 3000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, mes: 7, empresa_id: "1", categoria_regime: "efetivo_concurso", proventos: 5000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, mes: 7, empresa_id: "1", categoria_regime: "comissionado", proventos: 2000.00 }
     expect:
       rows:
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, empresa_id: "1", categoria_regime: "efetivo_concurso", mes_referencia: 7, total_profissionais: 2, total_proventos: 8000.00, provento_medio: 4000.00, percentual_profissionais: 66.67, percentual_folha: 80.00 }
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, empresa_id: "1", categoria_regime: "comissionado", mes_referencia: 7, total_profissionais: 1, total_proventos: 2000.00, provento_medio: 2000.00, percentual_profissionais: 33.33, percentual_folha: 20.00 }
+        - { portal_slug: "porciuncula-rj", ano: 2025, empresa_id: "1", categoria_regime: "efetivo_concurso", mes_referencia: 7, total_profissionais: 2, total_proventos: 8000.00, provento_medio: 4000.00, percentual_profissionais: 66.67, percentual_folha: 80.00 }
+        - { portal_slug: "porciuncula-rj", ano: 2025, empresa_id: "1", categoria_regime: "comissionado", mes_referencia: 7, total_profissionais: 1, total_proventos: 2000.00, provento_medio: 2000.00, percentual_profissionais: 33.33, percentual_folha: 20.00 }

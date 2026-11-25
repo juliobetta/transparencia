@@ -29,7 +29,7 @@ describe("Social publish API routes", () => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         type: "extraction",
       }),
     });
@@ -48,7 +48,7 @@ describe("Social publish API routes", () => {
         Authorization: "Bearer token-errado",
       },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         type: "extraction",
       }),
     });
@@ -76,7 +76,7 @@ describe("Social publish API routes", () => {
   it("POST /api/social/publish: deve processar despacho com sucesso quando autenticado", async () => {
     vi.mocked(publisher.publishSocial).mockResolvedValueOnce({
       success: true,
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       type: "fiscal_digest",
       dryRun: false,
       results: {
@@ -92,7 +92,7 @@ describe("Social publish API routes", () => {
         Authorization: "Bearer super-secret-cron-token",
       },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         type: "fiscal_digest",
         ano: 2025,
       }),
@@ -108,7 +108,7 @@ describe("Social publish API routes", () => {
   it("POST /api/social/publish-x: rota de retrocompatibilidade deve processar com canal X", async () => {
     vi.mocked(publisher.publishSocial).mockResolvedValueOnce({
       success: true,
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       type: "extraction",
       dryRun: false,
       results: {
@@ -123,7 +123,7 @@ describe("Social publish API routes", () => {
         Authorization: "Bearer super-secret-cron-token",
       },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         type: "extraction",
       }),
     });
@@ -145,7 +145,7 @@ describe("Social publish API routes", () => {
         Authorization: "Bearer super-secret-cron-token",
       },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         type: "custom",
         text: "Aviso geral",
         channels: ["instagram"],
@@ -208,7 +208,7 @@ describe("Social publish API routes", () => {
   it("POST /api/social/publish: deve aceitar type 'civic_anomaly' com portalSlug", async () => {
     vi.mocked(publisher.publishSocial).mockResolvedValueOnce({
       success: true,
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       type: "civic_anomaly",
       dryRun: false,
       results: {
@@ -224,7 +224,7 @@ describe("Social publish API routes", () => {
         Authorization: "Bearer super-secret-cron-token",
       },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         type: "civic_anomaly",
         ano: 2025,
       }),
@@ -234,7 +234,7 @@ describe("Social publish API routes", () => {
     expect(res.status).toBe(200);
     expect(publisher.publishSocial).toHaveBeenCalledWith(
       expect.objectContaining({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         type: "civic_anomaly",
         ano: 2025,
       }),

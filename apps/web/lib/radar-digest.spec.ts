@@ -4,7 +4,7 @@ import { dispatchRadarDigest } from "./radar-digest";
 const mockSubscribers = [
   {
     id: "sub-1",
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     email: "cidadao1@exemplo.com",
     status: "confirmado" as const,
     tokenConfirmacao: "token-conf-1",
@@ -16,7 +16,7 @@ const mockSubscribers = [
   },
   {
     id: "sub-2",
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     email: "cidadao2@exemplo.com",
     status: "confirmado" as const,
     tokenConfirmacao: "token-conf-2",
@@ -29,7 +29,7 @@ const mockSubscribers = [
 ];
 
 const mockMetrics = {
-  portalSlug: "porciuncula_prefeitura",
+  portalSlug: "porciuncula-rj",
   ano: 2025,
   posicaoFiscal: {
     totalArrecadado: 50000000,
@@ -111,7 +111,7 @@ describe("dispatchRadarDigest", () => {
 
   it("deve executar em modo dryRun sem invocar API externa", async () => {
     const result = await dispatchRadarDigest({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2025,
       dryRun: true,
       baseUrl: "https://transparencia.porciuncula.rj.gov.br",
@@ -129,7 +129,7 @@ describe("dispatchRadarDigest", () => {
     sendMock.mockResolvedValue({ data: { id: "resend-msg-123" }, error: null });
 
     const result = await dispatchRadarDigest({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2025,
       dryRun: false,
       baseUrl: "https://transparencia.porciuncula.rj.gov.br",
@@ -165,7 +165,7 @@ describe("dispatchRadarDigest", () => {
       });
 
     const result = await dispatchRadarDigest({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2025,
       dryRun: false,
       baseUrl: "https://transparencia.porciuncula.rj.gov.br",

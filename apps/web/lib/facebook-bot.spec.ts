@@ -23,7 +23,7 @@ describe("facebook-bot module", () => {
 
   describe("formatadores para o Facebook Pages", () => {
     const mockMetrics: RadarDigestMetricsDTO = {
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2025,
       posicaoFiscal: {
         totalArrecadado: 125000000,
@@ -53,7 +53,7 @@ describe("facebook-bot module", () => {
 
     it("buildFiscalDigestFacebookPost: deve gerar publicação completa com tópicos e link do portal", () => {
       const post = buildFiscalDigestFacebookPost({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         municipioNome: "Porciúncula",
         ano: 2025,
         metrics: mockMetrics,
@@ -72,14 +72,12 @@ describe("facebook-bot module", () => {
       expect(post.message).toContain("Construtora Alfa Ltda");
       expect(post.message).toContain("#MaisTransparencia");
       expect(post.message).toContain("#Porciuncula");
-      expect(post.link).toBe(
-        "https://transparencia.app/porciuncula_prefeitura",
-      );
+      expect(post.link).toBe("https://transparencia.app/porciuncula-rj");
     });
 
     it("buildExtractionFacebookPost: deve gerar post com dados de atualização e link", () => {
       const post = buildExtractionFacebookPost({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         municipioNome: "Porciúncula",
         ano: 2025,
         summary: "Foram adicionados novos empenhos de saúde e educação.",
@@ -89,9 +87,7 @@ describe("facebook-bot module", () => {
       expect(post.message).toContain("BASE DE DADOS ATUALIZADA: PORCIÚNCULA");
       expect(post.message).toContain("saúde e educação");
       expect(post.message).toContain("2025");
-      expect(post.link).toBe(
-        "https://transparencia.app/porciuncula_prefeitura",
-      );
+      expect(post.link).toBe("https://transparencia.app/porciuncula-rj");
     });
 
     it("buildReleaseFacebookPost: deve gerar post detalhado de nova versão", () => {
@@ -120,11 +116,11 @@ describe("facebook-bot module", () => {
 
       const postWithLink = buildCustomFacebookPost({
         text: "Aviso cívico com link",
-        link: "https://transparencia.app/porciuncula_prefeitura",
+        link: "https://transparencia.app/porciuncula-rj",
       });
       expect(postWithLink.message).toBe("Aviso cívico com link");
       expect(postWithLink.link).toBe(
-        "https://transparencia.app/porciuncula_prefeitura",
+        "https://transparencia.app/porciuncula-rj",
       );
     });
   });
@@ -155,7 +151,7 @@ describe("facebook-bot module", () => {
       const result = await postFacebookPost(
         {
           message: "Mensagem pública na página",
-          link: "https://transparencia.app/porciuncula_prefeitura",
+          link: "https://transparencia.app/porciuncula-rj",
         },
         {
           credentials: {
@@ -176,7 +172,7 @@ describe("facebook-bot module", () => {
           }),
           body: JSON.stringify({
             message: "Mensagem pública na página",
-            link: "https://transparencia.app/porciuncula_prefeitura",
+            link: "https://transparencia.app/porciuncula-rj",
             access_token: "page-token-secret",
           }),
         }),
@@ -261,11 +257,11 @@ describe("facebook-bot module", () => {
   describe("tratamento gracioso de métricas nulas", () => {
     it("buildFiscalDigestFacebookPost: deve indicar apuração contábil quando posicaoFiscal for nula", () => {
       const post = buildFiscalDigestFacebookPost({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         municipioNome: "Porciúncula",
         ano: 2025,
         metrics: {
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2025,
           posicaoFiscal: null,
           opacidade: null,

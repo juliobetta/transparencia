@@ -42,10 +42,10 @@ function makeRaw(overrides: Record<string, unknown> = {}): RawData {
       topFornecedores: [],
     },
     opacidadeContabil: {
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2024,
       exercicioAtual: {
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2024,
         totalEmpenhos: 100,
         empenhosResidual99: 20,

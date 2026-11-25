@@ -218,7 +218,7 @@ def seed_msc_patrimonial(conn):
                     poder_orgao, financeiro_permanente, ano_fonte_recursos, fonte_recursos,
                     valor, natureza_conta, tipo_valor, entrada_msc, complemento_fonte, data_referencia, data_extracao
                 ) VALUES (
-                    'porciuncula_prefeitura', :ano, :mes_referencia, :cod_ibge, :tipo_matriz, :classe_conta, :conta_contabil,
+                    'porciuncula-rj', :ano, :mes_referencia, :cod_ibge, :tipo_matriz, :classe_conta, :conta_contabil,
                     :poder_orgao, :financeiro_permanente, :ano_fonte_recursos, :fonte_recursos,
                     :valor, :natureza_conta, :tipo_valor, :entrada_msc, :complemento_fonte, :data_referencia, :data_extracao
                 )
@@ -328,7 +328,7 @@ def test_fct_previdencia_patrimonio_historico_metricas_plurianual(conn):
 
     # 2024: base histórica da série
     r2024 = rows[0]
-    assert r2024[0] == "porciuncula_prefeitura"
+    assert r2024[0] == "porciuncula-rj"
     assert r2024[1] == 2024
     assert r2024[2] == 12
     assert float(r2024[3]) == 25000000.0  # 111110600
@@ -340,7 +340,7 @@ def test_fct_previdencia_patrimonio_historico_metricas_plurianual(conn):
 
     # 2025: segundo ano com mes_referencia = 12 (ignora mes 6) e variações calculadas
     r2025 = rows[1]
-    assert r2025[0] == "porciuncula_prefeitura"
+    assert r2025[0] == "porciuncula-rj"
     assert r2025[1] == 2025
     assert r2025[2] == 12
     assert float(r2025[3]) == 15000000.0  # 111110600

@@ -23,7 +23,7 @@ describe("ShowYourWorkButton Component", () => {
   it("deve renderizar o botão de 3 pontos com acessibilidade adequada", () => {
     render(
       <ShowYourWorkButton
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2025}
         tipo="gasto_sensivel"
         categoria="combustivel_frota"
@@ -41,7 +41,7 @@ describe("ShowYourWorkButton Component", () => {
   it("deve abrir e fechar o dropdown de auditoria ao clicar", async () => {
     render(
       <ShowYourWorkButton
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2025}
         tipo="gasto_sensivel"
         categoria="combustivel_frota"
@@ -82,7 +82,7 @@ describe("ShowYourWorkButton Component", () => {
 
     render(
       <ShowYourWorkButton
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2025}
         tipo="gasto_sensivel"
         categoria="combustivel_frota"
@@ -103,7 +103,7 @@ describe("ShowYourWorkButton Component", () => {
     await waitFor(() => {
       expect(mockFetch).toHaveBeenCalledWith(
         expect.stringContaining(
-          "/api/porciuncula_prefeitura/export?tipo=gasto_sensivel&ano=2025&categoria=combustivel_frota&entidades=1%2C2",
+          "/api/porciuncula-rj/export?tipo=gasto_sensivel&ano=2025&categoria=combustivel_frota&entidades=1%2C2",
         ),
       );
     });
@@ -113,7 +113,7 @@ describe("ShowYourWorkButton Component", () => {
     expect(posthog.capture).toHaveBeenCalledWith(
       "show_your_work_download_clicked",
       {
-        portal_slug: "porciuncula_prefeitura",
+        portal_slug: "porciuncula-rj",
         tipo: "gasto_sensivel",
         ano: 2025,
         categoria: "combustivel_frota",
@@ -125,7 +125,7 @@ describe("ShowYourWorkButton Component", () => {
     expect(posthog.capture).toHaveBeenCalledWith(
       "show_your_work_download_completed",
       expect.objectContaining({
-        portal_slug: "porciuncula_prefeitura",
+        portal_slug: "porciuncula-rj",
         tipo: "gasto_sensivel",
         ano: 2025,
         filename: "despesas_combustivel.csv",
@@ -146,7 +146,7 @@ describe("ShowYourWorkButton Component", () => {
 
     render(
       <ShowYourWorkButton
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2025}
         tipo="opacidade_99"
       />,
@@ -169,7 +169,7 @@ describe("ShowYourWorkButton Component", () => {
     expect(posthog.capture).toHaveBeenCalledWith(
       "show_your_work_download_clicked",
       {
-        portal_slug: "porciuncula_prefeitura",
+        portal_slug: "porciuncula-rj",
         tipo: "opacidade_99",
         ano: 2025,
         categoria: null,
@@ -181,7 +181,7 @@ describe("ShowYourWorkButton Component", () => {
     expect(posthog.capture).toHaveBeenCalledWith(
       "show_your_work_download_failed",
       expect.objectContaining({
-        portal_slug: "porciuncula_prefeitura",
+        portal_slug: "porciuncula-rj",
         tipo: "opacidade_99",
         ano: 2025,
         status: 429,

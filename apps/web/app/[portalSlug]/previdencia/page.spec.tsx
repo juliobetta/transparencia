@@ -85,7 +85,7 @@ vi.mock("@transparencia/db", () => ({
       });
     }
     return Promise.resolve({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       displayName: "Prefeitura de Porciúncula",
       baseHost: "https://portal.exemplo",
       previdencia: {
@@ -110,7 +110,7 @@ function makeRaw(
   return {
     context: { selectedYear: 2024, isCurrentYear: false },
     portalConfig: {
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       displayName: "Prefeitura de Porciúncula",
       baseHost: "https://portal.exemplo",
       previdencia: {
@@ -182,7 +182,7 @@ function makeRaw(
 }
 
 const props = {
-  params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+  params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
   searchParams: Promise.resolve({}),
 };
 
@@ -269,7 +269,7 @@ describe("PrevidenciaPage", () => {
     loadPrevidenciaDataMock.mockResolvedValue(
       makeRaw({
         posicaoFinanceira: {
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2024,
           mesMaisRecente: 12,
           dataHomologacao: "2024-12-31",
@@ -502,7 +502,7 @@ describe("PrevidenciaPage", () => {
 describe("generateMetadata", () => {
   it("gera metadata dinâmica com a sigla e nome da previdência (ex: CAPREM)", async () => {
     const meta = await generateMetadata({
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
       searchParams: Promise.resolve({}),
     });
 

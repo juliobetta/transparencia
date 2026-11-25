@@ -360,7 +360,7 @@ def test_extract_run_only_siconfi(tmp_path, monkeypatch):
     test_args = [
         "run.py",
         "--portal",
-        "porciuncula_prefeitura",
+        "porciuncula-rj",
         "--years",
         "2024",
         "--only",
@@ -386,7 +386,7 @@ def test_extract_run_only_siconfi(tmp_path, monkeypatch):
 def test_load_run_siconfi(tmp_path):
     import elt.load.run as load_run
 
-    run_dir = tmp_path / "data" / "raw_runs" / "porciuncula_prefeitura" / "20260101_120000"
+    run_dir = tmp_path / "data" / "raw_runs" / "porciuncula-rj" / "20260101_120000"
     siconfi_dir = run_dir / "siconfi_msc_patrimonial"
     siconfi_dir.mkdir(parents=True)
     json_file = siconfi_dir / "9999999_2024.json"
@@ -396,7 +396,7 @@ def test_load_run_siconfi(tmp_path):
     test_args = [
         "run.py",
         "--portal",
-        "porciuncula_prefeitura",
+        "porciuncula-rj",
         "--dir",
         str(run_dir),
     ]
@@ -410,7 +410,7 @@ def test_load_run_siconfi(tmp_path):
     ):
         load_run.main()
         mock_ensure.assert_called_once()
-        mock_load.assert_called_once_with(mock_engine.return_value, sample_rows, "porciuncula_prefeitura")
+        mock_load.assert_called_once_with(mock_engine.return_value, sample_rows, "porciuncula-rj")
         mock_upsert_raw.assert_called_once()
 
 

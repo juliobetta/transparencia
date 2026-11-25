@@ -1,4 +1,4 @@
-slug: natividade_prefeitura
+slug: natividade-rj
 display_name: Prefeitura de Natividade
 uf: RJ
 cod_ibge: 3303104
@@ -23,3 +23,4 @@ entidades_alternativas:
 slugs_legados:
   - natividade
   - natividade-prefeitura
+  - natividade_prefeitura

@@ -6,7 +6,7 @@ type RawData = Awaited<ReturnType<typeof loadOrcamentoData>>;
 
 function makeRaw(overrides: Record<string, unknown> = {}): RawData {
   return {
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     context: {
       selectedYear: 2024,
       isCurrentYear: false,
