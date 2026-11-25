@@ -37,6 +37,7 @@ import sys
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
+from urllib.parse import urlparse
 
 import psycopg2
 import yaml
@@ -250,6 +251,15 @@ def photos_by_schema(photos: dict[str, dict]) -> dict[str, dict[str, dict]]:
     return grouped
 
 
+def schemas_to_consider(
+    tables: list[TableRef], photo: dict[str, dict], growth_schemas: frozenset[str]
+) -> dict[str, dict[str, dict]]:
+    """Schemas da foto mais os de crescimento (ex.: `public`) mesmo ausentes dela, quando existem no banco."""
+    grouped = photos_by_schema(photo)
+    present = {table.schema for table in tables}
+    return {**{schema: {} for schema in growth_schemas if schema in present}, **grouped}
+
+
 def rows_at_least(expected: dict[str, dict], actual: dict[str, dict]) -> list[str]:
     """Crescimento permitido: cada tabela da foto tem pelo menos as linhas de antes (as somas não são comparadas)."""
     return [
@@ -260,22 +270,26 @@ def rows_at_least(expected: dict[str, dict], actual: dict[str, dict]) -> list[st
 
 
 def schema_state(
-    conn, tables: list[TableRef], de: str, para: str, expected: dict[str, dict], grow: bool = False
+    conn, tables: list[TableRef], de: str, para: str, expected: dict[str, dict], grow: bool = False, schema: str = ""
 ) -> tuple[str, list[str]]:
     """Estado de um schema contra a foto do slug antigo: `original`, `migrado` ou `divergente` (com os motivos).
 
     Com `grow` (só `public`: inscritos e feedback chegam depois da migração), vale `linhas >= foto` em vez de
-    igualdade de linhas e soma, em todas as tabelas do schema; o lado oposto tem de estar vazio.
+    igualdade de linhas e soma, em todas as tabelas do schema; o lado oposto tem de estar vazio. O schema pode estar
+    ausente da foto (a cidade não tinha linhas nele): `expected` vazio e `schema` explícito; sem linhas dos dois
+    lados o estado é `vazio`.
     """
     by_name = {table.qualified: table for table in tables}
     missing = [name for name in expected if name not in by_name]
     if missing:
         return "divergente", [f"{name}: tabela ausente" for name in missing]
-    schema = next(iter(expected)).split(".", 1)[0]
+    schema = schema or next(iter(expected)).split(".", 1)[0]
     schema_tables = [t for t in tables if t.schema == schema] if grow else [by_name[name] for name in expected]
     old, new = photo_all(conn, schema_tables, de), photo_all(conn, schema_tables, para)
     old_diff = rows_at_least(expected, old) if grow else photo_diff(expected, old)
     new_diff = rows_at_least(expected, new) if grow else photo_diff(expected, new)
+    if not expected and not old and not new:
+        return "vazio", []
     if not old_diff and not new:
         return "original", []
     if not new_diff and not old:
@@ -315,9 +329,11 @@ def plan_moves(
     moves: list[Move] = []
     blocked: list[str] = []
     for de, para in pairs.items():
-        for schema, schema_expected in photos_by_schema(photos[de]).items():
+        for schema, schema_expected in schemas_to_consider(tables, photos[de], growth_schemas).items():
             grow = schema in growth_schemas
-            state, problems = schema_state(conn, tables, de, para, schema_expected, grow)
+            state, problems = schema_state(conn, tables, de, para, schema_expected, grow, schema)
+            if state == "vazio":
+                continue
             if state == "divergente":
                 hint = " (crescimento esperado? use --allow-growth-public)" if schema == "public" and not grow else ""
                 blocked.append(f"{de} -> {para}, schema {schema}{hint}: {summarize(problems)}")
@@ -326,6 +342,8 @@ def plan_moves(
                     [t for t in tables if t.schema == schema] if grow else [by_name[n] for n in schema_expected]
                 )
                 source, destination = (para, de) if reverse else (de, para)
+                if not schema_expected and not photo_all(conn, schema_tables, source):
+                    continue
                 moves.append(Move(de, para, schema, schema_tables, schema_expected, source, destination, grow))
     if blocked:
         raise SlugMigrationError("pré-voo, nada foi escrito. Divergem da foto: " + " | ".join(blocked))
@@ -417,9 +435,10 @@ def verify_against_snapshot(
         if de not in snapshot:
             raise SlugMigrationError(f"foto sem o slug '{de}'")
         per_schema = {
-            schema: schema_state(conn, tables, de, para, expected, schema in growth_schemas)
-            for schema, expected in photos_by_schema(snapshot[de]).items()
+            schema: schema_state(conn, tables, de, para, expected, schema in growth_schemas, schema)
+            for schema, expected in schemas_to_consider(tables, snapshot[de], growth_schemas).items()
         }
+        per_schema = {schema: result for schema, result in per_schema.items() if result[0] != "vazio"}
         diverging = {schema: problems for schema, (state, problems) in per_schema.items() if state == "divergente"}
         if diverging:
             detail = "; ".join(f"{schema}: {summarize(problems)}" for schema, problems in diverging.items())
@@ -478,6 +497,9 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="rollback depois do deploy: `public` pode ter linhas novas com o slug novo; só o portal_slug é reescrito",
     )
+    parser.add_argument(
+        "--allow-pooler", action="store_true", help="aceita pooler em modo transação nas escritas (sem trava de sessão)"
+    )
     parser.add_argument("--no-scan-text", action="store_true", help="não varre colunas de texto no dry-run")
     parser.add_argument("--allow-remote", action="store_true", help="aceita banco que não é localhost (Regra 15)")
     return parser
@@ -505,6 +527,15 @@ def effective_exclusions(args, snapshot: Snapshot | None) -> list[str]:
     return list(snapshot.exclude_schemas)
 
 
+POOLER_PORTS = (6543,)
+
+
+def looks_like_pooler(database_url: str | None) -> bool:
+    """Pooler em modo transação (porta 6543 ou host com `pooler`): o advisory lock de sessão não vale nele."""
+    parsed = urlparse(database_url or "")
+    return parsed.port in POOLER_PORTS or "pooler" in (parsed.hostname or "").lower()
+
+
 def acquire_lock(conn) -> None:
     with conn.cursor() as cur:
         cur.execute("SELECT pg_try_advisory_lock(%s)", (ADVISORY_LOCK_KEY,))
@@ -523,6 +554,11 @@ def run(args) -> int:
     database_url = os.environ.get("DATABASE_URL")
     if not args.allow_remote:
         assert_local_database(database_url)
+    if not (args.dry_run or args.verify) and looks_like_pooler(database_url) and not args.allow_pooler:
+        raise SlugMigrationError(
+            "DATABASE_URL parece apontar para um pooler (porta 6543 ou host com 'pooler'): o lock de sessão não vale "
+            "em modo transação. Use a conexão direta ao Postgres na janela (ou --allow-pooler, por sua conta)"
+        )
     conn = psycopg2.connect(database_url)
     try:
         read_only = args.dry_run or args.verify
@@ -565,7 +601,7 @@ def _execute(args, conn, tables: list[TableRef], mapping: dict[str, str], snapsh
     moves = plan_moves(conn, tables, pairs, photos, reverse, growth)
     try:
         moved = apply_moves(conn, moves)
-    except SlugMigrationError as error:
+    except (SlugMigrationError, psycopg2.Error) as error:
         print(f"INTERROMPIDO: {error}. {RECOVERY_HINT}", file=sys.stderr)
         return 1
     for de, para in pairs.items():

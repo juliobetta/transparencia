@@ -380,3 +380,67 @@ def test_duas_execucoes_de_escrita_ao_mesmo_tempo_nao_sao_permitidas(instancia, 
         assert not foto.exists()
     finally:
         outra.close()
+
+
+@pytest.fixture
+def public_sem_linhas_da_cidade(conn):
+    """`public` existe, mas a cidade não tem nenhuma linha nele na hora da foto (só outro município)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            DROP TABLE IF EXISTS public.newsletter_subscribers;
+            CREATE TABLE public.newsletter_subscribers (id serial PRIMARY KEY, portal_slug text, email text);
+            INSERT INTO public.newsletter_subscribers (portal_slug, email) VALUES ('outra-cidade','c@x');
+            """
+        )
+    conn.commit()
+    yield
+    with conn.cursor() as cur:
+        cur.execute("DROP TABLE public.newsletter_subscribers")
+    conn.commit()
+
+
+@pytest.mark.usefixtures("public_sem_linhas_da_cidade")
+def test_rollback_planeja_public_mesmo_ausente_da_foto(conn, instancia, monkeypatch, tmp_path):
+    foto = tmp_path / "foto.json"
+    assert executar(monkeypatch, instancia, "--map", mapa_csv(tmp_path), "--snapshot-out", foto) == 0
+    assert not any(name.startswith("public.") for name in migracao.read_snapshot(foto).photos[ANTIGO])
+    with conn.cursor() as cur:
+        cur.execute("INSERT INTO public.newsletter_subscribers (portal_slug, email) VALUES ('cidade-nova','novo@x')")
+    conn.commit()
+
+    assert executar(monkeypatch, instancia, "--from-snapshot", foto, "--reverse", "--allow-growth-public") == 0
+
+    with conn.cursor() as cur:
+        cur.execute("SELECT portal_slug, email FROM public.newsletter_subscribers ORDER BY id")
+        assert cur.fetchall() == [(OUTRO, "c@x"), (ANTIGO, "novo@x")]
+    assert migracao.photo_all(conn, tabelas(conn), NOVO) == {}
+    assert executar(monkeypatch, instancia, "--from-snapshot", foto, "--verify", "--allow-growth-public") == 0
+
+
+@pytest.mark.usefixtures("public_sem_linhas_da_cidade")
+def test_verify_acusa_public_com_os_dois_slugs_mesmo_ausente_da_foto(conn, instancia, monkeypatch, tmp_path):
+    foto = tmp_path / "foto.json"
+    assert executar(monkeypatch, instancia, "--map", mapa_csv(tmp_path), "--snapshot-out", foto) == 0
+    with conn.cursor() as cur:
+        cur.execute("INSERT INTO public.newsletter_subscribers (portal_slug, email) VALUES ('cidade-nova','n@x')")
+        cur.execute("INSERT INTO public.newsletter_subscribers (portal_slug, email) VALUES ('cidade_antiga','a@x')")
+    conn.commit()
+
+    assert executar(monkeypatch, instancia, "--from-snapshot", foto, "--verify", "--allow-growth-public") == 1
+
+
+def test_escrita_recusa_pooler_e_leitura_nao(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@localhost:6543/x")
+    assert migracao.main_with(["--map", str(mapa_csv(tmp_path)), "--snapshot-out", str(tmp_path / "f.json")]) == 1
+    assert "pooler" in capsys.readouterr().err
+    assert migracao.looks_like_pooler("postgresql://u:p@aws-0-regiao.pooler.invalid:5432/x")
+    assert not migracao.looks_like_pooler("postgresql://u:p@localhost:5432/x")
+
+
+def test_falha_do_banco_durante_a_escrita_tambem_mostra_como_recuperar(
+    instancia, monkeypatch, tmp_path, gatilho_de_falha, capsys
+):
+    assert executar(monkeypatch, instancia, "--map", mapa_csv(tmp_path), "--snapshot-out", tmp_path / "f.json") == 1
+    assert "INTERROMPIDO" in capsys.readouterr().err
+    gatilho_de_falha()
