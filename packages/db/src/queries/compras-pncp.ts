@@ -7,7 +7,6 @@ export interface CompraPncpDTO {
   numeroCompra: string | null;
   processo: string | null;
   objeto: string | null;
-  linkSistemaOrigem: string | null;
   modalidade: string;
   situacaoCompra: string;
   dataPublicacao: string | null;
@@ -15,7 +14,50 @@ export interface CompraPncpDTO {
   valorEstimado: number | null;
   valorHomologado: number | null;
   registroDePrecos: boolean;
+  /** Unidade em primeiro lugar (distingue Prefeitura de fundos); razão social vem como segunda linha. */
+  orgao: OrgaoCompraPncpDTO;
+  /** Abertura das propostas quando existe; senão a publicação. O código diz qual das duas é. */
+  dataPrincipal: DataPrincipalCompraPncpDTO | null;
+  valorHomologadoSituacao: ValorHomologadoSituacao;
+  /** Só com homologada, estimado > 0 e homologado menor que o estimado; nunca em registro de preços. */
+  economia: EconomiaCompraPncpDTO | null;
+  /** Link da compra no PNCP, montado do número de controle; nulo se o formato não bater. */
+  linkPncp: string | null;
+  /** Sala de disputa em outro sistema; nulo quando o link aponta para o próprio PNCP. */
+  linkSistemaOrigem: string | null;
+  anomaliaDesconto: AnomaliaDescontoCompraPncpDTO;
 }
+
+export interface OrgaoCompraPncpDTO {
+  unidade: string | null;
+  razaoSocial: string | null;
+}
+
+export interface DataPrincipalCompraPncpDTO {
+  tipo: "abertura_propostas" | "publicacao";
+  data: string;
+}
+
+export type ValorHomologadoSituacao =
+  | "com_economia"
+  | "sem_contratacao_registrada"
+  | "acima_do_estimado"
+  | "nao_informado";
+
+export interface EconomiaCompraPncpDTO {
+  valor: number;
+  percentual: number;
+}
+
+export type AnomaliaDescontoCompraPncpDTO =
+  | { situacao: "nao_avaliada" }
+  | {
+      situacao: "avaliada";
+      /** Base do cálculo: soma dos itens registrados com valor homologado. */
+      somaEstimadaItens: number;
+      somaHomologadaItens: number;
+      percentualDesconto: number | null;
+    };
 
 export interface TotaisComprasPncpDTO {
   quantidadeCompras: number;
@@ -32,6 +74,8 @@ export interface ComprasPncpDTO {
   /** A lista foi cortada em `limit` itens; os totais cobrem todas as compras. */
   comprasTruncadas: boolean;
   totais: TotaisComprasPncpDTO;
+  /** Maior ano com compras do município; só preenchido quando o ano pedido vem vazio. */
+  ultimoAnoComCompras: number | null;
 }
 
 export interface GetComprasPncpParams {
@@ -56,7 +100,166 @@ const emptyResult: ComprasPncpDTO = {
   compras: [],
   comprasTruncadas: false,
   totais: { quantidadeCompras: 0, valorEstimado: 0, valorHomologado: 0 },
+  ultimoAnoComCompras: null,
 };
+
+const SIGLAS = new Set(["SUS", "CNPJ", "CPF", "CRAS", "CREAS", "UPA", "UBS"]);
+const PREPOSICOES = new Set(["de", "da", "do", "das", "dos", "e"]);
+const SITUACAO_HOMOLOGADA = "homologado";
+const HOST_PNCP = "pncp.gov.br";
+const FORMATO_NUMERO_CONTROLE = /^(\d{14})-\d+-(\d+)\/(\d{4})$/;
+
+/** Título de texto em caixa alta, sem restaurar acentos; siglas da lista fixa ficam em maiúsculas. */
+const normalizarCaixa = (texto: string | null): string | null => {
+  const limpo = texto?.trim().replace(/\s+/g, " ");
+  if (!limpo) return null;
+  return limpo
+    .split(" ")
+    .map((palavra, indice) => {
+      const minuscula = palavra.toLowerCase();
+      if (SIGLAS.has(palavra.toUpperCase())) return palavra.toUpperCase();
+      if (indice > 0 && PREPOSICOES.has(minuscula)) return minuscula;
+      return minuscula
+        .split("-")
+        .map((parte) => parte.charAt(0).toUpperCase() + parte.slice(1))
+        .join("-");
+    })
+    .join(" ");
+};
+
+const montarLinkPncp = (numeroControle: string): string | null => {
+  const partes = FORMATO_NUMERO_CONTROLE.exec(numeroControle);
+  return partes
+    ? `https://pncp.gov.br/app/editais/${partes[1]}/${partes[3]}/${Number(partes[2])}`
+    : null;
+};
+
+const linkForaDoPncp = (link: string | null): string | null => {
+  if (!link) return null;
+  try {
+    const { protocol, hostname } = new URL(link);
+    const externo =
+      hostname !== HOST_PNCP && !hostname.endsWith(`.${HOST_PNCP}`);
+    return (protocol === "https:" || protocol === "http:") && externo
+      ? link
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+const dataPrincipalDaCompra = (
+  abertura: string | null,
+  publicacao: string | null,
+): DataPrincipalCompraPncpDTO | null => {
+  if (abertura) return { tipo: "abertura_propostas", data: abertura };
+  return publicacao ? { tipo: "publicacao", data: publicacao } : null;
+};
+
+const situacaoDoValorHomologado = ({
+  situacaoCompra,
+  estimado,
+  homologado,
+  registroDePrecos,
+}: {
+  situacaoCompra: string;
+  estimado: number | null;
+  homologado: number | null;
+  registroDePrecos: boolean;
+}): ValorHomologadoSituacao => {
+  if (homologado === null || situacaoCompra !== SITUACAO_HOMOLOGADA) {
+    return "nao_informado";
+  }
+  if (homologado === 0) return "sem_contratacao_registrada";
+  if (estimado === null || estimado <= 0) return "nao_informado";
+  if (homologado > estimado) return "acima_do_estimado";
+  if (homologado === estimado || registroDePrecos) return "nao_informado";
+  return "com_economia";
+};
+
+const economiaDaCompra = (
+  situacao: ValorHomologadoSituacao,
+  estimado: number | null,
+  homologado: number | null,
+): EconomiaCompraPncpDTO | null =>
+  situacao === "com_economia" && estimado !== null && homologado !== null
+    ? {
+        valor: estimado - homologado,
+        percentual: ((estimado - homologado) / estimado) * 100,
+      }
+    : null;
+
+interface SomaItensLicitacao {
+  estimado: number;
+  homologado: number;
+}
+
+const chaveItens = (ano: number, numero: string): string => `${ano}|${numero}`;
+
+/** Desconto pela soma dos itens só vale para compra homologada e fora de registro de preços. */
+const anomaliaDaCompra = (
+  somas: Map<string, SomaItensLicitacao>,
+  ano: number,
+  identificadores: (string | null)[],
+): AnomaliaDescontoCompraPncpDTO => {
+  const soma = identificadores
+    .filter((id): id is string => id !== null && id !== "")
+    .map((id) => somas.get(chaveItens(ano, id)))
+    .find((encontrada) => encontrada !== undefined);
+  if (!soma) return { situacao: "nao_avaliada" };
+  return {
+    situacao: "avaliada",
+    somaEstimadaItens: soma.estimado,
+    somaHomologadaItens: soma.homologado,
+    percentualDesconto:
+      soma.estimado > 0
+        ? ((soma.estimado - soma.homologado) / soma.estimado) * 100
+        : null,
+  };
+};
+
+/** Soma dos itens registrados (com valor homologado) por (ano, número da licitação) do município. */
+async function somarItensDasCompras(
+  portalSlug: string,
+  compras: {
+    ano: number | string;
+    numero_compra: string | null;
+    processo: string | null;
+  }[],
+): Promise<Map<string, SomaItensLicitacao>> {
+  const numeros = [
+    ...new Set(
+      compras
+        .flatMap((compra) => [compra.numero_compra, compra.processo])
+        .filter((numero): numero is string => !!numero),
+    ),
+  ];
+  if (numeros.length === 0) return new Map();
+  const anos = [...new Set(compras.map((compra) => Number(compra.ano)))];
+  const linhas = await db
+    .selectFrom("fct_licitacoes_itens")
+    .where("portal_slug", "=", portalSlug)
+    .where("ano", "in", anos)
+    .where("licitacao_numero", "in", numeros)
+    .where("valor_total_homologado", "is not", null)
+    .select([
+      "ano",
+      "licitacao_numero",
+      sql<NumericValue>`sum(valor_total_estimado)`.as("estimado"),
+      sql<NumericValue>`sum(valor_total_homologado)`.as("homologado"),
+    ])
+    .groupBy(["ano", "licitacao_numero"])
+    .execute();
+  return new Map(
+    linhas.map((linha) => [
+      chaveItens(Number(linha.ano), linha.licitacao_numero),
+      {
+        estimado: toNumber(linha.estimado),
+        homologado: toNumber(linha.homologado),
+      },
+    ]),
+  );
+}
 
 /** Compras que a Prefeitura publica no PNCP; lista própria, separada do TCE-RJ. */
 export async function getComprasPncp({
@@ -93,6 +296,8 @@ export async function getComprasPncp({
         "valor_total_estimado",
         "valor_total_homologado",
         "registro_de_precos",
+        "razao_social_orgao",
+        "nome_unidade_orgao",
       ])
       .orderBy("data_publicacao_pncp", (ob) => ob.desc().nullsLast())
       .orderBy("numero_controle_pncp")
@@ -113,25 +318,70 @@ export async function getComprasPncp({
 
   const quantidadeCompras = Number(totais?.quantidade ?? 0);
 
+  const [ultimoAno, itensPorCompra] = await Promise.all([
+    quantidadeCompras === 0
+      ? db
+          .selectFrom("fct_pncp_compras")
+          .where("portal_slug", "=", portalSlug)
+          .select(sql<number | null>`max(ano)`.as("ultimo_ano"))
+          .executeTakeFirst()
+      : Promise.resolve(undefined),
+    somarItensDasCompras(portalSlug, compras),
+  ]);
+
   return {
     fonte: "pncp",
     declaradoPeloMunicipio: true,
     comprasTruncadas: quantidadeCompras > compras.length,
-    compras: compras.map((linha) => ({
-      numeroControlePncp: linha.numero_controle_pncp,
-      ano: Number(linha.ano),
-      numeroCompra: linha.numero_compra,
-      processo: linha.processo,
-      objeto: linha.objeto,
-      linkSistemaOrigem: linha.link_sistema_origem,
-      modalidade: linha.modalidade,
-      situacaoCompra: linha.situacao_compra,
-      dataPublicacao: linha.data_publicacao_pncp,
-      dataAberturaProposta: linha.data_abertura_proposta,
-      valorEstimado: toNullableNumber(linha.valor_total_estimado),
-      valorHomologado: toNullableNumber(linha.valor_total_homologado),
-      registroDePrecos: Boolean(linha.registro_de_precos),
-    })),
+    compras: compras.map((linha) => {
+      const valorEstimado = toNullableNumber(linha.valor_total_estimado);
+      const valorHomologado = toNullableNumber(linha.valor_total_homologado);
+      const registroDePrecos = Boolean(linha.registro_de_precos);
+      const valorHomologadoSituacao = situacaoDoValorHomologado({
+        situacaoCompra: linha.situacao_compra,
+        estimado: valorEstimado,
+        homologado: valorHomologado,
+        registroDePrecos,
+      });
+      return {
+        numeroControlePncp: linha.numero_controle_pncp,
+        ano: Number(linha.ano),
+        numeroCompra: linha.numero_compra,
+        processo: linha.processo,
+        objeto: linha.objeto,
+        linkSistemaOrigem: linkForaDoPncp(linha.link_sistema_origem),
+        linkPncp: montarLinkPncp(linha.numero_controle_pncp),
+        modalidade: linha.modalidade,
+        situacaoCompra: linha.situacao_compra,
+        dataPublicacao: linha.data_publicacao_pncp,
+        dataAberturaProposta: linha.data_abertura_proposta,
+        dataPrincipal: dataPrincipalDaCompra(
+          linha.data_abertura_proposta,
+          linha.data_publicacao_pncp,
+        ),
+        valorEstimado,
+        valorHomologado,
+        registroDePrecos,
+        orgao: {
+          unidade: normalizarCaixa(linha.nome_unidade_orgao),
+          razaoSocial: normalizarCaixa(linha.razao_social_orgao),
+        },
+        valorHomologadoSituacao,
+        economia: economiaDaCompra(
+          valorHomologadoSituacao,
+          valorEstimado,
+          valorHomologado,
+        ),
+        anomaliaDesconto: anomaliaDaCompra(
+          itensPorCompra,
+          Number(linha.ano),
+          linha.situacao_compra === SITUACAO_HOMOLOGADA && !registroDePrecos
+            ? [linha.numero_compra, linha.processo]
+            : [],
+        ),
+      };
+    }),
+    ultimoAnoComCompras: toNullableNumber(ultimoAno?.ultimo_ano),
     totais: {
       quantidadeCompras,
       valorEstimado: toNumber(totais?.estimado),

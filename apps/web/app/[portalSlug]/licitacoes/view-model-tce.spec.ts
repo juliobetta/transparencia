@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   contratoPessoaFisicaEmConferencia,
+  makeCompra,
   makePncp,
   makeTce,
 } from "./fixtures-tce";
@@ -65,5 +66,32 @@ describe("buildContratosTceViewModel", () => {
     });
     expect(falhou.pncp).toBeNull();
     expect(falhou.semComprasPncp).toBe(false);
+  });
+
+  it("compra do PNCP: processo antes do número da compra e rótulo da data pelo código", () => {
+    const pncp = makePncp({
+      compras: [
+        makeCompra({ processo: "55/2031" }),
+        makeCompra({
+          numeroControlePncp: "p2",
+          dataPrincipal: { tipo: "publicacao", data: "2031-03-01" },
+        }),
+        makeCompra({ numeroControlePncp: "p3", dataPrincipal: null }),
+      ],
+      totais: { quantidadeCompras: 3, valorEstimado: 300, valorHomologado: 0 },
+      ultimoAnoComCompras: 2030,
+    });
+    const viewModel = buildContratosTceViewModel({
+      ...base,
+      tce: makeTce(),
+      pncp,
+    });
+    const [comProcesso, publicada, semData] = viewModel.comprasPncp;
+    expect(comProcesso?.numeroExibicao).toBe("55/2031");
+    expect(comProcesso?.dataRotulo).toBe("Abertura das propostas");
+    expect(publicada?.numeroExibicao).toBe("10/2031");
+    expect(publicada?.dataRotulo).toBe("Publicado em");
+    expect(semData?.dataExibicao).toBe("");
+    expect(viewModel.ultimoAnoComComprasPncp).toBe(2030);
   });
 });

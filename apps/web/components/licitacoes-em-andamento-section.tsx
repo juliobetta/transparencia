@@ -16,7 +16,6 @@ import {
   fmtLicitacaoModalidade,
   fmtLicitacaoSituacao,
   fmtLicitacaoSituacaoCodigo,
-  ModalDialog,
 } from "@transparencia/ui";
 import {
   AlertCircle,
@@ -27,11 +26,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  LicitacaoCartoesValor,
-  LicitacaoMetadados,
-  LicitacaoObjetoIntegral,
-} from "@/components/licitacao-detalhe-blocos";
+import { LicitacaoDetalheModal } from "@/components/licitacao-detalhe-modal";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
 
@@ -855,129 +850,123 @@ export function LicitacoesEmAndamentoSection({
         </div>
       )}
 
-      {/* Diálogo / Modal de Itens Licitados via ModalDialog */}
-      <ModalDialog
-        isOpen={!!selectedLicitacaoForItens}
-        onClose={handleCloseModal}
-        onBack={fromContrato || openedFromSearch ? handleBack : undefined}
-        backLabel={
-          fromContrato
-            ? `Voltar ao Contrato${fromContrato.contratoNumero ? ` nº ${fromContrato.contratoNumero}` : ""}`
-            : "Voltar aos resultados da busca"
-        }
-        zIndex={openedFromSearch || fromContrato ? "z-[60]" : undefined}
-        title={`Processo ${selectedLicitacaoForItens?.licitacaoNumero || "S/N"}`}
-        subtitle={
-          selectedLicitacaoForItens?.entidadeNome || "Licitação Pública"
-        }
-        badge={(() => {
-          if (!selectedLicitacaoForItens) return undefined;
-          const { situacaoCodigo, situacaoFormatada } =
-            selectedLicitacaoForItens;
+      {selectedLicitacaoForItens &&
+        (() => {
+          const itens =
+            dynamicItensByLicitacao[
+              selectedLicitacaoForItens.licitacaoNumero
+            ] ??
+            itensByLicitacao?.[selectedLicitacaoForItens.licitacaoNumero] ??
+            [];
+
           return (
-            <Badge variant={situacaoBadgeVariant(situacaoCodigo)}>
-              {situacaoFormatada}
-            </Badge>
-          );
-        })()}
-        maxWidth="5xl"
-        footer={
-          selectedLicitacaoForItens ? (
-            <div className="flex w-full items-center justify-between text-xs">
-              <span className="text-mute2">
-                {(
-                  dynamicItensByLicitacao[
-                    selectedLicitacaoForItens.licitacaoNumero
-                  ] ??
-                  itensByLicitacao?.[selectedLicitacaoForItens.licitacaoNumero]
-                )?.length || 0}{" "}
-                itens listados
-              </span>
-              {selectedLicitacaoForItens.linkSistemaOrigem && (
-                <a
-                  href={selectedLicitacaoForItens.linkSistemaOrigem}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-brand hover:text-ink inline-flex items-center gap-1 font-medium hover:underline"
-                >
-                  <span>Abrir Sala de Disputa no PNCP</span>
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </a>
-              )}
-            </div>
-          ) : undefined
-        }
-      >
-        {selectedLicitacaoForItens &&
-          (() => {
-            const itens =
-              dynamicItensByLicitacao[
-                selectedLicitacaoForItens.licitacaoNumero
-              ] ??
-              itensByLicitacao?.[selectedLicitacaoForItens.licitacaoNumero] ??
-              [];
-
-            return (
-              <div className="space-y-6 py-2">
-                {selectedLicitacaoForItens.ano &&
-                  ano &&
-                  selectedLicitacaoForItens.ano !== ano && (
-                    <div className="border-warn-text/30 bg-warn-fill/10 text-warn-text flex flex-wrap items-center justify-between gap-3 rounded-md border px-4 py-3 text-xs">
-                      <div className="flex items-center gap-2">
-                        <AlertCircle className="text-warn-text h-4 w-4 shrink-0" />
-                        <span>
-                          Este processo pertence ao exercício de{" "}
-                          <strong className="font-semibold">
-                            {selectedLicitacaoForItens.ano}
-                          </strong>{" "}
-                          (você está navegando no painel de{" "}
-                          <strong className="font-semibold">{ano}</strong>).
-                        </span>
-                      </div>
-                      <Link
-                        href={`/${portalSlug || "portal"}/licitacoes?ano=${selectedLicitacaoForItens.ano}&numero=${encodeURIComponent(selectedLicitacaoForItens.licitacaoNumero || "")}#licitacoes-em-andamento`}
-                        className="text-warn-text decoration-warn-text/40 hover:text-ink inline-flex items-center gap-1 font-semibold underline underline-offset-2 transition-colors"
+            <LicitacaoDetalheModal
+              isOpen
+              onClose={handleCloseModal}
+              onBack={fromContrato || openedFromSearch ? handleBack : undefined}
+              backLabel={
+                fromContrato
+                  ? `Voltar ao Contrato${fromContrato.contratoNumero ? ` nº ${fromContrato.contratoNumero}` : ""}`
+                  : "Voltar aos resultados da busca"
+              }
+              zIndex={openedFromSearch || fromContrato ? "z-[60]" : undefined}
+              title={`Processo ${selectedLicitacaoForItens.licitacaoNumero || "S/N"}`}
+              subtitle={
+                selectedLicitacaoForItens.entidadeNome || "Licitação Pública"
+              }
+              badge={(() => {
+                if (!selectedLicitacaoForItens) return undefined;
+                const { situacaoCodigo, situacaoFormatada } =
+                  selectedLicitacaoForItens;
+                return (
+                  <Badge variant={situacaoBadgeVariant(situacaoCodigo)}>
+                    {situacaoFormatada}
+                  </Badge>
+                );
+              })()}
+              footer={
+                selectedLicitacaoForItens ? (
+                  <div className="flex w-full items-center justify-between text-xs">
+                    <span className="text-mute2">
+                      {(
+                        dynamicItensByLicitacao[
+                          selectedLicitacaoForItens.licitacaoNumero
+                        ] ??
+                        itensByLicitacao?.[
+                          selectedLicitacaoForItens.licitacaoNumero
+                        ]
+                      )?.length || 0}{" "}
+                      itens listados
+                    </span>
+                    {selectedLicitacaoForItens.linkSistemaOrigem && (
+                      <a
+                        href={selectedLicitacaoForItens.linkSistemaOrigem}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-brand hover:text-ink inline-flex items-center gap-1 font-medium hover:underline"
                       >
-                        <span>
-                          Mudar painel para {selectedLicitacaoForItens.ano}
-                        </span>
-                      </Link>
+                        <span>Abrir Sala de Disputa no PNCP</span>
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </a>
+                    )}
+                  </div>
+                ) : undefined
+              }
+              notice={
+                selectedLicitacaoForItens.ano &&
+                ano &&
+                selectedLicitacaoForItens.ano !== ano && (
+                  <div className="border-warn-text/30 bg-warn-fill/10 text-warn-text flex flex-wrap items-center justify-between gap-3 rounded-md border px-4 py-3 text-xs">
+                    <div className="flex items-center gap-2">
+                      <AlertCircle className="text-warn-text h-4 w-4 shrink-0" />
+                      <span>
+                        Este processo pertence ao exercício de{" "}
+                        <strong className="font-semibold">
+                          {selectedLicitacaoForItens.ano}
+                        </strong>{" "}
+                        (você está navegando no painel de{" "}
+                        <strong className="font-semibold">{ano}</strong>).
+                      </span>
                     </div>
-                  )}
-
-                {/* Bloco 1: Órgão, Modalidade, Abertura e Ano */}
-                <LicitacaoMetadados
-                  itens={[
-                    {
-                      rotulo: "Órgão Licitante",
-                      valor:
-                        selectedLicitacaoForItens.entidadeNome ||
-                        "Não informado",
-                      destaque: true,
-                    },
-                    {
-                      rotulo: "Modalidade",
-                      valor:
-                        selectedLicitacaoForItens.modalidadeFormatada ||
-                        fmtLicitacaoModalidade(
-                          selectedLicitacaoForItens.modalidade,
-                        ),
-                    },
-                    {
-                      rotulo: "Data de Abertura",
-                      valor: selectedLicitacaoForItens.dataAbertura
-                        ? fmtDate(selectedLicitacaoForItens.dataAbertura)
-                        : "Não informada",
-                    },
-                    {
-                      rotulo: "Exercício",
-                      valor: selectedLicitacaoForItens.ano || "—",
-                    },
-                  ]}
-                />
-
-                {/* Bloco de Rastreabilidade Orçamentária e Fonte de Recursos */}
-                {selectedLicitacaoForItens.fontesRecursos && (
+                    <Link
+                      href={`/${portalSlug || "portal"}/licitacoes?ano=${selectedLicitacaoForItens.ano}&numero=${encodeURIComponent(selectedLicitacaoForItens.licitacaoNumero || "")}#licitacoes-em-andamento`}
+                      className="text-warn-text decoration-warn-text/40 hover:text-ink inline-flex items-center gap-1 font-semibold underline underline-offset-2 transition-colors"
+                    >
+                      <span>
+                        Mudar painel para {selectedLicitacaoForItens.ano}
+                      </span>
+                    </Link>
+                  </div>
+                )
+              }
+              metadados={[
+                {
+                  rotulo: "Órgão Licitante",
+                  valor:
+                    selectedLicitacaoForItens.entidadeNome || "Não informado",
+                  destaque: true,
+                },
+                {
+                  rotulo: "Modalidade",
+                  valor:
+                    selectedLicitacaoForItens.modalidadeFormatada ||
+                    fmtLicitacaoModalidade(
+                      selectedLicitacaoForItens.modalidade,
+                    ),
+                },
+                {
+                  rotulo: "Data de Abertura",
+                  valor: selectedLicitacaoForItens.dataAbertura
+                    ? fmtDate(selectedLicitacaoForItens.dataAbertura)
+                    : "Não informada",
+                },
+                {
+                  rotulo: "Exercício",
+                  valor: selectedLicitacaoForItens.ano || "—",
+                },
+              ]}
+              beforeObject={
+                selectedLicitacaoForItens.fontesRecursos && (
                   <div className="border-brand/30 bg-brand/10 rounded-md border p-3.5 sm:p-4">
                     <div className="flex items-center justify-between">
                       <span className="text-brand text-xs font-semibold tracking-wider uppercase">
@@ -1009,285 +998,269 @@ export function LicitacoesEmAndamentoSection({
                         ))}
                     </div>
                   </div>
-                )}
-
-                {/* Bloco 2: Objeto Integral da Licitação */}
-                <LicitacaoObjetoIntegral
-                  objeto={selectedLicitacaoForItens.objeto}
-                  complemento={selectedLicitacaoForItens.discriminacao}
-                />
-
-                {/* Bloco 3: Grid de Valores Financeiros */}
-                <LicitacaoCartoesValor
-                  valorEstimado={(() => {
-                    const estimado =
-                      selectedLicitacaoForItens.valorFinal ||
-                      selectedLicitacaoForItens.valorEstimado ||
-                      selectedLicitacaoForItens.valor;
-                    return estimado ? fmtCurrency(estimado) : "Não divulgado";
-                  })()}
-                  valorHomologado={
-                    selectedLicitacaoForItens.valorHomologado
-                      ? fmtCurrency(selectedLicitacaoForItens.valorHomologado)
-                      : textoSemValorHomologado(
-                          selectedLicitacaoForItens.situacaoCodigo,
-                        )
-                  }
-                  economia={(() => {
-                    const estimado =
-                      selectedLicitacaoForItens.valorFinal ??
-                      selectedLicitacaoForItens.valorEstimado ??
-                      selectedLicitacaoForItens.valor;
-                    const homologado =
-                      selectedLicitacaoForItens.valorHomologado;
-                    if (!estimado || !homologado || estimado <= homologado)
-                      return null;
-                    const valor = estimado - homologado;
-                    return { valor, percentual: (valor / estimado) * 100 };
-                  })()}
-                />
-
-                {/* Bloco 4: Itens Licitados */}
-                <div className="space-y-2.5">
-                  <h3>Itens Licitados</h3>
-                  {(() => {
-                    if (itens.length === 0) {
-                      return (
-                        <div className="border-line bg-page rounded-md border py-10 text-center">
-                          <Package
-                            className="text-mute3 mx-auto h-9 w-9"
-                            aria-hidden="true"
-                          />
-                          <p className="text-ink mt-2.5 text-sm font-medium">
-                            {loadingDetails
-                              ? "Carregando detalhes e itens da contratação..."
-                              : "Nenhum item individual cadastrado para este processo."}
-                          </p>
-                          <p className="text-mute3 mt-1 text-xs">
-                            Os detalhes da contratação podem ser consultados no
-                            edital completo ou na sala de disputa pública.
-                          </p>
-                          {selectedLicitacaoForItens.linkSistemaOrigem && (
-                            <div className="mt-4">
-                              <a
-                                href={
-                                  selectedLicitacaoForItens.linkSistemaOrigem
-                                }
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="bg-ink text-onink inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors hover:opacity-90"
-                              >
-                                <span>Acessar Sala de Disputa no PNCP</span>
-                                <ExternalLink
-                                  className="h-3.5 w-3.5"
-                                  aria-hidden="true"
-                                />
-                              </a>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    }
-
+                )
+              }
+              objeto={selectedLicitacaoForItens.objeto}
+              complemento={selectedLicitacaoForItens.discriminacao}
+              cartoes={{
+                valorEstimado: (() => {
+                  const estimado =
+                    selectedLicitacaoForItens.valorFinal ||
+                    selectedLicitacaoForItens.valorEstimado ||
+                    selectedLicitacaoForItens.valor;
+                  return estimado ? fmtCurrency(estimado) : "Não divulgado";
+                })(),
+                valorHomologado: selectedLicitacaoForItens.valorHomologado
+                  ? fmtCurrency(selectedLicitacaoForItens.valorHomologado)
+                  : textoSemValorHomologado(
+                      selectedLicitacaoForItens.situacaoCodigo,
+                    ),
+                economia: (() => {
+                  const estimado =
+                    selectedLicitacaoForItens.valorFinal ??
+                    selectedLicitacaoForItens.valorEstimado ??
+                    selectedLicitacaoForItens.valor;
+                  const homologado = selectedLicitacaoForItens.valorHomologado;
+                  if (!estimado || !homologado || estimado <= homologado)
+                    return null;
+                  const valor = estimado - homologado;
+                  return { valor, percentual: (valor / estimado) * 100 };
+                })(),
+              }}
+            >
+              <div className="space-y-2.5">
+                <h3>Itens Licitados</h3>
+                {(() => {
+                  if (itens.length === 0) {
                     return (
-                      <div className="space-y-2.5">
-                        <div className="text-mute2 flex items-center justify-between text-xs">
-                          <span className="text-mute2 font-medium">
-                            {itens.length}{" "}
-                            {itens.length === 1
-                              ? "item listado"
-                              : "itens listados"}
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-mute3 hidden text-[11px] font-medium sm:inline">
-                              Navegar colunas:
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const el = tableScrollRef.current;
-                                if (!el) return;
-                                if (typeof el.scrollBy === "function") {
-                                  el.scrollBy({
-                                    left: -240,
-                                    behavior: "smooth",
-                                  });
-                                } else {
-                                  el.scrollLeft -= 240;
-                                }
-                              }}
-                              aria-label="Rolar tabela para a esquerda"
-                              className="border-line bg-page text-mute2 hover:bg-line2 hover:text-ink active:bg-line2 inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors"
+                      <div className="border-line bg-page rounded-md border py-10 text-center">
+                        <Package
+                          className="text-mute3 mx-auto h-9 w-9"
+                          aria-hidden="true"
+                        />
+                        <p className="text-ink mt-2.5 text-sm font-medium">
+                          {loadingDetails
+                            ? "Carregando detalhes e itens da contratação..."
+                            : "Nenhum item individual cadastrado para este processo."}
+                        </p>
+                        <p className="text-mute3 mt-1 text-xs">
+                          Os detalhes da contratação podem ser consultados no
+                          edital completo ou na sala de disputa pública.
+                        </p>
+                        {selectedLicitacaoForItens.linkSistemaOrigem && (
+                          <div className="mt-4">
+                            <a
+                              href={selectedLicitacaoForItens.linkSistemaOrigem}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="bg-ink text-onink inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors hover:opacity-90"
                             >
-                              <ChevronLeft className="h-4 w-4" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const el = tableScrollRef.current;
-                                if (!el) return;
-                                if (typeof el.scrollBy === "function") {
-                                  el.scrollBy({
-                                    left: 240,
-                                    behavior: "smooth",
-                                  });
-                                } else {
-                                  el.scrollLeft += 240;
-                                }
-                              }}
-                              aria-label="Rolar tabela para a direita"
-                              className="border-line bg-page text-mute2 hover:bg-line2 hover:text-ink active:bg-line2 inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors"
-                            >
-                              <ChevronRight className="h-4 w-4" />
-                            </button>
+                              <span>Acessar Sala de Disputa no PNCP</span>
+                              <ExternalLink
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                            </a>
                           </div>
-                        </div>
-
-                        <div
-                          ref={tableScrollRef}
-                          className="border-line bg-page overflow-x-auto rounded-md border"
-                        >
-                          <table className="text-mute2 w-full min-w-[780px] text-left text-xs">
-                            <thead className="border-line bg-line2 text-ink border-b font-semibold tracking-wider uppercase">
-                              <tr>
-                                <th className="px-3 py-2 text-center">Item</th>
-                                <th className="px-3 py-2">Descrição</th>
-                                <th className="px-3 py-2 text-center">
-                                  Qtd / Un
-                                </th>
-                                <th className="px-3 py-2 text-right">
-                                  Valor Estimado
-                                </th>
-                                <th className="px-3 py-2 text-right">
-                                  Homologado
-                                </th>
-                                <th className="px-3 py-2 text-center">
-                                  Desconto
-                                </th>
-                                <th className="px-3 py-2">
-                                  Fornecedor Vencedor
-                                </th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-line divide-y">
-                              {itens.map((it) => (
-                                <tr key={it.itemId} className="hover:bg-line2">
-                                  <td className="text-ink px-3 py-2.5 text-center font-bold">
-                                    {it.numeroItem}
-                                  </td>
-                                  <td className="text-ink min-w-[200px] px-3 py-2.5 font-medium">
-                                    {it.descricao || "—"}
-                                  </td>
-                                  <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                                    {it.quantidade != null
-                                      ? it.quantidade
-                                      : "—"}{" "}
-                                    {it.unidadeMedida || ""}
-                                  </td>
-                                  <td className="px-3 py-2.5 text-right font-serif whitespace-nowrap">
-                                    {(() => {
-                                      const valorExibicao =
-                                        it.valorTotalEstimado ??
-                                        (it.valorUnitarioEstimado != null &&
-                                        it.quantidade != null
-                                          ? it.valorUnitarioEstimado *
-                                            it.quantidade
-                                          : it.valorUnitarioEstimado);
-                                      if (valorExibicao != null) {
-                                        return (
-                                          <>
-                                            <span>
-                                              {fmtCurrency(valorExibicao)}
-                                            </span>
-                                            {it.quantidade != null &&
-                                              it.quantidade > 1 &&
-                                              it.valorUnitarioEstimado !=
-                                                null && (
-                                                <span className="text-mute3 block font-sans text-[10px]">
-                                                  {fmtCurrency(
-                                                    it.valorUnitarioEstimado,
-                                                  )}{" "}
-                                                  / un
-                                                </span>
-                                              )}
-                                          </>
-                                        );
-                                      }
-                                      return "—";
-                                    })()}
-                                  </td>
-                                  <td className="text-ink px-3 py-2.5 text-right font-serif font-bold whitespace-nowrap">
-                                    {(() => {
-                                      const valorExibicao =
-                                        it.valorTotalHomologado ??
-                                        (it.valorUnitarioHomologado != null &&
-                                        it.quantidade != null
-                                          ? it.valorUnitarioHomologado *
-                                            it.quantidade
-                                          : it.valorUnitarioHomologado);
-                                      if (valorExibicao != null) {
-                                        return (
-                                          <>
-                                            <span>
-                                              {fmtCurrency(valorExibicao)}
-                                            </span>
-                                            {it.quantidade != null &&
-                                              it.quantidade > 1 &&
-                                              it.valorUnitarioHomologado !=
-                                                null && (
-                                                <span className="text-mute3 block font-sans text-[10px] font-normal">
-                                                  {fmtCurrency(
-                                                    it.valorUnitarioHomologado,
-                                                  )}{" "}
-                                                  / un
-                                                </span>
-                                              )}
-                                          </>
-                                        );
-                                      }
-                                      return "—";
-                                    })()}
-                                  </td>
-                                  <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                                    {it.percentualDesconto != null ? (
-                                      <span className="text-ok-text font-semibold">
-                                        {it.percentualDesconto}%
-                                      </span>
-                                    ) : (
-                                      "—"
-                                    )}
-                                  </td>
-                                  <td className="min-w-[150px] px-3 py-2.5">
-                                    {it.fornecedorNome ? (
-                                      <div>
-                                        <span className="text-ink font-medium">
-                                          {it.fornecedorNome}
-                                        </span>
-                                        {it.fornecedorCpfCnpj && (
-                                          <span className="text-mute3 block text-[10px]">
-                                            {it.fornecedorCpfCnpj}
-                                          </span>
-                                        )}
-                                      </div>
-                                    ) : (
-                                      <span className="text-mute3 italic">
-                                        Pendente / Não homologado
-                                      </span>
-                                    )}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
+                        )}
                       </div>
                     );
-                  })()}
-                </div>
+                  }
+
+                  return (
+                    <div className="space-y-2.5">
+                      <div className="text-mute2 flex items-center justify-between text-xs">
+                        <span className="text-mute2 font-medium">
+                          {itens.length}{" "}
+                          {itens.length === 1
+                            ? "item listado"
+                            : "itens listados"}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-mute3 hidden text-[11px] font-medium sm:inline">
+                            Navegar colunas:
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const el = tableScrollRef.current;
+                              if (!el) return;
+                              if (typeof el.scrollBy === "function") {
+                                el.scrollBy({
+                                  left: -240,
+                                  behavior: "smooth",
+                                });
+                              } else {
+                                el.scrollLeft -= 240;
+                              }
+                            }}
+                            aria-label="Rolar tabela para a esquerda"
+                            className="border-line bg-page text-mute2 hover:bg-line2 hover:text-ink active:bg-line2 inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors"
+                          >
+                            <ChevronLeft className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const el = tableScrollRef.current;
+                              if (!el) return;
+                              if (typeof el.scrollBy === "function") {
+                                el.scrollBy({
+                                  left: 240,
+                                  behavior: "smooth",
+                                });
+                              } else {
+                                el.scrollLeft += 240;
+                              }
+                            }}
+                            aria-label="Rolar tabela para a direita"
+                            className="border-line bg-page text-mute2 hover:bg-line2 hover:text-ink active:bg-line2 inline-flex h-7 w-7 items-center justify-center rounded-md border transition-colors"
+                          >
+                            <ChevronRight className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div
+                        ref={tableScrollRef}
+                        className="border-line bg-page overflow-x-auto rounded-md border"
+                      >
+                        <table className="text-mute2 w-full min-w-[780px] text-left text-xs">
+                          <thead className="border-line bg-line2 text-ink border-b font-semibold tracking-wider uppercase">
+                            <tr>
+                              <th className="px-3 py-2 text-center">Item</th>
+                              <th className="px-3 py-2">Descrição</th>
+                              <th className="px-3 py-2 text-center">
+                                Qtd / Un
+                              </th>
+                              <th className="px-3 py-2 text-right">
+                                Valor Estimado
+                              </th>
+                              <th className="px-3 py-2 text-right">
+                                Homologado
+                              </th>
+                              <th className="px-3 py-2 text-center">
+                                Desconto
+                              </th>
+                              <th className="px-3 py-2">Fornecedor Vencedor</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-line divide-y">
+                            {itens.map((it) => (
+                              <tr key={it.itemId} className="hover:bg-line2">
+                                <td className="text-ink px-3 py-2.5 text-center font-bold">
+                                  {it.numeroItem}
+                                </td>
+                                <td className="text-ink min-w-[200px] px-3 py-2.5 font-medium">
+                                  {it.descricao || "—"}
+                                </td>
+                                <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                                  {it.quantidade != null ? it.quantidade : "—"}{" "}
+                                  {it.unidadeMedida || ""}
+                                </td>
+                                <td className="px-3 py-2.5 text-right font-serif whitespace-nowrap">
+                                  {(() => {
+                                    const valorExibicao =
+                                      it.valorTotalEstimado ??
+                                      (it.valorUnitarioEstimado != null &&
+                                      it.quantidade != null
+                                        ? it.valorUnitarioEstimado *
+                                          it.quantidade
+                                        : it.valorUnitarioEstimado);
+                                    if (valorExibicao != null) {
+                                      return (
+                                        <>
+                                          <span>
+                                            {fmtCurrency(valorExibicao)}
+                                          </span>
+                                          {it.quantidade != null &&
+                                            it.quantidade > 1 &&
+                                            it.valorUnitarioEstimado !=
+                                              null && (
+                                              <span className="text-mute3 block font-sans text-[10px]">
+                                                {fmtCurrency(
+                                                  it.valorUnitarioEstimado,
+                                                )}{" "}
+                                                / un
+                                              </span>
+                                            )}
+                                        </>
+                                      );
+                                    }
+                                    return "—";
+                                  })()}
+                                </td>
+                                <td className="text-ink px-3 py-2.5 text-right font-serif font-bold whitespace-nowrap">
+                                  {(() => {
+                                    const valorExibicao =
+                                      it.valorTotalHomologado ??
+                                      (it.valorUnitarioHomologado != null &&
+                                      it.quantidade != null
+                                        ? it.valorUnitarioHomologado *
+                                          it.quantidade
+                                        : it.valorUnitarioHomologado);
+                                    if (valorExibicao != null) {
+                                      return (
+                                        <>
+                                          <span>
+                                            {fmtCurrency(valorExibicao)}
+                                          </span>
+                                          {it.quantidade != null &&
+                                            it.quantidade > 1 &&
+                                            it.valorUnitarioHomologado !=
+                                              null && (
+                                              <span className="text-mute3 block font-sans text-[10px] font-normal">
+                                                {fmtCurrency(
+                                                  it.valorUnitarioHomologado,
+                                                )}{" "}
+                                                / un
+                                              </span>
+                                            )}
+                                        </>
+                                      );
+                                    }
+                                    return "—";
+                                  })()}
+                                </td>
+                                <td className="px-3 py-2.5 text-center whitespace-nowrap">
+                                  {it.percentualDesconto != null ? (
+                                    <span className="text-ok-text font-semibold">
+                                      {it.percentualDesconto}%
+                                    </span>
+                                  ) : (
+                                    "—"
+                                  )}
+                                </td>
+                                <td className="min-w-[150px] px-3 py-2.5">
+                                  {it.fornecedorNome ? (
+                                    <div>
+                                      <span className="text-ink font-medium">
+                                        {it.fornecedorNome}
+                                      </span>
+                                      {it.fornecedorCpfCnpj && (
+                                        <span className="text-mute3 block text-[10px]">
+                                          {it.fornecedorCpfCnpj}
+                                        </span>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <span className="text-mute3 italic">
+                                      Pendente / Não homologado
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
-            );
-          })()}
-      </ModalDialog>
+            </LicitacaoDetalheModal>
+          );
+        })()}
     </section>
   );
 }

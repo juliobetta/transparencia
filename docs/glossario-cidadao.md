@@ -114,6 +114,12 @@ Tradução de termos da administração pública para o texto exibido no portal.
 | Sem dado neste ano | A cidade ainda não enviou o relatório deste ano ao Tesouro Nacional; não quer dizer que não haja gasto | "Sem dados" solto |
 | Em breve (menu) | Seção cujo dado só vem do portal da Prefeitura, que ainda não está neste site | "Indisponível", "Sem dados" |
 | Coletado, sem período | A fonte foi buscada, mas não diz até que mês vão os dados | "Ainda não disponível" |
+| PNCP (Portal Nacional de Contratações Públicas) | Site do governo federal onde as Prefeituras publicam as suas compras e licitações. O portal mostra o que a Prefeitura declarou e não confere | "Auditado", "conferido" |
+| Homologada (compra) | Compra cujo resultado foi aprovado oficialmente pela Prefeitura | "Paga", "concluída" |
+| Registro de preços | Compra que fixa o preço de itens para a Prefeitura comprar aos poucos ao longo de um período. O valor homologado não é o que foi gasto, por isso não se calcula economia | "Contrato fechado" |
+| Inexigibilidade | Contratação direta, sem disputa, porque só um fornecedor atende (a lei prevê o caso). Não tem fase de propostas, então aparece a data de publicação | "Sem licitação irregular", "dispensada" |
+| Economia obtida | Diferença entre o valor estimado e o homologado, só quando a compra foi homologada e tem os dois valores. Não aparece em registro de preços | "Dinheiro poupado" sem os dois valores |
+| Abertura das propostas / Publicado em | Abertura das propostas é quando começa a disputa. Dispensas e inexigibilidades não têm disputa, então mostramos a data em que a compra foi publicada | Uma data de publicação sob o rótulo "Abertura" |
 
 ## Como acrescentar um termo
 1. Definir o texto ao cidadão em até uma frase, sem sigla não explicada.

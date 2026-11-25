@@ -41,7 +41,9 @@ describe("LicitacoesPage sem provedor municipal", () => {
     expect(
       screen.getByRole("heading", { name: "Licitações e Contratos" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/\(PNCP\)/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /\(PNCP\)/ }),
+    ).toBeInTheDocument();
     expect(loadLicitacoesMock).not.toHaveBeenCalled();
   });
 

@@ -35,6 +35,15 @@ export interface LicitacaoCartoesValorProps {
   valorEstimado: string;
   valorHomologado: string;
   economia: { valor: number; percentual: number } | null;
+  /**
+   * Situação do valor homologado vinda da camada de dados (compras do PNCP). Sem ela, vale o
+   * comportamento original (terceiro cartão sempre presente, "—" sem economia).
+   */
+  economiaSituacao?:
+    | "com_economia"
+    | "sem_contratacao_registrada"
+    | "acima_do_estimado"
+    | "nao_informado";
 }
 
 /** Objeto integral da licitação em caixa própria, com o rótulo no papel `eyebrow`. */
@@ -67,9 +76,13 @@ export function LicitacaoCartoesValor({
   valorEstimado,
   valorHomologado,
   economia,
+  economiaSituacao,
 }: LicitacaoCartoesValorProps) {
+  const semTerceiroCartao = economiaSituacao === "nao_informado";
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+    <div
+      className={`grid grid-cols-1 gap-3 sm:gap-4 ${semTerceiroCartao ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}
+    >
       <div className="border-line bg-page min-w-0 rounded-md border p-3.5">
         <span className="caption">Valor Estimado</span>
         <p className="numeric text-ink mt-1 text-left text-base font-semibold tabular-nums sm:text-lg">
@@ -82,19 +95,34 @@ export function LicitacaoCartoesValor({
           {valorHomologado}
         </p>
       </div>
-      <div className="border-line bg-page rounded-md border p-3.5">
-        <span className="caption">Economia Obtida</span>
-        {economia ? (
-          <p className="numeric text-ok-text mt-1 text-left text-base font-semibold tabular-nums sm:text-lg">
-            {fmtCurrency(economia.valor)}{" "}
-            <span className="font-sans text-xs">
-              (-{economia.percentual.toFixed(1)}%)
-            </span>
-          </p>
-        ) : (
-          <p className="text-mute3 mt-1 text-sm font-semibold">—</p>
-        )}
-      </div>
+      {!semTerceiroCartao && (
+        <div className="border-line bg-page rounded-md border p-3.5">
+          {economiaSituacao === undefined || economia ? (
+            <>
+              <span className="caption">Economia Obtida</span>
+              {economia ? (
+                <p className="numeric text-ok-text mt-1 text-left text-base font-semibold tabular-nums sm:text-lg">
+                  {fmtCurrency(economia.valor)}{" "}
+                  <span className="font-sans text-xs">
+                    (-{economia.percentual.toFixed(1)}%)
+                  </span>
+                </p>
+              ) : (
+                <p className="text-mute3 mt-1 text-sm font-semibold">—</p>
+              )}
+            </>
+          ) : (
+            <>
+              <span className="caption">Resultado da compra</span>
+              <p className="text-ink mt-1 text-sm font-semibold">
+                {economiaSituacao === "sem_contratacao_registrada"
+                  ? "Sem contratação registrada"
+                  : "Acima do valor estimado"}
+              </p>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }
