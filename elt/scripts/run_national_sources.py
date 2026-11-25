@@ -682,6 +682,18 @@ def format_summary(attempts: list[Attempt]) -> str:
     )
 
 
+def pending_summary(attempts: list[Attempt], paused: list[tuple[str, str]]) -> str | None:
+    """Linha de resumo da pausa por 429: pendentes = cidades puladas + a que causou a pausa (`retry_after`)."""
+    causing = [a for a in attempts if a.retry_after is not None]
+    if not causing and not paused:
+        return None
+    resume_after = max((a.retry_after or 0 for a in causing), default=0)
+    return (
+        f"{len(paused) + len(causing)} cidades pendentes: rodada pausada por HTTP 429; "
+        f"esperar ~{resume_after}s e rodar de novo (retomada pega só as pendentes)"
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--portal", nargs="+", help="slugs (default: todos os portais sem provider)")
@@ -763,12 +775,8 @@ def main(argv: list[str] | None = None) -> int:
         paused=paused,
     )
     print(format_summary(attempts))
-    if paused:
-        resume_after = max((a.retry_after or 0 for a in attempts), default=0)
-        print(
-            f"{len(paused)} cidades pendentes: rodada pausada por HTTP 429; "
-            f"esperar ~{resume_after}s e rodar de novo (retomada pega só as pendentes)"
-        )
+    if message := pending_summary(attempts, paused):
+        print(message)
     return 1 if any(a.status == STATUS_FAILED for a in attempts) else 0
 
 

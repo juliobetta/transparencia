@@ -897,6 +897,31 @@ def test_resumo_da_pausa_informa_as_cidades_pendentes(raw_runs_dir, log_path):
     assert paused == [(SLUG_BETA, "pncp"), (SLUG_GAMA, "pncp")]
 
 
+def test_resumo_conta_como_pendente_a_cidade_que_causou_o_429_mesmo_numa_rodada_de_1_cidade(raw_runs_dir, log_path):
+    runner = FakeRunner(
+        raw_runs_dir,
+        pncp_requests={SLUG_ALFA: {"rate_limited": True, "retry_after_seconds": 90, "responses_429": 2}},
+    )
+    paused: list[tuple[str, str]] = []
+
+    attempts = rns.run_round(
+        [SLUG_ALFA],
+        ["pncp"],
+        log_path=log_path,
+        runner=runner,
+        raw_runs_dir=raw_runs_dir,
+        cnpj_reader=_cnpjs(alfa_zz="11222333000181"),
+        ibge_reader=_ibge,
+        paused=paused,
+    )
+
+    assert paused == []
+    assert rns.pending_summary(attempts, paused) == (
+        "1 cidades pendentes: rodada pausada por HTTP 429; esperar ~90s e rodar de novo (retomada pega só as pendentes)"
+    )
+    assert rns.pending_summary([], []) is None
+
+
 def test_pncp_429_duplo_pausa_a_rodada_e_a_retomada_recomeca_na_cidade_sem_refazer_as_ok(raw_runs_dir, log_path):
     runner = FakeRunner(
         raw_runs_dir,
