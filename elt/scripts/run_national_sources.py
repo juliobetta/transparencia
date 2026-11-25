@@ -75,8 +75,10 @@ class Source:
     empty_note: str | None = None
     # Aceita `--incremental` em `extract/run.py` (só compras novas ou ainda em andamento).
     supports_incremental: bool = False
-    # Quantas cidades dessa fonte podem rodar ao mesmo tempo. `None`: sem limite próprio (o PNCP é contido pelo limitador
-    # compartilhado por host). As demais ficam em 1 enquanto não houver observação de que o servidor aguenta mais.
+    # A fonte consulta por município: sem `cod_ibge` no cadastro a cidade não roda.
+    requires_ibge_code: bool = False
+    # Quantas cidades dessa fonte podem rodar ao mesmo tempo. `None`: sem limite próprio. Todas ficam em 1 (o PNCP
+    # recusou 4 requisições em voo no spike) e `--workers` não se aplica a elas.
     max_concurrency: int | None = 1
 
 
@@ -99,9 +101,9 @@ SOURCES = [
         "pncp",
         extract_key="pncp",
         requires_cnpj=True,
+        requires_ibge_code=True,
         supports_incremental=True,
-        max_concurrency=None,
-        empty_note="PNCP sem compras para o CNPJ do cadastro: conferir se é o CNPJ que a Prefeitura usa no PNCP",
+        max_concurrency=1,
     ),
     Source("farmacia_sus", extract_key="farmacia_sus", row_files=("estoque_medicamentos.json",)),
     Source("siconfi_msc", extract_key="siconfi_msc", supports_months=True),
@@ -149,6 +151,37 @@ def read_cnpj_prefeitura(portal_slug: str, portals_dir: Path = PORTALS_DIR) -> s
 
 CnpjReader = Callable[[str], str | None]
 
+NO_IBGE_CODE_REASON = "cod_ibge não cadastrado"
+# Motivos do `no_data` do PNCP, gravados pelo extrator em `pncp/requests.json` (`reason`).
+PNCP_REASON_MESSAGES = {
+    "sem_publicacao_no_periodo": "sem publicação no período: o município não tem compra da Prefeitura na janela",
+    "cnpj_cadastro_nao_confere": (
+        "CNPJ do cadastro não confere: há compras de outros órgãos no município e nenhuma com o CNPJ da Prefeitura"
+    ),
+}
+PNCP_REQUESTS_FILE = Path("pncp") / "requests.json"
+
+
+def read_cod_ibge(portal_slug: str, portals_dir: Path = PORTALS_DIR) -> str | None:
+    """Código IBGE do município no cadastro (yml do portal), só dígitos; `None` se não houver."""
+    data = yaml.safe_load((portals_dir / f"{portal_slug}.yml").read_text(encoding="utf-8")) or {}
+    digits = "".join(ch for ch in str(data.get("cod_ibge") or "") if ch.isdigit())
+    return digits or None
+
+
+IbgeReader = Callable[[str], str | None]
+
+
+def read_requests_log(run_dir: Path) -> dict | None:
+    """Contadores de requisições gravados pelo extrator do PNCP na pasta da rodada; `None` se não existirem."""
+    log_file = run_dir / PNCP_REQUESTS_FILE
+    try:
+        data = json.loads(log_file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
 # (comando, saída padrão e erro padrão, código de saída)
 CommandResult = subprocess.CompletedProcess
 CommandRunner = Callable[[list[str]], CommandResult]
@@ -169,6 +202,11 @@ class Attempt:
     shared_run: bool = False
     # Janela mensal da tentativa (competências AAAAMM separadas por espaço); vazio = carga anual completa.
     window: str = ""
+    # Contadores de requisições da cidade (PNCP): requisições, retentativas, 429, timeouts, espera imposta e de servidor.
+    requests_log: dict | None = None
+    # Segundos sugeridos de espera quando o servidor recusou (HTTP 429 duplo): a rodada da fonte pausa e a cidade
+    # volta a ficar pendente na retomada, mesmo com status `partial`.
+    retry_after: int | None = None
 
 
 class NonLocalDatabaseError(RuntimeError):
@@ -227,7 +265,9 @@ def read_completed(log_path: Path, retry_partial: bool = False, window: str = ""
     """
     completed_statuses = COMPLETED_STATUSES - ({STATUS_PARTIAL} if retry_partial else set())
     last_status = {
-        (entry["portal_slug"], entry["source"]): entry["status"]
+        (entry["portal_slug"], entry["source"]): (
+            STATUS_FAILED if entry.get("retry_after") is not None else entry["status"]
+        )
         for entry in _read_log_entries(log_path)
         if entry.get("window", "") == window
     }
@@ -305,6 +345,7 @@ def run_source(
     raw_runs_dir: Path = RAW_RUNS_DIR,
     raw_row_count: RawRowCounter = count_raw_rows,
     cnpj_reader: CnpjReader = read_cnpj_prefeitura,
+    ibge_reader: IbgeReader = read_cod_ibge,
     incremental: bool = False,
 ) -> Attempt:
     """Extrai e carrega uma fonte de uma cidade; nunca levanta: a falha vira `Attempt` com status `failed`."""
@@ -317,7 +358,13 @@ def run_source(
     )
     window = window_of(months) if use_months else ""
 
-    def finish(status: str, rows_by_table: dict[str, int] | None = None, error: str | None = None) -> Attempt:
+    def finish(
+        status: str,
+        rows_by_table: dict[str, int] | None = None,
+        error: str | None = None,
+        requests_log: dict | None = None,
+        retry_after: int | None = None,
+    ) -> Attempt:
         finished = datetime.now(timezone.utc)
         return Attempt(
             portal_slug=portal_slug,
@@ -330,12 +377,16 @@ def run_source(
             rows_by_table=rows_by_table or {},
             error=error,
             window=window,
+            requests_log=requests_log,
+            retry_after=retry_after,
         )
 
     try:
         if source.requires_cnpj and not cnpj_reader(portal_slug):
             # Sem CNPJ no cadastro nada é chamado: a cidade fica registrada como sem dado, nunca como ok.
             return finish(STATUS_NO_DATA, error=NO_CNPJ_REASON)
+        if source.requires_ibge_code and not ibge_reader(portal_slug):
+            return finish(STATUS_NO_DATA, error=NO_IBGE_CODE_REASON)
         if source.script:
             result = runner(python_command(source.script, "--portal", portal_slug, *year_args))
             return (
@@ -364,13 +415,27 @@ def run_source(
             return finish(STATUS_FAILED, error=_tail(extract) if extract.returncode != 0 else "extração sem diretório")
         rows_by_table = count_rows_by_table(run_dir, source.row_files)
         extractor_error = first_extractor_error(run_dir)
+        requests_log = read_requests_log(run_dir) if source.key == "pncp" else None
+        if requests_log and requests_log.get("rate_limited"):
+            # Nada da cidade foi gravado: a retomada recomeça nela e a rodada do PNCP pausa.
+            return finish(
+                STATUS_PARTIAL,
+                {},
+                "HTTP 429 duas vezes seguidas: rodada do PNCP pausada",
+                requests_log,
+                int(requests_log.get("retry_after_seconds") or 0),
+            )
         load = runner(python_command("elt/load/run.py", "--portal", portal_slug, "--dir", str(run_dir)))
         if load.returncode != 0:
-            return finish(STATUS_FAILED, rows_by_table, extractor_error or _tail(load))
+            return finish(STATUS_FAILED, rows_by_table, extractor_error or _tail(load), requests_log)
         if extractor_error:
-            return finish(STATUS_PARTIAL, rows_by_table, extractor_error)
+            return finish(STATUS_PARTIAL, rows_by_table, extractor_error, requests_log)
         if sum(rows_by_table.values()):
-            return finish(STATUS_OK, rows_by_table)
+            return finish(STATUS_OK, rows_by_table, requests_log=requests_log)
+        if requests_log and requests_log.get("reason") in PNCP_REASON_MESSAGES:
+            reason = PNCP_REASON_MESSAGES[requests_log["reason"]]
+            prefix = "incremental: " if incremental_args else ""
+            return finish(STATUS_NO_DATA, rows_by_table, prefix + reason, requests_log)
         if incremental_args:
             return finish(STATUS_NO_DATA, rows_by_table, "incremental: nenhuma compra nova ou em andamento")
         if source.empty_note:
@@ -488,6 +553,7 @@ def run_round(
     portal_uf: Callable[[str], str] = read_portal_uf,
     raw_row_count: RawRowCounter = count_raw_rows,
     cnpj_reader: CnpjReader = read_cnpj_prefeitura,
+    ibge_reader: IbgeReader = read_cod_ibge,
     state_coverage: dict[str, Callable[[str], str | None]] | None = None,
     workers: int = 1,
     incremental: bool = False,
@@ -518,10 +584,16 @@ def run_round(
         if source.max_concurrency is not None
     }
 
-    def run_city_task(task: tuple[str, Source]) -> Attempt:
+    paused_sources: set[str] = set()
+
+    def run_city_task(task: tuple[str, Source]) -> Attempt | None:
         portal_slug, source = task
         slot = source_slots.get(source.key)
         with slot if slot is not None else contextlib.nullcontext():
+            if source.key in paused_sources:
+                # Rodada pausada (HTTP 429 duplo): a cidade fica sem registro e a retomada a pega.
+                logger.warning("%s / %s: rodada pausada, cidade fica pendente", portal_slug, source.key)
+                return None
             logger.info("%s / %s: iniciando", portal_slug, source.key)
             try:
                 attempt = run_source(
@@ -533,6 +605,7 @@ def run_round(
                     raw_runs_dir=raw_runs_dir,
                     raw_row_count=raw_row_count,
                     cnpj_reader=cnpj_reader,
+                    ibge_reader=ibge_reader,
                     incremental=incremental,
                 )
             except Exception as err:  # falha de uma cidade nunca derruba as outras
@@ -540,13 +613,15 @@ def run_round(
                 attempt = Attempt(
                     portal_slug, source.key, STATUS_FAILED, now, now, 0.0, None, {}, f"{type(err).__name__}: {err}"
                 )
+        if attempt.retry_after is not None:
+            paused_sources.add(source.key)
         record(attempt)
         return attempt
 
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         city_attempts = list(pool.map(run_city_task, city_tasks))
     # O retorno segue a ordem do plano, não a de término; o JSONL fica na ordem de término.
-    attempts[:] = city_attempts
+    attempts[:] = [attempt for attempt in city_attempts if attempt is not None]
 
     # Fontes de UF por último: uma execução por UF cobre todas as cidades pendentes dela.
     for source in (by_key[key] for key in sources if by_key[key].scope == SCOPE_STATE):
@@ -619,12 +694,12 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         default=1,
         help=f"cidades em paralelo (1 a {MAX_WORKERS}; padrão 1). Cada uma abre a própria conexão com o Postgres local; "
-        "o PNCP é contido por um limitador de taxa compartilhado, as demais fontes rodam uma cidade por vez cada",
+        "não vale para o PNCP nem para as demais fontes, que rodam uma cidade por vez (o PNCP, 1 requisição por segundo)",
     )
     parser.add_argument(
         "--incremental",
         action="store_true",
-        help="PNCP: só compras novas ou ainda em andamento (sem a flag, carga completa)",
+        help="PNCP: só compras atualizadas desde a última carga, menos 2 dias (sem a flag, janela completa de 12 meses)",
     )
     parser.add_argument("--dry-run", action="store_true", help="mostra o plano sem executar nada")
     args = parser.parse_args(argv)

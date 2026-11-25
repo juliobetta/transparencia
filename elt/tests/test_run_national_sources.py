@@ -33,12 +33,14 @@ class FakeRunner:
         failing_extract: set[tuple[str, str]] | None = None,
         failing_load: set[str] | None = None,
         failing_state: bool = False,
+        pncp_requests: dict[str, dict] | None = None,
     ):
         self.raw_runs_dir = raw_runs_dir
         self.rows_by_source = rows_by_source or {}
         self.failing_extract = failing_extract or set()  # {(slug, fonte)}
         self.failing_load = failing_load or set()  # {slug}
         self.failing_state = failing_state
+        self.pncp_requests = pncp_requests or {}  # {slug: conteúdo de pncp/requests.json}
         self.commands: list[list[str]] = []
 
     def __call__(self, command: list[str]) -> subprocess.CompletedProcess:
@@ -56,6 +58,9 @@ class FakeRunner:
             (run_dir / f"tabela_{source}").mkdir(parents=True)
             rows = [{"n": i} for i in range(self.rows_by_source.get(source, 3))]
             (run_dir / f"tabela_{source}" / "rows.json").write_text(json.dumps(rows), encoding="utf-8")
+            if source == "pncp" and slug in self.pncp_requests:
+                (run_dir / "pncp").mkdir(exist_ok=True)
+                (run_dir / "pncp" / "requests.json").write_text(json.dumps(self.pncp_requests[slug]), encoding="utf-8")
             return _result()
         if script.endswith("load/run.py"):
             return _result(1, "load quebrou") if slug in self.failing_load else _result()
@@ -742,6 +747,10 @@ def test_datasus_gap_le_a_configuracao_das_ufs_com_e_sem_fonte(tmp_path):
     assert "não coberto" in (rns.datasus_gap("ZC", config) or "")
 
 
+def _ibge(_slug: str) -> str:
+    return "3300000"
+
+
 def _cnpjs(**by_slug: str | None):
     return lambda slug: by_slug.get(slug.replace("-", "_"))
 
@@ -770,6 +779,7 @@ def test_pncp_com_cnpj_extrai_carrega_e_conta_as_linhas(raw_runs_dir, log_path):
         runner=runner,
         raw_runs_dir=raw_runs_dir,
         cnpj_reader=_cnpjs(alfa_zz="11222333000181"),
+        ibge_reader=_ibge,
     )
 
     assert [(a.status, a.rows) for a in attempts] == [("ok", 5)]
@@ -777,8 +787,19 @@ def test_pncp_com_cnpj_extrai_carrega_e_conta_as_linhas(raw_runs_dir, log_path):
     assert any("elt/load/run.py" in c for c in runner.commands)
 
 
-def test_pncp_com_cnpj_mas_sem_compras_vira_no_data_com_a_nota_de_conferencia(raw_runs_dir, log_path):
-    runner = FakeRunner(raw_runs_dir, rows_by_source={"pncp": 0})
+@pytest.mark.parametrize(
+    ("reason", "expected"),
+    [
+        ("sem_publicacao_no_periodo", "sem publicação no período"),
+        ("cnpj_cadastro_nao_confere", "CNPJ do cadastro não confere"),
+    ],
+)
+def test_pncp_sem_compras_distingue_sem_publicacao_de_cnpj_que_nao_confere(raw_runs_dir, log_path, reason, expected):
+    runner = FakeRunner(
+        raw_runs_dir,
+        rows_by_source={"pncp": 0},
+        pncp_requests={SLUG_ALFA: {"reason": reason, "requests": 13}},
+    )
 
     attempts = rns.run_round(
         [SLUG_ALFA],
@@ -787,10 +808,12 @@ def test_pncp_com_cnpj_mas_sem_compras_vira_no_data_com_a_nota_de_conferencia(ra
         runner=runner,
         raw_runs_dir=raw_runs_dir,
         cnpj_reader=_cnpjs(alfa_zz="11222333000181"),
+        ibge_reader=_ibge,
     )
 
     assert attempts[0].status == "no_data"
-    assert "CNPJ que a Prefeitura usa no PNCP" in (attempts[0].error or "")
+    assert expected in (attempts[0].error or "")
+    assert attempts[0].requests_log["requests"] == 13
 
 
 def test_pncp_retomada_pula_quem_terminou_inclusive_sem_cnpj_e_so_cada_cidade_roda_com_o_seu_cnpj(
@@ -806,6 +829,7 @@ def test_pncp_retomada_pula_quem_terminou_inclusive_sem_cnpj_e_so_cada_cidade_ro
         runner=runner,
         raw_runs_dir=raw_runs_dir,
         cnpj_reader=cnpj_reader,
+        ibge_reader=_ibge,
     )
     again = rns.run_round(
         [SLUG_ALFA, SLUG_BETA],
@@ -814,10 +838,63 @@ def test_pncp_retomada_pula_quem_terminou_inclusive_sem_cnpj_e_so_cada_cidade_ro
         runner=_must_not_run,
         raw_runs_dir=raw_runs_dir,
         cnpj_reader=cnpj_reader,
+        ibge_reader=_ibge,
     )
 
     assert again == []
     assert {c[c.index("--portal") + 1] for c in runner.commands if "--portal" in c} == {SLUG_ALFA}
+
+
+def test_pncp_sem_cod_ibge_no_cadastro_nao_chama_nada_e_vira_no_data_com_o_motivo(raw_runs_dir, log_path):
+    attempts = rns.run_round(
+        [SLUG_ALFA],
+        ["pncp"],
+        log_path=log_path,
+        runner=_must_not_run,
+        raw_runs_dir=raw_runs_dir,
+        cnpj_reader=_cnpjs(alfa_zz="11222333000181"),
+        ibge_reader=lambda _slug: None,
+    )
+
+    assert [(a.status, a.error) for a in attempts] == [("no_data", "cod_ibge não cadastrado")]
+
+
+def test_pncp_429_duplo_pausa_a_rodada_e_a_retomada_recomeca_na_cidade_sem_refazer_as_ok(raw_runs_dir, log_path):
+    runner = FakeRunner(
+        raw_runs_dir,
+        rows_by_source={"pncp": 2},
+        pncp_requests={SLUG_BETA: {"rate_limited": True, "retry_after_seconds": 30, "responses_429": 2}},
+    )
+    cnpj_reader = _cnpjs(alfa_zz="11222333000181", beta_zz="22333444000192", gama_zz="33444555000103")
+    slug_gama = "gama-zz"
+
+    attempts = rns.run_round(
+        [SLUG_ALFA, SLUG_BETA, slug_gama],
+        ["pncp"],
+        log_path=log_path,
+        runner=runner,
+        raw_runs_dir=raw_runs_dir,
+        cnpj_reader=cnpj_reader,
+        ibge_reader=_ibge,
+    )
+
+    assert [(a.portal_slug, a.status) for a in attempts] == [(SLUG_ALFA, "ok"), (SLUG_BETA, "partial")]
+    assert attempts[1].retry_after == 30
+    assert attempts[1].requests_log["responses_429"] == 2
+    assert not any(slug_gama in c for c in runner.commands)
+
+    resumed_runner = FakeRunner(raw_runs_dir, rows_by_source={"pncp": 2})
+    resumed = rns.run_round(
+        [SLUG_ALFA, SLUG_BETA, slug_gama],
+        ["pncp"],
+        log_path=log_path,
+        runner=resumed_runner,
+        raw_runs_dir=raw_runs_dir,
+        cnpj_reader=cnpj_reader,
+        ibge_reader=_ibge,
+    )
+
+    assert [(a.portal_slug, a.status) for a in resumed] == [(SLUG_BETA, "ok"), (slug_gama, "ok")]
 
 
 def test_le_o_cnpj_do_yml_do_cadastro_so_com_digitos(tmp_path):

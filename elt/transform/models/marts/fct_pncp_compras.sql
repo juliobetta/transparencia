@@ -32,6 +32,9 @@ select
     data_abertura_proposta,
     valor_total_estimado,
     valor_total_homologado,
-    coalesce(lower(trim(srp)) in ('true', 't', 'sim', 's', '1'), false) as registro_de_precos
+    coalesce(lower(trim(srp)) in ('true', 't', 'sim', 's', '1'), false) as registro_de_precos,
+    razao_social_orgao,
+    nome_unidade_orgao,
+    data_atualizacao_global
 from base
 where posicao_no_grao = 1

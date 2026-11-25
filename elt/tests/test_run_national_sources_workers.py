@@ -78,21 +78,20 @@ def _run(raw_runs_dir, log_path, runner, sources=("pncp",), workers=1, **kwargs)
         runner=runner,
         raw_runs_dir=raw_runs_dir,
         cnpj_reader=lambda _slug: CNPJ,
+        ibge_reader=lambda _slug: "3300000",
         workers=workers,
         **kwargs,
     )
 
 
-def test_com_varios_workers_o_pncp_roda_cidades_ao_mesmo_tempo_e_o_retorno_segue_a_ordem_do_plano(
-    raw_runs_dir, log_path
-):
+def test_com_varios_workers_o_pncp_continua_serial_e_o_retorno_segue_a_ordem_do_plano(raw_runs_dir, log_path):
     runner = ConcurrentRunner(raw_runs_dir)
 
     attempts = _run(raw_runs_dir, log_path, runner, workers=3)
 
     assert [a.portal_slug for a in attempts] == SLUGS
     assert {a.status for a in attempts} == {rns.STATUS_OK}
-    assert 2 <= runner.max_running <= 3
+    assert runner.max_running == 1
 
 
 def test_com_um_worker_nada_roda_em_paralelo(raw_runs_dir, log_path):
@@ -159,6 +158,7 @@ def test_incremental_so_passa_a_flag_para_fonte_que_suporta(raw_runs_dir, log_pa
         runner=runner,
         raw_runs_dir=raw_runs_dir,
         cnpj_reader=lambda _slug: CNPJ,
+        ibge_reader=lambda _slug: "3300000",
         incremental=True,
     )
 
@@ -184,6 +184,7 @@ def test_incremental_sem_novidade_fica_no_data_com_motivo_proprio(raw_runs_dir, 
         runner=EmptyRunner(raw_runs_dir),
         raw_runs_dir=raw_runs_dir,
         cnpj_reader=lambda _slug: CNPJ,
+        ibge_reader=lambda _slug: "3300000",
         incremental=True,
     )
 

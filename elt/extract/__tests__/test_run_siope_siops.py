@@ -79,7 +79,7 @@ def test_without_only_neither_source_runs(harness, monkeypatch):
         "elt.extract.farmacia_sus.FarmaciaSusExtractor",
     ):
         monkeypatch.setattr(target, empty_extractor)
-    monkeypatch.setattr("elt.extract.pncp.extract_and_load_pncp", lambda **kwargs: None)
+    monkeypatch.setattr("elt.extract.pncp.extract_compras_por_municipio", lambda **kwargs: None)
     monkeypatch.setattr("elt.extract.tcerj.TcerjExtractor", empty_extractor)
 
     run_dir = harness.run()
