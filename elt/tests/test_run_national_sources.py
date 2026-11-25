@@ -859,6 +859,44 @@ def test_pncp_sem_cod_ibge_no_cadastro_nao_chama_nada_e_vira_no_data_com_o_motiv
     assert [(a.status, a.error) for a in attempts] == [("no_data", "cod_ibge não cadastrado")]
 
 
+def test_pncp_com_erro_no_log_de_requisicoes_vira_failed_e_repete_na_retomada(raw_runs_dir, log_path):
+    runner = FakeRunner(
+        raw_runs_dir,
+        rows_by_source={"pncp": 0},
+        pncp_requests={SLUG_ALFA: {"error": "modalidade 6: coletados 1 de 3 registros", "requests": 5}},
+    )
+    kwargs = dict(
+        log_path=log_path, raw_runs_dir=raw_runs_dir, cnpj_reader=_cnpjs(alfa_zz="11222333000181"), ibge_reader=_ibge
+    )
+
+    first = rns.run_round([SLUG_ALFA], ["pncp"], runner=runner, **kwargs)
+    again = rns.run_round([SLUG_ALFA], ["pncp"], runner=FakeRunner(raw_runs_dir, rows_by_source={"pncp": 1}), **kwargs)
+
+    assert [(a.status, a.error) for a in first] == [("failed", "modalidade 6: coletados 1 de 3 registros")]
+    assert [a.status for a in again] == ["ok"]
+
+
+def test_resumo_da_pausa_informa_as_cidades_pendentes(raw_runs_dir, log_path):
+    runner = FakeRunner(
+        raw_runs_dir,
+        pncp_requests={SLUG_ALFA: {"rate_limited": True, "retry_after_seconds": 90, "responses_429": 2}},
+    )
+    paused: list[tuple[str, str]] = []
+
+    rns.run_round(
+        [SLUG_ALFA, SLUG_BETA, SLUG_GAMA],
+        ["pncp"],
+        log_path=log_path,
+        runner=runner,
+        raw_runs_dir=raw_runs_dir,
+        cnpj_reader=_cnpjs(alfa_zz="11222333000181", beta_zz="22333444000192", gama_zz="33444555000103"),
+        ibge_reader=_ibge,
+        paused=paused,
+    )
+
+    assert paused == [(SLUG_BETA, "pncp"), (SLUG_GAMA, "pncp")]
+
+
 def test_pncp_429_duplo_pausa_a_rodada_e_a_retomada_recomeca_na_cidade_sem_refazer_as_ok(raw_runs_dir, log_path):
     runner = FakeRunner(
         raw_runs_dir,

@@ -143,16 +143,32 @@ def _upsert_rows(
 def read_last_extraction(engine: Engine, cnpj: str, schema: str = "raw_pncp") -> datetime | None:
     """Momento da última extração de compras do órgão já carregada (leitura apenas); `None` = primeira carga.
 
-    É o ponto de partida do incremental por `atualizacao`. Tabela inexistente ou ilegível devolve `None`, ou seja,
-    carga completa.
+    É o ponto de partida do incremental por `atualizacao`. Conta também a carga do extrator antigo (por sequencial),
+    que varria tudo até a sua data. Compara como timestamp (valores que não são data ISO são ignorados). Tabela
+    inexistente ou ilegível devolve `None`, ou seja, carga completa.
     """
-    query = text(f'SELECT max(data_extracao) FROM "{schema}"."compras" WHERE cnpj_orgao = :cnpj')
+    cnpj_digits = "".join(ch for ch in str(cnpj or "") if ch.isdigit())
+    query = text(
+        f"""
+        SELECT max(CASE WHEN data_extracao ~ '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}' THEN data_extracao::timestamptz END)
+        FROM "{schema}"."compras"
+        WHERE regexp_replace(coalesce(cnpj_orgao, ''), '[^0-9]', '', 'g') = :cnpj
+        """
+    )
     try:
         with engine.connect() as connection:
-            value = connection.execute(query, {"cnpj": cnpj}).scalar_one_or_none()
-        return datetime.fromisoformat(value) if value else None
+            value = connection.execute(query, {"cnpj": cnpj_digits}).scalar_one_or_none()
     except Exception as err:
         logger.warning("PNCP incremental: não deu para ler a última carga (%s); carga completa", err)
+        return None
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value
+    try:
+        return datetime.fromisoformat(str(value))
+    except ValueError:
+        logger.warning("PNCP incremental: última carga com valor ilegível %r; carga completa", value)
         return None
 
 

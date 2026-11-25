@@ -242,6 +242,14 @@ def main() -> None:
             except OSError:
                 portal_cnpj = None
 
+        portal_cnpj = "".join(ch for ch in str(portal_cnpj or "") if ch.isdigit()) or None
+        if args.years:
+            logger.warning(
+                "pncp / %s: --years não vale para o PNCP (janela fixa de 12 meses a partir de hoje); "
+                "compras mais antigas já carregadas não são atualizadas",
+                portal.slug,
+            )
+
         if not portal_cnpj:
             logger.warning(
                 "Skipped: pncp / %s: sem CNPJ no cadastro (cnpj_prefeitura) nem no seed de órgãos", portal.slug

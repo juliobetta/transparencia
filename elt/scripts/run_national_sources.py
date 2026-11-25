@@ -155,6 +155,9 @@ NO_IBGE_CODE_REASON = "cod_ibge não cadastrado"
 # Motivos do `no_data` do PNCP, gravados pelo extrator em `pncp/requests.json` (`reason`).
 PNCP_REASON_MESSAGES = {
     "sem_publicacao_no_periodo": "sem publicação no período: o município não tem compra da Prefeitura na janela",
+    "cod_ibge_invalido": "cod_ibge do cadastro não tem 7 dígitos",
+    "sem_cod_ibge": NO_IBGE_CODE_REASON,
+    "sem_cnpj": NO_CNPJ_REASON,
     "cnpj_cadastro_nao_confere": (
         "CNPJ do cadastro não confere: há compras de outros órgãos no município e nenhuma com o CNPJ da Prefeitura"
     ),
@@ -416,12 +419,15 @@ def run_source(
         rows_by_table = count_rows_by_table(run_dir, source.row_files)
         extractor_error = first_extractor_error(run_dir)
         requests_log = read_requests_log(run_dir) if source.key == "pncp" else None
+        if requests_log and requests_log.get("error"):
+            # Resposta incompleta ou requisição que não passou: a cidade não vale como carregada e repete na retomada.
+            return finish(STATUS_FAILED, rows_by_table, str(requests_log["error"]), requests_log)
         if requests_log and requests_log.get("rate_limited"):
             # Nada da cidade foi gravado: a retomada recomeça nela e a rodada do PNCP pausa.
             return finish(
                 STATUS_PARTIAL,
                 {},
-                "HTTP 429 duas vezes seguidas: rodada do PNCP pausada",
+                "HTTP 429: rodada do PNCP pausada",
                 requests_log,
                 int(requests_log.get("retry_after_seconds") or 0),
             )
@@ -557,7 +563,9 @@ def run_round(
     state_coverage: dict[str, Callable[[str], str | None]] | None = None,
     workers: int = 1,
     incremental: bool = False,
+    paused: list[tuple[str, str]] | None = None,
 ) -> list[Attempt]:
+    """`paused`, se informada, recebe (cidade, fonte) das cidades que ficaram pendentes por pausa da rodada."""
     coverage_checks = STATE_COVERAGE_CHECKS if state_coverage is None else state_coverage
     completed = set() if force else read_completed(log_path, retry_partial, window_of(months))
     plan = select_pending(portals, sources, completed, limit)
@@ -593,6 +601,8 @@ def run_round(
             if source.key in paused_sources:
                 # Rodada pausada (HTTP 429 duplo): a cidade fica sem registro e a retomada a pega.
                 logger.warning("%s / %s: rodada pausada, cidade fica pendente", portal_slug, source.key)
+                if paused is not None:
+                    paused.append((portal_slug, source.key))
                 return None
             logger.info("%s / %s: iniciando", portal_slug, source.key)
             try:
@@ -733,6 +743,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"erro: {err}", file=sys.stderr)
         return 2
 
+    if args.years and "pncp" in sources:
+        logger.warning(
+            "--years não vale para o PNCP (janela fixa de 12 meses a partir de hoje); "
+            "compras mais antigas já carregadas não são atualizadas"
+        )
+    paused: list[tuple[str, str]] = []
     attempts = run_round(
         portals,
         sources,
@@ -744,8 +760,15 @@ def main(argv: list[str] | None = None) -> int:
         retry_partial=args.retry_partial,
         workers=args.workers,
         incremental=args.incremental,
+        paused=paused,
     )
     print(format_summary(attempts))
+    if paused:
+        resume_after = max((a.retry_after or 0 for a in attempts), default=0)
+        print(
+            f"{len(paused)} cidades pendentes: rodada pausada por HTTP 429; "
+            f"esperar ~{resume_after}s e rodar de novo (retomada pega só as pendentes)"
+        )
     return 1 if any(a.status == STATUS_FAILED for a in attempts) else 0
 
 

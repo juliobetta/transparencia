@@ -19,3 +19,9 @@ models:
         tests: [not_null]
       - name: registro_de_precos
         tests: [not_null]
+      - name: razao_social_orgao
+        description: "Razão social do órgão no cabeçalho do PNCP. Nulo nas compras carregadas só pela varredura antiga."
+      - name: nome_unidade_orgao
+        description: "Unidade compradora no cabeçalho do PNCP. Nulo nas compras carregadas só pela varredura antiga."
+      - name: data_atualizacao_global
+        description: "Última atualização da compra no PNCP (texto como veio da consulta). Nulo nas compras da varredura antiga."
