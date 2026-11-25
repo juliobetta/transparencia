@@ -256,3 +256,34 @@ Listar o RJ inteiro por `uf=RJ` não serve: só o pregão eletrônico de 2025 te
 - A carga do PNCP dessas cidades segue por `cnpj_prefeitura`; fundos, Câmara, consórcios, previdência e compras sob o CNPJ do Estado ficam de fora. As cidades com provedor mantêm as entidades dos seus seeds de órgãos como hoje.
 - Consequência para o cidadão: a seção "Compras do PNCP" dessas cidades mostra só as compras da Prefeitura (28% a 74% do que o município publica nas 3 cidades medidas com mais de uma entidade) e hoje a tela não diz isso. Aviso na tela **não implementado**: texto ao cidadão e onde ele entra são decisão do Julio.
 - A descoberta pela consulta por município continua útil só para conferir o `cnpj_prefeitura` (caso de Bom Jesus), não para ampliar a carga. Pendente: confirmação do Julio para trocar o CNPJ de Bom Jesus para `29112760000172`.
+
+## 9. PNCP em escala: só o cabeçalho, por município (Story 28.15)
+
+**O que mudou.** O extrator do PNCP deixou de varrer sequenciais e de buscar itens e resultados. Ele consulta `consulta/v1/contratacoes/publicacao` (carga completa) ou `.../atualizacao` (incremental) com `codigoMunicipioIbge`, uma requisição por vez, 1 s de intervalo (`PNCP_CONSULTA_MIN_INTERVAL_SECONDS`), página de 50 e timeout de 90 s. A carga completa é uma janela de 365 dias × as 13 modalidades (~14 requisições por cidade). Só entra em `raw_pncp.compras` a compra cujo `orgaoEntidade.cnpj` é igual ao `cnpj_prefeitura` do cadastro; as demais viram contagem por esfera e poder no log, nunca são atribuídas a outra cidade. Itens e resultados já carregados ficam intactos (`ensure_pncp_tables` continua criando as duas tabelas). Colunas novas em `raw_pncp.compras`: `razao_social_orgao`, `nome_unidade_orgao`, `data_atualizacao_global`.
+
+**Todas as cidades usam o novo extrator**, inclusive Porciúncula e Natividade (decisão do Julio, 2026-11-25). O objeto exibido passa a ser o oficial do cabeçalho, e o valor estimado, o oficial (não mais a soma dos itens; ~1,1% de diferença medida em Varre-Sai). Antes de rodar nelas, tire a foto do objeto: `select numero_controle_pncp, objeto from analytics.fct_pncp_compras where portal_slug in ('porciuncula_prefeitura','natividade_prefeitura')`; depois da carga, compare. NÃO FEITO nesta story (só validei Varre-Sai).
+
+**Formato da chave.** Conferido no 5544 (só `SELECT`): as 1.757 linhas antigas de `numero_controle_pncp` estão todas em `CNPJ-1-000123/2025`, o mesmo formato que a consulta devolve, então o upsert atualiza a linha antiga em vez de duplicar.
+
+**Rodada.**
+
+```
+PYTHONPATH=. uv run --project elt python elt/scripts/run_national_sources.py --source pncp            # carga completa, retomável
+PYTHONPATH=. uv run --project elt python elt/scripts/run_national_sources.py --source pncp --incremental
+```
+
+- Serial: `max_concurrency=1` e `--workers` não se aplica ao PNCP.
+- `--incremental` consulta `atualizacao` desde a última `data_extracao` da cidade menos 2 dias (máximo 365; sem carga anterior vira completa). Rode a carga completa uma vez por mês para pegar anulações antigas. Frequência recomendada: semanal para o RJ.
+- Cada cidade grava `pncp/requests.json` no `run_dir` e o `Attempt` (campo `requests_log`, também no JSONL) traz `requests`, `retries`, `responses_429`, `timeouts`, `imposed_wait_seconds` (limitador, 429 e recuo) e `server_seconds` separados, mais `discarded_other_organ`.
+
+**429.** Um 429 isolado: espera 30 s e repete. O segundo seguido na mesma requisição levanta `PncpRateLimited`: nada da cidade é gravado, o `Attempt` fica `partial` com `retry_after`, **a rodada do PNCP pausa** (as cidades seguintes ficam sem registro) e a retomada recomeça nessa cidade sem refazer as `ok`. `partial` com `retry_after` conta como pendente no `read_completed`. Espere alguns minutos antes de retomar (o spike viu recusa de requisição isolada por ~1,5 min).
+
+**`no_data` com motivo próprio.** `sem publicação no período` (nenhum órgão do município publicou na janela); `CNPJ do cadastro não confere` (há compras de outros órgãos e nenhuma com o CNPJ da Prefeitura); `cnpj_prefeitura não cadastrado` e `cod_ibge não cadastrado` (nada é chamado). Casos conhecidos sem publicação como Prefeitura: Cambuci (compras sob o CNPJ do Estado), Italva e Laje do Muriaé (§8). Nenhuma delas foi rodada aqui.
+
+**Onde roda.** GitHub Actions com retomada entre execuções na primeira carga (`ingestion-weekly`, desligado até `main` ter o código); reavaliar após a medição real. Autorização de produção é do Julio (Regra 15).
+
+**Medição local (2026-11-25, só 5544, uma cidade).** Varre-Sai: 14 requisições, 0 retentativas, 0 429, 0 timeouts, 0,016 s de espera imposta e 159,7 s de servidor (160,9 s no total, ~11,4 s por requisição), 118 compras da Prefeitura, descarte de 18 de outros órgãos (7 municipais do Executivo, 11 do Legislativo). Comparação com a varredura cega: dentro da janela de 12 meses as 118 linhas antigas foram atualizadas pelo upsert e não sobrou nenhuma antiga fora do conjunto novo (diferença zero); os 265 de antes cobrem 2024 a 2026, e os 3.924 itens seguem intactos. Aperibé não foi rodada. A latência por requisição (~11 s) é maior que os ~8 s do spike; a estimativa de ~2,9 h para o RJ passa de ~2,9 h para ~4,1 h (92 cidades × 14 × 11,4 s) se esse ritmo se mantiver (NÃO MEDIDO em escala).
+
+**MG (só registro, sem código).** Plano por UF: a consulta aceita `uf` sem município e devolve o estado inteiro. Estimativa do spike: ~2.796 requisições × 12,8 s ≈ 9,9 h para 12 meses (NÃO MEDIDO em escala); precisaria de filtro por CNPJ das Prefeituras do estado e de retomada por modalidade e página.
+
+**Link de fallback ("Ver compras no PNCP").** O formato do link de busca por município no portal do PNCP NÃO foi verificado; a tela é da Story 28.14 e a carga sob demanda fica na 28.15b.
