@@ -37,6 +37,10 @@ export interface CompraPncpLinha extends CompraPncpDTO {
   numeroExibicao: string;
   modalidadeRotulo: string;
   situacaoRotulo: string;
+  /** "Abertura das propostas" ou "Publicado em", conforme o código de `dataPrincipal`; nunca uma data sob o rótulo errado. */
+  dataRotulo: string;
+  /** Data principal em ISO para exibir e ordenar; vazia quando a compra não tem nenhuma das duas. */
+  dataExibicao: string;
 }
 
 export interface ContratosTceViewModel {
@@ -56,6 +60,8 @@ export interface ContratosTceViewModel {
   pncp: ComprasPncpDTO | null;
   comprasPncp: CompraPncpLinha[];
   semComprasPncp: boolean;
+  /** Último ano com compras do município; usado quando o ano pedido vem vazio. */
+  ultimoAnoComComprasPncp: number | null;
 }
 
 const detalhesDoContrato = (
@@ -109,9 +115,19 @@ export const linhaLicitacao = (
   modalidadeRotulo: rotuloModalidade(licitacao.modalidade),
 });
 
+const ROTULO_DATA_PRINCIPAL = {
+  abertura_propostas: "Abertura das propostas",
+  publicacao: "Publicado em",
+} as const;
+
 const linhaCompra = (compra: CompraPncpDTO): CompraPncpLinha => ({
   ...compra,
-  numeroExibicao: compra.numeroCompra ?? compra.numeroControlePncp,
+  numeroExibicao:
+    compra.processo ?? compra.numeroCompra ?? compra.numeroControlePncp,
+  dataRotulo: compra.dataPrincipal
+    ? ROTULO_DATA_PRINCIPAL[compra.dataPrincipal.tipo]
+    : "",
+  dataExibicao: compra.dataPrincipal?.data ?? "",
   modalidadeRotulo: rotuloModalidade(compra.modalidade),
   situacaoRotulo: rotuloSituacaoCompra(compra.situacaoCompra),
 });
@@ -141,5 +157,6 @@ export function buildContratosTceViewModel({
     pncp,
     comprasPncp: pncp?.compras.map(linhaCompra) ?? [],
     semComprasPncp: pncp !== null && pncp.totais.quantidadeCompras === 0,
+    ultimoAnoComComprasPncp: pncp?.ultimoAnoComCompras ?? null,
   };
 }

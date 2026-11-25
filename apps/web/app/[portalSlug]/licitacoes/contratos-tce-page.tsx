@@ -30,6 +30,8 @@ export function ContratosTcePage({ viewModel }: ContratosTcePageProps) {
         compras={viewModel.comprasPncp}
         semCompras={viewModel.semComprasPncp}
         selectedYear={viewModel.selectedYear}
+        portalSlug={viewModel.portalSlug}
+        ultimoAnoComCompras={viewModel.ultimoAnoComComprasPncp}
       />
     </div>
   );

@@ -19,6 +19,7 @@ const ROTULO_SITUACAO_COMPRA: Record<string, string> = {
   homologado: "Homologada",
   em_andamento: "Em andamento",
   fracassado: "Fracassada",
+  deserto: "Deserta",
   anulado_revogado_cancelado: "Anulada, revogada ou cancelada",
 };
 

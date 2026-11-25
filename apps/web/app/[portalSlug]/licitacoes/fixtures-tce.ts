@@ -1,4 +1,5 @@
 import type {
+  CompraPncpDTO,
   ComprasPncpDTO,
   ContratosLicitacoesTceDTO,
   ContratoTceDTO,
@@ -81,6 +82,37 @@ export function makePncp(
     compras: [],
     comprasTruncadas: false,
     totais: { quantidadeCompras: 0, valorEstimado: 0, valorHomologado: 0 },
+    ultimoAnoComCompras: null,
+    ...overrides,
+  };
+}
+
+export function makeCompra(
+  overrides: Partial<CompraPncpDTO> = {},
+): CompraPncpDTO {
+  return {
+    numeroControlePncp: "p1",
+    ano: 2031,
+    numeroCompra: "10/2031",
+    processo: null,
+    objeto: "Compra de material",
+    linkSistemaOrigem: null,
+    linkPncp: "https://pncp.gov.br/app/editais/11111111000111/2031/10",
+    modalidade: "pregao_eletronico",
+    situacaoCompra: "homologado",
+    dataPublicacao: "2031-02-01",
+    dataAberturaProposta: "2031-02-10",
+    dataPrincipal: { tipo: "abertura_propostas", data: "2031-02-10" },
+    valorEstimado: 100,
+    valorHomologado: 80,
+    registroDePrecos: false,
+    orgao: {
+      unidade: "Fundo Municipal de Saúde",
+      razaoSocial: "Municipio de Cidade",
+    },
+    valorHomologadoSituacao: "com_economia",
+    economia: { valor: 20, percentual: 20 },
+    anomaliaDesconto: { situacao: "nao_avaliada" },
     ...overrides,
   };
 }
