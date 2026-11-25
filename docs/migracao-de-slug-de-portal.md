@@ -9,6 +9,10 @@ Guia da Story 28.11: Porciúncula e Natividade passam de `porciuncula_prefeitura
 - Mapa `de -> para`: `--from-portais` (cada apelido de `slugs_legados` dos yml que ainda tem linhas no banco vira `de`; o `slug` do yml vira `para`), `--map arquivo.csv|json` ou `--from-snapshot foto.json` (usa o mapa gravado na foto).
 - Descobre por `information_schema` toda tabela base com a coluna `portal_slug`; tira a foto por tabela (linhas e soma exata de cada coluna numérica) e **grava a foto em arquivo antes do primeiro UPDATE** (`--snapshot-out`, obrigatório; recusa sobrescrever uma foto que já existe). Atualiza **uma transação por schema** e, dentro dela, confere que o slug de origem zerou e que o de destino tem a mesma foto. Qualquer diferença desfaz aquele schema.
 - Aborta antes de escrever (e antes de gravar a foto) se o slug novo já tem linhas.
+- **Pré-voo:** antes do primeiro UPDATE, todos os schemas de todos os pares são classificados (`original`, `migrado` ou `divergente`) contra a foto; divergência em qualquer um aborta sem escrever nada. A foto é gravada de forma atômica (arquivo temporário e renome).
+- **`--exclude-schema` fica gravado na foto** e vale nos comandos seguintes: repita igual ou omita; um valor diferente dá erro.
+- **Trava:** operações de escrita pegam um `pg_advisory_lock` de sessão; uma segunda execução de escrita no mesmo banco falha.
+- **`--allow-growth-public` (rollback depois do deploy):** em `public`, aceita `linhas >= foto` (inscritos e feedback chegam já com o slug novo) e reescreve só `portal_slug` em todas as tabelas do schema (inclusive as que estavam vazias na foto); outras colunas não são tocadas. Sem a flag, o crescimento é divergência e o script recusa (e diz qual flag usar).
 - **Retomável e reversível por schema:** com `--from-snapshot`, cada schema é comparado com a foto; o que já está no estado alvo é pulado, o que está igual à foto do outro lado é movido, e o que não bate com a foto em nenhum dos lados aborta sem escrever. Reexecutar depois de concluído é no-op.
 - `--reverse` exige `--from-snapshot` ou `--map`; com `--from-portais` ele erra (o cadastro não sabe qual apelido foi migrado). Erros saem como `ERRO:` e com código diferente de zero.
 - Ficam fora: schemas `raw_<slug>` legados (arquivados e removidos à parte) e o schema local `paridade`. `--exclude-schema` tira outros.
@@ -66,6 +70,7 @@ Os totais acima valem como ordem de grandeza: em produção os números são out
 7. [ ] `dbt seed`, `dbt run` e, **depois do UPDATE do raw**, `dbt run --full-refresh --select fct_farmacia_estoque_historico` (único modelo incremental do `analytics`; `delete+insert` por `id_registro`, que carrega o slug). Sem o full-refresh ele ficaria com as linhas antigas sob o slug antigo e sem histórico sob o novo. Depois `dbt test`. Confira que não restou órfão do slug antigo: `$M --from-snapshot foto-prod.json --dry-run --allow-remote` deve mostrar `linhas_antigo = 0` em todos os schemas (o `analytics` aparece aqui porque o dry-run não exclui schema); qualquer linha do slug antigo no `analytics` é órfã e se resolve com full-refresh do modelo ou `DELETE` do slug antigo naquela tabela, com o backup em mãos.
 8. [ ] **Contagens depois = antes** (novo slug = antigo antes), em todas as tabelas e nas três de `public`, por município: `$M --from-snapshot foto-prod.json --verify --allow-remote --exclude-schema analytics` deve imprimir `migrado`.
 9. [ ] Deploy do site (merge) e `revalidate` do cache (`make cache/revalidate PORTAL=<novo>` ou o workflow; o layout tem cache de 24 h).
+9b. [ ] **Pastas locais de coleta, na máquina que roda a carga** (decisão Q5: só local; o R2 mantém o prefixo antigo): `mv data/raw/natividade_prefeitura data/raw/natividade-rj`, `mv data/raw_runs/natividade_prefeitura data/raw_runs/natividade-rj` e `mv data/raw_runs/porciuncula_prefeitura data/raw_runs/porciuncula-rj`. Sem isso o carregador (`elt/load/run.py`) falha com "Directory not found" ao procurar `data/raw_runs/<slug novo>`.
 10. [ ] **Fumaça:** `/porciuncula_prefeitura/receitas?modal=x&ano=2025` responde 308 para `/porciuncula-rj/receitas?modal=x&ano=2025` e depois 200; `/api/natividade_prefeitura/export?...` e a imagem OG antiga idem; `llms.txt`; newsletter (inscrição e cancelamento); push (inscrição e cancelamento); seletor de cidade. Monitorar 404 do slug antigo por 48 h.
 11. [ ] Só depois e com confirmação: arquivar (`pg_dump -n raw_porciuncula_prefeitura -n raw_natividade_prefeitura`) e remover os dois schemas legados e as tabelas de seed antigas do `analytics`.
 
@@ -84,9 +89,14 @@ A ferramenta cobre o caso testado (falha no 3º schema, reversão a partir do es
 **Rollback:**
 
 - *Só o banco migrado (site antigo ainda no ar):* `$M --from-snapshot foto-prod.json --reverse --allow-remote --exclude-schema analytics`, `dbt seed` e `dbt run` com o yml antigo (ou restaurar o `analytics` do dump), e `--verify` deve imprimir `original`.
-- *Depois do deploy:* o rollback do banco acima **e** `git revert` do merge com redeploy e `revalidate`. O 308 já em cache de navegador aponta ao slug novo: é o pior caso. Não abra a janela sem a volta testada (feita no local).
+- *Depois do deploy:* **o `public` já tem inscritos e feedback novos com o slug novo; restaurar o dump os perderia.** Procedimento: (1) `git revert` do merge e redeploy do site, com `revalidate`; (2) `$M --from-snapshot foto-prod.json --reverse --allow-growth-public --allow-remote` (o pré-voo confere tudo antes de escrever; em `public` as linhas novas apenas trocam o `portal_slug` de volta, as demais colunas ficam intactas); (3) `$M --from-snapshot foto-prod.json --verify --allow-growth-public --allow-remote` deve imprimir `original`; (4) `dbt seed`, `dbt run` e `dbt run --full-refresh --select fct_farmacia_estoque_historico` com o yml antigo. O 308 já em cache de navegador aponta ao slug novo: é o pior caso. Se `public` tiver linhas com os dois slugs (por exemplo, o site antigo voltou a gravar antes do reverse), o script recusa; resolva à mão, sem forçar. Não abra a janela sem a volta testada (feita no local, com linha nova em `public`).
 - *Contagem diferente:* não seguir; restaurar do dump (`raw*`, `public`, `analytics`) e reabrir.
-- `public.*` é o único dado que não se recarrega: o `--reverse` ou o dump extra são o seguro.
+- `public.*` é o único dado que não se recarrega: o `--reverse` (com `--allow-growth-public` depois do deploy) é o caminho normal; o dump extra só vale para antes do deploy, porque depois dele perde os inscritos novos.
+
+## 3b. Riscos residuais conhecidos
+
+- **Tabelas vazias na foto:** a foto só lista tabelas com linhas do slug. Fora de `public`, uma tabela que estava vazia na foto e recebe linhas com o slug antigo durante a janela não é relabelada nem acusada. Mitigação: cargas e cron pausados na janela (passo 2). Em `public` o `--allow-growth-public` já relabela todas as tabelas do schema.
+- **Dois slugs em `public`:** se o site antigo e o novo gravarem na mesma janela, o `--reverse` recusa; resolver à mão.
 
 ## 4. Efeito colateral conhecido: `licitacao_id` muda
 
