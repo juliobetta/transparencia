@@ -17,6 +17,10 @@ corrigido por este script (decisão da Open Question 3: achado novo vira pergunt
 
 Só roda no banco local (Regra 15): `--allow-remote` é a trava explícita, de uso exclusivo do responsável pela janela.
 
+Antes de escrever, o pré-voo classifica todos os schemas contra a foto; divergência em qualquer um aborta sem escrever.
+`--allow-growth-public` (rollback depois do deploy) aceita linhas novas em `public` (>= foto) e só reescreve o portal_slug.
+O `--exclude-schema` fica gravado na foto; comandos seguintes repetem o mesmo ou omitem. A foto é gravada de forma atômica.
+
 Uso: PYTHONPATH=. uv run --project elt python elt/scripts/migrar_slug_portal.py --from-portais --dry-run
      PYTHONPATH=. uv run --project elt python elt/scripts/migrar_slug_portal.py --from-portais --snapshot-out foto.json
      PYTHONPATH=. uv run --project elt python elt/scripts/migrar_slug_portal.py --from-snapshot foto.json --verify
@@ -239,14 +243,6 @@ def summarize(problems: list[str], limit: int = 5) -> str:
     return "; ".join(problems[:limit]) + extra
 
 
-def without_schemas(photos: dict[str, dict[str, dict]], excluded: list[str]) -> dict[str, dict[str, dict]]:
-    """Foto sem as tabelas dos schemas excluídos (`--exclude-schema`): a foto pode ter sido tirada com eles."""
-    return {
-        slug: {name: photo for name, photo in tables.items() if name.split(".", 1)[0] not in excluded}
-        for slug, tables in photos.items()
-    }
-
-
 def photos_by_schema(photos: dict[str, dict]) -> dict[str, dict[str, dict]]:
     grouped: dict[str, dict[str, dict]] = {}
     for name, photo in photos.items():
@@ -254,69 +250,130 @@ def photos_by_schema(photos: dict[str, dict]) -> dict[str, dict[str, dict]]:
     return grouped
 
 
-def schema_state(conn, tables: list[TableRef], de: str, para: str, expected: dict[str, dict]) -> tuple[str, list[str]]:
-    """Estado de um schema contra a foto do slug antigo: `original`, `migrado` ou `divergente` (com os motivos)."""
+def rows_at_least(expected: dict[str, dict], actual: dict[str, dict]) -> list[str]:
+    """Crescimento permitido: cada tabela da foto tem pelo menos as linhas de antes (as somas não são comparadas)."""
+    return [
+        f"{name}: linhas {actual.get(name, {}).get('rows', 0)} < {photo['rows']} da foto"
+        for name, photo in expected.items()
+        if actual.get(name, {}).get("rows", 0) < photo["rows"]
+    ]
+
+
+def schema_state(
+    conn, tables: list[TableRef], de: str, para: str, expected: dict[str, dict], grow: bool = False
+) -> tuple[str, list[str]]:
+    """Estado de um schema contra a foto do slug antigo: `original`, `migrado` ou `divergente` (com os motivos).
+
+    Com `grow` (só `public`: inscritos e feedback chegam depois da migração), vale `linhas >= foto` em vez de
+    igualdade de linhas e soma, em todas as tabelas do schema; o lado oposto tem de estar vazio.
+    """
     by_name = {table.qualified: table for table in tables}
     missing = [name for name in expected if name not in by_name]
     if missing:
         return "divergente", [f"{name}: tabela ausente" for name in missing]
-    schema_tables = [by_name[name] for name in expected]
+    schema = next(iter(expected)).split(".", 1)[0]
+    schema_tables = [t for t in tables if t.schema == schema] if grow else [by_name[name] for name in expected]
     old, new = photo_all(conn, schema_tables, de), photo_all(conn, schema_tables, para)
-    old_diff, new_diff = photo_diff(expected, old), photo_diff(expected, new)
+    old_diff = rows_at_least(expected, old) if grow else photo_diff(expected, old)
+    new_diff = rows_at_least(expected, new) if grow else photo_diff(expected, new)
     if not old_diff and not new:
         return "original", []
     if not new_diff and not old:
         return "migrado", []
     # Só o lado que tem linhas explica a divergência; o lado vazio daria uma "tabela ausente" por tabela.
     problems = (old_diff if old else []) + (new_diff if new else [])
-    return "divergente", [f"slug '{de if old_diff and old else para}': {d}" for d in problems] or [
-        "nenhum dos lados tem as linhas da foto"
-    ]
+    side = de if old and old_diff else para
+    return "divergente", [f"slug '{side}': {d}" for d in problems] or ["nenhum dos lados tem as linhas da foto"]
 
 
-def move_slug(
-    conn, tables: list[TableRef], de: str, para: str, expected: dict[str, dict], reverse: bool = False
-) -> list[str]:
-    """Leva o slug ao estado alvo (`migrado`, ou `original` se `reverse`), um schema por vez, retomável.
+@dataclass(frozen=True)
+class Move:
+    de: str
+    para: str
+    schema: str
+    tables: list[TableRef]
+    expected: dict[str, dict]
+    source_slug: str
+    target_slug: str
+    grow: bool
 
-    `expected` é a foto do slug antigo. Schema que já está no alvo é pulado (retomada); schema fora do alvo e
-    igual à foto é movido numa transação própria; schema que não bate com a foto em nenhum dos lados aborta.
+
+def plan_moves(
+    conn,
+    tables: list[TableRef],
+    pairs: dict[str, str],
+    photos: dict[str, dict[str, dict]],
+    reverse: bool = False,
+    growth_schemas: frozenset[str] = frozenset(),
+) -> list[Move]:
+    """Pré-voo: classifica TODOS os schemas de TODOS os pares antes de escrever; divergência em qualquer um aborta.
+
+    Schema que já está no estado alvo é pulado (retomada); o que está no outro estado e bate com a foto vira um `Move`.
     """
     target = "original" if reverse else "migrado"
-    source_slug, target_slug = (para, de) if reverse else (de, para)
     by_name = {table.qualified: table for table in tables}
-    moved: list[str] = []
-    for schema, schema_expected in photos_by_schema(expected).items():
-        state, problems = schema_state(conn, tables, de, para, schema_expected)
-        if state == "divergente":
-            raise SlugMigrationError(f"schema {schema} diverge da foto, nada foi escrito nele: {summarize(problems)}")
-        if state == target:
-            continue
-        schema_tables = [by_name[name] for name in schema_expected]
-        _move_schema(conn, schema, schema_tables, source_slug, target_slug, schema_expected)
-        moved.append(schema)
+    moves: list[Move] = []
+    blocked: list[str] = []
+    for de, para in pairs.items():
+        for schema, schema_expected in photos_by_schema(photos[de]).items():
+            grow = schema in growth_schemas
+            state, problems = schema_state(conn, tables, de, para, schema_expected, grow)
+            if state == "divergente":
+                hint = " (crescimento esperado? use --allow-growth-public)" if schema == "public" and not grow else ""
+                blocked.append(f"{de} -> {para}, schema {schema}{hint}: {summarize(problems)}")
+            elif state != target:
+                schema_tables = (
+                    [t for t in tables if t.schema == schema] if grow else [by_name[n] for n in schema_expected]
+                )
+                source, destination = (para, de) if reverse else (de, para)
+                moves.append(Move(de, para, schema, schema_tables, schema_expected, source, destination, grow))
+    if blocked:
+        raise SlugMigrationError("pré-voo, nada foi escrito. Divergem da foto: " + " | ".join(blocked))
+    return moves
+
+
+def apply_moves(conn, moves: list[Move]) -> dict[str, list[str]]:
+    """Executa os movimentos, uma transação por schema. Devolve os schemas movidos por slug antigo."""
+    moved: dict[str, list[str]] = {}
+    for move in moves:
+        _move_schema(conn, move)
+        moved.setdefault(move.de, []).append(move.schema)
     return moved
 
 
-def _move_schema(
-    conn, schema: str, tables: list[TableRef], source_slug: str, target_slug: str, expected: dict[str, dict]
-) -> None:
+def move_slug(
+    conn,
+    tables: list[TableRef],
+    de: str,
+    para: str,
+    expected: dict[str, dict],
+    reverse: bool = False,
+    growth_schemas: frozenset[str] = frozenset(),
+) -> list[str]:
+    """Um par: planeja (pré-voo) e aplica. Devolve os schemas movidos."""
+    moves = plan_moves(conn, tables, {de: para}, {de: expected}, reverse, growth_schemas)
+    apply_moves(conn, moves)
+    return [move.schema for move in moves]
+
+
+def _move_schema(conn, move: Move) -> None:
     try:
         with conn.cursor() as cur:
-            for table in tables:
+            for table in move.tables:
                 cur.execute(
                     sql.SQL("UPDATE {table} SET {slug} = %s WHERE {slug} = %s").format(
                         table=table.identifier, slug=sql.Identifier(SLUG_COLUMN)
                     ),
-                    (target_slug, source_slug),
+                    (move.target_slug, move.source_slug),
                 )
-        problems = photo_diff(expected, photo_all(conn, tables, target_slug))
-        leftovers = photo_all(conn, tables, source_slug)
+        arrived = photo_all(conn, move.tables, move.target_slug)
+        problems = rows_at_least(move.expected, arrived) if move.grow else photo_diff(move.expected, arrived)
+        leftovers = photo_all(conn, move.tables, move.source_slug)
         problems += [f"{name}: ainda tem {photo['rows']} linhas do slug de origem" for name, photo in leftovers.items()]
         if problems:
-            raise SlugMigrationError(f"schema {schema} desfeito: {summarize(problems)}")
+            raise SlugMigrationError(f"schema {move.schema} desfeito: {summarize(problems)}")
         conn.commit()
-        logger.info("schema %s movido: %s tabelas", schema, len(tables))
+        logger.info("schema %s movido: %s tabelas", move.schema, len(move.tables))
     except Exception:
         conn.rollback()
         raise
@@ -325,24 +382,42 @@ def _move_schema(
 # --- foto em arquivo e verificação -----------------------------------------------------------------------------
 
 
-def write_snapshot(path: Path, mapping: dict[str, str], photos: dict[str, dict[str, dict]]) -> None:
-    """Foto em arquivo: o mapa `de -> para` vai junto, para verificar e reverter sem depender do banco."""
-    path.write_text(json.dumps({"map": mapping, "photos": photos}, indent=2, sort_keys=True), encoding="utf-8")
+@dataclass(frozen=True)
+class Snapshot:
+    mapping: dict[str, str]
+    photos: dict[str, dict[str, dict]]
+    exclude_schemas: tuple[str, ...]
 
 
-def read_snapshot(path: Path) -> tuple[dict[str, str], dict[str, dict[str, dict]]]:
+def write_snapshot(
+    path: Path, mapping: dict[str, str], photos: dict[str, dict[str, dict]], exclude_schemas: tuple[str, ...] = ()
+) -> None:
+    """Foto em arquivo, gravada de forma atômica: mapa, fotos e os schemas excluídos (valem nos comandos seguintes)."""
+    content = {"map": mapping, "photos": photos, "exclude_schemas": sorted(exclude_schemas)}
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(content, indent=2, sort_keys=True), encoding="utf-8")
+    os.replace(temporary, path)
+
+
+def read_snapshot(path: Path) -> Snapshot:
     content = json.loads(path.read_text(encoding="utf-8"))
-    return content["map"], content["photos"]
+    return Snapshot(content["map"], content["photos"], tuple(content.get("exclude_schemas", ())))
 
 
-def verify_against_snapshot(conn, tables: list[TableRef], mapping: dict[str, str], snapshot: dict) -> dict[str, str]:
+def verify_against_snapshot(
+    conn,
+    tables: list[TableRef],
+    mapping: dict[str, str],
+    snapshot: dict,
+    growth_schemas: frozenset[str] = frozenset(),
+) -> dict[str, str]:
     """Confere cada schema contra a foto. Devolve `migrado` ou `original` por par; erro se divergir ou estiver misto."""
     states: dict[str, str] = {}
     for de, para in mapping.items():
         if de not in snapshot:
             raise SlugMigrationError(f"foto sem o slug '{de}'")
         per_schema = {
-            schema: schema_state(conn, tables, de, para, expected)
+            schema: schema_state(conn, tables, de, para, expected, schema in growth_schemas)
             for schema, expected in photos_by_schema(snapshot[de]).items()
         }
         diverging = {schema: problems for schema, (state, problems) in per_schema.items() if state == "divergente"}
@@ -362,6 +437,10 @@ def verify_against_snapshot(conn, tables: list[TableRef], mapping: dict[str, str
 
 # --- linha de comando ------------------------------------------------------------------------------------------
 
+# Trava de sessão: duas execuções de escrita ao mesmo tempo no mesmo banco se atropelariam.
+ADVISORY_LOCK_KEY = 2811_2025
+GROWTH_SCHEMA = "public"
+
 
 def format_overview(conn, tables: list[TableRef], mapping: dict[str, str]) -> str:
     lines = ["slug_antigo -> slug_novo | schema | tabelas_com_linhas | linhas_antigo | linhas_novo"]
@@ -380,7 +459,7 @@ def build_parser() -> argparse.ArgumentParser:
     source.add_argument("--map", type=Path, help="arquivo `de,para` (CSV) ou JSON {de: para}")
     source.add_argument("--from-portais", action="store_true", help="deriva o mapa de `slugs_legados` dos yml")
     source.add_argument(
-        "--from-snapshot", type=Path, help="mapa e foto gravados por --snapshot-out (verifica e reverte)"
+        "--from-snapshot", type=Path, help="mapa e foto gravados por --snapshot-out (verifica, retoma e reverte)"
     )
     parser.add_argument("--reverse", action="store_true", help="troca o sentido do mapa (volta ao slug antigo)")
     parser.add_argument("--dry-run", action="store_true", help="só relata contagens por schema e menções no texto")
@@ -388,21 +467,50 @@ def build_parser() -> argparse.ArgumentParser:
         "--verify", action="store_true", help="confere o estado atual contra a foto de `--from-snapshot`"
     )
     parser.add_argument("--snapshot-out", type=Path, help="grava a foto do slug antigo antes de migrar")
-    parser.add_argument("--exclude-schema", action="append", default=[], help="schema fora da migração (repetível)")
+    parser.add_argument(
+        "--exclude-schema",
+        action="append",
+        default=[],
+        help="schema fora da migração (repetível); fica gravado na foto e vale nos comandos seguintes",
+    )
+    parser.add_argument(
+        "--allow-growth-public",
+        action="store_true",
+        help="rollback depois do deploy: `public` pode ter linhas novas com o slug novo; só o portal_slug é reescrito",
+    )
     parser.add_argument("--no-scan-text", action="store_true", help="não varre colunas de texto no dry-run")
     parser.add_argument("--allow-remote", action="store_true", help="aceita banco que não é localhost (Regra 15)")
     return parser
 
 
-def resolve_mapping(args, conn) -> dict[str, str]:
-    if args.from_snapshot:
-        mapping = read_snapshot(args.from_snapshot)[0]
+def resolve_mapping(args, conn, snapshot: Snapshot | None, exclude_schemas: list[str]) -> dict[str, str]:
+    if snapshot:
+        mapping = snapshot.mapping
     elif args.map:
         mapping = read_map_file(args.map)
     else:
-        tables = discover_tables(conn, tuple(args.exclude_schema))
+        tables = discover_tables(conn, tuple(exclude_schemas))
         mapping = map_from_portals(present_slugs(conn, tables))
-    return reverse_map(mapping) if args.reverse else mapping
+    return reverse_map(mapping) if args.reverse and not snapshot else mapping
+
+
+def effective_exclusions(args, snapshot: Snapshot | None) -> list[str]:
+    """Com foto, os schemas excluídos são os da foto; passar outros no comando é incoerência e erra."""
+    if not snapshot:
+        return list(args.exclude_schema)
+    if args.exclude_schema and set(args.exclude_schema) != set(snapshot.exclude_schemas):
+        raise SlugMigrationError(
+            f"--exclude-schema {sorted(args.exclude_schema)} difere do da foto {sorted(snapshot.exclude_schemas)}"
+        )
+    return list(snapshot.exclude_schemas)
+
+
+def acquire_lock(conn) -> None:
+    with conn.cursor() as cur:
+        cur.execute("SELECT pg_try_advisory_lock(%s)", (ADVISORY_LOCK_KEY,))
+        if not cur.fetchone()[0]:
+            raise SlugMigrationError("outra execução de escrita deste script está em andamento neste banco")
+    conn.commit()
 
 
 def run(args) -> int:
@@ -410,30 +518,40 @@ def run(args) -> int:
         raise SlugMigrationError(
             "--reverse exige --from-snapshot ou --map: o cadastro já não sabe qual apelido foi migrado"
         )
+    snapshot = read_snapshot(args.from_snapshot) if args.from_snapshot else None
+    exclude_schemas = effective_exclusions(args, snapshot)
     database_url = os.environ.get("DATABASE_URL")
     if not args.allow_remote:
         assert_local_database(database_url)
     conn = psycopg2.connect(database_url)
     try:
-        if args.dry_run or args.verify:
+        read_only = args.dry_run or args.verify
+        if read_only:
             conn.set_session(readonly=True)
-        mapping = resolve_mapping(args, conn)
+        else:
+            acquire_lock(conn)
+        mapping = resolve_mapping(args, conn, snapshot, exclude_schemas)
         if not mapping:
             print("nada a migrar: nenhum slug antigo com linhas no banco (já migrado)")
             return 0
         validate_map(mapping)
-        tables = discover_tables(conn, schema_exclusions(mapping, args.exclude_schema))
-        return _execute(args, conn, tables, mapping)
+        tables = discover_tables(conn, schema_exclusions(mapping, exclude_schemas))
+        return _execute(args, conn, tables, mapping, snapshot, tuple(exclude_schemas))
     finally:
         conn.close()
 
 
-def _execute(args, conn, tables: list[TableRef], mapping: dict[str, str]) -> int:
+RECOVERY_HINT = (
+    "Estado possivelmente misto: retome com --from-snapshot <foto> ou reverta com --from-snapshot <foto> --reverse."
+)
+
+
+def _execute(args, conn, tables: list[TableRef], mapping: dict[str, str], snapshot, exclude_schemas) -> int:
+    growth = frozenset({GROWTH_SCHEMA}) if args.allow_growth_public else frozenset()
     if args.verify:
-        if not args.from_snapshot:
+        if not snapshot:
             raise SlugMigrationError("--verify exige --from-snapshot")
-        saved_map, photos = read_snapshot(args.from_snapshot)
-        states = verify_against_snapshot(conn, tables, saved_map, without_schemas(photos, args.exclude_schema))
+        states = verify_against_snapshot(conn, tables, snapshot.mapping, snapshot.photos, growth)
         print("verificado:", ", ".join(f"{de}={state}" for de, state in states.items()))
         return 0
     if args.dry_run:
@@ -443,42 +561,35 @@ def _execute(args, conn, tables: list[TableRef], mapping: dict[str, str]) -> int
                 for finding in scan_text_mentions(conn, tables, de):
                     print(f"menção ao slug '{de}' em texto: {finding}")
         return 0
-    pairs, expected, reverse = _plan(args, conn, tables, mapping)
-    failed = False
+    pairs, photos, reverse = _plan(args, conn, tables, mapping, snapshot, exclude_schemas)
+    moves = plan_moves(conn, tables, pairs, photos, reverse, growth)
+    try:
+        moved = apply_moves(conn, moves)
+    except SlugMigrationError as error:
+        print(f"INTERROMPIDO: {error}. {RECOVERY_HINT}", file=sys.stderr)
+        return 1
     for de, para in pairs.items():
-        try:
-            moved = move_slug(conn, tables, de, para, expected[de], reverse)
-        except SlugMigrationError as error:
-            print(f"{de} -> {para}: INTERROMPIDO ({error}). {RECOVERY_HINT}", file=sys.stderr)
-            failed = True
-            break
-        print(f"{de} -> {para}: {'revertido' if reverse else 'migrado'} (schemas movidos agora: {moved or 'nenhum'})")
-    return 1 if failed else 0
+        print(f"{de} -> {para}: {'revertido' if reverse else 'migrado'} (schemas movidos agora: {moved.get(de, [])})")
+    return 0
 
 
-RECOVERY_HINT = (
-    "Estado possivelmente misto: retome com --from-snapshot <foto> ou reverta com --from-snapshot <foto> --reverse."
-)
-
-
-def _plan(args, conn, tables: list[TableRef], mapping: dict[str, str]):
+def _plan(args, conn, tables: list[TableRef], mapping: dict[str, str], snapshot, exclude_schemas):
     """Foto e pares da execução. A foto é gravada ANTES do primeiro UPDATE; com `--from-snapshot` ela já existe."""
-    if args.from_snapshot:
-        saved_map, photos = read_snapshot(args.from_snapshot)
-        return saved_map, without_schemas(photos, args.exclude_schema), args.reverse
+    if snapshot:
+        return snapshot.mapping, snapshot.photos, args.reverse
     if not args.snapshot_out:
         raise SlugMigrationError("a migração exige --snapshot-out: a foto é a rede de segurança da reversão")
     if args.snapshot_out.exists():
         raise SlugMigrationError(f"{args.snapshot_out} já existe: use --from-snapshot para retomar ou reverter")
     photos = {de: photo_all(conn, tables, de) for de in mapping}
-    for de, para in mapping.items():
+    for para in mapping.values():
         collisions = photo_all(conn, tables, para)
         if collisions:
             raise SlugMigrationError(
                 f"slug novo '{para}' já tem linhas em {sorted(collisions)}: abortado antes de escrever"
             )
     conn.commit()
-    write_snapshot(args.snapshot_out, mapping, photos)
+    write_snapshot(args.snapshot_out, mapping, photos, exclude_schemas)
     return mapping, photos, False
 
 

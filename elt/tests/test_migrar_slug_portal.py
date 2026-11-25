@@ -125,8 +125,10 @@ def test_ida_volta_e_verificacao_contra_a_foto(conn, tmp_path):
     foto_path = tmp_path / "foto.json"
     antes = migrar(conn)
     migracao.write_snapshot(foto_path, MAPA, {ANTIGO: antes})
-    mapa, fotos = migracao.read_snapshot(foto_path)
+    snapshot = migracao.read_snapshot(foto_path)
+    mapa, fotos = snapshot.mapping, snapshot.photos
     assert mapa == MAPA
+    assert not foto_path.with_name("foto.json.tmp").exists()
     assert migracao.verify_against_snapshot(conn, tabelas(conn), mapa, fotos) == {ANTIGO: "migrado"}
     migracao.move_slug(conn, tabelas(conn), ANTIGO, NOVO, fotos[ANTIGO], reverse=True)
     assert migracao.verify_against_snapshot(conn, tabelas(conn), mapa, fotos) == {ANTIGO: "original"}
@@ -206,7 +208,7 @@ def mapa_csv(tmp_path):
 
 def executar(monkeypatch, instancia, *argumentos):
     monkeypatch.setenv("DATABASE_URL", instancia.url())
-    return migracao.main_with(["--exclude-schema", "public", *map(str, argumentos)])
+    return migracao.main_with([*map(str, argumentos)])
 
 
 @pytest.fixture
@@ -242,7 +244,8 @@ def test_falha_no_meio_grava_a_foto_antes_e_a_reversao_volta_ao_original(
     # Misto: analytics e raw_a já migraram, raw_b voltou atrás.
     assert "raw_a.despesas" not in migracao.photo_all(conn, tabelas(conn), ANTIGO)
     assert "raw_b.coletas" in migracao.photo_all(conn, tabelas(conn), ANTIGO)
-    mapa, fotos = migracao.read_snapshot(foto)
+    snapshot = migracao.read_snapshot(foto)
+    mapa, fotos = snapshot.mapping, snapshot.photos
     with pytest.raises(migracao.SlugMigrationError, match="estado misto"):
         migracao.verify_against_snapshot(conn, tabelas(conn), mapa, fotos)
 
@@ -282,3 +285,98 @@ def test_main_recusa_banco_remoto_com_erro_e_codigo_diferente_de_zero(monkeypatc
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@servidor-remoto.invalid:5432/x")
     assert migracao.main_with(["--map", "x.csv", "--dry-run"]) == 1
     assert "ERRO:" in capsys.readouterr().err
+
+
+def test_preflight_nao_escreve_nada_quando_um_schema_diverge(conn, instancia, monkeypatch, tmp_path):
+    foto = tmp_path / "foto.json"
+    migracao.write_snapshot(foto, MAPA, {ANTIGO: migracao.photo_all(conn, tabelas(conn), ANTIGO)})
+    with conn.cursor() as cur:
+        cur.execute("UPDATE raw_b.coletas SET quantidade = quantidade + 10 WHERE portal_slug = 'cidade_antiga'")
+    conn.commit()
+
+    assert executar(monkeypatch, instancia, "--from-snapshot", foto) == 1
+
+    # analytics e raw_a vêm antes de raw_b e bateriam com a foto, mas nada foi escrito neles.
+    assert migracao.photo_all(conn, tabelas(conn), NOVO) == {}
+
+
+def test_foto_guarda_os_schemas_excluidos_e_comandos_seguintes_precisam_ser_coerentes(
+    conn, instancia, monkeypatch, tmp_path
+):
+    foto = tmp_path / "foto.json"
+    mapa = mapa_csv(tmp_path)
+    assert executar(monkeypatch, instancia, "--map", mapa, "--snapshot-out", foto, "--exclude-schema", "analytics") == 0
+    assert migracao.read_snapshot(foto).exclude_schemas == ("analytics",)
+    assert "analytics.mart" in migracao.photo_all(conn, tabelas(conn), ANTIGO)
+
+    assert executar(monkeypatch, instancia, "--from-snapshot", foto, "--verify") == 0
+    assert executar(monkeypatch, instancia, "--from-snapshot", foto, "--verify", "--exclude-schema", "analytics") == 0
+    assert executar(monkeypatch, instancia, "--from-snapshot", foto, "--verify", "--exclude-schema", "raw_a") == 1
+
+
+@pytest.fixture
+def tabelas_public(conn):
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            DROP TABLE IF EXISTS public.newsletter_subscribers, public.push_subscriptions, public.feedback_reports;
+            CREATE TABLE public.newsletter_subscribers (id serial PRIMARY KEY, portal_slug text, email text);
+            CREATE TABLE public.push_subscriptions (id serial PRIMARY KEY, portal_slug text, endpoint text UNIQUE);
+            CREATE TABLE public.feedback_reports (id serial PRIMARY KEY, portal_slug text, mensagem text);
+            INSERT INTO public.newsletter_subscribers (portal_slug, email) VALUES
+              ('cidade_antiga','a@x'),('cidade_antiga','b@x'),('outra-cidade','c@x');
+            INSERT INTO public.push_subscriptions (portal_slug, endpoint) VALUES ('cidade_antiga','e1');
+            """
+        )
+    conn.commit()
+    yield
+    with conn.cursor() as cur:
+        cur.execute("DROP TABLE public.newsletter_subscribers, public.push_subscriptions, public.feedback_reports")
+    conn.commit()
+
+
+@pytest.mark.usefixtures("tabelas_public")
+def test_rollback_depois_do_deploy_aceita_linhas_novas_em_public_so_com_a_flag(conn, instancia, monkeypatch, tmp_path):
+    foto = tmp_path / "foto.json"
+    assert executar(monkeypatch, instancia, "--map", mapa_csv(tmp_path), "--snapshot-out", foto) == 0
+    with conn.cursor() as cur:
+        # Depois do deploy: inscritos e feedback chegam já com o slug novo (feedback_reports estava vazia na foto).
+        cur.execute("INSERT INTO public.newsletter_subscribers (portal_slug, email) VALUES ('cidade-nova','novo@x')")
+        cur.execute("INSERT INTO public.push_subscriptions (portal_slug, endpoint) VALUES ('cidade-nova','e2')")
+        cur.execute("INSERT INTO public.feedback_reports (portal_slug, mensagem) VALUES ('cidade-nova','oi')")
+    conn.commit()
+
+    # Sem a flag o crescimento é divergência: recusa e não escreve nada (pré-voo).
+    assert executar(monkeypatch, instancia, "--from-snapshot", foto, "--reverse") == 1
+    assert migracao.photo_all(conn, tabelas(conn), ANTIGO) == {}
+    assert executar(monkeypatch, instancia, "--from-snapshot", foto, "--verify") == 1
+
+    assert executar(monkeypatch, instancia, "--from-snapshot", foto, "--reverse", "--allow-growth-public") == 0
+    assert executar(monkeypatch, instancia, "--from-snapshot", foto, "--verify", "--allow-growth-public") == 0
+
+    with conn.cursor() as cur:
+        cur.execute("SELECT portal_slug, email FROM public.newsletter_subscribers ORDER BY id")
+        assert cur.fetchall() == [
+            (ANTIGO, "a@x"),
+            (ANTIGO, "b@x"),
+            (OUTRO, "c@x"),
+            (ANTIGO, "novo@x"),
+        ]
+        cur.execute("SELECT portal_slug, endpoint FROM public.push_subscriptions ORDER BY id")
+        assert cur.fetchall() == [(ANTIGO, "e1"), (ANTIGO, "e2")]
+        cur.execute("SELECT portal_slug, mensagem FROM public.feedback_reports")
+        assert cur.fetchall() == [(ANTIGO, "oi")]
+    # Os demais schemas voltaram igual à foto.
+    assert migracao.photo_all(conn, tabelas(conn), NOVO) == {}
+
+
+def test_duas_execucoes_de_escrita_ao_mesmo_tempo_nao_sao_permitidas(instancia, monkeypatch, tmp_path):
+    outra = psycopg2.connect(instancia.url())
+    try:
+        with outra.cursor() as cur:
+            cur.execute("SELECT pg_advisory_lock(%s)", (migracao.ADVISORY_LOCK_KEY,))
+        foto = tmp_path / "foto.json"
+        assert executar(monkeypatch, instancia, "--map", mapa_csv(tmp_path), "--snapshot-out", foto) == 1
+        assert not foto.exists()
+    finally:
+        outra.close()
