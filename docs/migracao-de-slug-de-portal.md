@@ -7,8 +7,10 @@ Guia da Story 28.11: Porciúncula e Natividade passam de `porciuncula_prefeitura
 ## 1. Como a ferramenta funciona
 
 - Mapa `de -> para`: `--from-portais` (cada apelido de `slugs_legados` dos yml que ainda tem linhas no banco vira `de`; o `slug` do yml vira `para`), `--map arquivo.csv|json` ou `--from-snapshot foto.json` (usa o mapa gravado na foto).
-- Descobre por `information_schema` toda tabela base com a coluna `portal_slug`; tira a foto por tabela (linhas e soma exata de cada coluna numérica); atualiza **uma transação por schema** e, dentro dela, confere que o slug antigo zerou e que o novo tem a mesma foto. Qualquer diferença desfaz o schema.
-- Aborta antes de escrever se o slug novo já tem linhas. Reexecutar depois de migrado é no-op.
+- Descobre por `information_schema` toda tabela base com a coluna `portal_slug`; tira a foto por tabela (linhas e soma exata de cada coluna numérica) e **grava a foto em arquivo antes do primeiro UPDATE** (`--snapshot-out`, obrigatório; recusa sobrescrever uma foto que já existe). Atualiza **uma transação por schema** e, dentro dela, confere que o slug de origem zerou e que o de destino tem a mesma foto. Qualquer diferença desfaz aquele schema.
+- Aborta antes de escrever (e antes de gravar a foto) se o slug novo já tem linhas.
+- **Retomável e reversível por schema:** com `--from-snapshot`, cada schema é comparado com a foto; o que já está no estado alvo é pulado, o que está igual à foto do outro lado é movido, e o que não bate com a foto em nenhum dos lados aborta sem escrever. Reexecutar depois de concluído é no-op.
+- `--reverse` exige `--from-snapshot` ou `--map`; com `--from-portais` ele erra (o cadastro não sabe qual apelido foi migrado). Erros saem como `ERRO:` e com código diferente de zero.
 - Ficam fora: schemas `raw_<slug>` legados (arquivados e removidos à parte) e o schema local `paridade`. `--exclude-schema` tira outros.
 - `--dry-run` não escreve e lista colunas de texto que citam o slug antigo (chaves e ids escritos à mão). **Só relata, nunca corrige.**
 - `--allow-remote` é a trava para banco que não é localhost; use só na janela de produção.
@@ -17,9 +19,10 @@ Guia da Story 28.11: Porciúncula e Natividade passam de `porciuncula_prefeitura
 export DATABASE_URL=postgresql://postgres:postgres@localhost:5544/postgres PYTHONPATH=.
 M="uv run --project elt python elt/scripts/migrar_slug_portal.py"
 $M --from-portais --dry-run                          # contagem por schema + menções em texto
-$M --from-portais --snapshot-out foto.json           # migra e grava mapa + foto
-$M --from-snapshot foto.json --verify                # estado atual igual à foto? (migrado ou original)
-$M --from-snapshot foto.json --reverse               # volta ao slug antigo (mesma paridade)
+$M --from-portais --snapshot-out foto.json           # grava mapa + foto, depois migra
+$M --from-snapshot foto.json --verify                # estado atual igual à foto? (migrado ou original; misto dá erro)
+$M --from-snapshot foto.json                         # retoma: só os schemas que faltam
+$M --from-snapshot foto.json --reverse               # volta ao slug antigo, também a partir de estado misto
 ```
 
 ## 2. Resultado no banco local (2026-11-25)
@@ -59,14 +62,24 @@ Os totais acima valem como ordem de grandeza: em produção os números são out
 4. [ ] **Contagens antes (somente leitura)**, anotar: por `portal_slug` em `public.newsletter_subscribers`, `push_subscriptions`, `feedback_reports`; linhas por slug em `raw_fiorilli`, `raw_siconfi` (inclusive as 12.311 de IBGE 3303401), `raw_coletas` e demais raw; totais de contador (despesa, receita, RCL, previdência) de 2021 em diante; `fct_pncp_compras`.
 5. [ ] `--dry-run` contra produção (somente leitura): `$M --from-portais --dry-run --allow-remote --exclude-schema analytics`. Achado novo na varredura de texto vira pergunta, não segue.
 6. [ ] **Migração por UPDATE nas tabelas raw e em `public`** (o `analytics` é reconstruído pelo dbt, sem UPDATE manual):
-   `$M --from-portais --allow-remote --exclude-schema analytics --snapshot-out foto-prod.json`. Guardar `foto-prod.json` (mapa e foto) fora do repositório.
-7. [ ] `dbt seed` e `dbt run` (o `analytics` nasce com os slugs novos) e `dbt test`.
+   `$M --from-portais --allow-remote --exclude-schema analytics --snapshot-out foto-prod.json`. A foto é gravada antes do primeiro UPDATE. **Copie `foto-prod.json` para dois lugares fora do repositório (por exemplo, a máquina do Julio e um armazenamento separado) e confira que os dois existem e têm o mesmo tamanho antes de seguir para o dbt:** é ela que permite retomar ou reverter. Se o comando falhar no meio, vá para a seção "Falha no meio da migração" abaixo.
+7. [ ] `dbt seed`, `dbt run` e, **depois do UPDATE do raw**, `dbt run --full-refresh --select fct_farmacia_estoque_historico` (único modelo incremental do `analytics`; `delete+insert` por `id_registro`, que carrega o slug). Sem o full-refresh ele ficaria com as linhas antigas sob o slug antigo e sem histórico sob o novo. Depois `dbt test`. Confira que não restou órfão do slug antigo: `$M --from-snapshot foto-prod.json --dry-run --allow-remote` deve mostrar `linhas_antigo = 0` em todos os schemas (o `analytics` aparece aqui porque o dry-run não exclui schema); qualquer linha do slug antigo no `analytics` é órfã e se resolve com full-refresh do modelo ou `DELETE` do slug antigo naquela tabela, com o backup em mãos.
 8. [ ] **Contagens depois = antes** (novo slug = antigo antes), em todas as tabelas e nas três de `public`, por município: `$M --from-snapshot foto-prod.json --verify --allow-remote --exclude-schema analytics` deve imprimir `migrado`.
 9. [ ] Deploy do site (merge) e `revalidate` do cache (`make cache/revalidate PORTAL=<novo>` ou o workflow; o layout tem cache de 24 h).
 10. [ ] **Fumaça:** `/porciuncula_prefeitura/receitas?modal=x&ano=2025` responde 308 para `/porciuncula-rj/receitas?modal=x&ano=2025` e depois 200; `/api/natividade_prefeitura/export?...` e a imagem OG antiga idem; `llms.txt`; newsletter (inscrição e cancelamento); push (inscrição e cancelamento); seletor de cidade. Monitorar 404 do slug antigo por 48 h.
 11. [ ] Só depois e com confirmação: arquivar (`pg_dump -n raw_porciuncula_prefeitura -n raw_natividade_prefeitura`) e remover os dois schemas legados e as tabelas de seed antigas do `analytics`.
 
 Entre os passos 6 e 9 o slug antigo responde 404 por poucos minutos (aviso de manutenção). Alternativa de zero indisponibilidade (`dim_portais` com os dois slugs durante a janela) custa código novo e não foi feita.
+
+**Falha no meio da migração (estado misto):** o script faz uma transação por schema; se um schema falha (conexão, trava, diferença de soma), os anteriores já estão commitados com o slug novo e o banco fica **misto** (parte `porciuncula-rj`, parte slug antigo). O script imprime `INTERROMPIDO ... estado possivelmente misto` e sai com código 1. A foto já existe porque foi gravada antes do primeiro UPDATE. Faça, nesta ordem:
+
+1. Não rode `dbt` nem faça o deploy do site.
+2. `$M --from-snapshot foto-prod.json --verify --allow-remote --exclude-schema analytics` diz o que está em cada lado (erro `estado misto` lista os schemas já migrados).
+3. Corrija a causa (por exemplo, a trava ou a conexão) e **retome**: `$M --from-snapshot foto-prod.json --allow-remote --exclude-schema analytics` move só os schemas que faltam; ao terminar, `--verify` deve imprimir `migrado`. Ou **reverta**: `$M --from-snapshot foto-prod.json --reverse --allow-remote --exclude-schema analytics` volta os schemas já migrados; `--verify` deve imprimir `original`.
+4. Schema que o script recusa por divergir da foto em ambos os lados (alguém escreveu no meio): não force; restaure do dump (`raw*` e `public`) e reabra.
+5. Só com `--verify` limpo (migrado ou original) o roteiro continua ou a janela é cancelada.
+
+A ferramenta cobre o caso testado (falha no 3º schema, reversão a partir do estado misto e retomada até concluir); a restauração do `pg_dump` continua sendo o último recurso.
 
 **Rollback:**
 
@@ -75,6 +88,10 @@ Entre os passos 6 e 9 o slug antigo responde 404 por poucos minutos (aviso de ma
 - *Contagem diferente:* não seguir; restaurar do dump (`raw*`, `public`, `analytics`) e reabrir.
 - `public.*` é o único dado que não se recarrega: o `--reverse` ou o dump extra são o seguro.
 
-## 4. Parte C: depois da migração
+## 4. Efeito colateral conhecido: `licitacao_id` muda
+
+`fct_licitacoes.licitacao_id` é uma chave substituta que inclui `portal_slug` no hash (`dbt_utils.generate_surrogate_key(['portal_slug', 'ano', 'empresa_id', 'licitacao_numero'])`). Depois do `dbt run`, ela muda para todas as licitações das duas cidades. Conferido por busca no código: nenhuma URL, mapa do site, `llms` ou imagem OG usa `licitacao_id`; os links compartilhados usam o número do processo (`?numero=`), que não muda. O `licitacaoId` só aparece na tela como fallback de âncora e destaque (`apps/web/components/licitacoes-em-andamento-section.tsx`), recalculado a cada carga. Impacto externo: nenhum.
+
+## 5. Parte C: depois da migração
 
 Fim do período de monitoramento; remoção dos schemas legados e das seeds órfãs (se não feita no passo 11); decisão do R2 (copiar e remover só com autorização); recarga completa do PNCP por cidade para preencher o cabeçalho das compras antigas (`docs/runbook-fallbacks-de-tenant-pncp-e-deploy.md`, §9.1).
