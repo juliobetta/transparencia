@@ -21,7 +21,7 @@ describe("legacySlugRedirects", () => {
     expect(parseCsv(csv)[1][1]).toBe('[{"slug":"x","a":1}]');
   });
 
-  it("gera redirecionamento permanente da raiz e das subrotas só para quem tem apelido", () => {
+  it("gera redirecionamento permanente da raiz, das subrotas (página, modal, imagem OG) e da API só para quem tem apelido", () => {
     expect(legacySlugRedirects(csv)).toEqual([
       { source: "/antigo-a", destination: "/cidade-a-zz", permanent: true },
       {
@@ -29,10 +29,20 @@ describe("legacySlugRedirects", () => {
         destination: "/cidade-a-zz/:path*",
         permanent: true,
       },
+      {
+        source: "/api/antigo-a/:path*",
+        destination: "/api/cidade-a-zz/:path*",
+        permanent: true,
+      },
       { source: "/outro-a", destination: "/cidade-a-zz", permanent: true },
       {
         source: "/outro-a/:path*",
         destination: "/cidade-a-zz/:path*",
+        permanent: true,
+      },
+      {
+        source: "/api/outro-a/:path*",
+        destination: "/api/cidade-a-zz/:path*",
         permanent: true,
       },
     ]);
