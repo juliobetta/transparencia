@@ -86,6 +86,15 @@ Textos propostos (a tela traduz os códigos; o glossário já tem "Dado a confer
 
 Glossário: acrescentar "Ano em andamento (parcial)" (o rótulo "Dados de AAAA (parcial, jan–nov)" já existe, linha 38) e "Divergência entre consultas (SIOPS)". Sem "irregular", "inexequível" ou "descumpriu".
 
+## Varredura de razões acima de 100% (Parte A, 2026-11-26, banco local)
+
+Marts de SIOPE, SIOPS e pessoal; consulta só de leitura.
+
+- `fct_pessoal_rgf_metricas.percentual_despesa_pessoal`: 20 períodos acima de 100% (Aperibé, Bom Jesus, Itaperuna, Laje do Muriaé, Miracema), todos já marcados `dado_a_conferir` (`receita_destoa_dos_vizinhos` ou `despesa_pessoal_acima_do_plausivel`). Nenhum sem marca.
+- `fct_educacao_siope_metricas`: Fundeb acima de 100% só em Itaocara 2026 (102,2) e Pádua 2026 (100,46), ambos parciais, cobertos pela nota do ano em andamento. MDE: nenhum.
+- `fct_pessoal_regime_metricas` (folha e profissionais) e SIOPS 3.2: nenhum.
+- SIOPS 3.1 (parte da despesa em saúde paga com transferências): Bom Jesus do Itabapoana 2021 (125,20, ano fechado) e Italva 2026 (134,79, parcial). Não marcado: o indicador compara transferências recebidas com a despesa e pode passar de 100% sem erro; a nota de divergência entre consultas já cobre o caso de números diferentes. NÃO VERIFICADO: o contador-publico não confirmou essa leitura; revisar se o Julio quiser tratá-lo como a conferir.
+
 ## Pendências explícitas (NÃO VERIFICADO)
 
 - Hipótese de causa do Fundeb >100% (contador): nota usa "pode".
