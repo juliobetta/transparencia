@@ -71,6 +71,7 @@ unit_tests:
       - input: ref('seed_constantes_fiscais')
         rows:
           - { dominio: qualidade_dado, chave: variacao_maxima_receita_vizinhos_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 30 }
+          - { dominio: qualidade_dado, chave: periodos_minimos_serie_vizinhos, ano_inicio: null, ano_fim: 2099, valor_num: 3 }
     expect:
       rows:
         - { portal_slug: portal_a, ano: 2024, periodicidade: quadrimestral, periodo: 3, despesa_pessoal_12_meses: 70, receita_corrente_liquida_ajustada: 140, percentual_despesa_pessoal: 50 }
@@ -112,6 +113,7 @@ unit_tests:
       - input: ref('seed_constantes_fiscais')
         rows:
           - { dominio: qualidade_dado, chave: variacao_maxima_receita_vizinhos_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 30 }
+          - { dominio: qualidade_dado, chave: periodos_minimos_serie_vizinhos, ano_inicio: null, ano_fim: 2099, valor_num: 3 }
     expect:
       rows:
         - { portal_slug: portal_a, ano: 2022, periodo: 3, qualidade_dado: consistente }
@@ -157,6 +159,7 @@ unit_tests:
       - input: ref('seed_constantes_fiscais')
         rows:
           - { dominio: qualidade_dado, chave: variacao_maxima_receita_vizinhos_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 30 }
+          - { dominio: qualidade_dado, chave: periodos_minimos_serie_vizinhos, ano_inicio: null, ano_fim: 2099, valor_num: 3 }
           - { dominio: qualidade_dado, chave: percentual_pessoal_maximo_plausivel, ano_inicio: null, ano_fim: 2099, valor_num: 100 }
     expect:
       rows:
@@ -201,6 +204,7 @@ unit_tests:
       - input: ref('seed_constantes_fiscais')
         rows:
           - { dominio: qualidade_dado, chave: variacao_maxima_receita_vizinhos_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 30 }
+          - { dominio: qualidade_dado, chave: periodos_minimos_serie_vizinhos, ano_inicio: null, ano_fim: 2099, valor_num: 3 }
           - { dominio: qualidade_dado, chave: percentual_pessoal_maximo_plausivel, ano_inicio: null, ano_fim: 2099, valor_num: 100 }
     expect:
       rows:
@@ -226,6 +230,7 @@ unit_tests:
       - input: ref('seed_constantes_fiscais')
         rows:
           - { dominio: qualidade_dado, chave: variacao_maxima_receita_vizinhos_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 30 }
+          - { dominio: qualidade_dado, chave: periodos_minimos_serie_vizinhos, ano_inicio: null, ano_fim: 2099, valor_num: 3 }
     expect:
       rows:
         - { portal_slug: portal_a, ano: 2023, periodo: 1, qualidade_dado: consistente, motivo_dado_a_conferir: null }

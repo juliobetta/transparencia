@@ -1,5 +1,5 @@
 -- Painel interno de qualidade (portal): quantos períodos de pessoal e de dívida do RGF estão marcados dado_a_conferir, quantas
--- séries do RGF são curtas demais para a regra dos vizinhos (menos de 3 períodos) e quais fontes do catálogo ainda não têm
+-- séries do RGF são curtas demais para a regra dos vizinhos (abaixo do mínimo do seed de constantes) e quais fontes do catálogo ainda não têm
 -- nenhuma coleta registrada. Contagens do que o pipeline marcou: indício de erro de lançamento na fonte, não prova.
 {{ config(
     materialized = 'view' if var('test_mode', false) else 'table'
@@ -29,11 +29,20 @@ series_pessoal as (
     group by portal_slug, periodicidade
 ),
 
+-- Mesmo limite da regra dos vizinhos de fct_pessoal_rgf_metricas, lido do seed (uma só definição de série curta).
+minimo_serie as (
+    select valor_num as periodos_minimos_na_serie
+    from {{ ref('seed_constantes_fiscais') }}
+    where dominio = 'qualidade_dado'
+        and chave = 'periodos_minimos_serie_vizinhos'
+),
+
 series_curtas as (
-    select portal_slug, count(*) as series_pessoal_curtas
-    from series_pessoal
-    where periodos_na_serie < 3
-    group by portal_slug
+    select sp.portal_slug, count(*) as series_pessoal_curtas
+    from series_pessoal sp
+    cross join minimo_serie m
+    where sp.periodos_na_serie < m.periodos_minimos_na_serie
+    group by sp.portal_slug
 ),
 
 periodos_divida as (

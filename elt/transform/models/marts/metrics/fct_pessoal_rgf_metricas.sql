@@ -34,7 +34,8 @@ com_parametros as (
     select
         p.*,
         variacao.valor_num as variacao_maxima_receita_percentual,
-        plausivel.valor_num as percentual_pessoal_maximo_plausivel
+        plausivel.valor_num as percentual_pessoal_maximo_plausivel,
+        minimo.valor_num as periodos_minimos_na_serie
     from publicada p
     left join {{ ref('seed_constantes_fiscais') }} variacao
         on variacao.dominio = 'qualidade_dado'
@@ -44,6 +45,10 @@ com_parametros as (
         on plausivel.dominio = 'qualidade_dado'
         and plausivel.chave = 'percentual_pessoal_maximo_plausivel'
         and p.ano between coalesce(plausivel.ano_inicio, p.ano) and plausivel.ano_fim
+    left join {{ ref('seed_constantes_fiscais') }} minimo
+        on minimo.dominio = 'qualidade_dado'
+        and minimo.chave = 'periodos_minimos_serie_vizinhos'
+        and p.ano between coalesce(minimo.ano_inicio, p.ano) and minimo.ano_fim
 ),
 
 com_conferencia as (
@@ -85,7 +90,7 @@ com_marcacao_dos_vizinhos as (
     select
         *,
         not marcado_pelas_regras_primarias
-            and periodos_na_serie >= 3
+            and periodos_na_serie >= periodos_minimos_na_serie
             and coalesce(anterior_marcado, false)
             and coalesce(seguinte_marcado, false)
             and posicao_na_serie - posicao_anterior = 1

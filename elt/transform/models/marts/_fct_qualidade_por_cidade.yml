@@ -57,13 +57,16 @@ models:
 
 unit_tests:
   - name: test_qualidade_por_cidade_conta_por_portal
-    description: Conta por portal os períodos marcados de pessoal e dívida, as séries de pessoal com menos de 3 períodos e as fontes sem coleta registrada, sem cruzar portais; portal sem nada fica com zeros.
+    description: Conta por portal os períodos marcados de pessoal e dívida, as séries de pessoal abaixo do mínimo de períodos do seed e as fontes sem coleta registrada, sem cruzar portais; portal sem nada fica com zeros.
     model: fct_qualidade_por_cidade
     given:
       - input: ref('dim_portais')
         rows:
           - { portal_slug: portal_a }
           - { portal_slug: portal_b }
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: qualidade_dado, chave: periodos_minimos_serie_vizinhos, ano_inicio: null, ano_fim: 2099, valor_num: 3 }
       - input: ref('fct_pessoal_rgf_metricas')
         rows:
           - { portal_slug: portal_a, periodicidade: quadrimestral, ano: 2024, periodo: 1, qualidade_dado: dado_a_conferir }
