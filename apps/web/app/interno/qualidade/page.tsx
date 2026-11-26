@@ -1,5 +1,7 @@
 import { getQualidadePorCidade } from "@transparencia/db";
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { env } from "@/env";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +12,9 @@ export const metadata: Metadata = {
 };
 
 export default async function QualidadePorCidadePage() {
+  // Sem a variável ligada o painel não existe: a rota responde 404, sem login e sem pista de que há uma página aqui.
+  if (env.QUALIDADE_INTERNA_HABILITADA !== "true") notFound();
+
   const cidades = await getQualidadePorCidade();
 
   return (

@@ -317,3 +317,10 @@ Carga: Porciúncula 39 compras em 205,5 s; Natividade 18 em 114,6 s (janela de 1
 - **Valor homologado:** `28920999000106-1-000012/2026` 193.322,00 → 143.672,00 (cabeçalho oficial).
 - **Para o Julio/contador-publico conferir:** a tela não pode mostrar R$ 0,00 como fato para compra anulada ou sem valor estimado no cabeçalho; decisão de exibição é da 28.14. Nada foi corrigido aqui.
 - **Licitações −1 em cada cidade depois do dbt (fct_licitacoes, int_licitacoes):** vem da recarga do PNCP local (a chave `numero_controle_pncp` e as compras anuladas passaram a ser lidas do cabeçalho oficial), não da troca de slug. A migração em si não muda contagem nenhuma (paridade por tabela conferida pelo script).
+
+## 10. Painel interno de qualidade por cidade (`/interno/qualidade`)
+
+- **O que é:** tabela da equipe com, por cidade, os períodos de pessoal e de dívida marcados `dado_a_conferir`, as séries de pessoal curtas demais para a regra dos vizinhos e as fontes sem nenhuma coleta registrada. Marcar é indício de erro de lançamento na fonte, não prova.
+- **Variável de ambiente:** `QUALIDADE_INTERNA_HABILITADA` (`true` ou `false`, padrão `false`; documentada em `apps/web/.env.example`). Sem `true`, a rota responde 404 e nem consulta o banco. Com `true`, a página aparece para quem souber o endereço: **não há login**, então ligue só onde o acesso for restrito (ambiente local ou Preview) e nunca de forma permanente em produção pública.
+- **Fora dos buscadores e do menu:** a página tem `noindex` e `/interno/` está em `Disallow` no `robots.txt`; não há link para ela no site.
+- **Dados:** vêm do mart `fct_qualidade_por_cidade`. O mínimo de períodos de uma série (regra dos vizinhos e "série curta" do painel) é uma constante só: `periodos_minimos_serie_vizinhos` em `seed_constantes_fiscais` (domínio `qualidade_dado`).

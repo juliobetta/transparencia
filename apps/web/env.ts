@@ -22,6 +22,7 @@ const parsedEnv = createEnv({
       .default("MaisTransparencia <info@maistransparencia.com>"),
     CRON_SECRET: z.string().min(1).optional(),
     INTERNAL_API_SECRET: z.string().min(1).optional(),
+    QUALIDADE_INTERNA_HABILITADA: z.enum(["true", "false"]).default("false"),
     DIGEST_SECRET: z.string().min(1).optional(),
     SOCIAL_SECRET: z.string().min(1).optional(),
     X_API_KEY: z.string().min(1).optional(),

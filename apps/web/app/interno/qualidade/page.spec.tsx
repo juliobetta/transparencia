@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { getQualidadePorCidadeMock } = vi.hoisted(() => ({
   getQualidadePorCidadeMock: vi.fn(),
@@ -12,6 +12,32 @@ vi.mock("@transparencia/db", () => ({
 const { default: QualidadePorCidadePage, metadata } = await import("./page");
 
 describe("QualidadePorCidadePage (painel interno)", () => {
+  beforeEach(() => {
+    vi.stubEnv("QUALIDADE_INTERNA_HABILITADA", "true");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    getQualidadePorCidadeMock.mockReset();
+  });
+
+  it("desabilitado, responde 404 sem consultar o banco", async () => {
+    vi.stubEnv("QUALIDADE_INTERNA_HABILITADA", "false");
+
+    await expect(QualidadePorCidadePage()).rejects.toThrow(
+      "NEXT_HTTP_ERROR_FALLBACK;404",
+    );
+    expect(getQualidadePorCidadeMock).not.toHaveBeenCalled();
+  });
+
+  it("sem a variável definida, também responde 404", async () => {
+    vi.stubEnv("QUALIDADE_INTERNA_HABILITADA", "");
+
+    await expect(QualidadePorCidadePage()).rejects.toThrow(
+      "NEXT_HTTP_ERROR_FALLBACK;404",
+    );
+  });
+
   it("não é indexada pelos buscadores", () => {
     expect(metadata.robots).toEqual({ index: false, follow: false });
   });
