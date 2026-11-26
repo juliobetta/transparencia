@@ -55,6 +55,7 @@ const ESTADO_POR_RESULTADO: Record<
   abaixo: "abaixo",
   parcial: "parcial",
   indeterminado: "sem_dado",
+  dado_a_conferir: "sem_dado",
   sem_dado: "sem_dado",
 };
 

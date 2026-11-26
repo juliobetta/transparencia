@@ -29,6 +29,7 @@ export const RESULTADOS_MINIMO_LEGAL = [
   "cumpriu",
   "abaixo",
   "parcial",
+  "dado_a_conferir",
   "sem_dado",
 ] as const;
 
@@ -39,7 +40,10 @@ export interface MinimoLegalDTO {
   /** Mínimo em pontos percentuais, vindo de `seed_constantes_fiscais`; `null` se não cadastrado. */
   limite: number | null;
   percentualAplicado: number | null;
-  /** `parcial` no ano em andamento (sem veredito); `sem_dado` sem percentual ou sem limite. */
+  /**
+   * `parcial` no ano em andamento (sem veredito); `dado_a_conferir` no ano encerrado acima
+   * de 100% (a parte do Fundeb não passa do total); `sem_dado` sem percentual ou sem limite.
+   */
   resultado: ResultadoMinimoLegal;
   baseLegal: string | null;
   urlBaseLegal: string | null;
@@ -76,6 +80,9 @@ const CHAVES_MINIMOS_LEGAIS = {
   fundebProfissionais: "minimo_fundeb_profissionais_percentual",
 } as const;
 
+/** A parte do Fundeb paga aos profissionais não passa do total do Fundeb. */
+const PERCENTUAL_MAXIMO_FUNDEB_PROFISSIONAIS = 100;
+
 interface LimiteLegalLinha {
   chave: string;
   valor_num: unknown;
@@ -103,6 +110,18 @@ const classificarMinimo = (
   };
 };
 
+/** Ano encerrado com mais de 100% do Fundeb nos profissionais não é esperado: vira dado a conferir. */
+const conferirFundebAcimaDoTotal = (minimo: MinimoLegalDTO): MinimoLegalDTO => {
+  const acimaDoTotal =
+    minimo.percentualAplicado !== null &&
+    minimo.percentualAplicado > PERCENTUAL_MAXIMO_FUNDEB_PROFISSIONAIS;
+  const comVeredito =
+    minimo.resultado === "cumpriu" || minimo.resultado === "abaixo";
+  return acimaDoTotal && comVeredito
+    ? { ...minimo, resultado: "dado_a_conferir" }
+    : minimo;
+};
+
 const classificarMinimos = (
   linhas: LimiteLegalLinha[],
   atual: EducacaoSiopeAnoDTO | null,
@@ -112,12 +131,14 @@ const classificarMinimos = (
     atual?.percentualAplicadoMde ?? null,
     atual?.situacao,
   ),
-  fundebProfissionais: classificarMinimo(
-    linhas.find(
-      (item) => item.chave === CHAVES_MINIMOS_LEGAIS.fundebProfissionais,
+  fundebProfissionais: conferirFundebAcimaDoTotal(
+    classificarMinimo(
+      linhas.find(
+        (item) => item.chave === CHAVES_MINIMOS_LEGAIS.fundebProfissionais,
+      ),
+      atual?.percentualAplicadoFundebProfissionais ?? null,
+      atual?.situacao,
     ),
-    atual?.percentualAplicadoFundebProfissionais ?? null,
-    atual?.situacao,
   ),
 });
 

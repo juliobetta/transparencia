@@ -86,6 +86,16 @@ export function Veredito({
       </span>
     );
   }
+  if (minimo.resultado === "dado_a_conferir") {
+    return (
+      <span className="flex items-center gap-1">
+        <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+        Este número merece conferência: para um ano encerrado, o esperado é não
+        passar de 100%. Mostramos o valor como a Prefeitura o enviou, sem tirar
+        conclusões.
+      </span>
+    );
+  }
   return null;
 }
 

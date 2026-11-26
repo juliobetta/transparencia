@@ -1,5 +1,5 @@
 import { fmtPercent, ThresholdMeter } from "@transparencia/ui";
-import { CheckCircle } from "lucide-react";
+import { CheckCircle, ExternalLink } from "lucide-react";
 import type {
   AprendizadoEtapa,
   MinimosLegaisView,
@@ -133,6 +133,28 @@ export function DestaqueMinimo({
               )}
             </span>
             <Veredito minimo={minimo} ocultarCumpriu />
+            {kind === "fundebProfissionais" && parcial && (
+              <span className="block" data-testid="nota-fundeb-parcial">
+                Este ano ainda não terminou. O percentual compara o que já foi
+                pago aos profissionais com o que o Fundeb já repassou até agora,
+                e pode passar de 100% sem que haja erro. O mínimo de 70% vale
+                para o ano inteiro, por isso ainda não dizemos se foi cumprido.
+                {minimo.urlBaseLegal !== null && (
+                  <>
+                    {" "}
+                    <a
+                      href={minimo.urlBaseLegal}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 underline"
+                    >
+                      {minimo.baseLegal ?? "Lei 14.113/2020, art. 26"}
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  </>
+                )}
+              </span>
+            )}
           </p>
         </>
       )}
