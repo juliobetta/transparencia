@@ -109,6 +109,14 @@ seeds:
         descricao: text
         base_legal: text
         url_base_legal: text
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - dominio
+            - chave
+            - ano_fim
+          config:
+            where: "dominio = 'qualidade_dado'"
 
   - name: seed_fontes_recursos_stn
     description: "Catálogo oficial de fontes de recursos padronizadas nacionalmente (Portaria STN nº 710/2021 e códigos legados). Origem: Anexo I da Portaria STN nº 710/2021 consolidada pelo Tesouro Nacional até a Portaria STN/MF nº 1.701 de 04/08/2025 (códigos de 4 dígitos: 1 dígito do exercício mais a fonte padronizada de 3 dígitos), conferida em 23/10/2026; códigos de 8 dígitos legados (padrão anterior a 2021, 4 dígitos de fonte mais 4 de detalhamento) foram conferidos em 23/10/2026 contra as naturezas de receita lançadas em cada fonte pelos portais, e os que nenhum portal usa não foram revisados. Coerência com os portais verificada por seed_fontes_recursos_stn_referencia_portais."
