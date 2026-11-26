@@ -5,8 +5,6 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy import text
 
-_MSC_PORTAL = "porciuncula-rj"
-
 
 def _utc_today():
     return datetime.now(timezone.utc).date()
@@ -22,15 +20,17 @@ def _now_utc(days_ago: int = 0) -> str:
 
 @pytest.fixture
 def portais(conn):
+    # Selected by attribute: first a portal without a municipal provider, then one with.
     slugs = [
-        row[0]
-        for row in conn.execute(
+        conn.execute(
             text(
-                "SELECT portal_slug FROM analytics.dim_portais WHERE cod_ibge IS NOT NULL ORDER BY portal_slug LIMIT 2"
+                "SELECT portal_slug FROM analytics.dim_portais WHERE cod_ibge IS NOT NULL "
+                f"AND (nullif(trim(base_host), '') IS NOT NULL) = {with_provider} ORDER BY portal_slug LIMIT 1"
             )
-        )
+        ).scalar()
+        for with_provider in ("false", "true")
     ]
-    assert len(slugs) == 2
+    assert all(slugs)
     return slugs
 
 
@@ -74,20 +74,6 @@ def raw(conn):
             {"p": portal, "d": _day(days_ago)},
         )
 
-    def msc_period(year, month):
-        conn.execute(
-            text(
-                "INSERT INTO raw_siconfi.siconfi_msc_patrimonial ("
-                "portal_slug, ano, mes_referencia, cod_ibge, tipo_matriz, classe_conta, conta_contabil, poder_orgao, "
-                "financeiro_permanente, ano_fonte_recursos, fonte_recursos, valor, natureza_conta, tipo_valor, "
-                "entrada_msc, complemento_fonte, data_referencia, data_extracao) "
-                "SELECT portal_slug, :y, :m, cod_ibge::bigint, 'MSCC', 1, '111110200', '10131', 1, 1, '1500', "
-                "'1000.00', 'D', 'ending_balance', 1, NULL, :d, :d "
-                "FROM analytics.dim_portais WHERE portal_slug = :p"
-            ),
-            {"p": _MSC_PORTAL, "y": year, "m": month, "d": f"{year}-{month:02d}-28"},
-        )
-
     yield type(
         "Raw",
         (),
@@ -95,7 +81,6 @@ def raw(conn):
             "collection": staticmethod(collection),
             "pharmacy_collection": staticmethod(pharmacy_collection),
             "stock": staticmethod(stock),
-            "msc_period": staticmethod(msc_period),
         },
     )
     conn.rollback()
@@ -163,7 +148,8 @@ def test_reason_tells_apart_never_collected_and_not_yet_registered(conn, portais
 
 
 def test_section_is_judged_only_by_configured_sources_and_lists_the_unconfigured_ones(conn, raw, portais):
-    portal_a, portal_b = portais
+    # The municipal source only applies to a portal with a provider; the state audit source does not.
+    portal_b, portal_a = portais
     for source in ("siconfi_msc", "portal_municipal", "pncp", "tce_estadual"):
         raw.collection(portal_a, source)
     conn.commit()
@@ -185,7 +171,7 @@ def test_section_is_judged_only_by_configured_sources_and_lists_the_unconfigured
         {"p": portal_a},
     ).scalar_one()
 
-    assert row == ("completa", None, 2, 2, [])
+    assert row == ("completa", None, 1, 1, [])
     assert unconfigured_in_emendas == []
     assert _levels(conn, portal_b)["receitas"] == "fonte_nao_configurada"
 
@@ -247,33 +233,34 @@ def test_stale_collection_beyond_the_tolerance_is_outdated_even_when_it_came_bac
     assert _levels(conn, portais[0])["contratos_licitacoes"] == "defasada"
 
 
-def test_published_period_beyond_the_publication_lag_is_outdated_and_a_recent_one_is_complete(conn, raw):
-    for source in ("siconfi_msc", "portal_municipal"):
-        raw.collection(_MSC_PORTAL, source)
-    raw.msc_period(_utc_today().year - 2, 1)
+def test_published_period_beyond_the_publication_lag_is_outdated_and_a_recent_one_is_complete(conn, raw, portais):
+    portal = portais[0]
+    raw.collection(portal, "farmacia_sus")
+    raw.pharmacy_collection(portal)
+    raw.stock(portal, 40)
     conn.commit()
 
-    assert _source_level(conn, _MSC_PORTAL, "receitas", "siconfi_msc") == "defasada"
-    assert _levels(conn, _MSC_PORTAL)["receitas"] == "parcial"
+    assert _source_level(conn, portal, "farmacia", "farmacia_sus") == "defasada"
+    assert _levels(conn, portal)["farmacia"] == "defasada"
 
-    previous_month_end = _utc_today().replace(day=1) - timedelta(days=1)
-    raw.msc_period(previous_month_end.year, previous_month_end.month)
+    raw.stock(portal, 0)
     conn.commit()
 
-    assert _source_level(conn, _MSC_PORTAL, "receitas", "siconfi_msc") == "completa"
-    assert _levels(conn, _MSC_PORTAL)["receitas"] == "completa"
+    assert _source_level(conn, portal, "farmacia", "farmacia_sus") == "completa"
+    assert _levels(conn, portal)["farmacia"] == "completa"
 
 
-def test_period_shown_comes_only_from_delivered_sources(conn, raw):
-    raw.collection(_MSC_PORTAL, "siconfi_msc")
-    raw.msc_period(_utc_today().year - 2, 1)
+def test_period_shown_comes_only_from_delivered_sources(conn, raw, portais):
+    portal = portais[0]
+    raw.pharmacy_collection(portal)
+    raw.stock(portal, 0)
     conn.commit()
 
     period = conn.execute(
         text(
-            "SELECT periodo_mais_recente_fim FROM analytics.fct_cobertura_secao WHERE portal_slug = :p AND secao = 'receitas'"
+            "SELECT periodo_mais_recente_fim FROM analytics.fct_cobertura_secao WHERE portal_slug = :p AND secao = 'farmacia'"
         ),
-        {"p": _MSC_PORTAL},
+        {"p": portal},
     ).scalar()
 
     assert period is None
