@@ -26,27 +26,37 @@ const ANCORA_SECAO = "compras-pncp";
 /** Único link fixo do PNCP: o de busca por município e o de cada compra não foram verificados em navegador. */
 export const LINK_GERAL_PNCP = "https://pncp.gov.br/app/editais";
 
-const moeda = (valor: number | null): string =>
-  valor === null ? SEM_VALOR : fmtCurrency(valor);
+/** Valor ausente ou zerado não é dado medido: o cartão some, nunca "R$ 0,00". */
+const moedaOuNulo = (valor: number | null): string | null =>
+  valor === null || valor <= 0 ? null : fmtCurrency(valor);
+
+const moeda = (valor: number | null): string => moedaOuNulo(valor) ?? SEM_VALOR;
+
+const nomeDoOrgao = (compra: CompraPncpLinha): string | null =>
+  compra.orgao.unidade ?? compra.orgao.razaoSocial;
 
 const dataDaCompra = (compra: CompraPncpLinha): string =>
   compra.dataExibicao ? fmtDate(compra.dataExibicao) : SEM_VALOR;
 
 const metadadosDaCompra = (compra: CompraPncpLinha) => [
-  {
-    rotulo: "Órgão",
-    destaque: true,
-    valor: (
-      <>
-        {compra.orgao.unidade ?? compra.orgao.razaoSocial ?? SEM_VALOR}
-        {compra.orgao.unidade && compra.orgao.razaoSocial && (
-          <span className="caption block font-normal">
-            {compra.orgao.razaoSocial}
-          </span>
-        )}
-      </>
-    ),
-  },
+  ...(nomeDoOrgao(compra) === null
+    ? []
+    : [
+        {
+          rotulo: "Órgão",
+          destaque: true,
+          valor: (
+            <>
+              {nomeDoOrgao(compra)}
+              {compra.orgao.unidade && compra.orgao.razaoSocial && (
+                <span className="caption block font-normal">
+                  {compra.orgao.razaoSocial}
+                </span>
+              )}
+            </>
+          ),
+        },
+      ]),
   { rotulo: "Modalidade", valor: compra.modalidadeRotulo },
   {
     rotulo: compra.dataRotulo || "Publicado em",
@@ -231,9 +241,11 @@ export function ComprasPncpTable({ compras }: ComprasPncpTableProps) {
           <div className="space-y-3">
             <p>{row.objeto ?? SEM_VALOR}</p>
             <LicitacaoMetadados itens={metadadosDaCompra(row)} />
-            <p className="eyebrow">
-              {row.orgao.razaoSocial ?? row.orgao.unidade ?? SEM_VALOR} · PNCP
-            </p>
+            {(row.orgao.razaoSocial ?? row.orgao.unidade) && (
+              <p className="eyebrow">
+                {row.orgao.razaoSocial ?? row.orgao.unidade} · PNCP
+              </p>
+            )}
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <AcaoVerDetalhes onClick={() => abrir(row)} />
               {row.linkSistemaOrigem && (
@@ -276,8 +288,8 @@ export function ComprasPncpTable({ compras }: ComprasPncpTableProps) {
           metadados={metadadosDaCompra(selecionada)}
           objeto={selecionada.objeto}
           cartoes={{
-            valorEstimado: moeda(selecionada.valorEstimado),
-            valorHomologado: moeda(selecionada.valorHomologado),
+            valorEstimado: moedaOuNulo(selecionada.valorEstimado),
+            valorHomologado: moedaOuNulo(selecionada.valorHomologado),
             economia: selecionada.economia,
             economiaSituacao: selecionada.valorHomologadoSituacao,
           }}

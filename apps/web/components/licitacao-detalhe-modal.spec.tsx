@@ -69,4 +69,40 @@ describe("LicitacaoDetalheModal", () => {
       expect(screen.queryByText(/-R\$|\(-/)).toBeNull();
     },
   );
+
+  it("sem economia mostra R$ 0 (0%) com a explicação, e não R$ 0,00", () => {
+    render(
+      <LicitacaoDetalheModal
+        {...base}
+        cartoes={{
+          valorEstimado: "R$ 100,00",
+          valorHomologado: "R$ 100,00",
+          economia: null,
+          economiaSituacao: "sem_economia",
+        }}
+      />,
+    );
+    expect(screen.getByText("Economia Obtida")).toBeInTheDocument();
+    expect(screen.getByText(/R\$ 0\s*\(0%\)/)).toBeInTheDocument();
+    expect(
+      screen.getByText("O valor final ficou igual ao estimado."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("R$ 0,00")).toBeNull();
+  });
+
+  it("valor ausente omite o cartão em vez de mostrar R$ 0,00", () => {
+    render(
+      <LicitacaoDetalheModal
+        {...base}
+        cartoes={{
+          valorEstimado: null,
+          valorHomologado: "R$ 80,00",
+          economia: null,
+          economiaSituacao: "nao_informado",
+        }}
+      />,
+    );
+    expect(screen.queryByText("Valor Estimado")).toBeNull();
+    expect(screen.getByText("Valor Homologado")).toBeInTheDocument();
+  });
 });

@@ -142,6 +142,21 @@ describe("getComprasPncp", () => {
           }),
           compra({
             ...base,
+            controle: "h-igual",
+            situacao: "homologado",
+            estimado: 10,
+            homologado: 10,
+          }),
+          compra({
+            ...base,
+            controle: "srp-igual",
+            situacao: "homologado",
+            estimado: 10,
+            homologado: 10,
+            registroDePrecos: true,
+          }),
+          compra({
+            ...base,
             controle: "revogada",
             situacao: "anulado_revogado_cancelado",
             estimado: 10,
@@ -237,6 +252,14 @@ describe("getComprasPncp", () => {
       const maior = await buscar("h-maior");
       expect(maior.valorHomologadoSituacao).toBe("acima_do_estimado");
       expect(maior.economia).toBeNull();
+    });
+
+    it("marca sem economia só com homologada, fora de registro de preços e com os dois valores iguais", async () => {
+      const igual = await buscar("h-igual");
+      expect(igual.valorHomologadoSituacao).toBe("sem_economia");
+      expect(igual.economia).toBeNull();
+      const registroDePrecos = await buscar("srp-igual");
+      expect(registroDePrecos.valorHomologadoSituacao).toBe("nao_informado");
     });
 
     it("monta o link do PNCP só quando o número de controle tem o formato esperado", async () => {
