@@ -235,14 +235,15 @@ describe("getComprasPncp", () => {
       expect(completa.economia?.valor).toBe(200);
       expect(completa.economia?.percentual).toBeCloseTo(20);
       const semPercentual = await Promise.all(
-        ["e-nulo", "e-zero", "h-nulo", "revogada", "srp", "mal-formado"].map(
-          buscar,
-        ),
+        ["e-nulo", "e-zero", "h-nulo", "revogada", "srp"].map(buscar),
       );
       semPercentual.forEach((c) => {
         expect(c.economia).toBeNull();
         expect(c.valorHomologadoSituacao).toBe("nao_informado");
       });
+      const igual = await buscar("mal-formado");
+      expect(igual.economia).toBeNull();
+      expect(igual.valorHomologadoSituacao).toBe("sem_economia");
     });
 
     it("distingue homologado zero e acima do estimado, sem economia negativa", async () => {
