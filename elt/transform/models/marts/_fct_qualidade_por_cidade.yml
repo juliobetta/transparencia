@@ -1,0 +1,89 @@
+version: 2
+
+models:
+  - name: fct_qualidade_por_cidade
+    description: "Painel interno de qualidade por cidade: períodos do RGF marcados dado_a_conferir, séries curtas e fontes sem coleta registrada. Uso interno (sem link no menu); as contagens mostram o que o pipeline marcou, indício de erro na fonte e não prova."
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: portal_slug
+        data_type: text
+        constraints:
+          - type: not_null
+        description: "Cidade (tenant) do indicador."
+        tests:
+          - unique
+      - name: periodos_pessoal_total
+        data_type: integer
+        constraints:
+          - type: not_null
+        description: "Períodos do RGF de pessoal publicados pela cidade."
+      - name: periodos_pessoal_a_conferir
+        data_type: integer
+        constraints:
+          - type: not_null
+        description: "Períodos de pessoal marcados dado_a_conferir (qualquer motivo). Indício de erro de lançamento do ente, não prova."
+      - name: series_pessoal_curtas
+        data_type: integer
+        constraints:
+          - type: not_null
+        description: "Séries do RGF de pessoal (quadrimestral ou semestral) com menos de 3 períodos: curtas demais para a regra dos vizinhos."
+      - name: periodos_divida_total
+        data_type: integer
+        constraints:
+          - type: not_null
+        description: "Períodos do RGF de dívida publicados pela cidade."
+      - name: periodos_divida_a_conferir
+        data_type: integer
+        constraints:
+          - type: not_null
+        description: "Períodos de dívida em que alguma conta está marcada dado_a_conferir."
+      - name: fontes_total
+        data_type: integer
+        constraints:
+          - type: not_null
+        description: "Fontes do catálogo que se aplicam à cidade."
+      - name: fontes_ausentes_total
+        data_type: integer
+        constraints:
+          - type: not_null
+        description: "Quantas fontes aplicáveis ainda não têm nenhuma coleta registrada (sem_registro)."
+      - name: fontes_ausentes
+        data_type: text[]
+        constraints:
+          - type: not_null
+        description: "Códigos das fontes aplicáveis sem nenhuma coleta registrada."
+
+unit_tests:
+  - name: test_qualidade_por_cidade_conta_por_portal
+    description: Conta por portal os períodos marcados de pessoal e dívida, as séries de pessoal com menos de 3 períodos e as fontes sem coleta registrada, sem cruzar portais; portal sem nada fica com zeros.
+    model: fct_qualidade_por_cidade
+    given:
+      - input: ref('dim_portais')
+        rows:
+          - { portal_slug: portal_a }
+          - { portal_slug: portal_b }
+      - input: ref('fct_pessoal_rgf_metricas')
+        rows:
+          - { portal_slug: portal_a, periodicidade: quadrimestral, ano: 2024, periodo: 1, qualidade_dado: dado_a_conferir }
+          - { portal_slug: portal_a, periodicidade: quadrimestral, ano: 2024, periodo: 2, qualidade_dado: consistente }
+          - { portal_slug: portal_a, periodicidade: quadrimestral, ano: 2024, periodo: 3, qualidade_dado: consistente }
+          - { portal_slug: portal_a, periodicidade: semestral, ano: 2024, periodo: 1, qualidade_dado: consistente }
+      - input: ref('fct_divida_rgf_metricas')
+        rows:
+          - { portal_slug: portal_a, periodicidade: quadrimestral, ano: 2024, periodo: 1, motivo_dado_a_conferir: receita_destoa_dos_vizinhos }
+          - { portal_slug: portal_a, periodicidade: quadrimestral, ano: 2024, periodo: 1, motivo_dado_a_conferir: null }
+          - { portal_slug: portal_a, periodicidade: quadrimestral, ano: 2024, periodo: 2, motivo_dado_a_conferir: null }
+      - input: ref('fct_coletas_por_fonte')
+        rows:
+          - { portal_slug: portal_a, fonte: pncp, situacao_monitoramento: sem_registro }
+          - { portal_slug: portal_a, fonte: siops, situacao_monitoramento: monitorado }
+          - { portal_slug: portal_a, fonte: obrasgov, situacao_monitoramento: sem_registro }
+          - { portal_slug: portal_b, fonte: pncp, situacao_monitoramento: monitorado }
+    expect:
+      format: sql
+      rows: |
+        select 'portal_a'::text as portal_slug, 4 as periodos_pessoal_total, 1 as periodos_pessoal_a_conferir, 1 as series_pessoal_curtas, 2 as periodos_divida_total, 1 as periodos_divida_a_conferir, 3 as fontes_total, 2 as fontes_ausentes_total, array['obrasgov', 'pncp']::text[] as fontes_ausentes
+        union all
+        select 'portal_b'::text, 0, 0, 0, 0, 0, 1, 0, array[]::text[]
