@@ -122,4 +122,4 @@ left join {{ ref('seed_constantes_fiscais') }} c
 left join {{ ref('seed_constantes_fiscais') }} l
     on l.dominio = 'qualidade_dado'
     and l.chave = 'limiar_divergencia_siops_transferencias_pontos'
-    and r.ano <= l.ano_fim
+    and r.ano between coalesce(l.ano_inicio, r.ano) and l.ano_fim
