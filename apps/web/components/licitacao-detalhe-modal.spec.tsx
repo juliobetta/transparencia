@@ -83,7 +83,9 @@ describe("LicitacaoDetalheModal", () => {
       />,
     );
     expect(screen.getByText("Economia Obtida")).toBeInTheDocument();
-    expect(screen.getByText(/R\$ 0\s*\(0%\)/)).toBeInTheDocument();
+    expect(screen.getByText("(0%)").parentElement?.textContent).toMatch(
+      /R\$ 0\s*\(0%\)/,
+    );
     expect(
       screen.getByText("O valor final ficou igual ao estimado."),
     ).toBeInTheDocument();
