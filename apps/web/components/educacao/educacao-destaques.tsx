@@ -137,9 +137,11 @@ export function DestaqueMinimo({
               <span className="block" data-testid="nota-fundeb-parcial">
                 Este ano ainda não terminou. O percentual compara o que já foi
                 pago aos profissionais com o que o Fundeb já repassou até agora,
-                e pode passar de 100% sem que haja erro. O mínimo de 70% vale
-                para o ano inteiro, por isso ainda não dizemos se foi cumprido.
-                {minimo.urlBaseLegal !== null && (
+                e pode passar de 100% durante o ano.{" "}
+                {limite === null
+                  ? "O mínimo vale para o ano inteiro, por isso ainda não dizemos se foi cumprido."
+                  : `O mínimo de ${formatarLimite(limite)} vale para o ano inteiro, por isso ainda não dizemos se foi cumprido.`}
+                {minimo.urlBaseLegal !== null && minimo.baseLegal !== null && (
                   <>
                     {" "}
                     <a
@@ -148,7 +150,7 @@ export function DestaqueMinimo({
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 underline"
                     >
-                      {minimo.baseLegal ?? "Lei 14.113/2020, art. 26"}
+                      {minimo.baseLegal}
                       <ExternalLink className="h-3 w-3" aria-hidden="true" />
                     </a>
                   </>

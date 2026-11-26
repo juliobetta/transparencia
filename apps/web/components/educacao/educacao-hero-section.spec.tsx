@@ -261,7 +261,7 @@ describe("EducacaoHeroSection: mínimo constitucional", () => {
     expect(bloco.querySelector(".stat-value-lg")?.textContent).toBe("102,20%");
     expect(
       within(bloco).getByTestId("nota-fundeb-parcial").textContent,
-    ).toMatch(/pode passar de 100% sem que haja erro/);
+    ).toMatch(/pode passar de 100% durante o ano/);
     expect(within(bloco).getByRole("link").getAttribute("href")).toBe(
       "https://www.planalto.gov.br/l14113.htm",
     );

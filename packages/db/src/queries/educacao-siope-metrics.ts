@@ -114,7 +114,8 @@ const classificarMinimo = (
 const conferirFundebAcimaDoTotal = (minimo: MinimoLegalDTO): MinimoLegalDTO => {
   const acimaDoTotal =
     minimo.percentualAplicado !== null &&
-    minimo.percentualAplicado > PERCENTUAL_MAXIMO_FUNDEB_PROFISSIONAIS;
+    Math.round(minimo.percentualAplicado * 100) / 100 >
+      PERCENTUAL_MAXIMO_FUNDEB_PROFISSIONAIS;
   const comVeredito =
     minimo.resultado === "cumpriu" || minimo.resultado === "abaixo";
   return acimaDoTotal && comVeredito
