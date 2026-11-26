@@ -55,6 +55,43 @@ com_conferencia as (
         coalesce(percentual_despesa_pessoal > percentual_pessoal_maximo_plausivel, false) as despesa_pessoal_acima_do_plausivel
     from com_parametros
 )
+,
+
+-- Marcado só pelas regras primárias acima (sem cascata: uma passada). Posição contínua do período na série (ano e período
+-- viram um contador) para exigir vizinhos imediatos, sem lacuna.
+com_posicao as (
+    select
+        *,
+        receita_destoa_dos_vizinhos or despesa_pessoal_acima_do_plausivel as marcado_pelas_regras_primarias,
+        ano * case periodicidade when 'quadrimestral' then 3 else 2 end + periodo as posicao_na_serie
+    from com_conferencia
+),
+
+com_vizinhos as (
+    select
+        *,
+        count(*) over (partition by portal_slug, periodicidade) as periodos_na_serie,
+        lag(marcado_pelas_regras_primarias) over janela as anterior_marcado,
+        lead(marcado_pelas_regras_primarias) over janela as seguinte_marcado,
+        lag(posicao_na_serie) over janela as posicao_anterior,
+        lead(posicao_na_serie) over janela as posicao_seguinte
+    from com_posicao
+    window janela as (partition by portal_slug, periodicidade order by ano, periodo)
+),
+
+-- Período cujos DOIS vizinhos imediatos já foram marcados: o valor isolado entre dois erros também não merece veredito.
+-- Não vale para as pontas (um só vizinho) nem para série com menos de 3 períodos.
+com_marcacao_dos_vizinhos as (
+    select
+        *,
+        not marcado_pelas_regras_primarias
+            and periodos_na_serie >= 3
+            and coalesce(anterior_marcado, false)
+            and coalesce(seguinte_marcado, false)
+            and posicao_na_serie - posicao_anterior = 1
+            and posicao_seguinte - posicao_na_serie = 1 as vizinhos_a_conferir
+    from com_vizinhos
+)
 
 select
     {{ dbt_utils.generate_surrogate_key(['portal_slug', 'ano', 'periodicidade', 'periodo']) }} as pessoal_rgf_metricas_id,
@@ -70,9 +107,10 @@ select
     case
         when receita_destoa_dos_vizinhos then 'receita_destoa_dos_vizinhos'
         when despesa_pessoal_acima_do_plausivel then 'despesa_pessoal_acima_do_plausivel'
+        when vizinhos_a_conferir then 'vizinhos_a_conferir'
     end as motivo_dado_a_conferir,
     case
-        when receita_destoa_dos_vizinhos or despesa_pessoal_acima_do_plausivel then 'dado_a_conferir'
+        when marcado_pelas_regras_primarias or vizinhos_a_conferir then 'dado_a_conferir'
         else 'consistente'
     end as qualidade_dado
-from com_conferencia
+from com_marcacao_dos_vizinhos

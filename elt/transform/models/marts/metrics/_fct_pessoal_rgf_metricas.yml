@@ -40,10 +40,10 @@ models:
         tests:
           - not_null
       - name: motivo_dado_a_conferir
-        description: "Por que o período é dado_a_conferir; nulo quando é consistente. receita_destoa_dos_vizinhos: a RCL ajustada foge, além da tolerância do seed (qualidade_dado), dos dois períodos vizinhos da mesma série. despesa_pessoal_acima_do_plausivel: o percentual da despesa com pessoal passa do teto de plausibilidade do seed (percentual_pessoal_maximo_plausivel, 100%: gastar mais que a própria receita), erro que pode durar vários períodos e que a regra dos vizinhos não enxerga. Com os dois, vale receita_destoa_dos_vizinhos."
+        description: "Por que o período é dado_a_conferir; nulo quando é consistente. receita_destoa_dos_vizinhos: a RCL ajustada foge, além da tolerância do seed (qualidade_dado), dos dois períodos vizinhos da mesma série. despesa_pessoal_acima_do_plausivel: o percentual da despesa com pessoal passa do teto de plausibilidade do seed (percentual_pessoal_maximo_plausivel, 100%: gastar mais que a própria receita), erro que pode durar vários períodos e que a regra dos vizinhos não enxerga. vizinhos_a_conferir: o período não foi marcado pelas regras acima, mas os seus dois vizinhos imediatos foram (valor isolado entre dois erros; uma passada, sem cascata; não vale para as pontas, para série com menos de 3 períodos nem com lacuna). Com mais de um motivo, vale o primeiro da lista."
         tests:
           - accepted_values:
-              values: ['receita_destoa_dos_vizinhos', 'despesa_pessoal_acima_do_plausivel']
+              values: ['receita_destoa_dos_vizinhos', 'despesa_pessoal_acima_do_plausivel', 'vizinhos_a_conferir']
       - name: qualidade_dado
         description: consistente, ou dado_a_conferir quando há motivo_dado_a_conferir (RCL ajustada fora dos dois períodos vizinhos, ou despesa com pessoal acima do teto de plausibilidade da receita); indício de erro de lançamento do ente na fonte. O percentual continua oficial, mas a tela não dá veredito nem mostra barra. Os parâmetros são metodológicos do portal, não limites legais.
         tests:
@@ -167,6 +167,50 @@ unit_tests:
         - { portal_slug: portal_a, ano: 2024, periodo: 3, qualidade_dado: dado_a_conferir, motivo_dado_a_conferir: receita_destoa_dos_vizinhos }
         - { portal_slug: portal_a, ano: 2025, periodo: 1, qualidade_dado: consistente, motivo_dado_a_conferir: null }
         - { portal_slug: portal_a, ano: 2025, periodo: 2, qualidade_dado: consistente, motivo_dado_a_conferir: null }
+  - name: test_pessoal_rgf_marca_periodo_entre_dois_vizinhos_marcados
+    description: O período cujos dois vizinhos imediatos já foram marcados pelas regras primárias vira dado_a_conferir com motivo vizinhos_a_conferir, em uma passada; a ponta da série (um só vizinho) e o período com lacuna entre os vizinhos não mudam.
+    model: fct_pessoal_rgf_metricas
+    given:
+      - input: ref('stg_siconfi__rgf')
+        rows:
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 150 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 150 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 80 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 80 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 150 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 150 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+          - { portal_slug: portal_a, ano: 2025, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 60 }
+          - { portal_slug: portal_a, ano: 2025, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 60 }
+          - { portal_slug: portal_a, ano: 2025, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+          - { portal_slug: portal_b, ano: 2024, cod_ibge: 2, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 150 }
+          - { portal_slug: portal_b, ano: 2024, cod_ibge: 2, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 150 }
+          - { portal_slug: portal_b, ano: 2024, cod_ibge: 2, periodicidade: quadrimestral, periodo: 1, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+          - { portal_slug: portal_b, ano: 2024, cod_ibge: 2, periodicidade: quadrimestral, periodo: 3, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 80 }
+          - { portal_slug: portal_b, ano: 2024, cod_ibge: 2, periodicidade: quadrimestral, periodo: 3, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 80 }
+          - { portal_slug: portal_b, ano: 2024, cod_ibge: 2, periodicidade: quadrimestral, periodo: 3, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+          - { portal_slug: portal_b, ano: 2025, cod_ibge: 2, periodicidade: quadrimestral, periodo: 2, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 150 }
+          - { portal_slug: portal_b, ano: 2025, cod_ibge: 2, periodicidade: quadrimestral, periodo: 2, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 150 }
+          - { portal_slug: portal_b, ano: 2025, cod_ibge: 2, periodicidade: quadrimestral, periodo: 2, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+      - input: ref('dim_portais')
+        rows:
+          - { portal_slug: portal_a, cod_ibge: 1 }
+          - { portal_slug: portal_b, cod_ibge: 2 }
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: qualidade_dado, chave: variacao_maxima_receita_vizinhos_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 30 }
+          - { dominio: qualidade_dado, chave: percentual_pessoal_maximo_plausivel, ano_inicio: null, ano_fim: 2099, valor_num: 100 }
+    expect:
+      rows:
+        - { portal_slug: portal_a, ano: 2024, periodo: 1, qualidade_dado: dado_a_conferir, motivo_dado_a_conferir: despesa_pessoal_acima_do_plausivel }
+        - { portal_slug: portal_a, ano: 2024, periodo: 2, qualidade_dado: dado_a_conferir, motivo_dado_a_conferir: vizinhos_a_conferir }
+        - { portal_slug: portal_a, ano: 2024, periodo: 3, qualidade_dado: dado_a_conferir, motivo_dado_a_conferir: despesa_pessoal_acima_do_plausivel }
+        - { portal_slug: portal_a, ano: 2025, periodo: 1, qualidade_dado: consistente, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_b, ano: 2024, periodo: 1, qualidade_dado: dado_a_conferir, motivo_dado_a_conferir: despesa_pessoal_acima_do_plausivel }
+        - { portal_slug: portal_b, ano: 2024, periodo: 3, qualidade_dado: consistente, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_b, ano: 2025, periodo: 2, qualidade_dado: dado_a_conferir, motivo_dado_a_conferir: despesa_pessoal_acima_do_plausivel }
   - name: test_pessoal_rgf_sem_parametro_de_plausibilidade
     description: Sem o parâmetro no seed a regra não age (a régua é do seed, nunca do código).
     model: fct_pessoal_rgf_metricas
