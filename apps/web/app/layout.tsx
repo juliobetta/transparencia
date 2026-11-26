@@ -27,6 +27,7 @@ import { PwaInstaller } from "@/components/pwa-installer";
 import { env } from "@/env";
 import { loadEntidadesByPortal } from "@/lib/entidades-by-portal";
 import { formatBaseUrl } from "@/lib/metadata";
+import { buildRadarAlertsByPortal } from "@/lib/radar-alerts-by-portal";
 import { scriptAntiFlashTema } from "@/lib/tema-script";
 import { getPostHogServer } from "@/posthog-server";
 import { ExtractionNotificationBanner } from "../components/extraction-notification-banner";
@@ -164,11 +165,10 @@ export default async function RootLayout({
     ),
   ]);
 
-  const radarAlertsByPortal: Record<string, Record<number, number>> = {};
-
-  portalSlugs.forEach((slug, idx) => {
-    radarAlertsByPortal[slug] = radarAlertsList[idx] || {};
-  });
+  const radarAlertsByPortal = buildRadarAlertsByPortal(
+    portais,
+    radarAlertsList,
+  );
 
   const portalOptions: PortalOption[] = portais.map((p) => ({
     portalSlug: p.portalSlug,
