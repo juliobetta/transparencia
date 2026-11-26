@@ -7,7 +7,11 @@ describe("buildRadarAlertsByPortal", () => {
     { portalSlug: "cidade-sem-provedor", baseHost: "" },
     { portalSlug: "cidade-host-em-branco", baseHost: "   " },
   ];
-  const contagens = [{ 2025: 4 }, { 2025: 2, 2026: 1 }, { 2024: 3 }];
+  const contagens: Array<Record<number, number>> = [
+    { 2025: 4 },
+    { 2025: 2, 2026: 1 },
+    { 2024: 3 },
+  ];
 
   it("mantém a contagem das cidades com portal municipal", () => {
     expect(
