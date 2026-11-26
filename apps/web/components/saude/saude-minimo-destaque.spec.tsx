@@ -13,6 +13,8 @@ const anoBase: SaudeMinimoAnoDTO = {
   percentualAplicadoSaude: 21.4,
   despesaSaudePorHabitante: 1500,
   percentualTransferenciasSaude: 40,
+  percentualTransferenciasSaudeTabnet: 40,
+  divergenciaTransferenciasAcimaDoLimiar: false,
   receitaImpostosTransferenciasConstitucionais: 50_000_000,
   despesaRecursosProprios: 10_700_000,
   despesaTotalSaude: 30_000_000,
@@ -155,6 +157,31 @@ describe("SaudeMinimoDestaque", () => {
       screen.getByText(/não tem dado de saúde publicado para 2026/),
     ).toBeTruthy();
     expect(screen.queryByTestId("saude-minimo-ver-detalhes")).toBeNull();
+  });
+
+  it("nota de divergência do SIOPS só aparece acima do limiar, com as duas consultas", () => {
+    const divergente = {
+      ...base,
+      atual: {
+        ...anoBase,
+        percentualTransferenciasSaude: 73.92,
+        percentualTransferenciasSaudeTabnet: 50.78,
+        divergenciaTransferenciasAcimaDoLimiar: true,
+      },
+    };
+    const { unmount } = render(
+      <SaudeMinimoDestaque minimoSaude={divergente} />,
+    );
+    fireEvent.click(screen.getByTestId("saude-minimo-ver-detalhes"));
+    const nota = screen.getByTestId("nota-divergencia-siops").textContent;
+    expect(nota).toMatch(/50,78%/);
+    expect(nota).toMatch(/73,92%/);
+    expect(nota).toMatch(/Ainda não sabemos o motivo/);
+    unmount();
+
+    render(<SaudeMinimoDestaque minimoSaude={base} />);
+    fireEvent.click(screen.getByTestId("saude-minimo-ver-detalhes"));
+    expect(screen.queryByTestId("nota-divergencia-siops")).toBeNull();
   });
 
   it("detalhes mostram a memória de cálculo e o intervalo dos anos fechados", () => {

@@ -68,6 +68,12 @@ models:
       - name: percentual_transferencias_saude
         data_type: numeric
         description: "Indicador 3.1 do SIOPS: percentual de transferências para a saúde na despesa total do município com saúde (consulta por ano do SIOPS)"
+      - name: percentual_transferencias_saude_tabnet
+        data_type: numeric
+        description: "Indicador 3.1 do SIOPS pela via TABNET, guardado só para a nota de divergência com a consulta por ano"
+      - name: divergencia_transferencias_acima_do_limiar
+        data_type: boolean
+        description: "As duas vias do indicador 3.1 diferem mais que o limiar do portal (seed qualidade_dado, em pontos percentuais; parâmetro do portal, não regra legal)"
       - name: receita_impostos_transferencias_constitucionais
         data_type: numeric
         description: "Base de receita do indicador 3.2 declarada ao SIOPS, em reais (TABNET, só ano fechado)"

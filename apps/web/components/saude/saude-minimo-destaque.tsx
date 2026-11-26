@@ -184,6 +184,13 @@ export function SaudeMinimoDestaque({
                 valor={valorOuTraco(atual.despesaTotalSaude, fmtCurrency)}
               />
               <LinhaDetalhe
+                rotulo="Parte da despesa com saúde paga com transferências de outros governos"
+                valor={valorOuTraco(
+                  atual.percentualTransferenciasSaude,
+                  fmtPercent,
+                )}
+              />
+              <LinhaDetalhe
                 rotulo="Despesa com saúde por habitante"
                 valor={valorOuTraco(
                   atual.despesaSaudePorHabitante,
@@ -191,6 +198,17 @@ export function SaudeMinimoDestaque({
                 )}
               />
             </dl>
+            {atual.divergenciaTransferenciasAcimaDoLimiar &&
+              atual.percentualTransferenciasSaude !== null &&
+              atual.percentualTransferenciasSaudeTabnet !== null && (
+                <p className="caption" data-testid="nota-divergencia-siops">
+                  Duas consultas ao governo federal deram números diferentes
+                  para este ano:{" "}
+                  {fmtPercent(atual.percentualTransferenciasSaudeTabnet)} e{" "}
+                  {fmtPercent(atual.percentualTransferenciasSaude)}. Mostramos o
+                  da consulta por ano. Ainda não sabemos o motivo da diferença.
+                </p>
+              )}
             {atual.coletadoEm && (
               <p className="caption">
                 Dados consultados no SIOPS em {fmtDate(atual.coletadoEm)}.

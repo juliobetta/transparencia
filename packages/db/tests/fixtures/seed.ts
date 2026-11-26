@@ -1642,6 +1642,9 @@ export interface SaudeMinimoRow {
   minimoAplicacaoSaudePercentual?: number | null;
   cumpreMinimo?: boolean | null;
   despesaSaudePorHabitante?: number | null;
+  percentualTransferenciasSaude?: number | null;
+  percentualTransferenciasSaudeTabnet?: number | null;
+  divergenciaTransferenciasAcimaDoLimiar?: boolean;
   divergenciaEntreVias?: boolean;
   indicadoresDivergentes?: string | null;
   coletadoEm?: string | null;
@@ -1666,6 +1669,12 @@ export async function seedSaudeMinimo(
           r.minimoAplicacaoSaudePercentual ?? null,
         cumpre_minimo: r.cumpreMinimo ?? null,
         despesa_saude_por_habitante: r.despesaSaudePorHabitante ?? null,
+        percentual_transferencias_saude:
+          r.percentualTransferenciasSaude ?? null,
+        percentual_transferencias_saude_tabnet:
+          r.percentualTransferenciasSaudeTabnet ?? null,
+        divergencia_transferencias_acima_do_limiar:
+          r.divergenciaTransferenciasAcimaDoLimiar ?? false,
         divergencia_entre_vias: r.divergenciaEntreVias ?? false,
         indicadores_divergentes: r.indicadoresDivergentes ?? null,
         coletado_em: r.coletadoEm ?? null,

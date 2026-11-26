@@ -34,6 +34,10 @@ export interface SaudeMinimoAnoDTO {
   despesaSaudePorHabitante: number | null;
   /** Indicador 3.1, em pontos percentuais. */
   percentualTransferenciasSaude: number | null;
+  /** Indicador 3.1 pela via TABNET, só para a nota de divergência com a consulta por ano. */
+  percentualTransferenciasSaudeTabnet: number | null;
+  /** As duas vias do 3.1 diferem mais que o limiar do portal (seed `qualidade_dado`, não é regra legal). */
+  divergenciaTransferenciasAcimaDoLimiar: boolean;
   receitaImpostosTransferenciasConstitucionais: number | null;
   despesaRecursosProprios: number | null;
   despesaTotalSaude: number | null;
@@ -94,6 +98,8 @@ interface SaudeMinimoLinha {
   cumpre_minimo: boolean | null;
   despesa_saude_por_habitante: unknown;
   percentual_transferencias_saude: unknown;
+  percentual_transferencias_saude_tabnet: unknown;
+  divergencia_transferencias_acima_do_limiar: boolean | null;
   receita_impostos_transferencias_constitucionais: unknown;
   despesa_recursos_proprios: unknown;
   despesa_total_saude: unknown;
@@ -111,6 +117,11 @@ const mapearAno = (linha: SaudeMinimoLinha): SaudeMinimoAnoDTO => ({
   percentualTransferenciasSaude: numeroOuNulo(
     linha.percentual_transferencias_saude,
   ),
+  percentualTransferenciasSaudeTabnet: numeroOuNulo(
+    linha.percentual_transferencias_saude_tabnet,
+  ),
+  divergenciaTransferenciasAcimaDoLimiar:
+    linha.divergencia_transferencias_acima_do_limiar === true,
   receitaImpostosTransferenciasConstitucionais: numeroOuNulo(
     linha.receita_impostos_transferencias_constitucionais,
   ),
@@ -181,6 +192,8 @@ export async function getSaudeMinimoConstitucional({
         "cumpre_minimo",
         "despesa_saude_por_habitante",
         "percentual_transferencias_saude",
+        "percentual_transferencias_saude_tabnet",
+        "divergencia_transferencias_acima_do_limiar",
         "receita_impostos_transferencias_constitucionais",
         "despesa_recursos_proprios",
         "despesa_total_saude",
