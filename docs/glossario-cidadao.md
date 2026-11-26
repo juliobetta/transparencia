@@ -18,6 +18,8 @@ Tradução de termos da administração pública para o texto exibido no portal.
 | Uso livre (do caixa) | Dinheiro em caixa que a Prefeitura pode usar em qualquer despesa, depois de separar o de destino obrigatório | "Sobra", "folga" |
 | Limite de endividamento | Teto fixado pelo Senado para a dívida dos municípios | "Descumpriu" ou "irregular" ao passar do teto |
 | Dado a conferir | Quando um número enviado pela Prefeitura ao Tesouro Nacional parece fora do esperado (por exemplo, muito diferente dos períodos vizinhos ou com despesa maior que a receita), mostramos os valores em reais, e não o percentual, até alguém conferir. Não quer dizer que a Prefeitura errou | "Erro da Prefeitura" |
+| Divergência entre consultas (SIOPS) | Quando as duas consultas ao governo federal dão números diferentes para o mesmo ano, mostramos o da consulta por ano e os dois valores. Ainda não sabemos o motivo da diferença. O limite para mostrar essa nota é parâmetro do portal, não regra de lei | "Erro do SIOPS", "fraude", "a Prefeitura mentiu" |
+| Ano em andamento (parcial), no Fundeb | O ano ainda não terminou: o percentual compara o que já foi pago aos profissionais com o que o Fundeb já repassou, e pode passar de 100% sem que haja erro. O mínimo de 70% vale para o ano inteiro, por isso ainda não dizemos se foi cumprido | "Cumpriu", "descumpriu", "irregular" |
 | Entidade (filtro da sidebar) | Órgão: parte da Prefeitura com orçamento próprio, como a própria Prefeitura, os fundos municipais e o instituto de previdência | "Entidade", "Perímetro institucional", "Consolidado" |
 | LOA (Lei Orçamentária Anual) | Lei que diz quanto a prefeitura pode gastar e quanto espera arrecadar no ano | "Orçamento fixo" |
 | FPM | Repasse do governo federal aos municípios | |
