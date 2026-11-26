@@ -326,6 +326,15 @@ pregoes as (
       and {{ target.schema }}.unaccent(lower(coalesce(modalidade, ''))) like '%pregao%'
 ),
 
+parametros_desconto as (
+    select
+        max(valor_num) filter (where chave = 'desconto_esperado_pregao_percentual') as desconto_esperado_pregao_percentual,
+        max(valor_num) filter (where chave = 'desagio_extremo_percentual') as desagio_extremo_percentual,
+        max(valor_num) filter (where chave = 'valor_minimo_licitacao_anomalia_reais') as valor_minimo_licitacao_anomalia_reais
+    from {{ ref('seed_constantes_fiscais') }}
+    where dominio = 'qualidade_dado'
+),
+
 desconto_nulo_anomalias as (
     select
         i.portal_slug,
@@ -333,19 +342,20 @@ desconto_nulo_anomalias as (
         'desconto_nulo_pregao'::text as tipo_anomalia,
         ('licitacao_' || lower(regexp_replace(trim(i.licitacao_numero), '[^a-zA-Z0-9]+', '_', 'g')))::text as dimensao_referencia,
         i.desconto_global::numeric as valor_observado,
-        10.00::numeric as valor_esperado,
-        round((10.00 - i.desconto_global)::numeric, 2) as desvio_percentual,
+        pd.desconto_esperado_pregao_percentual::numeric as valor_esperado,
+        round((pd.desconto_esperado_pregao_percentual - i.desconto_global)::numeric, 2) as desvio_percentual,
         1::integer as mes_inicial,
         12::integer as mes_final,
         i.licitacao_numero::text as licitacao_numero,
         'limite_competitividade_pregao'::text as metodo_deteccao
     from licitacoes_itens_agrupadas i
+    cross join parametros_desconto pd
     join pregoes p
         on p.portal_slug = i.portal_slug
        and p.ano = i.ano
        and p.licitacao_numero = i.licitacao_numero
     where i.desconto_global < 1.00
-      and i.total_homologado >= 20000.00
+      and i.total_homologado >= pd.valor_minimo_licitacao_anomalia_reais
 ),
 
 desagio_extremo_anomalias as (
@@ -355,15 +365,16 @@ desagio_extremo_anomalias as (
         'desagio_extremo_inexequibilidade'::text as tipo_anomalia,
         ('licitacao_' || lower(regexp_replace(trim(licitacao_numero), '[^a-zA-Z0-9]+', '_', 'g')))::text as dimensao_referencia,
         desconto_global::numeric as valor_observado,
-        50.00::numeric as valor_esperado,
-        round((desconto_global - 50.00)::numeric, 2) as desvio_percentual,
+        pd.desagio_extremo_percentual::numeric as valor_esperado,
+        round((desconto_global - pd.desagio_extremo_percentual)::numeric, 2) as desvio_percentual,
         1::integer as mes_inicial,
         12::integer as mes_final,
         licitacao_numero::text as licitacao_numero,
-        'limite_inexequibilidade_art59'::text as metodo_deteccao
+        'limite_desagio_extremo'::text as metodo_deteccao
     from licitacoes_itens_agrupadas
-    where desconto_global >= 50.00
-      and total_estimado >= 20000.00
+    cross join parametros_desconto pd
+    where desconto_global >= pd.desagio_extremo_percentual
+      and total_estimado >= pd.valor_minimo_licitacao_anomalia_reais
 ),
 
 pessoal_filtrado as (
