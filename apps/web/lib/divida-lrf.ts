@@ -17,7 +17,7 @@ export const TEXTOS_DIVIDA = {
   notaCredor: (periodo: string) =>
     `No fim do ${periodo}, a Prefeitura tinha em caixa e a receber mais do que devia.`,
   notaDadoAConferir:
-    "Esses valores parecem inconsistentes. Mostramos o que a Prefeitura informou e não calculamos o percentual do limite. Vale conferir no Siconfi.",
+    "Esses valores parecem inconsistentes. Mostramos o que a Prefeitura informou e não calculamos o percentual do limite. Só a Prefeitura pode corrigir, reenviando o relatório. Vale conferir no Siconfi.",
   notaSemestral: "Esta Prefeitura publica o relatório a cada seis meses.",
   notaSimplificado:
     "A Prefeitura enviou a versão simplificada do relatório, que traz só o total da dívida e o limite, sem o detalhe.",

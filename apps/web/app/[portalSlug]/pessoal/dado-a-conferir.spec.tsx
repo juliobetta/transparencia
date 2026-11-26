@@ -60,7 +60,7 @@ describe("/pessoal de cidade sem provedor com período a conferir", () => {
     expect(screen.queryByRole("meter")).toBeNull();
     expect(
       screen.getByText(
-        "A receita que a Prefeitura informou ao Tesouro parece inconsistente. Por isso não mostramos o percentual do limite. O gasto em reais pode estar correto.",
+        "Os valores que a Prefeitura informou ao Tesouro Nacional para este período, ou para os vizinhos, parecem inconsistentes. Por isso não mostramos o percentual do limite. O que aparece é o que foi informado; só a Prefeitura pode corrigir, reenviando o relatório. O gasto em reais pode estar correto.",
       ),
     ).toBeInTheDocument();
     expect(container.textContent).toMatch(/Gasto com pessoal em 12 meses/);
