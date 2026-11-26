@@ -21,10 +21,8 @@ export interface RadarHistoricoViewModel {
   anosDisponiveis: number[];
   secoes: RadarAnoSection[];
   hasAlertas: boolean;
-  /** Sem portal municipal e sem alertas: a tela não afirma "sem alertas", diz que só as licitações do PNCP são analisadas. */
+  /** Sem dados do portal municipal: a tela não afirma "sem alertas", diz que ainda não analisou a cidade. */
   semDadosMunicipais: boolean;
-  /** Sem portal municipal, mas com alertas (das licitações do PNCP): a lista aparece com o aviso do alcance da análise. */
-  analiseSoDeLicitacoes: boolean;
   emptyState: {
     title: string;
     message: string;
@@ -55,15 +53,12 @@ export function buildRadarHistoricoViewModel(
   raw: RadarRawData,
 ): RadarHistoricoViewModel {
   const { portalSlug, portalConfig, alertas } = raw;
-  const semProvedorMunicipal = raw.semProvedorMunicipal;
-  const semAlertas = !alertas || alertas.length === 0;
-  // Se há alerta, ele aparece: o estado "sem dados da Prefeitura" só vale quando não há nenhum.
-  const semDadosMunicipais = semProvedorMunicipal && semAlertas;
+  const semDadosMunicipais = raw.semProvedorMunicipal;
   const portalName = portalConfig?.displayName || portalSlug;
   const stateUF = portalConfig?.uf;
   const currentYear = new Date().getFullYear();
 
-  if (semAlertas) {
+  if (semDadosMunicipais || !alertas || alertas.length === 0) {
     return {
       portalSlug,
       portalName,
@@ -72,7 +67,6 @@ export function buildRadarHistoricoViewModel(
       secoes: [],
       hasAlertas: false,
       semDadosMunicipais,
-      analiseSoDeLicitacoes: false,
       emptyState: {
         title: "Contas e Indicadores em Plena Conformidade Histórica",
         message: `Para o município de ${portalName}, não foram identificadas anomalias estatísticas, picos atípicos de despesa, explosões de cargos comissionados ou rombos de caixa em nenhum dos exercícios auditados.`,
@@ -94,7 +88,6 @@ export function buildRadarHistoricoViewModel(
         portalName,
         anoContexto: ano,
         entidade: raw.entidade,
-        semProvedorMunicipal,
       });
 
       const alertasCriticos = cards.filter(
@@ -132,7 +125,6 @@ export function buildRadarHistoricoViewModel(
     secoes,
     hasAlertas: secoes.length > 0,
     semDadosMunicipais: false,
-    analiseSoDeLicitacoes: semProvedorMunicipal,
     emptyState: {
       title: "Contas e Indicadores em Plena Conformidade Histórica",
       message: `Para o município de ${portalName}, não foram identificadas anomalias estatísticas, picos atípicos de despesa, explosões de cargos comissionados ou rombos de caixa em nenhum dos exercícios auditados.`,

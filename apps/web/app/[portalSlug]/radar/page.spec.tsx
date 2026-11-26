@@ -65,10 +65,8 @@ describe("RadarPage", () => {
     const { container } = render(page);
 
     expect(
-      screen.getByText("Só as licitações desta cidade foram analisadas"),
+      screen.getByText("Ainda não analisamos esta cidade"),
     ).toBeInTheDocument();
-    expect(container.textContent).toMatch(/não encontrou aviso nelas/);
-    expect(container.textContent).toMatch(/não quer dizer que está tudo certo/);
     expect(container.textContent).not.toMatch(/Plena Conformidade/);
     expect(screen.queryByTestId("radar-empty-state")).toBeNull();
     expect(screen.getByRole("link", { name: "Saúde" })).toHaveAttribute(
@@ -79,90 +77,6 @@ describe("RadarPage", () => {
     expect(
       screen.getByRole("link", { name: "Licitações" }),
     ).toBeInTheDocument();
-  });
-
-  it("cidade sem provedor municipal com alertas: lista os alertas com o aviso de alcance e o link do PNCP", async () => {
-    loadRadarDataMock.mockResolvedValue(
-      makeRaw({
-        portalSlug: "cidade-sem-portal",
-        semProvedorMunicipal: true,
-        alertas: [
-          {
-            anomaliaId: "anomalia-pncp-1",
-            portalSlug: "cidade-sem-portal",
-            ano: 2025,
-            tipoAnomalia: "desagio_extremo_inexequibilidade",
-            dimensaoReferencia: "licitacao_pe_001_2025",
-            grauSeveridade: "critico",
-            desvioPercentual: 30,
-            valorObservado: 80,
-            valorEsperado: 50,
-            mesInicial: 1,
-            mesFinal: 12,
-            licitacaoNumero: "PE 001/2025",
-            metodoDeteccao: "limite_inexequibilidade_art59",
-          },
-        ] as unknown as RawData["alertas"],
-      }),
-    );
-
-    const page = await RadarPage({
-      params: Promise.resolve({ portalSlug: "cidade-sem-portal" }),
-      searchParams: Promise.resolve({}),
-    });
-
-    const { container } = render(page);
-
-    expect(
-      screen.getByText("Esta análise cobre só as licitações"),
-    ).toBeInTheDocument();
-    expect(container.textContent).toMatch(/não quer dizer que está tudo certo/);
-    expect(
-      screen.queryByText("Só as licitações desta cidade foram analisadas"),
-    ).toBeNull();
-    expect(screen.getByTestId("radar-secao-ano-2025")).toBeInTheDocument();
-    expect(
-      container.querySelector(
-        'a[href="/cidade-sem-portal/licitacoes?ano=2025#compras-pncp"]',
-      ),
-    ).not.toBeNull();
-  });
-
-  it("cidade com provedor municipal e alertas: sem aviso de alcance", async () => {
-    loadRadarDataMock.mockResolvedValue(
-      makeRaw({
-        portalSlug: "cidade-sem-portal",
-        alertas: [
-          {
-            anomaliaId: "anomalia-pncp-1",
-            portalSlug: "cidade-sem-portal",
-            ano: 2025,
-            tipoAnomalia: "desagio_extremo_inexequibilidade",
-            dimensaoReferencia: "licitacao_pe_001_2025",
-            grauSeveridade: "critico",
-            desvioPercentual: 30,
-            valorObservado: 80,
-            valorEsperado: 50,
-            mesInicial: 1,
-            mesFinal: 12,
-            licitacaoNumero: "PE 001/2025",
-            metodoDeteccao: "limite_inexequibilidade_art59",
-          },
-        ] as unknown as RawData["alertas"],
-      }),
-    );
-
-    const page = await RadarPage({
-      params: Promise.resolve({ portalSlug: "cidade-sem-portal" }),
-      searchParams: Promise.resolve({}),
-    });
-
-    render(page);
-
-    expect(
-      screen.queryByText("Esta análise cobre só as licitações"),
-    ).toBeNull();
-    expect(screen.getByTestId("radar-secao-ano-2025")).toBeInTheDocument();
   });
 
   it("renderiza seções anuais cronológicas, barra de âncoras e cards de alerta", async () => {
