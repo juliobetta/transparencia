@@ -168,6 +168,33 @@ describe("ContratosTceSection", () => {
     ).toBeTruthy();
   });
 
+  it("aviso de lista cortada segue com o mesmo número depois de filtrar a lista", () => {
+    const padrao = makeTce();
+    render(
+      <ContratosTceSection
+        viewModel={buildContratosTceViewModel({
+          ...base,
+          tce: makeTce({
+            contratosTruncados: true,
+            totais: { ...padrao.totais, quantidadeContratos: 130 },
+          }),
+        })}
+      />,
+    );
+    const aviso = screen.getByTestId("aviso-lista-contratos");
+    const antes = aviso.textContent;
+    fireEvent.change(
+      screen.getByPlaceholderText(/Buscar por fornecedor, contrato ou objeto/),
+      {
+        target: { value: "zzz-sem-resultado" },
+      },
+    );
+    expect(screen.getByTestId("aviso-lista-contratos").textContent).toBe(antes);
+    expect(antes).toMatch(
+      new RegExp(`Mostrando ${padrao.contratos.length} de 130 contratos`),
+    );
+  });
+
   it("busca da lista de contratos filtra por fornecedor, sem tocar nas licitações", () => {
     const tce = makeTce({
       contratos: [
