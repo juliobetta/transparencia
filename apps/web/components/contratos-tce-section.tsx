@@ -132,26 +132,27 @@ export function ContratosTceSection({ viewModel }: ContratosTceSectionProps) {
         {!semLicitacoes && (
           <div className="space-y-2">
             <h3>Licitações</h3>
-            <LicitacoesTceTable licitacoes={viewModel.licitacoes} />
             {tce.licitacoesTruncadas && (
-              <p className="caption">
-                Lista parcial: mostramos as primeiras licitações, e o total
-                cobre todas.
+              <p className="caption" data-testid="aviso-lista-licitacoes">
+                Mostrando {tce.licitacoes.length} de{" "}
+                {totais.quantidadeLicitacoes} licitações (as primeiras da
+                lista); os totais cobrem todas.
               </p>
             )}
+            <LicitacoesTceTable licitacoes={viewModel.licitacoes} />
           </div>
         )}
 
         {!semContratos && (
           <div className="space-y-2">
             <h3>Contratos</h3>
-            <ContratosTceTable contratos={viewModel.contratos} />
             {tce.contratosTruncados && (
-              <p className="caption">
-                Lista parcial: mostramos os primeiros contratos, e os totais
-                cobrem todos.
+              <p className="caption" data-testid="aviso-lista-contratos">
+                Mostrando {tce.contratos.length} de {totais.quantidadeContratos}{" "}
+                contratos (os primeiros da lista); os totais cobrem todos.
               </p>
             )}
+            <ContratosTceTable contratos={viewModel.contratos} />
           </div>
         )}
       </div>

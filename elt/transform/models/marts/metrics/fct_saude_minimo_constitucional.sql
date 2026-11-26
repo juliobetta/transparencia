@@ -93,6 +93,12 @@ select
     end as cumpre_minimo,
     r.despesa_saude_por_habitante_consulta as despesa_saude_por_habitante,
     r.percentual_transferencias_saude_consulta as percentual_transferencias_saude,
+    r.percentual_transferencias_saude_tabnet,
+    coalesce(
+        r.diverge_percentual_transferencias_saude
+        and abs(r.percentual_transferencias_saude_tabnet - r.percentual_transferencias_saude_consulta) > l.valor_num,
+        false
+    ) as divergencia_transferencias_acima_do_limiar,
     r.receita_impostos_transferencias_constitucionais,
     r.despesa_recursos_proprios,
     r.despesa_total_saude,
@@ -113,3 +119,7 @@ left join {{ ref('seed_constantes_fiscais') }} c
     on c.dominio = 'saude'
     and c.chave = 'minimo_aplicacao_saude_percentual'
     and r.ano between c.ano_inicio and c.ano_fim
+left join {{ ref('seed_constantes_fiscais') }} l
+    on l.dominio = 'qualidade_dado'
+    and l.chave = 'limiar_divergencia_siops_transferencias_pontos'
+    and r.ano between coalesce(l.ano_inicio, r.ano) and l.ano_fim

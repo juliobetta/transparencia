@@ -19,7 +19,10 @@ export interface CompraPncpDTO {
   /** Abertura das propostas quando existe; senão a publicação. O código diz qual das duas é. */
   dataPrincipal: DataPrincipalCompraPncpDTO | null;
   valorHomologadoSituacao: ValorHomologadoSituacao;
-  /** Só com homologada, estimado > 0 e homologado menor que o estimado; nunca em registro de preços. */
+  /**
+   * Só com homologada, estimado > 0 e homologado menor que o estimado; nunca em registro de preços.
+   * Valores iguais (`sem_economia`) não geram economia: a tela mostra "R$ 0 (0%)" pela situação.
+   */
   economia: EconomiaCompraPncpDTO | null;
   /** Link da compra no PNCP, montado do número de controle; nulo se o formato não bater. */
   linkPncp: string | null;
@@ -40,6 +43,7 @@ export interface DataPrincipalCompraPncpDTO {
 
 export type ValorHomologadoSituacao =
   | "com_economia"
+  | "sem_economia"
   | "sem_contratacao_registrada"
   | "acima_do_estimado"
   | "nao_informado";
@@ -173,7 +177,8 @@ const situacaoDoValorHomologado = ({
   if (homologado === 0) return "sem_contratacao_registrada";
   if (estimado === null || estimado <= 0) return "nao_informado";
   if (homologado > estimado) return "acima_do_estimado";
-  if (homologado === estimado || registroDePrecos) return "nao_informado";
+  if (registroDePrecos) return "nao_informado";
+  if (homologado === estimado) return "sem_economia";
   return "com_economia";
 };
 

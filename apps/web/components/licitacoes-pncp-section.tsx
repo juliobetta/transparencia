@@ -79,13 +79,13 @@ export function LicitacoesPncpSection({
             {pncp.totais.quantidadeCompras} compra(s) · valor estimado{" "}
             {fmtCurrency(pncp.totais.valorEstimado)}
           </p>
-          <ComprasPncpTable compras={compras} />
           {pncp.comprasTruncadas && (
-            <p className="caption">
-              Lista parcial: mostramos as primeiras compras, e o total cobre
-              todas.
+            <p className="caption" data-testid="aviso-lista-compras">
+              Mostrando {pncp.compras.length} de {pncp.totais.quantidadeCompras}{" "}
+              compras (as primeiras da lista); o total cobre todas.
             </p>
           )}
+          <ComprasPncpTable compras={compras} />
           <p className="caption">
             Abertura das propostas é quando começa a disputa. Dispensas e
             inexigibilidades não têm disputa, e por isso mostramos a data em que

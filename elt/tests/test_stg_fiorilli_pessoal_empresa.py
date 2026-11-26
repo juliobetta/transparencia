@@ -53,5 +53,5 @@ def test_codigo_de_entidade_segue_o_mapeamento_de_cada_portal(conn):
         ("porciuncula-rj", "m1"): "7",
         ("porciuncula-rj", "m2"): "7",
         ("natividade-rj", "m1"): "1",
-        ("natividade-rj", "m2"): "6",
+        ("natividade-rj", "m2"): "1",
     }

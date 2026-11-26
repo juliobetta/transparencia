@@ -6,12 +6,17 @@ const PALAVRAS_APOS_PACIENTE =
   "(?:a|ao|aos|as|com|da|das|de|do|dos|e|em|na|nas|no|nos|o|os|para|por|que|se|sob|seu|sua|atendid\\w*|internad\\w*|usuari\\w*|cadastrad\\w*|acamad\\w*|portador\\w*|cronic\\w*|ambulatori\\w*|hospitalizad\\w*|assistid\\w*|adult\\w*|pediatric\\w*|oncologic\\w*|renais?|psiquiatric\\w*)";
 
 /**
- * REGRA PROVISÓRIA (LGPD): o texto livre do `objeto` de contratos e licitações pode citar beneficiário
+ * REGRA DEFINITIVA (LGPD): o texto livre do `objeto` de contratos e licitações pode citar beneficiário
  * de programa social, processo judicial ou paciente (infante, genitora, representante, mandado, home care,
  * aluguel social, CPF, paciente seguido de nome, iniciais de nome). Não use "judicial" nem "paciente" soltos:
  * pegariam farmácia judicial, pacientes internados, CAPS e gases medicinais.
- * Casa sem acento e sem diferença de caixa. A regra definitiva depende de parecer jurídico (inclui o
- * endereço de beneficiário de aluguel social) e não substitui advogado.
+ * Casa sem acento e sem diferença de caixa. A tela oculta o texto do `objeto`, nunca a contratação.
+ *
+ * Fundamento (revisão do jurista-fiscal, não substitui advogado): dado pessoal e dado de saúde sensível
+ * (LGPD art. 5º e 7º) e informação pessoal de acesso restrito (LAI art. 31). Esta lista é mantida como
+ * definitiva por decisão do Julio, com RISCO ACEITO de falso negativo: um objeto que identifique
+ * beneficiário fora da lista continua visível, e o endereço de beneficiário não tem regra. Não verificado:
+ * o art. 23 da LGPD (tratamento pelo poder público) e orientação da ANPD sobre transparência ativa.
  */
 export const PADRAO_OBJETO_COM_DADO_PESSOAL = new RegExp(
   [

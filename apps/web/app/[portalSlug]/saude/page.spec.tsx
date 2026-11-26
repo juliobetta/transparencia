@@ -183,6 +183,8 @@ describe("SaudePage", () => {
       percentualAplicadoSaude: 21.4,
       despesaSaudePorHabitante: null,
       percentualTransferenciasSaude: null,
+      percentualTransferenciasSaudeTabnet: null,
+      divergenciaTransferenciasAcimaDoLimiar: false,
       receitaImpostosTransferenciasConstitucionais: null,
       despesaRecursosProprios: null,
       despesaTotalSaude: null,

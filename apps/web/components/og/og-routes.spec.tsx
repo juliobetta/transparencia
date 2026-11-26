@@ -110,6 +110,7 @@ vi.mock("@transparencia/db", () => ({
   }),
   getObraDetalhe: vi.fn().mockResolvedValue(null),
   getRadarCivicoAlertas: vi.fn().mockResolvedValue([]),
+  portalSemProvedorMunicipal: vi.fn().mockReturnValue(false),
 }));
 
 // Mock ImageResponse from next/og as a class constructor
@@ -306,6 +307,22 @@ describe("OpenGraph Image Route Handlers", () => {
     const response = await generateImage({ params });
     expect(response).toBeDefined();
     expect(response).toHaveProperty("jsx");
+  });
+
+  it("não consulta os alertas do Radar de cidade sem portal municipal", async () => {
+    const { getRadarCivicoAlertas, portalSemProvedorMunicipal } = await import(
+      "@transparencia/db"
+    );
+    vi.mocked(getRadarCivicoAlertas).mockClear();
+    vi.mocked(portalSemProvedorMunicipal).mockReturnValueOnce(true);
+
+    const { default: generateImage } = await import(
+      "../../app/[portalSlug]/radar/opengraph-image"
+    );
+    const response = await generateImage({ params });
+
+    expect(response).toBeDefined();
+    expect(getRadarCivicoAlertas).not.toHaveBeenCalled();
   });
 
   it("gera o card do Radar Cívico sem anomalias críticas (estado normal)", async () => {

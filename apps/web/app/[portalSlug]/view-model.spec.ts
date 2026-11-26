@@ -544,7 +544,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: "000290",
-          metodoDeteccao: "limite_inexequibilidade_art59",
+          metodoDeteccao: "limite_desagio_extremo",
         },
       ],
     });

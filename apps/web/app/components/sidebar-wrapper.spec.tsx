@@ -159,6 +159,27 @@ describe("SidebarWrapper Component", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
+  it("portal sem contagem do Radar (cidade sem portal municipal): sem selo, nem com ano selecionado", () => {
+    mockUseQueryState.mockImplementation(((key: string) => {
+      if (key === "ano") return ["2024", vi.fn()];
+      return [null, vi.fn()];
+    }) as unknown as typeof useQueryState);
+
+    render(
+      <MobileNavProvider>
+        <SidebarWrapper
+          portalName="Cidade"
+          portalSlug="cidade-sem-provedor"
+          radarAlertsByPortal={{ "cidade-sem-provedor": {} }}
+        />
+      </MobileNavProvider>,
+    );
+
+    expect(
+      screen.queryByLabelText(/alertas críticos apurados/i),
+    ).not.toBeInTheDocument();
+  });
+
   it("deve utilizar radarAlertCount diretamente quando radarAlertsCountByYear não for informado", () => {
     mockUseQueryState.mockImplementation(((key: string) => {
       if (key === "ano") return ["2024", vi.fn()];

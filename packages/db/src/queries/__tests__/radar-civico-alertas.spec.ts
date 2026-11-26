@@ -341,7 +341,7 @@ describe("radar-civico-alertas", () => {
         mesInicial: 1,
         mesFinal: 12,
         licitacaoNumero: "000290",
-        metodoDeteccao: "limite_inexequibilidade_art59",
+        metodoDeteccao: "limite_desagio_extremo",
       });
 
       const alertas = await getRadarCivicoAlertas(PORTAL);
@@ -371,9 +371,7 @@ describe("radar-civico-alertas", () => {
       expect(desagioExtremo?.valorObservado).toBe(72.37);
       expect(desagioExtremo?.valorEsperado).toBe(50.0);
       expect(desagioExtremo?.licitacaoNumero).toBe("000290");
-      expect(desagioExtremo?.metodoDeteccao).toBe(
-        "limite_inexequibilidade_art59",
-      );
+      expect(desagioExtremo?.metodoDeteccao).toBe("limite_desagio_extremo");
     });
 
     it("deve carregar e mapear corretamente anomalia de inconsistência de vínculos de pessoal", async () => {

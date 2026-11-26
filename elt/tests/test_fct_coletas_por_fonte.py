@@ -10,7 +10,11 @@ _SCHEMA = "raw_coletas"
 def portais(conn):
     slugs = [
         row[0]
-        for row in conn.execute(text("SELECT portal_slug FROM analytics.dim_portais ORDER BY portal_slug LIMIT 2"))
+        for row in conn.execute(
+            text(
+                "SELECT portal_slug FROM analytics.dim_portais WHERE nullif(trim(base_host), '') IS NOT NULL ORDER BY portal_slug LIMIT 2"
+            )
+        )
     ]
     assert len(slugs) == 2
     return slugs

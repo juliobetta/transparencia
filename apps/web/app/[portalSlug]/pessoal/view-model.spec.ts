@@ -434,7 +434,7 @@ describe("buildPessoalViewModel", () => {
       }),
     );
     expect(vm.percentualExibido).toBe(150.89);
-    expect(vm.folhaKpi.subtext).toMatch(/parece inconsistente/);
+    expect(vm.folhaKpi.subtext).toMatch(/parecem inconsistentes/);
     expect(vm.folhaKpi.alert).toBe(false);
     expect(vm.barraLimitesLrf).toBeNull();
     expect(vm.folhaTrend).toBeUndefined();

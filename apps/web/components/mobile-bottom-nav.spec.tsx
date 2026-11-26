@@ -276,6 +276,22 @@ describe("MobileBottomNav Component (Início, Saúde, Educação, Obras + Mais)"
       expect(screen.queryByTestId("radar-alert-dot")).not.toBeInTheDocument();
     });
 
+    it("portal sem contagem do Radar (cidade sem portal municipal): sem dot", () => {
+      mockUseQueryState.mockImplementation(((key: string) => {
+        if (key === "ano") return ["2024", vi.fn()];
+        return [null, vi.fn()];
+      }) as unknown as typeof useQueryState);
+
+      render(
+        <MobileBottomNav
+          portalSlug="cidade-sem-provedor"
+          radarAlertsByPortal={{ "cidade-sem-provedor": {} }}
+        />,
+      );
+
+      expect(screen.queryByTestId("radar-alert-dot")).not.toBeInTheDocument();
+    });
+
     it("deve reagir ao ano selecionado quando radarAlertsCountByYear for fornecido", () => {
       // Mock ano = 2024 (onde há alertas)
       mockUseQueryState.mockImplementation(((key: string) => {

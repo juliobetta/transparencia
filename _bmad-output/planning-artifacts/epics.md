@@ -4928,6 +4928,35 @@ So that I am never shown a figure that looks absurd without an explanation.
 
 **Dependências:** 28.7 e 28.10; independente das demais.
 
+### Story 28.17: Licitações em Lista Única nas Cidades sem Provedor Municipal
+
+As a citizen of a city that has no municipal-provider data,  
+I want one searchable, filterable list of what the Prefeitura bought,  
+So that I can find a purchase and check, in one click, what a Radar alert is talking about.
+
+**Origem:** relato do Julio (2026-11-26) em Varre-Sai e análise da Mary e da Sally (`_bmad-output/implementation-artifacts/analise-licitacoes-cidades-sem-provedor.md`). Achados verificados: a tela corta cada lista em 100 (`LIMITE_LISTA_FONTE`) enquanto o mart tem 265 compras PNCP e 431 licitações TCE-RJ; duas tabelas de duas fontes com duplicidade provável (piso de 81 de 261); o alerta de deságio agrupa itens por ano e número da licitação, que não é único por modalidade (23 pares repetidos), e há alerta provavelmente falso por valor homologado simbólico (compra 147/2026: R$ 13 contra R$ 644 mil).
+
+**Decisões do Julio (2026-11-26, seguindo as recomendações):**
+1. Lista única que unifica PNCP e TCE-RJ com dedupe heurístico e selo de fonte por linha ("TCE-RJ", "PNCP", "ambas").
+2. Alertas de deságio de cidades sem provedor ficam escondidos até a correção da chave e do valor simbólico (parte 1).
+3. Em Porciúncula e Natividade o PNCP não entra na lista única por ora (relação entre as fontes não verificada).
+4. Primeira versão: 25 por página, busca por objeto e fornecedor, filtros de modalidade, situação e valor; o ano usa o seletor global; filtros na URL.
+5. Verificar a completude de Varre-Sai contra a API do PNCP (poucas chamadas, sem martelar) antes do mart.
+6. Contratos na mesma página, em seção abaixo da lista.
+7. No celular, botão "Filtrar" abre `ModalDialog`.
+8. Pergunta de abertura: "O que a Prefeitura comprou e como?" (revisar com o `editor-cidadao`).
+
+**Escopo (três partes, PRs separados):**
+1. **Alertas (db/dbt, urgente):** agrupar itens por `numero_controle_pncp`; ignorar homologado simbólico, credenciamento e registro de preços no deságio; guardar `numero_controle_pncp` no alerta para o deep link `?compra=`; texto de conferência, sem acusação; limiares 10/50/20000 para seed (art. 59 da Lei 14.133 não fixa 10%/50%: risco aceito registrado).
+2. **Mart de lista única (db/dbt):** `portal_slug`, chave de dedupe (ano, número do edital normalizado, valor), coluna de fonte, códigos em snake_case; query paginada no servidor com total, busca e filtros.
+3. **UI:** lista única, contagem honesta ("1–25 de 265"), estados de vazio com filtro, carregamento e erro, técnico atrás de "Ver detalhes"; do Radar, um clique leva à compra ou ao conjunto filtrado; cidade com provedor municipal não muda.
+
+**Adiantamento já aceito:** aviso de corte com número ("mostrando 100 de 265") na página atual, antes da lista única.
+
+**Não verificado:** completude da extração contra a API do PNCP; sobreposição real PNCP×TCE; link por compra no PNCP; legitimidade dos alertas `018/2025` e `040/2024`.
+
+**Dependências:** 28.14, 28.15 e 28.16; deve sair antes da 28.12 para as 92 cidades herdarem a página corrigida.
+
 ---
 
 ## Backlog de Dívida Técnica

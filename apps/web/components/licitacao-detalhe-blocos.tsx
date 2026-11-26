@@ -32,8 +32,9 @@ export function LicitacaoMetadados({
 
 export interface LicitacaoCartoesValorProps {
   /** Texto já formatado (ou "Não divulgado" / "Orçamento sigiloso"). */
-  valorEstimado: string;
-  valorHomologado: string;
+  /** `null` omite o cartão (valor ausente ou zerado não é dado medido). */
+  valorEstimado: string | null;
+  valorHomologado: string | null;
   economia: { valor: number; percentual: number } | null;
   /**
    * Situação do valor homologado vinda da camada de dados (compras do PNCP). Sem ela, vale o
@@ -41,6 +42,7 @@ export interface LicitacaoCartoesValorProps {
    */
   economiaSituacao?:
     | "com_economia"
+    | "sem_economia"
     | "sem_contratacao_registrada"
     | "acima_do_estimado"
     | "nao_informado";
@@ -71,7 +73,57 @@ export function LicitacaoObjetoIntegral({
   );
 }
 
-/** Três cartões de valor da licitação: estimado, homologado e economia obtida. */
+const CLASSE_COLUNAS: Record<number, string> = {
+  2: "sm:grid-cols-2",
+  3: "sm:grid-cols-3",
+};
+
+/** Terceiro cartão: economia obtida, ou o resultado da compra quando não há economia a mostrar. */
+function ConteudoEconomia({
+  economia,
+  economiaSituacao,
+}: Pick<LicitacaoCartoesValorProps, "economia" | "economiaSituacao">) {
+  if (economiaSituacao === "sem_economia") {
+    return (
+      <>
+        <span className="caption">Economia Obtida</span>
+        <p className="numeric text-ink mt-1 text-left text-base font-semibold tabular-nums sm:text-lg">
+          R$ 0 <span className="font-sans text-xs">(0%)</span>
+        </p>
+        <p className="caption mt-1">O valor final ficou igual ao estimado.</p>
+      </>
+    );
+  }
+  if (economiaSituacao === undefined || economia) {
+    return (
+      <>
+        <span className="caption">Economia Obtida</span>
+        {economia ? (
+          <p className="numeric text-ok-text mt-1 text-left text-base font-semibold tabular-nums sm:text-lg">
+            {fmtCurrency(economia.valor)}{" "}
+            <span className="font-sans text-xs">
+              (-{economia.percentual.toFixed(1)}%)
+            </span>
+          </p>
+        ) : (
+          <p className="text-mute3 mt-1 text-sm font-semibold">—</p>
+        )}
+      </>
+    );
+  }
+  return (
+    <>
+      <span className="caption">Resultado da compra</span>
+      <p className="text-ink mt-1 text-sm font-semibold">
+        {economiaSituacao === "sem_contratacao_registrada"
+          ? "Sem contratação registrada"
+          : "Acima do valor estimado"}
+      </p>
+    </>
+  );
+}
+
+/** Até três cartões de valor da licitação: estimado, homologado e economia obtida (cartão sem valor é omitido). */
 export function LicitacaoCartoesValor({
   valorEstimado,
   valorHomologado,
@@ -79,48 +131,37 @@ export function LicitacaoCartoesValor({
   economiaSituacao,
 }: LicitacaoCartoesValorProps) {
   const semTerceiroCartao = economiaSituacao === "nao_informado";
+  const quantidadeCartoes = [
+    valorEstimado !== null,
+    valorHomologado !== null,
+    !semTerceiroCartao,
+  ].filter(Boolean).length;
   return (
     <div
-      className={`grid grid-cols-1 gap-3 sm:gap-4 ${semTerceiroCartao ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}
+      className={`grid grid-cols-1 gap-3 sm:gap-4 ${CLASSE_COLUNAS[quantidadeCartoes] ?? ""}`}
     >
-      <div className="border-line bg-page min-w-0 rounded-md border p-3.5">
-        <span className="caption">Valor Estimado</span>
-        <p className="numeric text-ink mt-1 text-left text-base font-semibold tabular-nums sm:text-lg">
-          {valorEstimado}
-        </p>
-      </div>
-      <div className="border-line bg-page rounded-md border p-3.5">
-        <span className="caption">Valor Homologado</span>
-        <p className="numeric text-ink mt-1 text-left text-base font-semibold tabular-nums sm:text-lg">
-          {valorHomologado}
-        </p>
-      </div>
+      {valorEstimado !== null && (
+        <div className="border-line bg-page min-w-0 rounded-md border p-3.5">
+          <span className="caption">Valor Estimado</span>
+          <p className="numeric text-ink mt-1 text-left text-base font-semibold tabular-nums sm:text-lg">
+            {valorEstimado}
+          </p>
+        </div>
+      )}
+      {valorHomologado !== null && (
+        <div className="border-line bg-page rounded-md border p-3.5">
+          <span className="caption">Valor Homologado</span>
+          <p className="numeric text-ink mt-1 text-left text-base font-semibold tabular-nums sm:text-lg">
+            {valorHomologado}
+          </p>
+        </div>
+      )}
       {!semTerceiroCartao && (
         <div className="border-line bg-page rounded-md border p-3.5">
-          {economiaSituacao === undefined || economia ? (
-            <>
-              <span className="caption">Economia Obtida</span>
-              {economia ? (
-                <p className="numeric text-ok-text mt-1 text-left text-base font-semibold tabular-nums sm:text-lg">
-                  {fmtCurrency(economia.valor)}{" "}
-                  <span className="font-sans text-xs">
-                    (-{economia.percentual.toFixed(1)}%)
-                  </span>
-                </p>
-              ) : (
-                <p className="text-mute3 mt-1 text-sm font-semibold">—</p>
-              )}
-            </>
-          ) : (
-            <>
-              <span className="caption">Resultado da compra</span>
-              <p className="text-ink mt-1 text-sm font-semibold">
-                {economiaSituacao === "sem_contratacao_registrada"
-                  ? "Sem contratação registrada"
-                  : "Acima do valor estimado"}
-              </p>
-            </>
-          )}
+          <ConteudoEconomia
+            economia={economia}
+            economiaSituacao={economiaSituacao}
+          />
         </div>
       )}
     </div>

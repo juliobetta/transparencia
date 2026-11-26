@@ -1,0 +1,95 @@
+-- Painel interno de qualidade (portal): quantos períodos de pessoal e de dívida do RGF estão marcados dado_a_conferir, quantas
+-- séries do RGF são curtas demais para a regra dos vizinhos (abaixo do mínimo do seed de constantes) e quais fontes do catálogo ainda não têm
+-- nenhuma coleta registrada. Contagens do que o pipeline marcou: indício de erro de lançamento na fonte, não prova.
+{{ config(
+    materialized = 'view' if var('test_mode', false) else 'table'
+) }}
+
+with portais as (
+    select portal_slug from {{ ref('dim_portais') }}
+),
+
+periodos_pessoal as (
+    select portal_slug, periodicidade, ano, periodo, qualidade_dado
+    from {{ ref('fct_pessoal_rgf_metricas') }}
+),
+
+pessoal as (
+    select
+        portal_slug,
+        count(*) as periodos_pessoal_total,
+        count(*) filter (where qualidade_dado = 'dado_a_conferir') as periodos_pessoal_a_conferir
+    from periodos_pessoal
+    group by portal_slug
+),
+
+series_pessoal as (
+    select portal_slug, periodicidade, count(*) as periodos_na_serie
+    from periodos_pessoal
+    group by portal_slug, periodicidade
+),
+
+-- Mesmo limite da regra dos vizinhos de fct_pessoal_rgf_metricas, lido do seed (uma só definição de série curta).
+minimo_serie as (
+    select valor_num as periodos_minimos_na_serie
+    from {{ ref('seed_constantes_fiscais') }}
+    where dominio = 'qualidade_dado'
+        and chave = 'periodos_minimos_serie_vizinhos'
+),
+
+series_curtas as (
+    select sp.portal_slug, count(*) as series_pessoal_curtas
+    from series_pessoal sp
+    cross join minimo_serie m
+    where sp.periodos_na_serie < m.periodos_minimos_na_serie
+    group by sp.portal_slug
+),
+
+periodos_divida as (
+    select
+        portal_slug,
+        ano,
+        periodicidade,
+        periodo,
+        bool_or(motivo_dado_a_conferir is not null) as a_conferir
+    from {{ ref('fct_divida_rgf_metricas') }}
+    group by portal_slug, ano, periodicidade, periodo
+),
+
+divida as (
+    select
+        portal_slug,
+        count(*) as periodos_divida_total,
+        count(*) filter (where a_conferir) as periodos_divida_a_conferir
+    from periodos_divida
+    group by portal_slug
+),
+
+fontes as (
+    select
+        portal_slug,
+        count(*) as fontes_total,
+        array_agg(fonte order by fonte) filter (where situacao_monitoramento = 'sem_registro') as fontes_ausentes
+    from {{ ref('fct_coletas_por_fonte') }}
+    group by portal_slug
+)
+
+select
+    p.portal_slug,
+    coalesce(pe.periodos_pessoal_total, 0)::integer as periodos_pessoal_total,
+    coalesce(pe.periodos_pessoal_a_conferir, 0)::integer as periodos_pessoal_a_conferir,
+    coalesce(sc.series_pessoal_curtas, 0)::integer as series_pessoal_curtas,
+    coalesce(d.periodos_divida_total, 0)::integer as periodos_divida_total,
+    coalesce(d.periodos_divida_a_conferir, 0)::integer as periodos_divida_a_conferir,
+    coalesce(f.fontes_total, 0)::integer as fontes_total,
+    coalesce(cardinality(f.fontes_ausentes), 0)::integer as fontes_ausentes_total,
+    coalesce(f.fontes_ausentes, array[]::text[]) as fontes_ausentes
+from portais p
+left join pessoal pe
+    on pe.portal_slug = p.portal_slug
+left join series_curtas sc
+    on sc.portal_slug = p.portal_slug
+left join divida d
+    on d.portal_slug = p.portal_slug
+left join fontes f
+    on f.portal_slug = p.portal_slug

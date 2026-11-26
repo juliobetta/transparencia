@@ -2,11 +2,21 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { loadEducacaoData } from "./loader";
 
-// Sem banco nos testes de página: nenhuma cidade fica sem provedor municipal.
-vi.mock("@transparencia/db", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@transparencia/db")>()),
-  getPortalConfig: vi.fn().mockResolvedValue(null),
-}));
+// Sem banco nos testes de página: nenhuma cidade fica sem provedor municipal e as consultas
+// da própria página (emendas estaduais, fontes, anos do Siope) respondem vazio. Sem isso, cada
+// teste esperava a conexão com o Postgres e estourava o limite de 5 s quando o banco não respondia.
+vi.mock("@transparencia/db", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@transparencia/db")>();
+  return {
+    ...original,
+    getPortalConfig: vi.fn().mockResolvedValue(null),
+    getEmendasEstaduais: vi
+      .fn()
+      .mockResolvedValue(original.emendasEstaduaisVazio),
+    getFontesEmendas: vi.fn().mockResolvedValue([]),
+    getAnosComSiope: vi.fn().mockResolvedValue([]),
+  };
+});
 
 type RawEducacaoData = Awaited<ReturnType<typeof loadEducacaoData>>;
 
@@ -18,14 +28,19 @@ vi.mock("./loader", () => ({
   loadEducacaoData: loadEducacaoDataMock,
 }));
 
-// Mock do ResponsiveContainer do Recharts para renderizar com largura e altura fixas em testes JSDOM
+// Os testes de página não inspecionam o desenho dos gráficos: os contêineres viram vazios para o JSDOM
+// não calcular o SVG do Recharts (custo alto sob carga paralela, que estourava o limite de 5 s).
 vi.mock("recharts", async () => {
   const original = await vi.importActual<Record<string, unknown>>("recharts");
+  const containerVazio = () => null;
   return {
     ...original,
-    ResponsiveContainer: ({ children }: { children: React.ReactNode }) => (
-      <div style={{ width: 800, height: 300 }}>{children}</div>
-    ),
+    ResponsiveContainer: containerVazio,
+    AreaChart: containerVazio,
+    BarChart: containerVazio,
+    ComposedChart: containerVazio,
+    LineChart: containerVazio,
+    PieChart: containerVazio,
   };
 });
 

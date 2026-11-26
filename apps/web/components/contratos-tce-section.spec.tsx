@@ -135,16 +135,64 @@ describe("ContratosTceSection", () => {
     expect(screen.getByText(/explicação do cálculo/)).toBeInTheDocument();
   });
 
-  it("lista cortada: avisa que é parcial e que os totais cobrem todos", () => {
+  it("lista cortada: avisa com o número real, antes da lista, e que os totais cobrem todos", () => {
+    const padrao = makeTce();
     render(
       <ContratosTceSection
         viewModel={buildContratosTceViewModel({
           ...base,
-          tce: makeTce({ contratosTruncados: true }),
+          tce: makeTce({
+            contratosTruncados: true,
+            licitacoesTruncadas: true,
+            totais: {
+              ...padrao.totais,
+              quantidadeLicitacoes: 265,
+              quantidadeContratos: 130,
+            },
+          }),
         })}
       />,
     );
-    expect(screen.getByText(/Lista parcial/)).toBeInTheDocument();
+    const avisoLicitacoes = screen.getByTestId("aviso-lista-licitacoes");
+    expect(avisoLicitacoes.textContent).toMatch(
+      new RegExp(`Mostrando ${padrao.licitacoes.length} de 265 licitações`),
+    );
+    expect(screen.getByTestId("aviso-lista-contratos").textContent).toMatch(
+      new RegExp(`Mostrando ${padrao.contratos.length} de 130 contratos`),
+    );
+    const tabelaLicitacoes =
+      avisoLicitacoes.parentElement?.querySelector("table");
+    expect(
+      avisoLicitacoes.compareDocumentPosition(tabelaLicitacoes as Element) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("aviso de lista cortada segue com o mesmo número depois de filtrar a lista", () => {
+    const padrao = makeTce();
+    render(
+      <ContratosTceSection
+        viewModel={buildContratosTceViewModel({
+          ...base,
+          tce: makeTce({
+            contratosTruncados: true,
+            totais: { ...padrao.totais, quantidadeContratos: 130 },
+          }),
+        })}
+      />,
+    );
+    const aviso = screen.getByTestId("aviso-lista-contratos");
+    const antes = aviso.textContent;
+    fireEvent.change(
+      screen.getByPlaceholderText(/Buscar por fornecedor, contrato ou objeto/),
+      {
+        target: { value: "zzz-sem-resultado" },
+      },
+    );
+    expect(screen.getByTestId("aviso-lista-contratos").textContent).toBe(antes);
+    expect(antes).toMatch(
+      new RegExp(`Mostrando ${padrao.contratos.length} de 130 contratos`),
+    );
   });
 
   it("busca da lista de contratos filtra por fornecedor, sem tocar nas licitações", () => {

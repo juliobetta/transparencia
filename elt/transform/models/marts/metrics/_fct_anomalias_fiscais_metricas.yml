@@ -86,6 +86,11 @@ unit_tests:
     description: "Valida deteccao de anomalias previdenciarias de aporte atuarial e retencao patronal"
     model: fct_anomalias_fiscais_metricas
     given:
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: qualidade_dado, chave: desconto_esperado_pregao_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 10 }
+          - { dominio: qualidade_dado, chave: desagio_extremo_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 50 }
+          - { dominio: qualidade_dado, chave: valor_minimo_licitacao_anomalia_reais, ano_inicio: null, ano_fim: 2099, valor_num: 20000 }
       - input: ref('fct_despesas')
         rows: []
       - input: ref('fct_pessoal_regime_metricas')
@@ -132,6 +137,11 @@ unit_tests:
     description: "Valida deteccao de anomalias licitatorias de desconto nulo em pregao e desagio extremo"
     model: fct_anomalias_fiscais_metricas
     given:
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: qualidade_dado, chave: desconto_esperado_pregao_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 10 }
+          - { dominio: qualidade_dado, chave: desagio_extremo_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 50 }
+          - { dominio: qualidade_dado, chave: valor_minimo_licitacao_anomalia_reais, ano_inicio: null, ano_fim: 2099, valor_num: 20000 }
       - input: ref('fct_despesas')
         rows: []
       - input: ref('fct_pessoal_regime_metricas')
@@ -171,12 +181,17 @@ unit_tests:
     expect:
       rows:
         - { portal_slug: "porciuncula-rj", ano: 2026, tipo_anomalia: "desconto_nulo_pregao", dimensao_referencia: "licitacao_000517", grau_severidade: "critico", desvio_percentual: 10.00, valor_observado: 0.00, valor_esperado: 10.00, mes_inicial: 1, mes_final: 12, licitacao_numero: "000517", metodo_deteccao: "limite_competitividade_pregao" }
-        - { portal_slug: "porciuncula-rj", ano: 2026, tipo_anomalia: "desagio_extremo_inexequibilidade", dimensao_referencia: "licitacao_000290", grau_severidade: "critico", desvio_percentual: 20.00, valor_observado: 70.00, valor_esperado: 50.00, mes_inicial: 1, mes_final: 12, licitacao_numero: "000290", metodo_deteccao: "limite_inexequibilidade_art59" }
+        - { portal_slug: "porciuncula-rj", ano: 2026, tipo_anomalia: "desagio_extremo_inexequibilidade", dimensao_referencia: "licitacao_000290", grau_severidade: "critico", desvio_percentual: 20.00, valor_observado: 70.00, valor_esperado: 50.00, mes_inicial: 1, mes_final: 12, licitacao_numero: "000290", metodo_deteccao: "limite_desagio_extremo" }
 
   - name: test_fct_anomalias_fiscais_pessoal_divergencias
     description: "Valida deteccao de anomalias de harmonizacao cadastral de pessoal sob Art. 37 da CF/88"
     model: fct_anomalias_fiscais_metricas
     given:
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: qualidade_dado, chave: desconto_esperado_pregao_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 10 }
+          - { dominio: qualidade_dado, chave: desagio_extremo_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 50 }
+          - { dominio: qualidade_dado, chave: valor_minimo_licitacao_anomalia_reais, ano_inicio: null, ano_fim: 2099, valor_num: 20000 }
       - input: ref('fct_despesas')
         rows: []
       - input: ref('fct_pessoal_regime_metricas')
@@ -257,6 +272,11 @@ unit_tests:
     description: "Valida deteccao de anomalias de dependencia de transferencias sob Art. 11 da LRF para anos fechados"
     model: fct_anomalias_fiscais_metricas
     given:
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: qualidade_dado, chave: desconto_esperado_pregao_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 10 }
+          - { dominio: qualidade_dado, chave: desagio_extremo_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 50 }
+          - { dominio: qualidade_dado, chave: valor_minimo_licitacao_anomalia_reais, ano_inicio: null, ano_fim: 2099, valor_num: 20000 }
       - input: ref('fct_despesas')
         rows: []
       - input: ref('fct_pessoal_regime_metricas')
@@ -295,6 +315,11 @@ unit_tests:
     description: "Valida deteccao de desidratacao de patrimonio do RPPS superior a 20% em janela trienal para anos fechados"
     model: fct_anomalias_fiscais_metricas
     given:
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: qualidade_dado, chave: desconto_esperado_pregao_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 10 }
+          - { dominio: qualidade_dado, chave: desagio_extremo_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 50 }
+          - { dominio: qualidade_dado, chave: valor_minimo_licitacao_anomalia_reais, ano_inicio: null, ano_fim: 2099, valor_num: 20000 }
       - input: ref('fct_despesas')
         rows: []
       - input: ref('fct_pessoal_regime_metricas')
@@ -339,6 +364,11 @@ unit_tests:
     description: "Valida deteccao de anomalia quando a despesa total com pessoal ultrapassa o limite maximo legal de 54% da LRF para anos fechados"
     model: fct_anomalias_fiscais_metricas
     given:
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: qualidade_dado, chave: desconto_esperado_pregao_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 10 }
+          - { dominio: qualidade_dado, chave: desagio_extremo_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 50 }
+          - { dominio: qualidade_dado, chave: valor_minimo_licitacao_anomalia_reais, ano_inicio: null, ano_fim: 2099, valor_num: 20000 }
       - input: ref('fct_despesas')
         rows: []
       - input: ref('fct_pessoal_regime_metricas')

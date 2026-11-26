@@ -4,6 +4,13 @@ import { clearRateLimits } from "@/lib/rate-limit";
 import { GET } from "./route";
 
 vi.mock("@transparencia/db", () => ({
+  getPortalConfig: vi.fn(async (portalSlug: string) =>
+    portalSlug === "cidade-sem-provedor"
+      ? { baseHost: "" }
+      : { baseHost: "portal.exemplo.gov.br" },
+  ),
+  portalSemProvedorMunicipal: (config: { baseHost: string }) =>
+    config.baseHost.trim() === "",
   getRadarAnomaliasCount: vi.fn(async ({ portalSlug, ano }) => {
     if (ano !== undefined && Number.isNaN(ano)) return 0;
     if (portalSlug === "porciuncula-rj") {
@@ -45,6 +52,20 @@ describe("API /api/[portalSlug]/radar/count", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toEqual({ count: 3 });
+  });
+
+  it("cidade sem portal municipal: contagem 0 e sem consultar o mart", async () => {
+    const { getRadarAnomaliasCount } = await import("@transparencia/db");
+    const req = new Request(
+      "http://localhost:3000/api/cidade-sem-provedor/radar/count",
+    ) as unknown as NextRequest;
+    const res = await GET(req, {
+      params: Promise.resolve({ portalSlug: "cidade-sem-provedor" }),
+    });
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ count: 0 });
+    expect(getRadarAnomaliasCount).not.toHaveBeenCalled();
   });
 
   it("deve retornar contagem consolidada quando ano não for informado", async () => {
