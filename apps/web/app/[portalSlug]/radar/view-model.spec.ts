@@ -22,13 +22,57 @@ function makeRawRadarData(overrides: Partial<RawData> = {}): RawData {
   };
 }
 
+const alertaPncp: RawData["alertas"][number] = {
+  anomaliaId: "anomalia-pncp-1",
+  portalSlug: "cidade-sem-portal",
+  ano: 2025,
+  tipoAnomalia: "desagio_extremo_inexequibilidade",
+  dimensaoReferencia: "licitacao_pe_001_2025",
+  grauSeveridade: "critico",
+  desvioPercentual: 30,
+  valorObservado: 80,
+  valorEsperado: 50,
+  mesInicial: 1,
+  mesFinal: 12,
+  licitacaoNumero: "PE 001/2025",
+  metodoDeteccao: "limite_inexequibilidade_art59",
+};
+
 describe("buildRadarHistoricoViewModel", () => {
+  it("sem provedor municipal e com alertas: lista os alertas e avisa que a análise é só de licitações", () => {
+    const vm = buildRadarHistoricoViewModel(
+      makeRawRadarData({ semProvedorMunicipal: true, alertas: [alertaPncp] }),
+    );
+
+    expect(vm.semDadosMunicipais).toBe(false);
+    expect(vm.analiseSoDeLicitacoes).toBe(true);
+    expect(vm.hasAlertas).toBe(true);
+    expect(vm.secoes).toHaveLength(1);
+    // Sem portal municipal não há item de licitação para abrir: o link leva à lista do PNCP.
+    expect(vm.secoes[0]?.cards[0]?.ctaUrl).toBe(
+      "/cidade-sem-portal/licitacoes?ano=2025#compras-pncp",
+    );
+  });
+
+  it("com provedor municipal e com alertas: sem aviso de alcance e com o link do item da licitação", () => {
+    const vm = buildRadarHistoricoViewModel(
+      makeRawRadarData({ alertas: [alertaPncp] }),
+    );
+
+    expect(vm.semDadosMunicipais).toBe(false);
+    expect(vm.analiseSoDeLicitacoes).toBe(false);
+    expect(vm.secoes[0]?.cards[0]?.ctaUrl).toBe(
+      "/cidade-sem-portal/licitacoes?ano=2025&numero=PE%20001%2F2025#itens",
+    );
+  });
+
   it("sem provedor municipal: marca que não há dados da Prefeitura, mesmo com alertas vazios", () => {
     const vm = buildRadarHistoricoViewModel(
       makeRawRadarData({ semProvedorMunicipal: true }),
     );
 
     expect(vm.semDadosMunicipais).toBe(true);
+    expect(vm.analiseSoDeLicitacoes).toBe(false);
     expect(vm.hasAlertas).toBe(false);
   });
 

@@ -40,8 +40,14 @@ export default async function RadarPage({
   const resolvedSearchParams = await searchParams;
   const rawData = await loadRadarData(portalSlug, resolvedSearchParams);
   const viewModel = buildRadarHistoricoViewModel(rawData);
-  const { portalName, secoes, hasAlertas, emptyState, semDadosMunicipais } =
-    viewModel;
+  const {
+    portalName,
+    secoes,
+    hasAlertas,
+    emptyState,
+    semDadosMunicipais,
+    analiseSoDeLicitacoes,
+  } = viewModel;
 
   return (
     <div className="w-full space-y-6 pb-12">
@@ -80,12 +86,27 @@ export default async function RadarPage({
         </nav>
       )}
 
+      {analiseSoDeLicitacoes && (
+        <AlertBox type="info" title="Esta análise cobre só as licitações">
+          Para {portalName}, o Radar olha apenas as licitações publicadas no
+          Portal Nacional de Contratações Públicas (PNCP). Despesas, receitas e
+          pessoal da Prefeitura ainda não estão neste site e não foram
+          analisados. Por isso, não ver outros avisos aqui não quer dizer que
+          está tudo certo.
+        </AlertBox>
+      )}
+
       {/* Conteúdo: Empty State Global ou Seções Anuais */}
       {semDadosMunicipais ? (
-        <AlertBox type="info" title="Ainda não analisamos esta cidade">
-          O Radar usa dados da própria Prefeitura, que ainda não estão neste
-          site. Por isso não dá para dizer se há ou não alertas. Veja o que já
-          temos de {portalName}:{" "}
+        <AlertBox
+          type="info"
+          title="Só as licitações desta cidade foram analisadas"
+        >
+          O Radar olha apenas as licitações publicadas no Portal Nacional de
+          Contratações Públicas (PNCP) e não encontrou aviso nelas. Despesas,
+          receitas e pessoal da Prefeitura ainda não estão neste site e não
+          foram analisados, então isso não quer dizer que está tudo certo. Veja
+          o que já temos de {portalName}:{" "}
           <Link href={`/${portalSlug}/saude`}>Saúde</Link>,{" "}
           <Link href={`/${portalSlug}/educacao`}>Educação</Link> e{" "}
           <Link href={`/${portalSlug}/licitacoes`}>Licitações</Link>.

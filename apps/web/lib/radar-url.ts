@@ -3,6 +3,8 @@ import type { RadarCivicoAlertaDTO, TipoAnomalia } from "@transparencia/db";
 export interface BuildAlertaUrlOptions {
   portalSlug?: string;
   entidade?: string;
+  /** Cidade sem portal municipal: a licitação só existe na lista do PNCP, então o link leva a ela e não ao item do portal. */
+  semProvedorMunicipal?: boolean;
 }
 
 export type AlertaUrlInput = Pick<RadarCivicoAlertaDTO, "tipoAnomalia"> &
@@ -80,7 +82,10 @@ export function buildAlertaUrl(
     queryParams.push(`ano=${alerta.ano}`);
   }
 
-  if (config.isLicitacaoItem) {
+  const naListaDoPncp =
+    opts?.semProvedorMunicipal === true && config.path === "/licitacoes";
+
+  if (config.isLicitacaoItem && !naListaDoPncp) {
     const cleanNumero = alerta.licitacaoNumero?.trim();
     if (cleanNumero) {
       queryParams.push(`numero=${encodeURIComponent(cleanNumero)}`);
@@ -93,7 +98,7 @@ export function buildAlertaUrl(
   }
 
   const queryString = queryParams.length > 0 ? `?${queryParams.join("&")}` : "";
-  const anchor = config.anchor ?? "";
+  const anchor = naListaDoPncp ? "#compras-pncp" : (config.anchor ?? "");
 
   return `${basePath}${queryString}${anchor}`;
 }

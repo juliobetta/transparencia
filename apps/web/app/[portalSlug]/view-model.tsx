@@ -1053,6 +1053,8 @@ export interface BuildRadarCivicoCardsOptions {
   portalName?: string;
   anoContexto?: number;
   entidade?: string;
+  /** Cidade sem portal municipal: os links das licitações apontam para a lista do PNCP. */
+  semProvedorMunicipal?: boolean;
 }
 
 export function buildRadarCivicoCards(
@@ -1064,6 +1066,7 @@ export function buildRadarCivicoCards(
     portalName,
     anoContexto = new Date().getFullYear(),
     entidade,
+    semProvedorMunicipal,
   } = options;
   if (!alertas || alertas.length === 0) {
     return [];
@@ -1179,6 +1182,7 @@ export function buildRadarCivicoCards(
       },
       {
         entidade,
+        semProvedorMunicipal,
       },
     );
     const ctaLabel = getCardCtaLabel(alerta);
