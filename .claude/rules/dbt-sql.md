@@ -5,11 +5,11 @@ paths:
   - "packages/db/tests/**"
 ---
 
-## 5. SINCRONIZAÇÃO DE FONTES: dbt models ↔ `elt/conftest.py`
+## 5. SINCRONIZAÇÃO DE FONTES: dbt models ↔ `_sources.yml` por fonte
 
-**Contexto:** O banco de testes utiliza uma instância efêmera do PostgreSQL (`testing.postgresql`). A função `_create_raw_schema(eng)` em [conftest.py](file:///Volumes/Projects/transparencia/elt/conftest.py) cria o schema `raw_porciuncula_prefeitura` e as tabelas raw lendo dinamicamente as definições do arquivo de metadados [_sources.yml](file:///Volumes/Projects/transparencia/elt/transform/models/staging/porciuncula_prefeitura/_sources.yml). Durante a inicialização dos testes, as views e tabelas de staging/marts são compiladas e criadas dinamicamente no banco de testes executando as etapas do dbt (`deps`, `seed` e `run --vars '{"test_mode": true}'`).
+**Contexto:** O banco de testes usa uma instância efêmera do PostgreSQL (`testing.postgresql`). As tabelas raw são criadas a partir das definições de **todos** os arquivos `_sources.yml` em `elt/transform/models/staging/<fonte>/` (uma pasta por fonte, ex.: `fiorilli`, `pncp`, `siconfi`), e as views e tabelas de staging/marts são compiladas pelo dbt (`deps`, `seed` e `run --vars '{"test_mode": true}'`). Não existe schema raw nem pasta de staging por cidade: o tenant é a coluna `portal_slug`, definida pelo cadastro em `elt/portals/`.
 
-**Regra:** Toda vez que houver alteração nas tabelas raw de entrada (como novas tabelas ou novas colunas), é **obrigatório** atualizar o arquivo de fontes [_sources.yml](file:///Volumes/Projects/transparencia/elt/transform/models/staging/porciuncula_prefeitura/_sources.yml) correspondente. Não há necessidade de atualizar views ou criar tabelas manualmente no arquivo Python `conftest.py`, pois o pipeline do dbt é executado automaticamente durante o setup de testes para construir toda a estrutura derivada.
+**Regra:** Toda vez que houver alteração nas tabelas raw de entrada (como novas tabelas ou novas colunas), é **obrigatório** atualizar o `_sources.yml` da fonte correspondente em `elt/transform/models/staging/<fonte>/`. Não há necessidade de atualizar views ou criar tabelas manualmente em Python (`conftest.py`), pois o pipeline do dbt é executado automaticamente durante o setup de testes.
 
 **Verificação:** Após qualquer alteração em `elt/transform/models/` ou no schema das tabelas raw, execute `make test`. Se algum teste falhar por falta de colunas ou tabelas raw, certifique-se de que elas foram devidamente declaradas em `_sources.yml`.
 
