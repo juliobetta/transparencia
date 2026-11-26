@@ -7,6 +7,8 @@ const testDatabaseUrl = resolverTestDatabaseUrl();
 
 export default defineConfig({
   test: {
+    // Teto de workers: sem ele cada pacote abre um worker por núcleo e a soma esgota a memória.
+    maxWorkers: Number(process.env.VITEST_MAX_WORKERS ?? 2),
     include: ["src/**/*.spec.ts"],
     env: {
       DATABASE_URL: testDatabaseUrl,
