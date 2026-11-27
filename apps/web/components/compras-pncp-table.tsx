@@ -273,7 +273,7 @@ export function ComprasPncpTable({ compras }: ComprasPncpTableProps) {
           badge={
             <>
               <Badge variant="default">{selecionada.situacaoRotulo}</Badge>
-              {selecionada.registroDePrecos && (
+              {selecionada.registroDePrecos === true && (
                 <Badge variant="default">Registro de preços</Badge>
               )}
             </>

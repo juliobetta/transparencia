@@ -32,7 +32,11 @@ select
     data_abertura_proposta,
     valor_total_estimado,
     valor_total_homologado,
-    coalesce(lower(trim(srp)) in ('true', 't', 'sim', 's', '1'), false) as registro_de_precos,
+    -- nulo quando a coleta antiga nao gravou o srp: desconhecido nao e "nao"
+    case
+        when lower(trim(srp)) in ('true', 't', 'sim', 's', '1') then true
+        when lower(trim(srp)) in ('false', 'f', 'nao', 'n', '0') then false
+    end as registro_de_precos,
     razao_social_orgao,
     nome_unidade_orgao,
     data_atualizacao_global

@@ -91,6 +91,12 @@ def test_years_before_2021_stay_out_and_srp_becomes_boolean(conn, raw):
     assert rows[0].registro_de_precos is True
 
 
+def test_empty_srp_stays_unknown_instead_of_false(conn, raw):
+    raw([_purchase(control="a", srp=""), _purchase(control="b", srp="false"), _purchase(control="c", srp=None)])
+    by_control = {row.numero_controle_pncp: row.registro_de_precos for row in _rows(conn)}
+    assert by_control == {"a": None, "b": False, "c": None}
+
+
 def test_header_columns_from_the_consulta_pass_through_with_official_object(conn, raw):
     raw(
         [

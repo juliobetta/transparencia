@@ -13,7 +13,8 @@ export interface CompraPncpDTO {
   dataAberturaProposta: string | null;
   valorEstimado: number | null;
   valorHomologado: number | null;
-  registroDePrecos: boolean;
+  /** `null` = desconhecido (coleta antiga sem o srp); nunca tratar como "não". */
+  registroDePrecos: boolean | null;
   /** Unidade em primeiro lugar (distingue Prefeitura de fundos); razão social vem como segunda linha. */
   orgao: OrgaoCompraPncpDTO;
   /** Abertura das propostas quando existe; senão a publicação. O código diz qual das duas é. */
@@ -98,6 +99,11 @@ const toNumber = (value: NumericValue | undefined): number =>
 const toNullableNumber = (value: NumericValue | undefined): number | null =>
   value === null || value === undefined ? null : Number(value);
 
+const toNullableBoolean = (
+  value: boolean | null | undefined,
+): boolean | null =>
+  value === null || value === undefined ? null : Boolean(value);
+
 const emptyResult: ComprasPncpDTO = {
   fonte: "pncp",
   declaradoPeloMunicipio: true,
@@ -169,7 +175,7 @@ const situacaoDoValorHomologado = ({
   situacaoCompra: string;
   estimado: number | null;
   homologado: number | null;
-  registroDePrecos: boolean;
+  registroDePrecos: boolean | null;
 }): ValorHomologadoSituacao => {
   if (homologado === null || situacaoCompra !== SITUACAO_HOMOLOGADA) {
     return "nao_informado";
@@ -177,7 +183,7 @@ const situacaoDoValorHomologado = ({
   if (homologado === 0) return "sem_contratacao_registrada";
   if (estimado === null || estimado <= 0) return "nao_informado";
   if (homologado > estimado) return "acima_do_estimado";
-  if (registroDePrecos) return "nao_informado";
+  if (registroDePrecos !== false) return "nao_informado";
   if (homologado === estimado) return "sem_economia";
   return "com_economia";
 };
@@ -341,7 +347,7 @@ export async function getComprasPncp({
     compras: compras.map((linha) => {
       const valorEstimado = toNullableNumber(linha.valor_total_estimado);
       const valorHomologado = toNullableNumber(linha.valor_total_homologado);
-      const registroDePrecos = Boolean(linha.registro_de_precos);
+      const registroDePrecos = toNullableBoolean(linha.registro_de_precos);
       const valorHomologadoSituacao = situacaoDoValorHomologado({
         situacaoCompra: linha.situacao_compra,
         estimado: valorEstimado,
@@ -380,7 +386,8 @@ export async function getComprasPncp({
         anomaliaDesconto: anomaliaDaCompra(
           itensPorCompra,
           Number(linha.ano),
-          linha.situacao_compra === SITUACAO_HOMOLOGADA && !registroDePrecos
+          linha.situacao_compra === SITUACAO_HOMOLOGADA &&
+            registroDePrecos === false
             ? [linha.numero_compra, linha.processo]
             : [],
         ),

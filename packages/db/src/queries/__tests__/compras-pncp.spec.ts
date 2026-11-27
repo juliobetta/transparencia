@@ -15,7 +15,7 @@ function compra(dados: {
   homologado?: number | null;
   situacao?: string;
   abertura?: string | null;
-  registroDePrecos?: boolean;
+  registroDePrecos?: boolean | null;
   numeroCompra?: string | null;
   unidade?: string | null;
   razaoSocial?: string | null;
@@ -35,7 +35,8 @@ function compra(dados: {
     data_publicacao_pncp: dados.publicacao ?? null,
     valor_total_estimado: "estimado" in dados ? dados.estimado : 100,
     valor_total_homologado: dados.homologado ?? null,
-    registro_de_precos: dados.registroDePrecos ?? false,
+    registro_de_precos:
+      dados.registroDePrecos === undefined ? false : dados.registroDePrecos,
   };
 }
 
@@ -157,6 +158,22 @@ describe("getComprasPncp", () => {
           }),
           compra({
             ...base,
+            controle: "srp-desconhecido-igual",
+            situacao: "homologado",
+            estimado: 10,
+            homologado: 10,
+            registroDePrecos: null,
+          }),
+          compra({
+            ...base,
+            controle: "srp-desconhecido-menor",
+            situacao: "homologado",
+            estimado: 10,
+            homologado: 5,
+            registroDePrecos: null,
+          }),
+          compra({
+            ...base,
             controle: "revogada",
             situacao: "anulado_revogado_cancelado",
             estimado: 10,
@@ -261,6 +278,16 @@ describe("getComprasPncp", () => {
       expect(igual.economia).toBeNull();
       const registroDePrecos = await buscar("srp-igual");
       expect(registroDePrecos.valorHomologadoSituacao).toBe("nao_informado");
+    });
+
+    it("trata registro de preços desconhecido como desconhecido: sem economia, sem alerta e sem selo", async () => {
+      const igual = await buscar("srp-desconhecido-igual");
+      const menor = await buscar("srp-desconhecido-menor");
+      expect(igual.registroDePrecos).toBeNull();
+      expect(igual.valorHomologadoSituacao).toBe("nao_informado");
+      expect(menor.valorHomologadoSituacao).toBe("nao_informado");
+      expect(menor.economia).toBeNull();
+      expect(menor.anomaliaDesconto).toEqual({ situacao: "nao_avaliada" });
     });
 
     it("monta o link do PNCP só quando o número de controle tem o formato esperado", async () => {
