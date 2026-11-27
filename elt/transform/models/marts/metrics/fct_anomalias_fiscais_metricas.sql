@@ -322,6 +322,7 @@ licitacoes_itens_agrupadas as (
         i.numero_controle_pncp,
         min(i.ano) as ano,
         min(i.licitacao_numero) as licitacao_numero,
+        -- desconto nulo: todos os itens homologados da compra (inclusive os de valor simbolico)
         sum(i.valor_total_estimado) as total_estimado,
         sum(i.valor_total_homologado) as total_homologado,
         case
@@ -329,25 +330,31 @@ licitacoes_itens_agrupadas as (
             then round(((sum(i.valor_total_estimado) - sum(i.valor_total_homologado)) / sum(i.valor_total_estimado) * 100.0)::numeric, 2)
             else 0.00
         end as desconto_global,
+        -- desagio: so itens comparaveis (quantidade, preco estimado e preco homologado acima do simbolico)
+        sum(i.valor_total_estimado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0 and coalesce(i.valor_unitario_homologado, 0) > pd.valor_unitario_homologado_simbolico_reais) as total_estimado_comparavel,
+        sum(i.valor_total_homologado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0 and coalesce(i.valor_unitario_homologado, 0) > pd.valor_unitario_homologado_simbolico_reais) as total_homologado_comparavel,
         -- desagio pelo preco unitario, ponderado pela quantidade estimada: homologar so parte da
-        -- quantidade nao e desconto de preco. So entram itens com quantidade e preco estimado
-        -- positivos nas duas somas; nulo quando nao ha como calcular
+        -- quantidade nao e desconto de preco; nulo quando nao ha como calcular
         case
-            when sum(i.quantidade * i.valor_unitario_estimado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0) > 0
-            then round(((sum(i.quantidade * i.valor_unitario_estimado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0) - sum(i.quantidade * i.valor_unitario_homologado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0)) / sum(i.quantidade * i.valor_unitario_estimado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0) * 100.0)::numeric, 2)
+            when sum(i.quantidade * i.valor_unitario_estimado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0 and coalesce(i.valor_unitario_homologado, 0) > pd.valor_unitario_homologado_simbolico_reais) > 0
+            then round(((sum(i.quantidade * i.valor_unitario_estimado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0 and coalesce(i.valor_unitario_homologado, 0) > pd.valor_unitario_homologado_simbolico_reais) - sum(i.quantidade * i.valor_unitario_homologado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0 and coalesce(i.valor_unitario_homologado, 0) > pd.valor_unitario_homologado_simbolico_reais)) / sum(i.quantidade * i.valor_unitario_estimado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0 and coalesce(i.valor_unitario_homologado, 0) > pd.valor_unitario_homologado_simbolico_reais) * 100.0)::numeric, 2)
         end as desagio_preco_unitario,
         -- credenciamento e registro de precos nao tem um preco unico a comparar com o estimado
         coalesce(bool_or(i.modalidade = 'credenciamento' or i.registro_de_precos), false) as sem_preco_unico,
         -- registro de precos ou modalidade desconhecidos (coleta antiga sem esses campos) nao permitem afirmar
         -- que ha um preco unico: sem alerta de desagio ate a recarga
         coalesce(bool_or(i.registro_de_precos is null or (i.modalidade = 'nao_informada' and i.modalidade_id is null)), false) as modalidade_ou_registro_desconhecido,
+        -- so modalidades em que o preco disputa contra a estimativa (pregao, concorrencia); contratacao direta
+        -- (dispensa, inexigibilidade) nunca gera alerta de desagio
+        coalesce(bool_or(m.disputa_de_preco), false) as disputa_de_preco,
         -- a modalidade vem da propria compra: o numero da licitacao pode repetir entre modalidades
         coalesce(bool_or(i.modalidade like '%pregao%'), false) as eh_pregao
     from {{ ref('fct_licitacoes_itens') }} i
+    left join {{ ref('seed_pncp_modalidades') }} m
+        on m.modalidade = i.modalidade
     cross join parametros_desconto pd
     where i.valor_total_homologado is not null
       and i.ano >= {{ var('ano_inicial_historico', 2021) }}
-      and coalesce(i.valor_unitario_homologado, 0) > pd.valor_unitario_homologado_simbolico_reais
     group by i.portal_slug, i.numero_controle_pncp
 ),
 
@@ -389,10 +396,11 @@ desagio_extremo_anomalias as (
     from licitacoes_itens_agrupadas
     cross join parametros_desconto pd
     where desagio_preco_unitario >= pd.desagio_extremo_percentual
-      and total_estimado >= pd.valor_minimo_licitacao_anomalia_reais
+      and total_estimado_comparavel >= pd.valor_minimo_licitacao_anomalia_reais
+      and disputa_de_preco
       and not sem_preco_unico
       and not modalidade_ou_registro_desconhecido
-      and total_homologado >= total_estimado * pd.percentual_homologado_simbolico_minimo / 100.0
+      and total_homologado_comparavel >= total_estimado_comparavel * pd.percentual_homologado_simbolico_minimo / 100.0
 ),
 
 pessoal_filtrado as (
