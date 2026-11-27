@@ -331,7 +331,7 @@ licitacoes_itens_agrupadas as (
         end as desconto_global,
         -- credenciamento e registro de precos nao tem um preco unico a comparar com o estimado
         -- (modalidade_id 12 = credenciamento no dominio do PNCP, para linhas coletadas sem o nome correto)
-        bool_or(i.modalidade = 'credenciamento' or i.modalidade_id = 12 or i.registro_de_precos) as sem_preco_unico
+        coalesce(bool_or(i.modalidade = 'credenciamento' or i.modalidade_id = 12 or i.registro_de_precos), false) as sem_preco_unico
     from {{ ref('fct_licitacoes_itens') }} i
     cross join parametros_desconto pd
     where i.valor_total_homologado is not null
