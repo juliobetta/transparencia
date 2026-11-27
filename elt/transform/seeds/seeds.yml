@@ -85,11 +85,6 @@ seeds:
         gnd_nome: text
         modalidade_codigo: text
         modalidade_nome: text
-    columns:
-      - name: modalidade_id
-        tests: [unique, not_null]
-      - name: modalidade
-        tests: [unique, not_null]
 
   - name: seed_funcao_subfuncao
     description: "Catálogo oficial de funções e subfunções orçamentárias (Portaria MOG nº 42/1999)"
@@ -159,6 +154,11 @@ seeds:
         modalidade_id: integer
         modalidade: text
         modalidade_nome: text
+    columns:
+      - name: modalidade_id
+        tests: [unique, not_null]
+      - name: modalidade
+        tests: [unique, not_null]
 
   - name: seed_unidade_gestora_area
     description: "Padrões (LIKE) do nome da unidade gestora do TCE-RJ que indicam a área da licitação, sem cidade no padrão. Unidade sem padrão fica em 'outras'."
