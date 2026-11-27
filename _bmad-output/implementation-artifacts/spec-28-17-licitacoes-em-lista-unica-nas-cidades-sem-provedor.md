@@ -2,7 +2,7 @@
 title: 'Licitações em lista única nas cidades sem provedor municipal'
 type: 'feature'
 created: '2026-11-26'
-status: 'draft'
+status: 'ready-for-dev'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -81,7 +81,7 @@ context:
 - [ ] `seed_constantes_fiscais.csv` -- limiar do simbólico com base "metodológico".
 - [ ] `radar-civico-alertas.ts`, `radar-url.ts` -- DTO com `numeroControlePncp`; deep link `?compra=`; concentração de dispensa vai para lista filtrada.
 - [ ] `view-model.tsx`, `radar-civico-narrative.ts` -- texto de conferência (ver Design Notes), tipo `desagio_extremo_inexequibilidade` permanece como código.
-- [ ] Reativação do Radar por cidade sem provedor só se o critério da Open Question 5 passar; senão, o gate fica como está.
+- [ ] Reativação do Radar por cidade sem provedor só se o critério da decisão 12 passar; senão, o gate fica como está.
 - [ ] Testes: pytest do mart (chave por compra, simbólico, credenciamento, RP) e specs TS.
 
 **Parte 2: mart de lista única**
@@ -106,7 +106,7 @@ context:
 Feita em 2026-11-26, só leitura, 40 requisições seriais (1 s de intervalo, 0 respostas 429), consulta por município (IBGE do cadastro) e CNPJ da Prefeitura, 13 modalidades, 3 janelas (2024-04-01 a 2026-11-26), script fora do repositório.
 
 - **Extração completa:** a API devolveu **265 compras da Prefeitura** (mais 89 de outros órgãos do município, descartadas como no extrator) e as 265 chaves `numero_controle_pncp` são **idênticas** às do mart `fct_pncp_compras` (265 de 265 presentes, nenhuma a mais ou a menos). Não há causa nem plano de extração a registrar. Limite: só vale para o intervalo e para a data da consulta; compras publicadas depois entram na coleta incremental.
-- **Achado novo (modalidade):** pela API, as 265 compras se distribuem em modalidade 6 (pregão eletrônico) 103, 8 (dispensa) 79, 9 (inexigibilidade) 44, 12 (credenciamento) 24, 4 (concorrência eletrônica) 14 e 1 (leilão eletrônico) 1. O mart mostra dispensa 26, pregão 51 e "menor_preco" 102, ou seja, o campo `modalidade_nome` gravado no raw diverge do que a consulta devolve para as 147 compras sem `modalidade_id`. A modalidade correta existe na API para todas. Causa da divergência na gravação NÃO VERIFICADA (investigar na parte 2: `normalize_compra_consulta` e a carga que gravou essas linhas). A Open Question 2 passa a recomendar a opção A.
+- **Achado novo (modalidade):** pela API, as 265 compras se distribuem em modalidade 6 (pregão eletrônico) 103, 8 (dispensa) 79, 9 (inexigibilidade) 44, 12 (credenciamento) 24, 4 (concorrência eletrônica) 14 e 1 (leilão eletrônico) 1. O mart mostra dispensa 26, pregão 51 e "menor_preco" 102, ou seja, o campo `modalidade_nome` gravado no raw diverge do que a consulta devolve para as 147 compras sem `modalidade_id`. A modalidade correta existe na API para todas. Causa da divergência na gravação NÃO VERIFICADA (investigar na parte 2: `normalize_compra_consulta` e a carga que gravou essas linhas). Decisão 10: corrigir na parte 2.
 
 ### Revisão do jurista-fiscal (sem advogado)
 - Art. 59 da Lei 14.133/2021: NÃO VERIFICADO neste ambiente (o Planalto devolveu resposta vazia ao `curl`); o seed já diz que trata de desclassificação por preço inexequível e não fixa 50%. Confirmar o texto em https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm antes de citar artigo na tela.
