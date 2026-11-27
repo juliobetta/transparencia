@@ -76,7 +76,7 @@ export interface ComprasPncpDTO {
   /** O município declarou estas compras ao PNCP; nunca somadas nem cruzadas com o TCE-RJ. */
   declaradoPeloMunicipio: true;
   compras: CompraPncpDTO[];
-  /** A lista foi cortada em `limit` itens; os totais cobrem todas as compras. */
+  /** Há mais compras depois desta página; os totais cobrem todas as compras que passam nos filtros. */
   comprasTruncadas: boolean;
   totais: TotaisComprasPncpDTO;
   /** Maior ano com compras do município; só preenchido quando o ano pedido vem vazio. */
@@ -87,6 +87,20 @@ export interface GetComprasPncpParams {
   portalSlug: string;
   ano?: number;
   limit?: number;
+  /** Quantas compras pular (paginação no servidor); a ordem é estável. */
+  offset?: number;
+  /**
+   * Termos separados por espaço, todos obrigatórios, sem acento nem caixa: objeto, número da compra, processo ou
+   * fornecedor. Fornecedor só alcança compras com resultado homologado registrado nos itens.
+   */
+  busca?: string;
+  /** Código da modalidade (ex.: `dispensa`), o mesmo de `CompraPncpDTO.modalidade`. */
+  modalidade?: string;
+  /** Código da situação da compra (ex.: `divulgada_no_pncp`). */
+  situacao?: string;
+  /** Faixa sobre o valor estimado da compra, em reais, com os limites incluídos. */
+  valorMinimo?: number;
+  valorMaximo?: number;
 }
 
 const DEFAULT_LIMIT = 500;
@@ -272,11 +286,30 @@ async function somarItensDasCompras(
   );
 }
 
+const escaparLike = (texto: string): string =>
+  texto.replace(/[\\%_]/g, (caractere) => `\\${caractere}`);
+
+/** Cada termo vira um padrão `%termo%` sem acento e em minúsculas (acentos saem no SQL pelo unaccent). */
+const termosDaBusca = (busca: string | undefined): string[] =>
+  (busca ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((termo) => termo !== "")
+    .map((termo) => `%${escaparLike(termo)}%`);
+
 /** Compras que a Prefeitura publica no PNCP; lista própria, separada do TCE-RJ. */
 export async function getComprasPncp({
   portalSlug,
   ano,
   limit = DEFAULT_LIMIT,
+  offset = 0,
+  busca,
+  modalidade,
+  situacao,
+  valorMinimo,
+  valorMaximo,
 }: GetComprasPncpParams): Promise<ComprasPncpDTO> {
   if (typeof portalSlug !== "string" || portalSlug.trim() === "") {
     return emptyResult;
@@ -285,7 +318,48 @@ export async function getComprasPncp({
   const base = db
     .selectFrom("fct_pncp_compras")
     .where("portal_slug", "=", portalSlug)
-    .$if(ano !== undefined, (qb) => qb.where("ano", "=", ano as number));
+    .$if(ano !== undefined, (qb) => qb.where("ano", "=", ano as number))
+    .$if(!!modalidade, (qb) =>
+      qb.where("modalidade", "=", modalidade as string),
+    )
+    .$if(!!situacao, (qb) =>
+      qb.where("situacao_compra", "=", situacao as string),
+    )
+    .$if(valorMinimo !== undefined, (qb) =>
+      qb.where("valor_total_estimado", ">=", valorMinimo as number),
+    )
+    .$if(valorMaximo !== undefined, (qb) =>
+      qb.where("valor_total_estimado", "<=", valorMaximo as number),
+    )
+    .where((eb) =>
+      eb.and(
+        termosDaBusca(busca).map((termo) =>
+          eb.or([
+            eb(
+              sql<string>`unaccent(lower(coalesce(objeto, '')))`,
+              "like",
+              termo,
+            ),
+            eb(sql<string>`lower(coalesce(numero_compra, ''))`, "like", termo),
+            eb(sql<string>`lower(coalesce(processo, ''))`, "like", termo),
+            eb.exists(
+              db
+                .selectFrom("fct_licitacoes_itens as i")
+                .select(sql<number>`1`.as("existe"))
+                .whereRef("i.portal_slug", "=", "fct_pncp_compras.portal_slug")
+                .whereRef(
+                  "i.numero_controle_pncp",
+                  "=",
+                  "fct_pncp_compras.numero_controle_pncp",
+                )
+                .where(
+                  sql<boolean>`unaccent(lower(coalesce(i.fornecedor_nome, ''))) like ${termo}`,
+                ),
+            ),
+          ]),
+        ),
+      ),
+    );
 
   const [compras, totais] = await Promise.all([
     base
@@ -313,6 +387,7 @@ export async function getComprasPncp({
       .orderBy("data_publicacao_pncp", (ob) => ob.desc().nullsLast())
       .orderBy("numero_controle_pncp")
       .limit(limit)
+      .offset(offset)
       .execute(),
     base
       .select([
@@ -343,7 +418,7 @@ export async function getComprasPncp({
   return {
     fonte: "pncp",
     declaradoPeloMunicipio: true,
-    comprasTruncadas: quantidadeCompras > compras.length,
+    comprasTruncadas: offset + compras.length < quantidadeCompras,
     compras: compras.map((linha) => {
       const valorEstimado = toNullableNumber(linha.valor_total_estimado);
       const valorHomologado = toNullableNumber(linha.valor_total_homologado);
