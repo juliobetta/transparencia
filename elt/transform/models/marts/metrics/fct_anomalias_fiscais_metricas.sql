@@ -338,23 +338,18 @@ licitacoes_itens_agrupadas as (
         end as desagio_preco_unitario,
         -- credenciamento e registro de precos nao tem um preco unico a comparar com o estimado
         -- (modalidade_id 12 = credenciamento no dominio do PNCP, para linhas coletadas sem o nome correto)
-        coalesce(bool_or(i.modalidade = 'credenciamento' or i.modalidade_id = 12 or i.registro_de_precos), false) as sem_preco_unico
+        coalesce(bool_or(i.modalidade = 'credenciamento' or i.modalidade_id = 12 or i.registro_de_precos), false) as sem_preco_unico,
+        -- registro de precos ou modalidade desconhecidos (coleta antiga sem esses campos) nao permitem afirmar
+        -- que ha um preco unico: sem alerta de desagio ate a recarga
+        coalesce(bool_or(i.registro_de_precos is null or (i.modalidade = 'nao_informada' and i.modalidade_id is null)), false) as modalidade_ou_registro_desconhecido,
+        -- a modalidade vem da propria compra: o numero da licitacao pode repetir entre modalidades
+        coalesce(bool_or(i.modalidade like '%pregao%'), false) as eh_pregao
     from {{ ref('fct_licitacoes_itens') }} i
     cross join parametros_desconto pd
     where i.valor_total_homologado is not null
       and i.ano >= {{ var('ano_inicial_historico', 2021) }}
       and coalesce(i.valor_unitario_homologado, 0) > pd.valor_unitario_homologado_simbolico_reais
     group by i.portal_slug, i.numero_controle_pncp
-),
-
-pregoes as (
-    select distinct
-        portal_slug,
-        ano,
-        licitacao_numero
-    from {{ ref('fct_licitacoes') }}
-    where ano >= {{ var('ano_inicial_historico', 2021) }}
-      and {{ target.schema }}.unaccent(lower(coalesce(modalidade, ''))) like '%pregao%'
 ),
 
 desconto_nulo_anomalias as (
@@ -373,11 +368,8 @@ desconto_nulo_anomalias as (
         'limite_competitividade_pregao'::text as metodo_deteccao
     from licitacoes_itens_agrupadas i
     cross join parametros_desconto pd
-    join pregoes p
-        on p.portal_slug = i.portal_slug
-       and p.ano = i.ano
-       and p.licitacao_numero = i.licitacao_numero
-    where i.desconto_global < 1.00
+    where i.eh_pregao
+      and i.desconto_global < 1.00
       and i.total_homologado >= pd.valor_minimo_licitacao_anomalia_reais
 ),
 
@@ -400,6 +392,7 @@ desagio_extremo_anomalias as (
     where desagio_preco_unitario >= pd.desagio_extremo_percentual
       and total_estimado >= pd.valor_minimo_licitacao_anomalia_reais
       and not sem_preco_unico
+      and not modalidade_ou_registro_desconhecido
       and total_homologado >= total_estimado * pd.percentual_homologado_simbolico_minimo / 100.0
 ),
 
