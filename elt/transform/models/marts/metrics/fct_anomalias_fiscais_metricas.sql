@@ -329,6 +329,13 @@ licitacoes_itens_agrupadas as (
             then round(((sum(i.valor_total_estimado) - sum(i.valor_total_homologado)) / sum(i.valor_total_estimado) * 100.0)::numeric, 2)
             else 0.00
         end as desconto_global,
+        -- desagio pelo preco unitario, ponderado pela quantidade estimada: homologar so parte da
+        -- quantidade nao e desconto de preco
+        case
+            when sum(i.quantidade * i.valor_unitario_estimado) > 0
+            then round(((sum(i.quantidade * i.valor_unitario_estimado) - sum(i.quantidade * i.valor_unitario_homologado)) / sum(i.quantidade * i.valor_unitario_estimado) * 100.0)::numeric, 2)
+            else 0.00
+        end as desagio_preco_unitario,
         -- credenciamento e registro de precos nao tem um preco unico a comparar com o estimado
         -- (modalidade_id 12 = credenciamento no dominio do PNCP, para linhas coletadas sem o nome correto)
         coalesce(bool_or(i.modalidade = 'credenciamento' or i.modalidade_id = 12 or i.registro_de_precos), false) as sem_preco_unico
@@ -380,9 +387,9 @@ desagio_extremo_anomalias as (
         ano,
         'desagio_extremo_inexequibilidade'::text as tipo_anomalia,
         ('compra_' || lower(regexp_replace(trim(numero_controle_pncp), '[^a-zA-Z0-9]+', '_', 'g')))::text as dimensao_referencia,
-        desconto_global::numeric as valor_observado,
+        desagio_preco_unitario::numeric as valor_observado,
         pd.desagio_extremo_percentual::numeric as valor_esperado,
-        round((desconto_global - pd.desagio_extremo_percentual)::numeric, 2) as desvio_percentual,
+        round((desagio_preco_unitario - pd.desagio_extremo_percentual)::numeric, 2) as desvio_percentual,
         1::integer as mes_inicial,
         12::integer as mes_final,
         licitacao_numero::text as licitacao_numero,
@@ -390,7 +397,7 @@ desagio_extremo_anomalias as (
         'limite_desagio_extremo'::text as metodo_deteccao
     from licitacoes_itens_agrupadas
     cross join parametros_desconto pd
-    where desconto_global >= pd.desagio_extremo_percentual
+    where desagio_preco_unitario >= pd.desagio_extremo_percentual
       and total_estimado >= pd.valor_minimo_licitacao_anomalia_reais
       and not sem_preco_unico
       and total_homologado >= total_estimado * pd.percentual_homologado_simbolico_minimo / 100.0
