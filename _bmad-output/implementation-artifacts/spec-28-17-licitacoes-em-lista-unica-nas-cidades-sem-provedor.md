@@ -171,3 +171,10 @@ O Julio conferiu duas compras de Varre-Sai no PNCP.
 - Seed para `modalidade_id` 12 (credenciamento) e demais códigos.
 - Reavaliar a Decisão 12 (gate do Radar) só depois da recarga; reconferir 007/2024 e 040/2024.
 - Parte 3: usar o link por compra `https://pncp.gov.br/app/editais/<CNPJ>/<ano>/<sequencial>`; revisar o texto da situação (`homologado` x "Divulgada no PNCP").
+
+### Correções do review da Parte 1 (2026-11-27)
+
+- `registro_de_precos` é tri-estado também em `fct_pncp_compras` e no DTO (`registroDePrecos: boolean | null`): nulo = desconhecido, sem selo "Registro de preços", valor homologado `nao_informado` (nunca `sem_economia`/`com_economia`) e sem alerta de desconto na compra.
+- Deságio: só itens com quantidade e preço estimado positivos entram nas duas somas; nulo quando não calculável. A exclusão de valor simbólico no filtro compartilhado também altera total e desconto do `desconto_nulo_pregao`; o limiar de 1% fica quase inerte.
+- `desconto_nulo_pregao` também some para compras com modalidade desconhecida até a recarga (não são reconhecidas como pregão). Conferência no 5544: nenhuma compra de modalidade desconhecida é pregão pela `fct_licitacoes` com desconto abaixo de 1% e homologado >= R$ 20 mil, então o "101 -> 5" não escondeu alerta de pregão; alertas atuais: porciuncula-rj 1, varre-sai-rj 5.
+

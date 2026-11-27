@@ -330,11 +330,11 @@ licitacoes_itens_agrupadas as (
             else 0.00
         end as desconto_global,
         -- desagio pelo preco unitario, ponderado pela quantidade estimada: homologar so parte da
-        -- quantidade nao e desconto de preco
+        -- quantidade nao e desconto de preco. So entram itens com quantidade e preco estimado
+        -- positivos nas duas somas; nulo quando nao ha como calcular
         case
-            when sum(i.quantidade * i.valor_unitario_estimado) > 0
-            then round(((sum(i.quantidade * i.valor_unitario_estimado) - sum(i.quantidade * i.valor_unitario_homologado)) / sum(i.quantidade * i.valor_unitario_estimado) * 100.0)::numeric, 2)
-            else 0.00
+            when sum(i.quantidade * i.valor_unitario_estimado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0) > 0
+            then round(((sum(i.quantidade * i.valor_unitario_estimado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0) - sum(i.quantidade * i.valor_unitario_homologado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0)) / sum(i.quantidade * i.valor_unitario_estimado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0) * 100.0)::numeric, 2)
         end as desagio_preco_unitario,
         -- credenciamento e registro de precos nao tem um preco unico a comparar com o estimado
         -- (modalidade_id 12 = credenciamento no dominio do PNCP, para linhas coletadas sem o nome correto)
