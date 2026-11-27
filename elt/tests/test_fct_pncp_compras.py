@@ -13,6 +13,7 @@ def _purchase(
     cnpj=NATIVIDADE_CNPJ,
     year="2025",
     modality="Pregão - Eletrônico",
+    modality_id="6",
     sequential="1",
     published="2025-03-10",
     srp="false",
@@ -22,6 +23,7 @@ def _purchase(
         "cnpj_orgao": cnpj,
         "ano_compra": year,
         "sequencial_compra": sequential,
+        "modalidade_id": modality_id,
         "modalidade_nome": modality,
         "situacao_compra_nome": "Divulgada no PNCP",
         "data_publicacao_pncp": published,
@@ -82,6 +84,18 @@ def test_modality_and_status_are_lowercase_snake_case_codes(conn, raw):
     row = _rows(conn)[0]
     assert row.modalidade == "pregao_eletronico"
     assert row.situacao_compra == "divulgada_no_pncp"
+
+
+def test_modality_comes_from_the_id_and_never_from_the_legacy_name(conn, raw):
+    raw(
+        [
+            _purchase(control="a", modality="Credenciamento", modality_id="12"),
+            _purchase(control="b", modality="menor valor", modality_id="8"),
+            _purchase(control="c", modality="menor preco", modality_id=None),
+        ]
+    )
+    by_control = {row.numero_controle_pncp: row.modalidade for row in _rows(conn)}
+    assert by_control == {"a": "credenciamento", "b": "dispensa", "c": "nao_informada"}
 
 
 def test_years_before_2021_stay_out_and_srp_becomes_boolean(conn, raw):

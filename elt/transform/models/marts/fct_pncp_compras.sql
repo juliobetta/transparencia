@@ -26,7 +26,8 @@ select
     processo,
     objeto_compra as objeto,
     link_sistema_origem,
-    coalesce({{ codigo_snake_case('modalidade_nome') }}, 'nao_informada') as modalidade,
+    -- a modalidade vem do id do PNCP; o nome da coleta antiga (criterio de julgamento do item) nao e confiavel
+    coalesce(modalidade_codigo, 'nao_informada') as modalidade,
     coalesce({{ codigo_snake_case('situacao_compra_nome') }}, 'nao_informada') as situacao_compra,
     data_publicacao_pncp,
     data_abertura_proposta,

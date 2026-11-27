@@ -337,8 +337,7 @@ licitacoes_itens_agrupadas as (
             then round(((sum(i.quantidade * i.valor_unitario_estimado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0) - sum(i.quantidade * i.valor_unitario_homologado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0)) / sum(i.quantidade * i.valor_unitario_estimado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0) * 100.0)::numeric, 2)
         end as desagio_preco_unitario,
         -- credenciamento e registro de precos nao tem um preco unico a comparar com o estimado
-        -- (modalidade_id 12 = credenciamento no dominio do PNCP, para linhas coletadas sem o nome correto)
-        coalesce(bool_or(i.modalidade = 'credenciamento' or i.modalidade_id = 12 or i.registro_de_precos), false) as sem_preco_unico,
+        coalesce(bool_or(i.modalidade = 'credenciamento' or i.registro_de_precos), false) as sem_preco_unico,
         -- registro de precos ou modalidade desconhecidos (coleta antiga sem esses campos) nao permitem afirmar
         -- que ha um preco unico: sem alerta de desagio ate a recarga
         coalesce(bool_or(i.registro_de_precos is null or (i.modalidade = 'nao_informada' and i.modalidade_id is null)), false) as modalidade_ou_registro_desconhecido,

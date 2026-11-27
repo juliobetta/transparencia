@@ -1,0 +1,14 @@
+modalidade_id,modalidade,modalidade_nome
+1,leilao_eletronico,Leilão - Eletrônico
+2,dialogo_competitivo,Diálogo Competitivo
+3,concurso,Concurso
+4,concorrencia_eletronica,Concorrência - Eletrônica
+5,concorrencia_presencial,Concorrência - Presencial
+6,pregao_eletronico,Pregão - Eletrônico
+7,pregao_presencial,Pregão - Presencial
+8,dispensa,Dispensa
+9,inexigibilidade,Inexigibilidade
+10,manifestacao_de_interesse,Manifestação de Interesse
+11,pre_qualificacao,Pré-qualificação
+12,credenciamento,Credenciamento
+13,leilao_presencial,Leilão - Presencial

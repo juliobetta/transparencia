@@ -59,7 +59,7 @@ select
     ]) }} as item_id,
     coalesce(c.portal_slug, i.portal_slug) as portal_slug,
     i.numero_controle_pncp,
-    coalesce({{ codigo_snake_case('c.modalidade_nome') }}, 'nao_informada') as modalidade,
+    coalesce(c.modalidade_codigo, 'nao_informada') as modalidade,
     c.modalidade_id,
     -- nulo quando a coleta antiga nao gravou o srp: desconhecido nao e "nao"
     case
