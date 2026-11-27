@@ -186,3 +186,11 @@ O Julio conferiu duas compras de Varre-Sai no PNCP.
 - **Modalidade:** `seed_pncp_modalidades` (id -> código) substitui o literal 12 e o nome gravado; id nulo vira `nao_informada`. Ids 1, 4, 6, 8, 9 e 12 conferidos na API; os demais NÃO conferidos na fonte neste ambiente.
 - **Recarga (5544, só Varre-Sai, `--inicio 2024-01-01`):** 40 requisições, 0 respostas 429, 266 compras (uma a mais que as 265 de 26/11, publicada depois). Preenchidos antes -> depois: modalidade_id 118 -> 266, srp 118 -> 266, processo 118 -> 266, data_atualizacao_global 118 -> 266.
 - **Conferência na fonte:** 007/2024 = dispensa, registro de preços sim, número 14, "Processo 1744", sem alerta de deságio; 040/2024 = concorrência eletrônica, registro de preços não, número 1, "Processo 4235", alerta mantido. Situação passou de `homologado` para `divulgada_no_pncp` (nome de situação da compra, não do item).
+
+### Correções do review da Parte 2 (2026-11-27)
+
+- **Busca por fornecedor:** passou de `EXISTS` correlacionado dentro do `OR` (um subplano por linha) para `numero_controle_pncp IN (subconsulta não correlacionada)` filtrada por `portal_slug`, uma varredura por termo, mantendo a Decisão 11 e o isolamento por município.
+- **Índices:** `fct_licitacoes_itens (portal_slug, numero_controle_pncp)` e `fct_pncp_compras (portal_slug, ano)` por `config(indexes=)`. Sem índice trigram/GIN por ora: o `like '%termo%'` com `unaccent` não o aproveita sem uma coluna normalizada, e o volume atual (milhares de compras por cidade, dezenas de milhares de itens) não justifica o custo de manter esse índice; reavaliar se a busca passar de ~1 s com mais cidades.
+- **Entradas inválidas:** `limit`, `offset`, `valorMinimo` e `valorMaximo` com NaN, infinito ou negativo nunca chegam ao SQL (caem no padrão ou em zero).
+- **Testes dbt:** `assert_pncp_modalidade_credenciamento_no_seed` (id 12 = `credenciamento`) e, como aviso, `assert_pncp_modalidade_id_sem_correspondencia_no_seed`.
+- **Extrator:** `--inicio` fora do modo completo agora gera aviso no log.
