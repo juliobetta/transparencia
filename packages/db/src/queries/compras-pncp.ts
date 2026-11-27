@@ -286,6 +286,18 @@ async function somarItensDasCompras(
   );
 }
 
+/** Número inteiro >= 0; NaN, infinito e negativo caem no padrão, nunca chegam ao SQL. */
+const inteiroNaoNegativo = (
+  valor: number | undefined,
+  padrao: number,
+): number =>
+  valor !== undefined && Number.isFinite(valor)
+    ? Math.max(0, Math.floor(valor))
+    : padrao;
+
+const numeroFinito = (valor: number | undefined): number | undefined =>
+  valor !== undefined && Number.isFinite(valor) ? valor : undefined;
+
 const escaparLike = (texto: string): string =>
   texto.replace(/[\\%_]/g, (caractere) => `\\${caractere}`);
 
@@ -311,6 +323,10 @@ export async function getComprasPncp({
   valorMinimo,
   valorMaximo,
 }: GetComprasPncpParams): Promise<ComprasPncpDTO> {
+  const limite = inteiroNaoNegativo(limit, DEFAULT_LIMIT);
+  const deslocamento = inteiroNaoNegativo(offset, 0);
+  const faixaMinima = numeroFinito(valorMinimo);
+  const faixaMaxima = numeroFinito(valorMaximo);
   if (typeof portalSlug !== "string" || portalSlug.trim() === "") {
     return emptyResult;
   }
@@ -325,11 +341,11 @@ export async function getComprasPncp({
     .$if(!!situacao, (qb) =>
       qb.where("situacao_compra", "=", situacao as string),
     )
-    .$if(valorMinimo !== undefined, (qb) =>
-      qb.where("valor_total_estimado", ">=", valorMinimo as number),
+    .$if(faixaMinima !== undefined, (qb) =>
+      qb.where("valor_total_estimado", ">=", faixaMinima as number),
     )
-    .$if(valorMaximo !== undefined, (qb) =>
-      qb.where("valor_total_estimado", "<=", valorMaximo as number),
+    .$if(faixaMaxima !== undefined, (qb) =>
+      qb.where("valor_total_estimado", "<=", faixaMaxima as number),
     )
     .where((eb) =>
       eb.and(
@@ -342,16 +358,13 @@ export async function getComprasPncp({
             ),
             eb(sql<string>`lower(coalesce(numero_compra, ''))`, "like", termo),
             eb(sql<string>`lower(coalesce(processo, ''))`, "like", termo),
-            eb.exists(
+            eb(
+              "numero_controle_pncp",
+              "in",
               db
                 .selectFrom("fct_licitacoes_itens as i")
-                .select(sql<number>`1`.as("existe"))
-                .whereRef("i.portal_slug", "=", "fct_pncp_compras.portal_slug")
-                .whereRef(
-                  "i.numero_controle_pncp",
-                  "=",
-                  "fct_pncp_compras.numero_controle_pncp",
-                )
+                .select("i.numero_controle_pncp")
+                .where("i.portal_slug", "=", portalSlug)
                 .where(
                   sql<boolean>`unaccent(lower(coalesce(i.fornecedor_nome, ''))) like ${termo}`,
                 ),
@@ -386,8 +399,8 @@ export async function getComprasPncp({
       ])
       .orderBy("data_publicacao_pncp", (ob) => ob.desc().nullsLast())
       .orderBy("numero_controle_pncp")
-      .limit(limit)
-      .offset(offset)
+      .limit(limite)
+      .offset(deslocamento)
       .execute(),
     base
       .select([
@@ -418,7 +431,7 @@ export async function getComprasPncp({
   return {
     fonte: "pncp",
     declaradoPeloMunicipio: true,
-    comprasTruncadas: offset + compras.length < quantidadeCompras,
+    comprasTruncadas: deslocamento + compras.length < quantidadeCompras,
     compras: compras.map((linha) => {
       const valorEstimado = toNullableNumber(linha.valor_total_estimado);
       const valorHomologado = toNullableNumber(linha.valor_total_homologado);

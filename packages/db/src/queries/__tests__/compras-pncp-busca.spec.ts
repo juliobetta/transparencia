@@ -181,4 +181,17 @@ describe("getComprasPncp com paginação, busca e filtros no servidor", () => {
     expect(resultado.totais.quantidadeCompras).toBe(2);
     expect(resultado.totais.valorEstimado).toBe(201000);
   });
+
+  it("nunca leva NaN, infinito ou negativo ao SQL: valores inválidos caem no padrão ou em zero", async () => {
+    expect(await controles({ offset: Number.NaN })).toHaveLength(4);
+    expect(await controles({ offset: -5 })).toHaveLength(4);
+    expect(await controles({ limit: Number.NaN })).toHaveLength(4);
+    expect(await controles({ limit: -3 })).toEqual([]);
+    expect(
+      await controles({
+        valorMinimo: Number.NaN,
+        valorMaximo: Number.POSITIVE_INFINITY,
+      }),
+    ).toHaveLength(4);
+  });
 });
