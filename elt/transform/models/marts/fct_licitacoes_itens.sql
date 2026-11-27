@@ -1,5 +1,11 @@
 -- Fato: itens licitados unificando dados de itens e resultados homologados do PNCP
 
+{{ config(
+    indexes=[
+        {'columns': ['portal_slug','numero_controle_pncp']}
+    ]
+) }}
+
 with itens as (
     select * from {{ ref('stg_pncp__itens') }}
     where portal_slug is not null

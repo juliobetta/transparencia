@@ -2,7 +2,10 @@
 -- Grao: (portal_slug, numero_controle_pncp). O raw ja guarda um registro por numero de controle; a deduplicacao e so defensiva.
 -- modalidade e situacao_compra sao codigos lowercase snake_case; a tela traduz para o rotulo.
 {{ config(
-    materialized = 'view' if var('test_mode', false) else 'table'
+    materialized = 'view' if var('test_mode', false) else 'table',
+    indexes = [
+        {'columns': ['portal_slug','ano']}
+    ]
 ) }}
 
 with base as (
