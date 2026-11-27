@@ -32,6 +32,8 @@ export interface RadarCivicoAlertaDTO {
   mesInicial: number;
   mesFinal: number;
   licitacaoNumero: string | null;
+  /** Chave única da compra no PNCP; só nos alertas de uma compra específica. */
+  numeroControlePncp: string | null;
   metodoDeteccao: string | null;
 }
 
@@ -95,6 +97,7 @@ export async function getRadarCivicoAlertas(
       "mes_inicial",
       "mes_final",
       "licitacao_numero",
+      "numero_controle_pncp",
       "metodo_deteccao",
     ])
     .where("portal_slug", "=", cleanSlug);
@@ -144,6 +147,9 @@ export async function getRadarCivicoAlertas(
     mesInicial: Number(r.mes_inicial),
     mesFinal: Number(r.mes_final),
     licitacaoNumero: r.licitacao_numero ? String(r.licitacao_numero) : null,
+    numeroControlePncp: r.numero_controle_pncp
+      ? String(r.numero_controle_pncp)
+      : null,
     metodoDeteccao: r.metodo_deteccao ? String(r.metodo_deteccao) : null,
   }));
 }

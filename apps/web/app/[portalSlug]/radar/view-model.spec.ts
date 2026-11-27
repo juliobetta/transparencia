@@ -59,6 +59,7 @@ describe("buildRadarHistoricoViewModel", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "iqr_processos",
         },
         // Alertas de 2026
@@ -75,6 +76,7 @@ describe("buildRadarHistoricoViewModel", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "limite_normativo",
         },
         {
@@ -90,6 +92,7 @@ describe("buildRadarHistoricoViewModel", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "iqr_estoque",
         },
         // Alerta de 2024
@@ -106,6 +109,7 @@ describe("buildRadarHistoricoViewModel", () => {
           mesInicial: 12,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "iqr_estoque",
         },
       ],
@@ -155,6 +159,7 @@ describe("buildRadarHistoricoViewModel", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "limite_normativo",
         },
       ],

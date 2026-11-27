@@ -152,6 +152,7 @@ describe("ReceitasPage", () => {
             mesInicial: 1,
             mesFinal: 12,
             licitacaoNumero: null,
+            numeroControlePncp: null,
             metodoDeteccao: "art11_lrf_arrecadacao_propria",
           },
         ],

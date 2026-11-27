@@ -277,6 +277,7 @@ describe("POST /api/ingestion/webhook", () => {
         mesInicial: 1,
         mesFinal: 12,
         licitacaoNumero: null,
+        numeroControlePncp: null,
         metodoDeteccao: "iqr_estoque",
       },
     ]);

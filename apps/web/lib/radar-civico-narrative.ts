@@ -225,7 +225,7 @@ export function formatFactualNarrative(
     const ano = alerta.ano || anoContexto;
     const obs = formatPercentNumber(alerta.valorObservado ?? 0);
     const esp = formatPercentNumber(alerta.valorEsperado ?? 50);
-    return `Em ${ano}, o certame licitatório registrou deságio homologado expressivo de ${obs}%, patamar que exige comprovação de exequibilidade da proposta contratual (${esp}%).`;
+    return `Em ${ano}, a compra foi fechada por um preço muito abaixo do estimado (${obs}% a menos; o portal passa a chamar atenção a partir de ${esp}%). Merece atenção: vale conferir os valores na fonte.`;
   }
 
   if (alerta.tipoAnomalia === "inconsistencia_vinculo_pessoal") {

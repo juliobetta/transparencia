@@ -6,12 +6,17 @@ export interface BuildAlertaUrlOptions {
 }
 
 export type AlertaUrlInput = Pick<RadarCivicoAlertaDTO, "tipoAnomalia"> &
-  Partial<Pick<RadarCivicoAlertaDTO, "portalSlug" | "ano" | "licitacaoNumero">>;
+  Partial<
+    Pick<RadarCivicoAlertaDTO, "portalSlug" | "ano" | "numeroControlePncp">
+  >;
 
 interface AnomalyRouteConfig {
   path: string;
   anchor?: string;
-  isLicitacaoItem?: boolean;
+  /** Alerta que aponta uma compra: abre o modal dela via `?compra=`. */
+  isCompra?: boolean;
+  /** Parâmetros fixos da lista filtrada (alerta de conjunto). */
+  filtros?: string[];
 }
 
 function getAnomalyRouteConfig(tipoAnomalia: TipoAnomalia): AnomalyRouteConfig {
@@ -37,11 +42,11 @@ function getAnomalyRouteConfig(tipoAnomalia: TipoAnomalia): AnomalyRouteConfig {
     case "desidratacao_patrimonio_rpps":
       return { path: "/previdencia", anchor: "#patrimonio" };
     case "concentracao_dispensa":
-      return { path: "/licitacoes" };
+      return { path: "/licitacoes", filtros: ["modalidade=dispensa"] };
     case "desconto_nulo_pregao":
-      return { path: "/licitacoes", anchor: "#itens", isLicitacaoItem: true };
+      return { path: "/licitacoes", isCompra: true };
     case "desagio_extremo_inexequibilidade":
-      return { path: "/licitacoes", anchor: "#itens", isLicitacaoItem: true };
+      return { path: "/licitacoes", isCompra: true };
     default:
       return { path: "" };
   }
@@ -80,12 +85,14 @@ export function buildAlertaUrl(
     queryParams.push(`ano=${alerta.ano}`);
   }
 
-  if (config.isLicitacaoItem) {
-    const cleanNumero = alerta.licitacaoNumero?.trim();
-    if (cleanNumero) {
-      queryParams.push(`numero=${encodeURIComponent(cleanNumero)}`);
+  if (config.isCompra) {
+    const cleanCompra = alerta.numeroControlePncp?.trim();
+    if (cleanCompra) {
+      queryParams.push(`compra=${encodeURIComponent(cleanCompra)}`);
     }
   }
+
+  queryParams.push(...(config.filtros ?? []));
 
   const cleanEntidade = opts?.entidade?.trim();
   if (cleanEntidade) {

@@ -98,6 +98,7 @@ describe("RadarPage", () => {
             mesInicial: 1,
             mesFinal: 12,
             licitacaoNumero: null,
+            numeroControlePncp: null,
             metodoDeteccao: "limite_normativo",
           },
           {
@@ -113,6 +114,7 @@ describe("RadarPage", () => {
             mesInicial: 12,
             mesFinal: 12,
             licitacaoNumero: null,
+            numeroControlePncp: null,
             metodoDeteccao: "iqr_estoque",
           },
         ],

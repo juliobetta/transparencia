@@ -307,7 +307,7 @@ describe("radar-civico-narrative", () => {
         2026,
       );
       expect(narrative).toBe(
-        "Em 2026, o certame licitatório registrou deságio homologado expressivo de 72.4%, patamar que exige comprovação de exequibilidade da proposta contratual (50%).",
+        "Em 2026, a compra foi fechada por um preço muito abaixo do estimado (72.4% a menos; o portal passa a chamar atenção a partir de 50%). Merece atenção: vale conferir os valores na fonte.",
       );
     });
 
