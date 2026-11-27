@@ -178,3 +178,11 @@ O Julio conferiu duas compras de Varre-Sai no PNCP.
 - Deságio: só itens com quantidade e preço estimado positivos entram nas duas somas; nulo quando não calculável. A exclusão de valor simbólico no filtro compartilhado também altera total e desconto do `desconto_nulo_pregao`; o limiar de 1% fica quase inerte.
 - `desconto_nulo_pregao` também some para compras com modalidade desconhecida até a recarga (não são reconhecidas como pregão). Conferência no 5544: nenhuma compra de modalidade desconhecida é pregão pela `fct_licitacoes` com desconto abaixo de 1% e homologado >= R$ 20 mil, então o "101 -> 5" não escondeu alerta de pregão; alertas atuais: porciuncula-rj 1, varre-sai-rj 5.
 
+
+### Parte 2: recarga de Varre-Sai e causa da não regravação (2026-11-27)
+
+- **Causa verificada no código:** a carga completa do extrator por consulta cobre só os últimos 365 dias (`compute_window`) e a incremental parte da maior `data_extracao` do órgão, que já contava a carga antiga. Compras com publicação mais antiga que a janela, gravadas pelo extrator por sequencial, nunca eram regravadas. NÃO VERIFICADO: como as 118 linhas completas de 2026-11-25 (inclusive de 2024) foram carregadas, já que a carga completa padrão não alcança 2024.
+- **Correção:** `--inicio AAAA-MM-DD` no modo completo (`compute_history_windows`) consulta janelas contíguas de até 365 dias. A rotina diária continua com a janela padrão; cada cidade com linhas legadas precisa de uma recarga com `--inicio`.
+- **Modalidade:** `seed_pncp_modalidades` (id -> código) substitui o literal 12 e o nome gravado; id nulo vira `nao_informada`. Ids 1, 4, 6, 8, 9 e 12 conferidos na API; os demais NÃO conferidos na fonte neste ambiente.
+- **Recarga (5544, só Varre-Sai, `--inicio 2024-01-01`):** 40 requisições, 0 respostas 429, 266 compras (uma a mais que as 265 de 26/11, publicada depois). Preenchidos antes -> depois: modalidade_id 118 -> 266, srp 118 -> 266, processo 118 -> 266, data_atualizacao_global 118 -> 266.
+- **Conferência na fonte:** 007/2024 = dispensa, registro de preços sim, número 14, "Processo 1744", sem alerta de deságio; 040/2024 = concorrência eletrônica, registro de preços não, número 1, "Processo 4235", alerta mantido. Situação passou de `homologado` para `divulgada_no_pncp` (nome de situação da compra, não do item).
