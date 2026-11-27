@@ -121,6 +121,14 @@ Feita em 2026-11-26, só leitura, 40 requisições seriais (1 s de intervalo, 0 
 - Contagem "Mostrando 1–25 de 265 compras" e vazio "Nenhuma compra com estes filtros": aprovados. Faixa do Radar: "Mostrando as dispensas de 2026 que geraram o alerta. Limpar filtro" sem o ano fixo no código (vem do alerta).
 - Botões: "Ver esta compra" / "Ver as dispensas do ano" (o ano vem do alerta).
 
+### Metodologia do deságio: do total para o preço unitário (2026-11-27, aprovada pelo Julio)
+
+- **Mudança:** o alerta de deságio (`desagio_extremo_inexequibilidade`) passou a medir a diferença pelo **preço unitário ponderado pela quantidade estimada** (1 − Σ quantidade × unitário homologado ÷ Σ quantidade × unitário estimado), e não mais pela diferença entre os totais. O `desconto_nulo_pregao` continua pelo total. O limiar de 50%, o mínimo de R$ 20 mil e as exclusões (valor simbólico, credenciamento, registro de preços) seguem iguais.
+- **Motivo:** em Varre-Sai, 018/2025 (transporte de pacientes) tinha o preço unitário homologado igual ao estimado (R$ 5,50 e R$ 3,69 por km); o total caía de R$ 589.000 para R$ 48.777 só porque foi homologada uma fração da quantidade. Isso não é preço baixo e dava alerta de 91,72%.
+- **Antes -> depois (banco local):** aperibe 1 -> 1, bom-jesus-do-itabapoana 184 -> 57, itaocara 15 -> 15, itaperuna 1 -> 1, miracema 2 -> 2, porciuncula 5 -> 5, santo-antonio-de-padua 12 -> 12, varre-sai 9 -> 8 (sai só 018/2025). Nenhuma compra passou a alertar. 040/2024 permanece (um item, quantidade 1, R$ 94.992,54 -> R$ 20.800,00, 78,10%).
+- **Conferir na fonte:** 007/2024, item 44 (porca para parafuso de lâmina de patrol): quantidade 120, unitário estimado R$ 4,8125 -> homologado R$ 0,63. O filtro de valor simbólico (unitário <= R$ 1,00) o descarta; pode ser preço legítimo de peça pequena ou erro de digitação. O alerta de 007/2024 existe com ou sem esse item.
+- **Limites que continuam:** compras sem `modalidade_id` (7 de 9 em Varre-Sai; todas as de Bom Jesus, Itaocara e Santo Antônio de Pádua) não têm a exclusão de credenciamento confiável até a Parte 2. Os 57 alertas de Bom Jesus ainda precisam de conferência na fonte antes de reativar o Radar. O gate do Radar nas cidades sem provedor permanece.
+
 ## Design Notes
 
 - Fonte única: sem dedupe nem selo "ambas". A 28.14 ("PNCP nunca somado nem cruzado com o TCE-RJ") continua valendo.
