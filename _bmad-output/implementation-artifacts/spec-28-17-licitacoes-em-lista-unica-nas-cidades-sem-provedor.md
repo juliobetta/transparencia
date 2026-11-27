@@ -1,0 +1,134 @@
+---
+title: 'Licitações em lista única nas cidades sem provedor municipal'
+type: 'feature'
+created: '2026-11-26'
+status: 'draft'
+route: 'dispatch'
+review_loop_iteration: 0
+context:
+  - '{project-root}/DESIGN.md'
+  - '{project-root}/EXPERIENCE.md'
+  - '{project-root}/_bmad-output/implementation-artifacts/analise-licitacoes-cidades-sem-provedor.md'
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problema:** em cidade sem provedor municipal, `/licitacoes` mostra duas tabelas (TCE-RJ e PNCP) cortadas em 100 linhas, com busca que só alcança essas 100 e duplicidade provável entre as fontes. O Radar aponta para uma "licitação" por número/ano, que não é único por modalidade, e há alerta de deságio provavelmente falso (valor homologado simbólico).
+
+**Approach:** três PRs em ordem: (1) alertas corretos e rastreáveis até a compra; (2) query paginada no servidor sobre as compras do PNCP, com modalidade corrigida; (3) UI de lista única de compras (só PNCP) com filtros na URL e deep link do Radar. Contratos continuam vindo do TCE-RJ.
+
+## Boundaries & Constraints
+
+**Decisões do Julio (2026-11-26), valem como contrato:**
+1. **(Revista em 2026-11-27)** A lista de licitações usa **uma fonte só: o PNCP**. Sem dedupe e sem selo "ambas", porque o casamento PNCP×TCE-RJ foi julgado arriscado. O TCE-RJ fornece só os **contratos**, na seção abaixo. As licitações do TCE-RJ deixam de aparecer nas cidades sem provedor.
+2. Alertas de deságio de cidades sem provedor ficam escondidos até a parte 1 provar a correção.
+3. Porciúncula e Natividade (com provedor) não recebem o PNCP na lista única; a página antiga delas não muda.
+4. 25 por página, busca por objeto e fornecedor, filtros de modalidade, situação e valor; ano pelo seletor global; filtros na URL.
+5. Completude de Varre-Sai contra a API do PNCP verificada (265 de 265, ver Implementation Notes).
+6. Contratos na mesma página, seção abaixo da lista.
+7. No celular, botão "Filtrar" abre `ModalDialog`.
+8. Pergunta de abertura "O que a Prefeitura comprou e como?" (revisada pelo `editor-cidadao`).
+
+**Always:** regras 9, 10, 22, 23, 25 e 27 do CLAUDE.md; `portal_slug` em todo join e `group by`; códigos em snake_case, rótulos só na UI; sem literal de município, UF ou ano; camada de dados em `@transparencia/db`, UI burra; texto de alerta é indício ("merece atenção"), nunca acusação; só banco local 5544/5545 (regra 15).
+
+**Never:** chamar o PNCP fora da verificação de leitura do spec; alterar `DenseTable`; mudar a página de cidades com provedor; usar "inexequível" como afirmação; push; commit sem pedido.
+
+## I/O & Edge-Case Matrix
+
+| Cenário | Entrada / estado | Comportamento esperado | Erro |
+|---|---|---|---|
+| Lista feliz | cidade sem provedor, ano com 265 compras | "Mostrando 1–25 de 265", 25 linhas | n/a |
+| Busca fora das 100 primeiras | termo do objeto de compra antiga | acha, pois a busca é no servidor | n/a |
+| Filtro sem resultado | combinação sem linhas | "Nenhuma compra com estes filtros" + "Limpar filtros" | n/a |
+| Deep link de compra | `?compra=<numero_controle_pncp>` | modal da compra abre e a linha aparece destacada | compra inexistente: lista normal + aviso curto |
+| Deep link de conjunto | alerta agregado (dispensas) | lista já filtrada + faixa "Limpar filtro" | n/a |
+| Falha dos contratos | TCE falha, PNCP ok | lista do PNCP aparece; a seção de contratos mostra erro própria | `panel-danger` na seção que falhou |
+| Ano sem PNCP | ano anterior ao início da série do PNCP | vazio com mensagem de cobertura e link para o ano mais antigo com compras | n/a |
+| Homologado simbólico | itens a R$ 1,00 | não gera deságio | n/a |
+| Cidade com provedor | Porciúncula/Natividade | página antiga inalterada | n/a |
+
+9. **(2026-11-27)** Anos anteriores ao início da série do PNCP não mostram licitações; a tela diz "o PNCP cobre a partir de [início da série]" (valor vindo do dado) e leva ao ano mais antigo com compras.
+10. **(2026-11-27)** Modalidade do PNCP corrigida na parte 2, derivada do `modalidade_id` da consulta, com recarga no banco local; a causa da gravação errada é investigada na tarefa (NÃO VERIFICADA hoje).
+11. **(2026-11-27)** A busca por fornecedor só alcança compras PNCP homologadas e a tela diz isso.
+12. **(2026-11-27)** Radar reativado por cidade sem provedor só se, no banco local, todo alerta de deságio apontar para uma única compra, nenhum tiver valor homologado simbólico e os alertas restantes de Varre-Sai (`018/2025`, `040/2024`) forem conferidos à mão na fonte; caso contrário o gate atual permanece.
+13. **(2026-11-27)** Limiares 10/50/20000 mantidos no seed como parâmetro metodológico; risco aceito registrado; texto sempre "merece atenção".
+
+</frozen-after-approval>
+
+## Code Map
+
+- `elt/extract/pncp.py:345` -- 13 modalidades x janelas de 365 dias, filtra pelo CNPJ da Prefeitura; `normalize_compra_consulta` guarda `modalidade_id`/`modalidade_nome` (l.268).
+- `elt/transform/models/marts/fct_pncp_compras.sql:29` -- `modalidade` vem de `codigo_snake_case(modalidade_nome)`; sem `modalidade_id`.
+- `elt/transform/models/marts/fct_licitacoes_itens.sql` -- itens; **não expõe `numero_controle_pncp`**; `licitacao_numero` vem do seed de mapeamento ou do `numero_compra`.
+- `elt/transform/models/marts/metrics/fct_anomalias_fiscais_metricas.sql:301-378` -- `licitacoes_itens_agrupadas` agrupa por `(portal_slug, ano, licitacao_numero)`; mesmo vício em `desconto_nulo_pregao`; severidade em l.591; limiares já vêm de `seed_constantes_fiscais` (l.329-336).
+- `elt/transform/seeds/seed_constantes_fiscais.csv:47-49` -- limiares, base legal "metodológico".
+- `fct_tcerj_licitacoes` e a query de contratos do TCE -- só os contratos seguem na página; licitações do TCE saem da lista das cidades sem provedor.
+- `packages/db/src/queries/compras-pncp.ts:270` -- `getComprasPncp` (limit 500, totais, `comprasTruncadas`); `contratos-licitacoes-tce.ts` (483 linhas) -- TCE; reaproveitar tipos.
+- `packages/db/src/queries/radar-civico-alertas.ts:34,146` -- `licitacaoNumero`; falta `numeroControlePncp`.
+- `apps/web/lib/radar-url.ts:43,84` -- alerta vira `?numero=`; deve virar `?compra=`.
+- `apps/web/app/[portalSlug]/view-model.tsx:859,965` e `apps/web/lib/radar-civico-narrative.ts:224` -- rótulo "Risco de Inexequibilidade" e botão "Examinar Licitações e Compras".
+- `apps/web/lib/radar-alerts-by-portal.ts:16` e `apps/web/app/[portalSlug]/radar/loader.ts:35` + `radar/page.tsx:84` -- gate "sem provedor": selo zerado e "Ainda não analisamos". Reativação mexe aqui.
+- `apps/web/app/[portalSlug]/licitacoes/loader-tce.ts:12` (`LIMITE_LISTA_FONTE = 100`), `contratos-tce-page.tsx`, `apps/web/components/compras-pncp-table.tsx:24` (`?compra=` e modal já existem), `licitacoes-pncp-section.tsx:82` (aviso de lista parcial).
+- `packages/ui/src/components/{dense-table,modal-dialog}.tsx`, `sidebar.tsx:466` -- primitivos; `DenseTable` não muda (componente novo de lista com filtros).
+
+## Tasks & Acceptance
+
+**Parte 1: alertas (db/dbt)**
+- [ ] `fct_licitacoes_itens.sql` -- expor `numero_controle_pncp` e `modalidade`/`registro_de_precos` da compra -- permite agrupar e excluir sem heurística.
+- [ ] `fct_anomalias_fiscais_metricas.sql` -- agrupar por `(portal_slug, numero_controle_pncp)`; excluir homologado simbólico (valor unitário ≤ R$ 1,00 ou homologado < 1% do estimado, limiar em seed), credenciamento e registro de preços do deságio; manter `ano`; guardar `numero_controle_pncp` no alerta (coluna nova, contrato `_yml`) -- chave única e deep link.
+- [ ] `seed_constantes_fiscais.csv` -- limiar do simbólico com base "metodológico".
+- [ ] `radar-civico-alertas.ts`, `radar-url.ts` -- DTO com `numeroControlePncp`; deep link `?compra=`; concentração de dispensa vai para lista filtrada.
+- [ ] `view-model.tsx`, `radar-civico-narrative.ts` -- texto de conferência (ver Design Notes), tipo `desagio_extremo_inexequibilidade` permanece como código.
+- [ ] Reativação do Radar por cidade sem provedor só se o critério da Open Question 5 passar; senão, o gate fica como está.
+- [ ] Testes: pytest do mart (chave por compra, simbólico, credenciamento, RP) e specs TS.
+
+**Parte 2: mart de lista única**
+- [ ] `fct_pncp_compras.sql` e extrator -- corrigir `modalidade` (hoje critério de julgamento em 147 de 265 em Varre-Sai) a partir do `modalidade_id`; recarregar local -- filtro de modalidade confiável. Sem mart novo: a lista lê `fct_pncp_compras`.
+- [ ] `packages/db/src/queries/compras-pncp.ts` (ou arquivo irmão) -- query paginada (`limit/offset`, total, busca por objeto/número/fornecedor com `unaccent`, filtros modalidade, situação, faixa de valor, ano); testes de paridade.
+
+**Parte 3: UI**
+- [ ] Componente novo em `packages/ui` e `contratos-tce-page.tsx` -- lista única, filtros na URL (`nuqs`), 25/página, "Mostrando 1–25 de N", estados vazio/carregando/erro (EXPERIENCE.md), filtros no celular em `ModalDialog`, contratos do TCE-RJ abaixo, aviso de cobertura do PNCP (início da série), "Ver detalhes" para o técnico, faixa vinda do Radar.
+- [ ] Atualizar `DESIGN.md`/`EXPERIENCE.md`; remover o aviso de lista parcial.
+
+**Acceptance Criteria:**
+- Given alerta de deságio, when exibido, then aponta para exatamente uma compra e abre o modal dela.
+- Given compra com homologado de R$ 13 contra R$ 644 mil, when o mart roda, then não há alerta de deságio.
+- Given Varre-Sai, when busca por objeto de compra de 2024, then a compra é encontrada.
+- Given Porciúncula/Natividade, when abre `/licitacoes`, then nada muda.
+- Given portal de outra UF, when abre a lista, then nenhum rótulo, ano ou UF fixo aparece.
+
+## Implementation Notes
+
+### Primeira tarefa: completude de Varre-Sai contra a API do PNCP
+
+Feita em 2026-11-26, só leitura, 40 requisições seriais (1 s de intervalo, 0 respostas 429), consulta por município (IBGE do cadastro) e CNPJ da Prefeitura, 13 modalidades, 3 janelas (2024-04-01 a 2026-11-26), script fora do repositório.
+
+- **Extração completa:** a API devolveu **265 compras da Prefeitura** (mais 89 de outros órgãos do município, descartadas como no extrator) e as 265 chaves `numero_controle_pncp` são **idênticas** às do mart `fct_pncp_compras` (265 de 265 presentes, nenhuma a mais ou a menos). Não há causa nem plano de extração a registrar. Limite: só vale para o intervalo e para a data da consulta; compras publicadas depois entram na coleta incremental.
+- **Achado novo (modalidade):** pela API, as 265 compras se distribuem em modalidade 6 (pregão eletrônico) 103, 8 (dispensa) 79, 9 (inexigibilidade) 44, 12 (credenciamento) 24, 4 (concorrência eletrônica) 14 e 1 (leilão eletrônico) 1. O mart mostra dispensa 26, pregão 51 e "menor_preco" 102, ou seja, o campo `modalidade_nome` gravado no raw diverge do que a consulta devolve para as 147 compras sem `modalidade_id`. A modalidade correta existe na API para todas. Causa da divergência na gravação NÃO VERIFICADA (investigar na parte 2: `normalize_compra_consulta` e a carga que gravou essas linhas). A Open Question 2 passa a recomendar a opção A.
+
+### Revisão do jurista-fiscal (sem advogado)
+- Art. 59 da Lei 14.133/2021: NÃO VERIFICADO neste ambiente (o Planalto devolveu resposta vazia ao `curl`); o seed já diz que trata de desclassificação por preço inexequível e não fixa 50%. Confirmar o texto em https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm antes de citar artigo na tela.
+- 10/50/20.000 são parâmetros metodológicos do portal, nunca lei; texto da tela diz "merece atenção", nunca "inexequível" nem "ilegal". Risco aceito e registrado.
+- O PNCP é declaração da Prefeitura: a tela diz "informado pela Prefeitura no PNCP, este site não confere".
+- Se a tela citar artigo, leva link oficial (web.md §20).
+
+### Revisão do editor-cidadao
+- "O que a Prefeitura comprou e como?": adequada; usar "e como" com a modalidade como resposta (pregão, dispensa, etc.).
+- Alerta: "Esta compra foi fechada por muito menos que o estimado?" + "Estimado R$ X · fechado R$ Y. Vale conferir." Trocar "Risco de Inexequibilidade" por "Preço muito abaixo do estimado" (inexequibilidade é jargão e soa a veredito). Glossário: incluir "Deságio" e "Homologado" (fechado/contratado) se faltarem.
+- Fonte: "PNCP" explicado na primeira vez (glossário já define); sem selo por linha, a fonte é dita uma vez no topo da lista.
+- Contagem "Mostrando 1–25 de 265 compras" e vazio "Nenhuma compra com estes filtros": aprovados. Faixa do Radar: "Mostrando as dispensas de 2026 que geraram o alerta. Limpar filtro" sem o ano fixo no código (vem do alerta).
+- Botões: "Ver esta compra" / "Ver as dispensas do ano" (o ano vem do alerta).
+
+## Design Notes
+
+- Fonte única: sem dedupe nem selo "ambas". A 28.14 ("PNCP nunca somado nem cruzado com o TCE-RJ") continua valendo.
+- Escopo: o spec passa de 1600 tokens por carregar três PRs coordenados; o orquestrador pediu um spec só.
+
+## Verification
+
+**Commands:**
+- `nice -n 10 make test` (uma suíte por vez, só pytest do mart) -- passa
+- `nice -n 10 pnpm --filter @transparencia/db test` e `pnpm typecheck` -- passam
+- Verificação visual a 390 px e 1280 px, com vazio, carregando e erro; teste de teclado até o modal e volta.
