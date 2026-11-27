@@ -353,6 +353,8 @@ def extract_compras_por_municipio(
         return counts
 
     window, effective_mode = compute_window(modo, desde, hoje)
+    if inicio is not None and effective_mode != MODE_FULL:
+        logger.warning("PNCP %s: --inicio ignorado fora do modo completo (modo efetivo: %s)", ibge, effective_mode)
     windows = compute_history_windows(inicio, hoje) if inicio is not None and effective_mode == MODE_FULL else [window]
     counts["modo"] = effective_mode
     endpoint = ENDPOINT_BY_MODE[effective_mode]

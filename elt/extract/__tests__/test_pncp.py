@@ -250,6 +250,23 @@ def test_recarga_historica_consulta_cada_janela_e_junta_sem_duplicar(tmp_path):
     assert counts["compras"] == 1
 
 
+def test_inicio_fora_do_modo_completo_e_ignorado_com_aviso(tmp_path, caplog):
+    fake_get, calls = _serve({})
+    with patch("requests.get", side_effect=fake_get), caplog.at_level("WARNING"):
+        extract_compras_por_municipio(
+            CNPJ_PREFEITURA,
+            COD_IBGE,
+            modo="incremental",
+            desde=datetime(2026, 11, 20),
+            extractor=_extractor(),
+            run_dir=tmp_path,
+            hoje=HOJE,
+            inicio=date(2024, 1, 1),
+        )
+    assert "--inicio ignorado" in caplog.text
+    assert len({(c["dataInicial"], c["dataFinal"]) for c in calls}) == 1
+
+
 def test_incremental_usa_o_endpoint_de_atualizacao(tmp_path):
     fake_get, calls = _serve({})
     with patch("requests.get", side_effect=fake_get):
