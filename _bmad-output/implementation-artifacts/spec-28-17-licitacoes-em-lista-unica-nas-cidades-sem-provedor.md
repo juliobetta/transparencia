@@ -127,7 +127,8 @@ Feita em 2026-11-26, só leitura, 40 requisições seriais (1 s de intervalo, 0 
 - **Motivo:** em Varre-Sai, 018/2025 (transporte de pacientes) tinha o preço unitário homologado igual ao estimado (R$ 5,50 e R$ 3,69 por km); o total caía de R$ 589.000 para R$ 48.777 só porque foi homologada uma fração da quantidade. Isso não é preço baixo e dava alerta de 91,72%.
 - **Antes -> depois (banco local):** aperibe 1 -> 1, bom-jesus-do-itabapoana 184 -> 57, itaocara 15 -> 15, itaperuna 1 -> 1, miracema 2 -> 2, porciuncula 5 -> 5, santo-antonio-de-padua 12 -> 12, varre-sai 9 -> 8 (sai só 018/2025). Nenhuma compra passou a alertar. 040/2024 permanece (um item, quantidade 1, R$ 94.992,54 -> R$ 20.800,00, 78,10%).
 - **Conferir na fonte:** 007/2024, item 44 (porca para parafuso de lâmina de patrol): quantidade 120, unitário estimado R$ 4,8125 -> homologado R$ 0,63. O filtro de valor simbólico (unitário <= R$ 1,00) o descarta; pode ser preço legítimo de peça pequena ou erro de digitação. O alerta de 007/2024 existe com ou sem esse item.
-- **Limites que continuam:** compras sem `modalidade_id` (7 de 9 em Varre-Sai; todas as de Bom Jesus, Itaocara e Santo Antônio de Pádua) não têm a exclusão de credenciamento confiável até a Parte 2. Os 57 alertas de Bom Jesus ainda precisam de conferência na fonte antes de reativar o Radar. O gate do Radar nas cidades sem provedor permanece.
+- **Atualização (2026-11-27, ver "Achados da conferência na fonte"):** registro de preços ou modalidade **desconhecidos** (srp vazio, `nao_informada` sem `modalidade_id`) também saem do deságio até a recarga; o srp vazio já não vira "não" em `fct_licitacoes_itens.registro_de_precos` (nulo = desconhecido). Antes -> depois (banco local): aperibe 1 -> 0, bom-jesus-do-itabapoana 57 -> 0, itaocara 15 -> 0, itaperuna 1 -> 0, miracema 2 -> 0, porciuncula 5 -> 3, santo-antonio-de-padua 12 -> 0, varre-sai 8 -> 2. Sai também 040/2024, cujo alerta foi conferido como verdadeiro: volta com a recarga.
+- **Limites que continuam:** o gate do Radar nas cidades sem provedor permanece; as compras sem `modalidade_id` só voltam a alertar depois da recarga da Parte 2.
 
 ## Design Notes
 
@@ -140,3 +141,33 @@ Feita em 2026-11-26, só leitura, 40 requisições seriais (1 s de intervalo, 0 
 - `nice -n 10 make test` (uma suíte por vez, só pytest do mart) -- passa
 - `nice -n 10 pnpm --filter @transparencia/db test` e `pnpm typecheck` -- passam
 - Verificação visual a 390 px e 1280 px, com vazio, carregando e erro; teste de teclado até o modal e volta.
+
+### Achados da conferência na fonte (2026-11-27)
+
+O Julio conferiu duas compras de Varre-Sai no PNCP.
+
+- **A. 040/2024** (`39217831000155-1-000040/2024`): PNCP "Edital nº 1 | Processo 4235/2024", concorrência eletrônica, registro de preços não, estimado R$ 94.992,54, homologado R$ 20.800,00, 1 item de quantidade 1. Valores batem com o portal; o alerta é verdadeiro.
+- **B. 007/2024**: PNCP "Aviso de Contratação Direta nº 14 | Processo 1744/2024", dispensa (art. 75, II), **registro de preços = sim**, estimado R$ 56.887,62, homologado R$ 22.675,92, 64 itens. O portal mostra `registro_de_precos=false`, modalidade `menor_preco` e processo vazio: o alerta era **falso**.
+- **C. Raw sem os campos:** em `raw_pncp.compras` (5544), essas linhas têm `modalidade_id`, `modalidade_nome`, `srp` e `processo` vazios (string vazia, não nulo). 147 das 265 compras de Varre-Sai estão assim.
+- **D.** `numero_compra` do portal (`007/2024`) é o sequencial da compra, não o número do edital/aviso do PNCP ("nº 14").
+- **E.** O link por compra `https://pncp.gov.br/app/editais/<CNPJ>/<ano>/<sequencial>` abriu a compra certa (2 casos).
+- **F.** `situacao_compra` do portal = `homologado`, enquanto o PNCP mostra "Divulgada no PNCP".
+
+**Causa provável (evidências de leitura; PNCP não foi chamado):**
+
+1. As 147 linhas foram gravadas em 2026-11-24 entre 03:27 e 04:15 UTC, todas com `data_atualizacao_global` nulo e sem `modalidade_id`, `modalidade_nome`, `srp`, `processo`. As 118 restantes são de 2026-11-25 12:41 UTC, completas.
+2. Em 2026-11-24 o extrator era a varredura por sequencial (`743da947`, `d851c69c`). Ela **montava o cabeçalho a partir dos itens**: `numeroCompra = "{seq:03d}/{ano}"` (explica D), `modalidadeNome` vinda de `criterioJulgamentoNome` do 1º item, e **nunca** preenchia `modalidadeId`, `srp` nem `processo`; `normalize_compra` gravava `str(x or "")`, daí a string vazia (C).
+3. O extrator por consulta (`b26f2f3d`, 2026-11-25 09:46) mapeia todos esses campos em `normalize_compra_consulta` e grava nulo no vazio; a carga de 11-25 gravou 118 linhas completas. As 147 não foram regravadas, provavelmente porque a janela da consulta não as reabriu (NÃO VERIFICADO: o critério de upsert/janela não foi reexecutado).
+4. O padrão é geral: nas outras 9 prefeituras do banco quase todas as linhas estão sem `modalidade_id`/`srp` (Itaocara 246 de 246, Bom Jesus 675 de 675, Santo Antônio de Pádua 81 de 81, etc.); Porciúncula 11 de 29 e 4 de 43 nos dois CNPJs. NÃO VERIFICADO: a data de gravação dessas outras linhas.
+5. `fct_licitacoes_itens` e `fct_pncp_compras` transformavam srp vazio em `registro_de_precos = false` (falso "não"). É o mesmo defeito da exclusão de credenciamento.
+
+**Ação desta parte (Parte 1):** `fct_licitacoes_itens.registro_de_precos` passa a ser nulo quando o srp é vazio; o deságio não alerta se o registro de preços ou a modalidade forem desconhecidos. Teste unitário: srp desconhecido e modalidade `nao_informada` com 70% de diferença não alertam. Efeito no banco local: ver a atualização da seção de metodologia acima.
+
+**Tarefas sugeridas (Parte 2 e 3, não implementadas):**
+
+- Recarga: refazer a coleta por consulta para as compras legadas (`data_atualizacao_global` nulo) e conferir o critério de upsert.
+- `fct_pncp_compras`: `registro_de_precos` tri-estado (nulo = desconhecido).
+- Exibir `processo` e o número do edital/aviso como o PNCP mostra (hoje `numero_compra` é o sequencial).
+- Seed para `modalidade_id` 12 (credenciamento) e demais códigos.
+- Reavaliar a Decisão 12 (gate do Radar) só depois da recarga; reconferir 007/2024 e 040/2024.
+- Parte 3: usar o link por compra `https://pncp.gov.br/app/editais/<CNPJ>/<ano>/<sequencial>`; revisar o texto da situação (`homologado` x "Divulgada no PNCP").
