@@ -1,6 +1,6 @@
 import { cn } from "../utils/cn";
 import { fmtNumber } from "../utils/formatters";
-import { Button } from "./button";
+import { getPageNumbers } from "../utils/page-numbers";
 
 export interface PaginationFooterProps {
   /** Começa em 1. */
@@ -14,7 +14,10 @@ export interface PaginationFooterProps {
   className?: string;
 }
 
-/** "Mostrando 1–25 de N" com Anterior e Próxima; some quando não há itens. */
+const ARROW_CLASS =
+  "border-line text-ink hover:bg-line2 flex h-9 w-9 items-center justify-center rounded-md border transition-colors disabled:cursor-not-allowed disabled:opacity-40 sm:h-7 sm:w-7";
+
+/** Rodapé de página igual ao do `DenseTable`: "Mostrando 1–25 de N" e setas com números de página; some quando não há itens. */
 export function PaginationFooter({
   page,
   pageSize,
@@ -31,31 +34,62 @@ export function PaginationFooter({
     <nav
       aria-label="Paginação"
       className={cn(
-        "flex flex-wrap items-center justify-between gap-3",
+        "border-line text-mute2 flex flex-col items-center justify-between gap-3 border-t py-3 text-xs sm:flex-row",
         className,
       )}
     >
-      <p aria-live="polite" className="caption">
-        Mostrando {fmtNumber(firstItem)}–{fmtNumber(lastItem)} de{" "}
-        {fmtNumber(totalItems)}
+      <p aria-live="polite">
+        Mostrando{" "}
+        <span className="text-ink font-semibold">
+          {fmtNumber(firstItem)}–{fmtNumber(lastItem)}
+        </span>{" "}
+        de{" "}
+        <span className="text-ink font-semibold">{fmtNumber(totalItems)}</span>
       </p>
       {pageCount > 1 && (
-        <div className="flex items-center gap-2">
-          <Button
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            aria-label="Página anterior"
             disabled={isPending || page <= 1}
             onClick={() => onPageChange(page - 1)}
+            className={ARROW_CLASS}
           >
-            Anterior
-          </Button>
-          <span className="caption">
-            Página {fmtNumber(page)} de {fmtNumber(pageCount)}
-          </span>
-          <Button
+            &larr;
+          </button>
+          {getPageNumbers(pageCount, page).map((pageNumber) =>
+            typeof pageNumber === "string" ? (
+              <span key={pageNumber} className="text-mute3 px-1 font-semibold">
+                ...
+              </span>
+            ) : (
+              <button
+                key={pageNumber}
+                type="button"
+                aria-label={`Página ${pageNumber}`}
+                aria-current={pageNumber === page ? "page" : undefined}
+                disabled={isPending}
+                onClick={() => onPageChange(pageNumber)}
+                className={cn(
+                  "flex h-9 w-9 items-center justify-center rounded-md text-xs font-semibold transition-colors sm:h-7 sm:w-7",
+                  pageNumber === page
+                    ? "bg-ink text-onink"
+                    : "border-line text-ink hover:bg-line2 border",
+                )}
+              >
+                {pageNumber}
+              </button>
+            ),
+          )}
+          <button
+            type="button"
+            aria-label="Próxima página"
             disabled={isPending || page >= pageCount}
             onClick={() => onPageChange(page + 1)}
+            className={ARROW_CLASS}
           >
-            Próxima
-          </Button>
+            &rarr;
+          </button>
         </div>
       )}
     </nav>

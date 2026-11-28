@@ -160,7 +160,7 @@ export function LoadingRows() {
       {SKELETON_ROWS.map((row) => (
         <tr key={row}>
           {SKELETON_COLUMNS.map((column) => (
-            <td key={column}>
+            <td key={column} className="px-3 py-2 sm:px-4">
               <div className="bg-line2 h-4 animate-pulse rounded" />
             </td>
           ))}
@@ -333,12 +333,20 @@ export function ComprasPncpLista({
           <caption className="sr-only">Compras publicadas no PNCP</caption>
           <thead>
             <tr>
-              <th scope="col">Compra</th>
-              <th scope="col">Objeto</th>
-              <th scope="col">Modalidade</th>
-              <th scope="col">Data</th>
-              <th scope="col" className="text-right">
-                Valor estimado
+              <th scope="col" className="px-3 py-2.5 sm:px-4">
+                Processo
+              </th>
+              <th scope="col" className="px-3 py-2.5 sm:px-4">
+                Objeto
+              </th>
+              <th scope="col" className="px-3 py-2.5 sm:px-4">
+                Modalidade
+              </th>
+              <th scope="col" className="px-3 py-2.5 sm:px-4">
+                Data
+              </th>
+              <th scope="col" className="px-3 py-2.5 text-right sm:px-4">
+                Valor est.
               </th>
             </tr>
           </thead>
@@ -348,22 +356,30 @@ export function ComprasPncpLista({
             ) : (
               compras.map((compra) => (
                 <tr key={compra.numeroControlePncp}>
-                  <td className="whitespace-nowrap">
+                  <td className="px-3 py-2 whitespace-nowrap sm:px-4">
                     <button
                       type="button"
                       aria-haspopup="dialog"
                       onClick={() => setOpenPurchase(compra.numeroControlePncp)}
-                      className="text-brand-text cursor-pointer text-left font-medium underline underline-offset-2"
+                      className="numeric text-ink hover:text-brand cursor-pointer text-left font-bold hover:underline"
                     >
                       {compra.numeroExibicao}
                     </button>
                   </td>
-                  <td className="max-w-[360px]">
-                    <p className="line-clamp-2">{compra.objeto ?? NO_VALUE}</p>
+                  <td className="max-w-[240px] min-w-[160px] px-3 py-2 sm:px-4">
+                    <p className="line-clamp-2 leading-relaxed">
+                      {compra.objeto ?? NO_VALUE}
+                    </p>
                   </td>
-                  <td>{compra.modalidadeRotulo}</td>
-                  <td className="whitespace-nowrap">{purchaseDate(compra)}</td>
-                  <td className="numeric">{currency(compra.valorEstimado)}</td>
+                  <td className="text-mute2 max-w-[9rem] min-w-[7rem] px-3 py-2 sm:px-4">
+                    {compra.modalidadeRotulo}
+                  </td>
+                  <td className="numeric text-mute2 px-3 py-2 text-left whitespace-nowrap sm:px-4">
+                    {purchaseDate(compra)}
+                  </td>
+                  <td className="numeric px-3 py-2 font-bold whitespace-nowrap sm:px-4">
+                    {currency(compra.valorEstimado)}
+                  </td>
                 </tr>
               ))
             )}

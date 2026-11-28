@@ -102,7 +102,13 @@ describe("LicitacoesPncpSection", () => {
     expect(
       screen.getByText(/60 compras · valor estimado somado/),
     ).toBeInTheDocument();
-    expect(screen.getByText("Mostrando 1–25 de 60")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === "P" &&
+          element.textContent === "Mostrando 1–25 de 60",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("não mostra mais o aviso de lista parcial", () => {
@@ -203,7 +209,7 @@ describe("LicitacoesPncpSection", () => {
   it("Próxima escreve a página na URL", async () => {
     const onUrlUpdate = vi.fn();
     desenhar({ pncp: pncpComUma(60), onUrlUpdate });
-    fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
+    fireEvent.click(screen.getByRole("button", { name: "Próxima página" }));
     await waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
     expect(
       new URLSearchParams(onUrlUpdate.mock.calls.at(-1)?.[0].queryString).get(

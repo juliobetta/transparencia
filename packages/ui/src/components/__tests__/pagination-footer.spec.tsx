@@ -12,9 +12,18 @@ describe("PaginationFooter", () => {
         onPageChange={() => {}}
       />,
     );
-    expect(screen.getByText("Mostrando 1–25 de 60")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Anterior" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Próxima" })).toBeEnabled();
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === "P" && el.textContent === "Mostrando 1–25 de 60",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Página anterior" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Próxima página" }),
+    ).toBeEnabled();
   });
 
   it("corta a última página no total", () => {
@@ -26,8 +35,15 @@ describe("PaginationFooter", () => {
         onPageChange={() => {}}
       />,
     );
-    expect(screen.getByText("Mostrando 51–60 de 60")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Próxima" })).toBeDisabled();
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === "P" && el.textContent === "Mostrando 51–60 de 60",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Próxima página" }),
+    ).toBeDisabled();
   });
 
   it("chama onPageChange com a página vizinha", () => {
@@ -40,8 +56,8 @@ describe("PaginationFooter", () => {
         onPageChange={onPageChange}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
-    fireEvent.click(screen.getByRole("button", { name: "Anterior" }));
+    fireEvent.click(screen.getByRole("button", { name: "Próxima página" }));
+    fireEvent.click(screen.getByRole("button", { name: "Página anterior" }));
     expect(onPageChange).toHaveBeenNthCalledWith(1, 3);
     expect(onPageChange).toHaveBeenNthCalledWith(2, 1);
   });
@@ -55,7 +71,12 @@ describe("PaginationFooter", () => {
         onPageChange={() => {}}
       />,
     );
-    expect(screen.getByText("Mostrando 1–7 de 7")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === "P" && el.textContent === "Mostrando 1–7 de 7",
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
   });
 
@@ -69,7 +90,9 @@ describe("PaginationFooter", () => {
         onPageChange={() => {}}
       />,
     );
-    expect(screen.getByRole("button", { name: "Próxima" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Próxima página" }),
+    ).toBeDisabled();
   });
 
   it("não renderiza nada sem itens", () => {
