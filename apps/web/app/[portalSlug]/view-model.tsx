@@ -962,7 +962,7 @@ export function getCardCtaLabel(
     return `Explorar Despesas de ${nomeFuncao}`;
   }
   if (alerta.tipoAnomalia === "concentracao_dispensa") {
-    return "Ver as dispensas do ano";
+    return "Ver as licitações do ano";
   }
   if (alerta.tipoAnomalia === "opacidade_gastos_genericos") {
     return "Fiscalizar Gastos Genéricos";
