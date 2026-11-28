@@ -4959,6 +4959,26 @@ So that I can find a purchase and check, in one click, what a Radar alert is tal
 
 ---
 
+### Story 28.18: Seletor de Cidades Organizado por Estado e Região
+
+As a citizen visiting the portal,  
+I want to find my city in an organized list instead of one flat list,  
+So that I can reach my city quickly even when the portal covers every city of the state and, later, other states.
+
+**Origem:** decisão do Julio (2026-11-28): com 92 cidades (e depois outros estados, como MG), a lista plana do dropdown do sidebar, do dropdown da topbar e da página inicial `/` deixa de ser intuitiva. Responsável principal: Sally (UX).
+
+**Escopo inicial (a detalhar no planning):**
+- **Mockup primeiro:** a Sally cria um mockup no Claude Artifacts, para avaliação do Julio, antes de qualquer código. Cobrir sidebar, topbar (desktop e mobile) e a página inicial `/`.
+- **Organização por estado e região:** agrupar por UF e por região (mesorregião ou região do IBGE, a decidir no mockup), com busca por nome, nomes longos e estado vazio.
+- **Mesma lógica nos três lugares:** dropdown do sidebar, dropdown da topbar e a home `/` (pergunta do cidadão: "Qual é a sua cidade?").
+- **Dados dinâmicos (Regra 23):** UF, região e ordem vêm da camada db (`getAllPortais()` e o cadastro por `cod_ibge`), sem literais de estado, região ou cidade no código, sem lista fixa e sem presumir quantidade.
+- **Estados com um só município ou uma só UF:** a organização não pode ficar com cabeçalhos vazios ou ruído quando há poucas cidades.
+- Acessibilidade (teclado, leitor de tela) e custo de renderização com 92 cidades.
+
+**Dependências:** 28.12 (as 92 cidades cadastradas); herda o item "UI com 92 cidades" da 28.12, que fica só para a carga de dados.
+
+---
+
 ## Backlog de Dívida Técnica
 
 Itens que não pertencem ao objetivo de nenhuma epic de produto. Entram na sprint só quando houver dor concreta (por exemplo, um review travado por causa do problema) e não bloqueiam nenhuma epic.
