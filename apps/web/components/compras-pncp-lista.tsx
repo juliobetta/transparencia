@@ -14,7 +14,7 @@ import {
   useQueryState,
   useQueryStates,
 } from "nuqs";
-import { type FormEvent, useState, useTransition } from "react";
+import { type FormEvent, useEffect, useState, useTransition } from "react";
 import type { CompraPncpLinha } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import {
   COMPRAS_POR_PAGINA,
@@ -43,6 +43,8 @@ export interface ComprasPncpListaProps {
   opcoes: { modalidades: string[]; situacoes: string[] };
   /** Compra do deep link `?compra=` que pode não estar na página atual. */
   compraEmDestaque: CompraPncpLinha | null;
+  /** `?compra=` sem compra correspondente: avisa e limpa o parâmetro da URL. */
+  compraNaoEncontrada: boolean;
 }
 
 interface Rascunho {
@@ -166,7 +168,17 @@ function CamposDeFiltro({
 const LINHAS_DO_ESQUELETO = ["a", "b", "c", "d", "e"];
 const COLUNAS_DO_ESQUELETO = ["a", "b", "c", "d", "e", "f"];
 
-function LinhasEmEsqueleto() {
+/** Anuncia o carregamento para leitor de tela; a região fica sempre na página para o aviso ser lido. */
+export function AnuncioDeCarregamento({ carregando }: { carregando: boolean }) {
+  return (
+    <p role="status" className="sr-only">
+      {carregando ? "Carregando compras..." : ""}
+    </p>
+  );
+}
+
+/** Linhas de esqueleto com o mesmo número de colunas da tabela. */
+export function LinhasEmEsqueleto() {
   return (
     <>
       {LINHAS_DO_ESQUELETO.map((linha) => (
@@ -189,6 +201,7 @@ export function ComprasPncpLista({
   filtros,
   opcoes,
   compraEmDestaque,
+  compraNaoEncontrada,
 }: ComprasPncpListaProps) {
   const [emTransicao, iniciarTransicao] = useTransition();
   const [, definirUrl] = useQueryStates(
@@ -211,6 +224,12 @@ export function ComprasPncpLista({
   );
   const [filtroAberto, definirFiltroAberto] = useState(false);
   const filtrosAtivos = contarFiltrosAtivos(filtros);
+
+  useEffect(() => {
+    if (compraNaoEncontrada && compraAberta !== null) {
+      definirCompraAberta(null, { history: "replace" });
+    }
+  }, [compraNaoEncontrada, compraAberta, definirCompraAberta]);
 
   const aplicar = (valores: Rascunho) => {
     definirUrl({
@@ -323,11 +342,18 @@ export function ComprasPncpLista({
         </ModalDialog>
       )}
 
+      {compraNaoEncontrada && (
+        <p role="status" className="caption">
+          Compra não encontrada. O link pode estar desatualizado.
+        </p>
+      )}
+
       <p className="caption" aria-live="polite">
         {fmtNumber(totais.quantidadeCompras)} compras · valor estimado somado:{" "}
         {fmtCurrency(totais.valorEstimado)}
       </p>
 
+      <AnuncioDeCarregamento carregando={emTransicao} />
       <div aria-busy={emTransicao} className="overflow-x-auto">
         <table>
           <caption className="sr-only">Compras publicadas no PNCP</caption>

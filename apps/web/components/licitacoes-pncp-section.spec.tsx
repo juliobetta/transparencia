@@ -14,6 +14,7 @@ import {
 } from "@/app/[portalSlug]/licitacoes/fixtures-tce";
 import { buildContratosTceViewModel } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import { parseComprasPncpFiltros } from "@/lib/compras-pncp-filtros";
+import { AnuncioDeCarregamento, LinhasEmEsqueleto } from "./compras-pncp-lista";
 import { LicitacoesPncpSection } from "./licitacoes-pncp-section";
 
 const refresh = vi.fn();
@@ -33,6 +34,7 @@ interface Opcoes {
   primeiroAno?: number | null;
   destaque?: ReturnType<typeof makeCompra> | null;
   onUrlUpdate?: (evento: { queryString: string }) => void;
+  compraNaoEncontrada?: boolean;
 }
 
 const desenhar = ({
@@ -43,6 +45,7 @@ const desenhar = ({
   primeiroAno = 2028,
   destaque = null,
   onUrlUpdate,
+  compraNaoEncontrada = false,
 }: Opcoes) => {
   const viewModel = buildContratosTceViewModel({
     portalSlug: "cidade",
@@ -56,6 +59,7 @@ const desenhar = ({
       situacoes: ["homologado"],
     },
     compraEmDestaque: destaque,
+    compraNaoEncontrada,
   });
   return render(
     <LicitacoesPncpSection
@@ -69,6 +73,7 @@ const desenhar = ({
       opcoes={viewModel.opcoesFiltroPncp}
       primeiroAno={viewModel.primeiroAnoPncp}
       compraEmDestaque={viewModel.compraEmDestaque}
+      compraNaoEncontrada={viewModel.compraNaoEncontrada}
     />,
     {
       wrapper: withNuqsTestingAdapter({ searchParams, onUrlUpdate }),
@@ -277,5 +282,82 @@ describe("LicitacoesPncpSection", () => {
   it("nenhum texto da lista usa 'inexequível'", () => {
     const { container } = desenhar({ pncp: pncpComUma() });
     expect(container.textContent).not.toMatch(/inexequ/i);
+  });
+
+  it.each([
+    [true, /em registro de preços, o valor homologado não é o que foi gasto/],
+    [null, /não informou se a compra é registro de preços/],
+    [false, /não é homologada ou não tem itens registrados/],
+  ])(
+    "modal: desconto não avaliado com registro de preços %s",
+    (registroDePrecos, texto) => {
+      desenhar({
+        pncp: pncpComUma(),
+        searchParams: { compra: "rp" },
+        destaque: makeCompra({
+          numeroControlePncp: "rp",
+          registroDePrecos,
+          anomaliaDesconto: { situacao: "nao_avaliada" },
+        }),
+      });
+      const frase = within(screen.getByRole("dialog")).getByText(
+        /Desconto nos itens não avaliado/,
+      );
+      expect(frase).toHaveTextContent(texto);
+      if (registroDePrecos === null) {
+        expect(frase).not.toHaveTextContent(/em registro de preços/);
+      }
+    },
+  );
+
+  it("compra inexistente: avisa, não abre modal e limpa o parâmetro da URL", async () => {
+    const onUrlUpdate = vi.fn();
+    desenhar({
+      pncp: pncpComUma(),
+      searchParams: { compra: "nao-existe" },
+      compraNaoEncontrada: true,
+      onUrlUpdate,
+    });
+    expect(
+      screen.getByText(
+        "Compra não encontrada. O link pode estar desatualizado.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
+    expect(
+      new URLSearchParams(onUrlUpdate.mock.calls.at(-1)?.[0].queryString).has(
+        "compra",
+      ),
+    ).toBe(false);
+  });
+
+  it("sem ?compra= ruim, não mostra o aviso de compra não encontrada", () => {
+    desenhar({ pncp: pncpComUma() });
+    expect(screen.queryByText(/Compra não encontrada/)).toBeNull();
+  });
+});
+
+describe("carregamento da lista", () => {
+  it("esqueleto tem 5 linhas de 6 colunas", () => {
+    const { container } = render(
+      <table>
+        <tbody>
+          <LinhasEmEsqueleto />
+        </tbody>
+      </table>,
+    );
+    const linhas = container.querySelectorAll("tr");
+    expect(linhas).toHaveLength(5);
+    expect(linhas[0].querySelectorAll("td")).toHaveLength(6);
+  });
+
+  it("anuncia 'Carregando compras...' só enquanto carrega, em região de status", () => {
+    const { rerender } = render(<AnuncioDeCarregamento carregando />);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Carregando compras...",
+    );
+    rerender(<AnuncioDeCarregamento carregando={false} />);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 });

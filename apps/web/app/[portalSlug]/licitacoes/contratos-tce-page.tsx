@@ -35,6 +35,7 @@ export function ContratosTcePage({ viewModel }: ContratosTcePageProps) {
         opcoes={viewModel.opcoesFiltroPncp}
         primeiroAno={viewModel.primeiroAnoPncp}
         compraEmDestaque={viewModel.compraEmDestaque}
+        compraNaoEncontrada={viewModel.compraNaoEncontrada}
       />
       <ContratosTceSection viewModel={viewModel} />
     </div>

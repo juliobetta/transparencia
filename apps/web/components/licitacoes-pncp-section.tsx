@@ -19,6 +19,7 @@ export interface LicitacoesPncpSectionProps {
   opcoes: ContratosTceViewModel["opcoesFiltroPncp"];
   primeiroAno: number | null;
   compraEmDestaque: ContratosTceViewModel["compraEmDestaque"];
+  compraNaoEncontrada?: boolean;
 }
 
 function LinkPncp({ children }: { children: string }) {
@@ -41,6 +42,7 @@ export function LicitacoesPncpSection({
   opcoes,
   primeiroAno,
   compraEmDestaque,
+  compraNaoEncontrada = false,
 }: LicitacoesPncpSectionProps) {
   // Com filtros ativos, zero compras é efeito do filtro: a lista continua na tela para o cidadão limpá-los.
   const semComprasNoAno = semCompras && contarFiltrosAtivos(filtros) === 0;
@@ -94,6 +96,7 @@ export function LicitacoesPncpSection({
             filtros={filtros}
             opcoes={opcoes}
             compraEmDestaque={compraEmDestaque}
+            compraNaoEncontrada={compraNaoEncontrada}
           />
           <p className="caption">
             Abertura das propostas é quando começa a disputa. Dispensas e

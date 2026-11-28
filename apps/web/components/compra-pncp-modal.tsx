@@ -81,10 +81,23 @@ export function LinkExterno({
   );
 }
 
+/** Registro de preços desconhecido (`null`) nunca vira "é registro de preços": o texto diz que não dá para saber. */
+const motivoDescontoNaoAvaliado = (
+  registroDePrecos: boolean | null,
+): string => {
+  if (registroDePrecos === true) {
+    return "Desconto nos itens não avaliado: em registro de preços, o valor homologado não é o que foi gasto.";
+  }
+  if (registroDePrecos === null) {
+    return "Desconto nos itens não avaliado: a Prefeitura não informou se a compra é registro de preços.";
+  }
+  return "Desconto nos itens não avaliado: a compra não é homologada ou não tem itens registrados.";
+};
+
 const fraseAnomalia = (compra: CompraPncpLinha): string => {
   const { anomaliaDesconto } = compra;
   if (anomaliaDesconto.situacao === "nao_avaliada") {
-    return "Desconto nos itens não avaliado: a compra não é homologada, é registro de preços ou não tem itens registrados.";
+    return motivoDescontoNaoAvaliado(compra.registroDePrecos);
   }
   const desconto = anomaliaDesconto.percentualDesconto;
   return desconto === null
