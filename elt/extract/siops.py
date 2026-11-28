@@ -16,6 +16,7 @@ import html
 import logging
 import re
 import time
+from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Any
@@ -209,6 +210,14 @@ def divergencias_entre_vias(linhas: list[dict[str, Any]]) -> list[tuple[str, str
     ]
 
 
+@dataclass(frozen=True)
+class ResultadoSiops:
+    """Resultado do lote: linhas só das cidades completas e o motivo da falha das demais (chave = `portal_slug`)."""
+
+    linhas: dict[str, list[dict[str, Any]]]
+    erros: dict[str, str]
+
+
 class SiopsExtractor:
     def __init__(self, min_interval_seconds: float = 1.0, max_retries: int = 3, timeout: int = 120) -> None:
         self.min_interval_seconds = min_interval_seconds
@@ -278,6 +287,18 @@ class SiopsExtractor:
 
     def extrair(self, portais: list[PortalConfig], anos: list[int] | None = None) -> list[dict[str, Any]]:
         """Extrai as duas vias de todos os portais. Tudo ou nada: qualquer lacuna levanta `SiopsError`."""
+        resultado = self.extrair_por_cidade(portais, anos)
+        if resultado.erros:
+            raise SiopsError(next(iter(resultado.erros.values())))
+        return [item for portal in portais for item in resultado.linhas[portal.slug]]
+
+    def extrair_por_cidade(self, portais: list[PortalConfig], anos: list[int] | None = None) -> ResultadoSiops:
+        """Extrai o lote com um TABNET por ano para todas as cidades; tudo ou nada vale por cidade.
+
+        Cidade com lacuna, indicador ausente ou divergência crítica entre as vias entra em `erros` e não grava nenhuma
+        linha; as demais seguem. TABNET fora do ar ainda levanta `SiopsError` (vale para o lote inteiro). A cidade é
+        casada com a linha do TABNET pelo código de 6 dígitos e toda linha leva o `portal_slug` dela.
+        """
         ano_corrente = date.today().year
         anos_por_portal = {p.slug: anos or list(range(p.ano_inicial, ano_corrente + 1)) for p in portais}
         anos_fechados = sorted({a for lista in anos_por_portal.values() for a in lista if a < ano_corrente})
@@ -342,28 +363,41 @@ class SiopsExtractor:
             logger.warning("SIOPS sem transmissão para %s em %s; nada gravado", portal.slug, ano)
             return []
 
-        linhas = [
-            item
-            for portal in portais
-            for ano in anos_por_portal[portal.slug]
-            for item in (
-                [*do_tabnet(portal, ano), *da_consulta(portal, ano, PERIODO_FECHAMENTO, TIPO_PERIODO_ANUAL)]
-                if ano < ano_corrente
-                else parcial(portal, ano)
-                if ano == ano_corrente
-                else []
-            )
-        ]
-        divergentes = divergencias_entre_vias(linhas)
-        # O 3.2 é o número comparado com o mínimo legal: divergir entre as vias impede a carga.
-        criticas = [descricao for indicador, descricao in divergentes if indicador == INDICADOR_MINIMO]
-        if criticas:
-            raise SiopsError(f"Divergência entre as vias no indicador do mínimo de saúde: {'; '.join(criticas)}")
-        for _, descricao in divergentes:
-            logger.warning("Divergência entre as vias do SIOPS: %s", descricao)
-        for descricao in vias_incompletas(linhas):
-            logger.warning("Só uma das vias do SIOPS tem valor: %s", descricao)
-        return linhas
+        def da_cidade(portal: PortalConfig) -> list[dict[str, Any]]:
+            linhas = [
+                item
+                for ano in anos_por_portal[portal.slug]
+                for item in (
+                    [*do_tabnet(portal, ano), *da_consulta(portal, ano, PERIODO_FECHAMENTO, TIPO_PERIODO_ANUAL)]
+                    if ano < ano_corrente
+                    else parcial(portal, ano)
+                    if ano == ano_corrente
+                    else []
+                )
+            ]
+            divergentes = divergencias_entre_vias(linhas)
+            # O 3.2 é o número comparado com o mínimo legal: divergir entre as vias impede a carga.
+            criticas = [descricao for indicador, descricao in divergentes if indicador == INDICADOR_MINIMO]
+            if criticas:
+                raise SiopsError(f"Divergência entre as vias no indicador do mínimo de saúde: {'; '.join(criticas)}")
+            for _, descricao in divergentes:
+                logger.warning("Divergência entre as vias do SIOPS: %s", descricao)
+            for descricao in vias_incompletas(linhas):
+                logger.warning("Só uma das vias do SIOPS tem valor: %s", descricao)
+            return linhas
+
+        def tentar(portal: PortalConfig) -> tuple[list[dict[str, Any]], str | None]:
+            try:
+                return da_cidade(portal), None
+            except SiopsError as err:
+                logger.warning("SIOPS de %s falhou; nada gravado dela: %s", portal.slug, err)
+                return [], str(err)
+
+        tentativas = {portal.slug: tentar(portal) for portal in portais}
+        return ResultadoSiops(
+            linhas={slug: linhas for slug, (linhas, erro) in tentativas.items() if erro is None},
+            erros={slug: erro for slug, (_, erro) in tentativas.items() if erro is not None},
+        )
 
 
 def extrair_siops(
@@ -373,6 +407,15 @@ def extrair_siops(
 ) -> list[dict[str, Any]]:
     """Extrai os indicadores dos portais e devolve as linhas; não grava em lugar nenhum. Erro levanta `SiopsError`."""
     return (extractor or SiopsExtractor()).extrair(portais, years)
+
+
+def extrair_siops_por_cidade(
+    portais: list[PortalConfig],
+    years: list[int] | None = None,
+    extractor: SiopsExtractor | None = None,
+) -> ResultadoSiops:
+    """Como `extrair_siops`, mas um TABNET por ano para o lote e falha só da cidade com lacuna."""
+    return (extractor or SiopsExtractor()).extrair_por_cidade(portais, years)
 
 
 def slowest_requests(extractor: SiopsExtractor, limit: int = 3) -> list[tuple[str, float]]:
