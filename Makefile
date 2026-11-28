@@ -113,12 +113,12 @@ elt/pncp:
 	PYTHONPATH=. uv run --project elt python elt/extract/pncp.py --with-db --cnpj $(or $(CNPJ),$(error CNPJ is required. Usage: make elt/pncp CNPJ=<cnpj da prefeitura> COD_IBGE=<codigo ibge> [MODO=incremental])) --cod-ibge $(or $(COD_IBGE),$(error COD_IBGE is required)) $(if $(MODO),--modo $(MODO))
 
 # Cadastro de municípios novos (tenant `nome-uf`, seed, yml e brasão). Sempre rode antes com DRY_RUN=1 e confira a tabela.
-# Uso: make elt/registrar-municipios MESORREGIAO=<id> [COD_IBGE="<código> ..."] [POPULACAO_MAXIMA=<n>] [POPULACAO_MINIMA=<n>] [DRY_RUN=1]
+# Uso: make elt/registrar-municipios MESORREGIAO=<id> [COD_IBGE="<código> ..."] [POPULACAO_MAXIMA=<n>] [POPULACAO_MINIMA=<n>] [COMPLETAR_BRASOES=1] [DRY_RUN=1]
 elt/registrar-municipios:
 ifeq ($(MESORREGIAO)$(COD_IBGE),)
 	$(error MESORREGIAO e/ou COD_IBGE e obrigatorio. Usage: make elt/registrar-municipios MESORREGIAO=<id> DRY_RUN=1)
 endif
-	PYTHONPATH=. uv run --project elt python elt/scripts/registrar_municipio.py $(if $(MESORREGIAO),--mesorregiao $(MESORREGIAO)) $(if $(COD_IBGE),--cod-ibge $(COD_IBGE)) $(if $(POPULACAO_MAXIMA),--populacao-maxima $(POPULACAO_MAXIMA)) $(if $(POPULACAO_MINIMA),--populacao-minima $(POPULACAO_MINIMA)) $(if $(DRY_RUN),--dry-run)
+	PYTHONPATH=. uv run --project elt python elt/scripts/registrar_municipio.py $(if $(MESORREGIAO),--mesorregiao $(MESORREGIAO)) $(if $(COD_IBGE),--cod-ibge $(COD_IBGE)) $(if $(POPULACAO_MAXIMA),--populacao-maxima $(POPULACAO_MAXIMA)) $(if $(POPULACAO_MINIMA),--populacao-minima $(POPULACAO_MINIMA)) $(if $(COMPLETAR_BRASOES),--completar-brasoes) $(if $(DRY_RUN),--dry-run)
 
 # Rodada de extract + load das fontes nacionais e estaduais dos tenants sem provedor municipal, por cidade e fonte.
 # Retomável (pula o que terminou), registra início, fim, linhas e falhas em data/rodadas/fontes-nacionais.jsonl.

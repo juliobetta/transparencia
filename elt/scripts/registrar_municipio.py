@@ -20,6 +20,7 @@ import csv
 import logging
 import re
 import sys
+import time
 import unicodedata
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -49,7 +50,20 @@ USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 )
 HEADERS = {"User-Agent": USER_AGENT}
+# A política da Wikimedia pede User-Agent descritivo, com contato; browser genérico é limitado primeiro.
+WIKIMEDIA_USER_AGENT = (
+    "TransparenciaPortal/1.0 (+https://github.com/maistransparencia/transparencia; cadastro de municipios) "
+    f"python-requests/{requests.__version__}"
+)
+WIKIMEDIA_HEADERS = {"User-Agent": WIKIMEDIA_USER_AGENT}
+# Chamadas ao Wikidata/Commons são seriais, com intervalo mínimo e retry que respeita o `Retry-After`.
+WIKIMEDIA_MIN_INTERVAL_SECONDS = 2.0
+WIKIMEDIA_MAX_ATTEMPTS = 4
+WIKIMEDIA_DEFAULT_BACKOFF_SECONDS = 5.0
+WIKIMEDIA_MAX_WAIT_SECONDS = 120.0
+RETRYABLE_STATUS = {429, 502, 503, 504}
 TIMEOUT_SECONDS = 60
+_ultima_chamada_wikimedia = 0.0
 
 # Ordem das colunas de `seed_portais.csv`; as colunas novas entram no fim para não mexer nas linhas antigas; `slugs_legados` e `cnpj_prefeitura` são preservados e nunca preenchidos aqui.
 SEED_COLUMNS = [
@@ -76,6 +90,10 @@ SEED_COLUMNS = [
     "slugs_legados",
     "cnpj_prefeitura",
 ]
+
+
+class ErroBrasaoIndisponivel(RuntimeError):
+    """Wikidata/Commons recusou ou não respondeu após as tentativas: o cadastro segue com o selo neutro."""
 
 
 class ErroRegistroMunicipio(RuntimeError):
@@ -197,17 +215,52 @@ def _sparql_query(cod_ibge: int) -> str:
     return f"SELECT ?image WHERE {{ VALUES ?code {{ {codes} }} ?item wdt:P1585 ?code . ?item wdt:P94 ?image . }} ORDER BY ?image LIMIT 1"
 
 
+def _retry_after_seconds(resp: requests.Response, fallback: float) -> float:
+    valor = resp.headers.get("Retry-After", "")
+    return min(float(valor), WIKIMEDIA_MAX_WAIT_SECONDS) if valor.strip().isdigit() else fallback
+
+
+def _wikimedia_get(url: str, **kwargs) -> requests.Response:
+    """GET serial com intervalo mínimo; 429/5xx repete com espera (`Retry-After` ou backoff). Esgotadas as tentativas
+    levanta `ErroBrasaoIndisponivel`; outro status volta ao chamador."""
+    global _ultima_chamada_wikimedia
+    headers = {**WIKIMEDIA_HEADERS, **kwargs.pop("headers", {})}
+    espera = WIKIMEDIA_DEFAULT_BACKOFF_SECONDS
+    motivo = ""
+    for tentativa in range(1, WIKIMEDIA_MAX_ATTEMPTS + 1):
+        folga = WIKIMEDIA_MIN_INTERVAL_SECONDS - (time.monotonic() - _ultima_chamada_wikimedia)
+        if folga > 0:
+            time.sleep(folga)
+        _ultima_chamada_wikimedia = time.monotonic()
+        try:
+            resp = requests.get(url, headers=headers, **kwargs)
+        except requests.RequestException as err:
+            motivo, pausa = f"indisponível: {err}", espera
+        else:
+            if resp.status_code not in RETRYABLE_STATUS:
+                return resp
+            motivo, pausa = f"HTTP {resp.status_code}", _retry_after_seconds(resp, espera)
+        if tentativa < WIKIMEDIA_MAX_ATTEMPTS:
+            logger.warning(
+                "Wikimedia %s (tentativa %d/%d); nova tentativa em %.0f s",
+                motivo,
+                tentativa,
+                WIKIMEDIA_MAX_ATTEMPTS,
+                pausa,
+            )
+            time.sleep(pausa)
+            espera *= 2
+    raise ErroBrasaoIndisponivel(f"Wikimedia {motivo} após {WIKIMEDIA_MAX_ATTEMPTS} tentativas")
+
+
 def fetch_brasao_fonte(cod_ibge: int, timeout: int = TIMEOUT_SECONDS) -> BrasaoFonte | None:
     """Brasão (P94) do item com o código IBGE (P1585); `None` quando não há item ou imagem."""
-    try:
-        resp = requests.get(
-            WIKIDATA_SPARQL_URL,
-            params={"query": _sparql_query(cod_ibge), "format": "json"},
-            headers={**HEADERS, "Accept": "application/sparql-results+json"},
-            timeout=timeout,
-        )
-    except requests.RequestException as err:
-        raise ErroRegistroMunicipio(f"Wikidata indisponível: {err}") from err
+    resp = _wikimedia_get(
+        WIKIDATA_SPARQL_URL,
+        params={"query": _sparql_query(cod_ibge), "format": "json"},
+        headers={"Accept": "application/sparql-results+json"},
+        timeout=timeout,
+    )
     if resp.status_code != 200:
         raise ErroRegistroMunicipio(f"HTTP {resp.status_code} inesperado do Wikidata")
     bindings = resp.json().get("results", {}).get("bindings", [])
@@ -224,8 +277,8 @@ def fetch_brasao_fonte(cod_ibge: int, timeout: int = TIMEOUT_SECONDS) -> BrasaoF
 
 def download_brasao(fonte: BrasaoFonte, destination: Path, timeout: int = TIMEOUT_SECONDS) -> None:
     try:
-        resp = requests.get(fonte.download_url, headers=HEADERS, timeout=timeout)
-    except requests.RequestException as err:
+        resp = _wikimedia_get(fonte.download_url, timeout=timeout)
+    except ErroBrasaoIndisponivel as err:
         raise ErroRegistroMunicipio(f"Download do brasão falhou: {err}") from err
     if resp.status_code != 200 or not resp.content:
         raise ErroRegistroMunicipio(f"HTTP {resp.status_code} inesperado ao baixar o brasão")
@@ -304,7 +357,12 @@ def registrar(
         )
 
     existing = next((r for r in seed_rows if r["portal_slug"] == municipio.slug), None)
-    fonte = fetch_brasao_fonte(cod_ibge)
+    try:
+        fonte = fetch_brasao_fonte(cod_ibge)
+        brasao_indisponivel = False
+    except ErroBrasaoIndisponivel as err:
+        logger.warning("Brasão de %s indisponível (%s): cadastro segue com o selo neutro", municipio.slug, err)
+        fonte, brasao_indisponivel = None, True
     current_asset = existing["brasao_asset"] if existing else ""
     current_fonte_url = existing["brasao_fonte_url"] if existing else ""
     current_file_exists = bool(current_asset) and (brasoes_dir.parent / current_asset).exists()
@@ -334,6 +392,7 @@ def registrar(
         "brasao_asset": brasao_asset,
         "brasao_fonte_url": brasao_fonte_url,
         "acao": action,
+        "brasao_indisponivel": "sim" if brasao_indisponivel else "",
     }
     if dry_run or action == "sem_mudanca":
         return summary
@@ -403,6 +462,7 @@ def registrar_lote(
     dry_run: bool = False,
     populacao_maxima: int | None = None,
     populacao_minima: int | None = None,
+    completar_brasoes: bool = False,
     portals_dir: Path = PORTALS_DIR,
     seed_path: Path = SEED_PATH,
     brasoes_dir: Path = BRASOES_DIR,
@@ -412,6 +472,10 @@ def registrar_lote(
     `populacao_maxima` (inclusive) adia as cidades maiores (`adiada_grande`) e `populacao_minima` (inclusive) deixa de
     fora as menores (`abaixo_do_piso`); com algum dos dois e população indisponível, a cidade vira `erro` (sem
     população não há como decidir) e nada é gravado.
+
+    `completar_brasoes`: cidade já cadastrada **sem brasão** é reprocessada só para buscar o brasão (o resto do cadastro
+    não muda); sem o argumento, cidade existente nunca é regravada. Wikidata fora do ar não impede o cadastro: a cidade
+    fica com o selo neutro e a linha avisa.
 
     Só a mesorregião inexistente ou a API do IBGE fora do ar na listagem inicial aborta (nada a processar).
     """
@@ -468,9 +532,10 @@ def registrar_lote(
         if isinstance(item, BatchResult):
             return item
         populacao = populacoes.get(item.cod_ibge)
-        pulado = (
-            _classify_existing(item, read_seed(seed_path)) or _fora_da_faixa(item, populacao) or _repetido_no_lote(item)
-        )
+        existente = _classify_existing(item, read_seed(seed_path))
+        if existente and existente.status == "ja_cadastrado" and completar_brasoes and existente.tem_brasao is False:
+            existente = None
+        pulado = existente or _fora_da_faixa(item, populacao) or _repetido_no_lote(item)
         if pulado:
             return replace(pulado, populacao=populacao)
         try:
@@ -493,6 +558,9 @@ def registrar_lote(
             populacao,
             bool(resumo["brasao_asset"]),
             "a_criar" if dry_run else "criado",
+            "brasão indisponível no Wikidata: selo neutro; completar depois com --completar-brasoes"
+            if resumo["brasao_indisponivel"]
+            else "",
         )
 
     return [_processar(item) for item in resolvidos]
@@ -522,6 +590,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cod-ibge", type=int, nargs="+", help="código(s) IBGE do município (7 dígitos)")
     parser.add_argument("--mesorregiao", type=int, help="id da mesorregião no IBGE: cadastra todos os municípios dela")
     parser.add_argument("--dry-run", action="store_true", help="imprime o que seria cadastrado sem gravar nada")
+    parser.add_argument(
+        "--completar-brasoes",
+        action="store_true",
+        help="cidade já cadastrada sem brasão busca só o brasão (o resto do cadastro não muda)",
+    )
     parser.add_argument(
         "--populacao-maxima", type=int, help="adia (adiada_grande) cidades com população acima deste valor"
     )
@@ -553,6 +626,7 @@ def main(argv: list[str] | None = None) -> int:
             dry_run=args.dry_run,
             populacao_maxima=args.populacao_maxima,
             populacao_minima=args.populacao_minima,
+            completar_brasoes=args.completar_brasoes,
         )
     except ErroRegistroMunicipio as err:
         print(f"erro: {err}", file=sys.stderr)

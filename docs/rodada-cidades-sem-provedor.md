@@ -164,6 +164,8 @@ PYTHONPATH=. uv run --project elt python elt/scripts/propose_cnpj_prefeitura.py 
 git status && git diff --stat                                                              # revisar e commitar o cadastro
 ```
 
+**Brasão e Wikidata:** as consultas ao Wikidata e ao Commons são seriais (intervalo mínimo de 2 s), com User-Agent descritivo e retry que respeita o `Retry-After` (até 4 tentativas). Se o Wikidata seguir recusando (HTTP 429), a cidade **não vira erro**: é cadastrada com o selo neutro e a coluna `detalhe` avisa. Para buscar só o brasão depois, com alguns minutos de espera: `make elt/registrar-municipios MESORREGIAO=<id> POPULACAO_MAXIMA=200000 COMPLETAR_BRASOES=1` (cidade já cadastrada **sem brasão** busca só o brasão; o resto não é regravado). Cuidado: a opção vale para toda cidade sem brasão da mesorregião, inclusive as antigas; confira o `--dry-run` antes.
+
 **2. Conferir a proposta de CNPJ** antes do `--apply`: cidade sem `cnpj_prefeitura` fica com o PNCP `no_data` e vira linha do relatório.
 
 ```bash
