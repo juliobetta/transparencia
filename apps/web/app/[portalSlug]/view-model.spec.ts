@@ -334,10 +334,8 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
       "48.5% dos processos de contratação foram realizados por dispensa",
     );
     expect(cardDispensa.valorObservadoFormatted).toBe("48.5%");
-    expect(cardDispensa.ctaLabel).toBe("Ver as dispensas do ano");
-    expect(cardDispensa.ctaUrl).toBe(
-      "/porciuncula/licitacoes?ano=2024&modalidade=dispensa",
-    );
+    expect(cardDispensa.ctaLabel).toBe("Ver as licitações do ano");
+    expect(cardDispensa.ctaUrl).toBe("/porciuncula/licitacoes?ano=2024");
   });
 
   it("mapeia dimensao_referencia com acentuação correta usando o dicionário (ex: habitacao -> Habitação)", () => {

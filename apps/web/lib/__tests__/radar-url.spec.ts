@@ -142,13 +142,13 @@ describe("buildAlertaUrl", () => {
     expect(url).toBe("/porciuncula/receitas?ano=2024");
   });
 
-  it("deve gerar rota correta para concentração de dispensas na lista filtrada por modalidade", () => {
+  it("deve gerar rota correta para concentração de dispensas, sem filtro de modalidade", () => {
     const url = buildAlertaUrl({
       tipoAnomalia: "concentracao_dispensa",
       ano: 2024,
       portalSlug: "porciuncula",
     });
-    expect(url).toBe("/porciuncula/licitacoes?ano=2024&modalidade=dispensa");
+    expect(url).toBe("/porciuncula/licitacoes?ano=2024");
   });
 
   it("deve fornecer fallback seguro para raiz do portal quando anomalia for desconhecida", () => {

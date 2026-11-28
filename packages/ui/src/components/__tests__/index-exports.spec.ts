@@ -13,7 +13,6 @@ describe("barrel de @transparencia/ui", () => {
     "ThresholdMeter",
     "AlertBox",
     "CollapsibleSection",
-    "PaginationFooter",
     "corDoGrafico",
     "coresDoGrafico",
   ])("exporta %s", (nome) => {

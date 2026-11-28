@@ -480,4 +480,17 @@ describe("getLicitacoesTcePorArea e percentual pago do contrato", () => {
     expect(porId.get("p1")?.percentualPagoContrato).toBe(25);
     expect(porId.get("p2")?.percentualPagoContrato).toBeNull();
   });
+
+  it("lista os contratos em conferência mesmo quando ficam fora da lista cortada", async () => {
+    const dados = await getContratosLicitacoesTce({
+      portalSlug: PORTAL_AREA,
+      ano: 2031,
+      limit: 1,
+    });
+    expect(dados.contratos.map((item) => item.idRegistro)).toEqual(["p1"]);
+    expect(dados.contratosEmConferencia.map((item) => item.idRegistro)).toEqual(
+      ["p2"],
+    );
+    expect(dados.totais.quantidadeValorAConferir).toBe(1);
+  });
 });

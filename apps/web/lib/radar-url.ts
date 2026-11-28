@@ -15,8 +15,6 @@ interface AnomalyRouteConfig {
   anchor?: string;
   /** Alerta que aponta uma compra: abre o modal dela via `?compra=`. */
   isCompra?: boolean;
-  /** Parâmetros fixos da lista filtrada (alerta de conjunto). */
-  filtros?: string[];
 }
 
 function getAnomalyRouteConfig(tipoAnomalia: TipoAnomalia): AnomalyRouteConfig {
@@ -42,7 +40,7 @@ function getAnomalyRouteConfig(tipoAnomalia: TipoAnomalia): AnomalyRouteConfig {
     case "desidratacao_patrimonio_rpps":
       return { path: "/previdencia", anchor: "#patrimonio" };
     case "concentracao_dispensa":
-      return { path: "/licitacoes", filtros: ["modalidade=dispensa"] };
+      return { path: "/licitacoes" };
     case "desconto_nulo_pregao":
       return { path: "/licitacoes", isCompra: true };
     case "desagio_extremo_inexequibilidade":
@@ -91,8 +89,6 @@ export function buildAlertaUrl(
       queryParams.push(`compra=${encodeURIComponent(cleanCompra)}`);
     }
   }
-
-  queryParams.push(...(config.filtros ?? []));
 
   const cleanEntidade = opts?.entidade?.trim();
   if (cleanEntidade) {

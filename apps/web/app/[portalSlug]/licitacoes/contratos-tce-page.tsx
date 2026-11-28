@@ -31,8 +31,6 @@ export function ContratosTcePage({ viewModel }: ContratosTcePageProps) {
         selectedYear={viewModel.selectedYear}
         portalSlug={viewModel.portalSlug}
         ultimoAnoComCompras={viewModel.ultimoAnoComComprasPncp}
-        filters={viewModel.filtrosPncp}
-        options={viewModel.opcoesFiltroPncp}
         primeiroAno={viewModel.primeiroAnoPncp}
         compraEmDestaque={viewModel.compraEmDestaque}
         compraNaoEncontrada={viewModel.compraNaoEncontrada}

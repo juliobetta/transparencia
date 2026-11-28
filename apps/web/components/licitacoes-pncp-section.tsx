@@ -1,7 +1,7 @@
+import { fmtNumber } from "@transparencia/ui";
 import Link from "next/link";
 import type { ContratosTceViewModel } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import { TEXTOS_SEM_DADO_NO_ANO } from "@/lib/ano-padrao-secao";
-import { countActiveFilters } from "@/lib/compras-pncp-filtros";
 import { PNCP_SEARCH_URL } from "./compra-pncp-modal";
 import { ComprasPncpErro } from "./compras-pncp-erro";
 import { ComprasPncpLista } from "./compras-pncp-lista";
@@ -14,9 +14,7 @@ export interface LicitacoesPncpSectionProps {
   selectedYear: number;
   portalSlug?: string;
   ultimoAnoComCompras?: number | null;
-  /** Filtros da URL, opções dos filtros, primeiro ano da série e compra do deep link. */
-  filters: ContratosTceViewModel["filtrosPncp"];
-  options: ContratosTceViewModel["opcoesFiltroPncp"];
+  /** Primeiro ano da série e compra do deep link. */
   primeiroAno: number | null;
   compraEmDestaque: ContratosTceViewModel["compraEmDestaque"];
   compraNaoEncontrada?: boolean;
@@ -38,14 +36,11 @@ export function LicitacoesPncpSection({
   selectedYear,
   portalSlug,
   ultimoAnoComCompras = null,
-  filters,
-  options,
   primeiroAno,
   compraEmDestaque,
   compraNaoEncontrada = false,
 }: LicitacoesPncpSectionProps) {
-  // Com filtros ativos, zero compras é efeito do filtro: a lista continua na tela para o cidadão limpá-los.
-  const semComprasNoAno = semCompras && countActiveFilters(filters) === 0;
+  const semComprasNoAno = semCompras;
   const outroAnoComCompras = semComprasNoAno && ultimoAnoComCompras !== null;
   const nenhumaCompra = semComprasNoAno && ultimoAnoComCompras === null;
   return (
@@ -90,14 +85,23 @@ export function LicitacoesPncpSection({
       )}
       {pncp && !semComprasNoAno && (
         <div className="space-y-2">
+          {pncp.comprasTruncadas && (
+            <p className="caption" data-testid="aviso-lista-compras-cortada">
+              Esta lista mostra as {fmtNumber(compras.length)} compras mais
+              recentes de {selectedYear}. No ano há{" "}
+              {fmtNumber(pncp.totais.quantidadeCompras)} compras; para ver as
+              demais, consulte o PNCP.
+            </p>
+          )}
           <ComprasPncpLista
             compras={compras}
-            totals={pncp.totais}
-            filters={filters}
-            options={options}
             compraEmDestaque={compraEmDestaque}
             compraNaoEncontrada={compraNaoEncontrada}
           />
+          <p className="caption">
+            A busca por fornecedor só encontra compras já homologadas, isto é,
+            com resultado aprovado e vencedor registrado.
+          </p>
           <p className="caption">
             Abertura das propostas é quando começa a disputa. Dispensas e
             inexigibilidades não têm disputa, e por isso mostramos a data em que
