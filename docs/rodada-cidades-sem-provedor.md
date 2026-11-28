@@ -187,6 +187,8 @@ make elt/relatorio-qualidade ONDA="<nome>" PORTAIS="<slugs da onda>" \
 
 Piso por cidade: **RGF e SIOPS presentes**, **nenhum período `dado_a_conferir` sem classificação**, cadastro íntegro (`cod_ibge` presente e único), **sem série curta no RGF de pessoal** (a regra dos vizinhos não se aplica; cidade recém-criada com série legítima só publica por exceção registrada) e **sem divergência entre as vias do indicador 3.1 do SIOPS** (só passa com a nota de divergência já exibida na tela, registrada como exceção). "Presente" é a série esperada para a periodicidade da cidade (RGF semestral não é ausência) com o período mais recente dentro do prazo. A janela de prazo é uma aproximação: o próximo período (fim + 2, 4 ou 6 meses, conforme bimestre, quadrimestre ou semestre) só vence depois da defasagem de publicação da fonte (`seed_fontes_coleta`; a tolerância de coleta só entra quando o catálogo não informa a defasagem, hoje o SIOPS); **revisada pelo contador-publico, e o prazo legal de transmissão ao SIOPS segue não verificado (jurista-fiscal)** (fica em `elt/analysis/qualidade_onda/painel_por_cidade.sql`).
 
+
+Decisão do Julio: a fonte com período que termina no **ano corrente** também conta como presente, mesmo fora da janela de prazo. A janela continua valendo para o período do ano anterior. Regra ainda não revisada pelo contador-publico.
 Cada período marcado recebe uma classificação em snake_case num CSV (`portal_slug,dominio,ano,periodicidade,periodo,classificacao,nota`):
 
 | classificação | uso | passa na régua |

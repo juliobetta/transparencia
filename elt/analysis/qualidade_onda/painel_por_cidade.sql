@@ -5,7 +5,9 @@
 -- defasagem de publicacao da fonte (defasagem_publicacao_dias de seed_fontes_coleta). So quando o catalogo nao informa
 -- a defasagem (hoje o SIOPS) a tolerancia da fonte faz o papel de folga; com defasagem, a tolerancia (frescor de coleta,
 -- nao prazo de publicacao) fica fora da regra (revisao do contador-publico).
--- Granularidade desconhecida nunca esta no prazo. O prazo legal de transmissao ao SIOPS nao foi verificado.
+-- Decisao do Julio: fonte com periodo que termina no ano corrente tambem conta como presente, mesmo fora da janela
+-- (a janela continua valendo para o periodo do ano anterior). Ainda nao revisada pelo contador-publico.
+-- Granularidade desconhecida nunca esta no prazo (salvo o periodo do ano corrente). O prazo legal de transmissao ao SIOPS nao foi verificado.
 -- siops_periodos_com_divergencia_entre_vias: anos em que as duas vias do indicador 3.1 (transferencias do SUS)
 -- divergem acima do limiar da tela (fct_saude_minimo_constitucional); a regua exige nota exibida nesses casos.
 with portais as (
@@ -37,7 +39,8 @@ fontes as (
         granularidade_periodo,
         coalesce(
             current_date
-            <= (periodo_mais_recente_fim + make_interval(months => duracao_periodo_meses))::date + defasagem_dias,
+            <= (periodo_mais_recente_fim + make_interval(months => duracao_periodo_meses))::date + defasagem_dias
+            or extract(year from periodo_mais_recente_fim) = extract(year from current_date),
             false
         )
             as periodo_no_prazo
