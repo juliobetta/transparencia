@@ -89,4 +89,6 @@ def test_load_run_dir_sem_uv_instalado_devolve_o_motivo(monkeypatch, tmp_path: P
 
     monkeypatch.setattr(siops_lote.subprocess, "run", sem_uv)
 
-    assert "FileNotFoundError" in siops_lote.load_run_dir("alfa-zz", tmp_path)
+    motivo = siops_lote.load_run_dir("alfa-zz", tmp_path)
+
+    assert motivo is not None and "FileNotFoundError" in motivo

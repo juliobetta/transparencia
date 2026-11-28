@@ -7,6 +7,7 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ### ✨ Novas Funcionalidades (Added)
 * **Dívida da Prefeitura em `/orcamento`:** a seção "A Prefeitura deve mais do que tem?" (`#divida`), logo depois do dinheiro em caixa e nos bancos, mostra o percentual do limite legal em destaque, a dívida consolidada líquida do RGF (Siconfi) e a régua do limite (120% da receita corrente líquida, Resolução do Senado 40/2001), com alerta acima de 90% do limite (LRF art. 59 §1º III). O percentual do limite é cálculo do portal e a tela diz isso. Credor líquido aparece como "R$ X a mais do que devia", sem barra; sem dado, a seção não aparece. "Ver detalhes" traz a composição. A home só ganha o card da dívida quando ela está perto ou acima do limite, com link para `/orcamento#divida`; o card de gasto com pessoal segue com um indicador só.
+* **Ferramentas para carregar todas as cidades do RJ por ondas (uso interno):** o cadastro em lote aceita corte de população (cidades grandes ficam para uma onda à parte), o SIOPS baixa um TABNET por UF e falha só na cidade com lacuna, e um relatório por onda aplica a régua de publicação (RGF e SIOPS presentes, períodos a conferir classificados) e propõe a classificação com evidência. Nada muda nas telas.
 * **Demonstrativo simplificado:** cidades que entregam o RGF Simplificado mostram só a dívida líquida e o limite.
 
 ### 🐛 Correções & Refinamentos (Fixed & Polish)
