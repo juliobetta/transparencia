@@ -7,7 +7,10 @@ import type {
   OpcoesFiltroComprasPncpDTO,
 } from "@transparencia/db";
 import type { ContratoDetalhesData } from "@/components/contrato-detalhes-modal";
-import type { ComprasPncpFiltros } from "@/lib/compras-pncp-filtros";
+import {
+  type ComprasPncpFiltros,
+  parseComprasPncpFiltros,
+} from "@/lib/compras-pncp-filtros";
 import {
   rotuloModalidade,
   rotuloSituacaoCompra,
@@ -69,6 +72,8 @@ export interface ContratosTceViewModel {
   /** Primeiro ano com compras no PNCP; base do aviso de cobertura. */
   primeiroAnoPncp: number | null;
   opcoesFiltroPncp: OpcoesFiltroComprasPncpDTO;
+  /** Compra do deep link `?compra=`; abre o modal mesmo fora da página atual. */
+  compraEmDestaque: CompraPncpLinha | null;
 }
 
 const detalhesDoContrato = (
@@ -145,12 +150,22 @@ export function buildContratosTceViewModel({
   selectedYear,
   tce,
   pncp,
-  filtrosPncp,
-  primeiroAnoPncp,
-  opcoesFiltroPncp,
-}: RawContratosTceData & {
-  tce: ContratosLicitacoesTceDTO;
-}): ContratosTceViewModel {
+  filtrosPncp = parseComprasPncpFiltros({}),
+  primeiroAnoPncp = null,
+  opcoesFiltroPncp = { modalidades: [], situacoes: [] },
+  compraEmDestaque = null,
+}: Pick<RawContratosTceData, "portalSlug" | "selectedYear" | "pncp"> &
+  Partial<
+    Pick<
+      RawContratosTceData,
+      | "filtrosPncp"
+      | "primeiroAnoPncp"
+      | "opcoesFiltroPncp"
+      | "compraEmDestaque"
+    >
+  > & {
+    tce: ContratosLicitacoesTceDTO;
+  }): ContratosTceViewModel {
   return {
     portalSlug,
     selectedYear,
@@ -171,5 +186,6 @@ export function buildContratosTceViewModel({
     filtrosPncp,
     primeiroAnoPncp,
     opcoesFiltroPncp,
+    compraEmDestaque: compraEmDestaque ? linhaCompra(compraEmDestaque) : null,
   };
 }

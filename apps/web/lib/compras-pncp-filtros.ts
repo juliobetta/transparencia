@@ -3,13 +3,19 @@ export const COMPRAS_POR_PAGINA = 25;
 
 /** Parâmetros da URL (`?q`, `?modalidade`, `?situacao`, `?valorMin`, `?valorMax`, `?pagina`), como chegam do Next. */
 export interface ComprasPncpSearchParams {
-  q?: string;
-  modalidade?: string;
-  situacao?: string;
-  valorMin?: string;
-  valorMax?: string;
-  pagina?: string;
+  q?: string | string[];
+  modalidade?: string | string[];
+  situacao?: string | string[];
+  valorMin?: string | string[];
+  valorMax?: string | string[];
+  pagina?: string | string[];
 }
+
+type ValorDaUrl = string | string[] | undefined;
+
+/** Parâmetro repetido na URL: vale o primeiro. */
+const primeiroValor = (valor: ValorDaUrl): string | undefined =>
+  Array.isArray(valor) ? valor[0] : valor;
 
 export interface ComprasPncpFiltros {
   busca?: string;
@@ -46,12 +52,12 @@ export function parseComprasPncpFiltros(
   searchParams: ComprasPncpSearchParams,
 ): ComprasPncpFiltros {
   return {
-    busca: textoOuNada(searchParams.q),
-    modalidade: codigoOuNada(searchParams.modalidade),
-    situacao: codigoOuNada(searchParams.situacao),
-    valorMinimo: valorEmReais(searchParams.valorMin),
-    valorMaximo: valorEmReais(searchParams.valorMax),
-    pagina: numeroDaPagina(searchParams.pagina),
+    busca: textoOuNada(primeiroValor(searchParams.q)),
+    modalidade: codigoOuNada(primeiroValor(searchParams.modalidade)),
+    situacao: codigoOuNada(primeiroValor(searchParams.situacao)),
+    valorMinimo: valorEmReais(primeiroValor(searchParams.valorMin)),
+    valorMaximo: valorEmReais(primeiroValor(searchParams.valorMax)),
+    pagina: numeroDaPagina(primeiroValor(searchParams.pagina)),
   };
 }
 

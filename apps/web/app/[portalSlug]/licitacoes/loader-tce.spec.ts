@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { makePncp, makeTce } from "./fixtures-tce";
+import { makeCompra, makePncp, makeTce } from "./fixtures-tce";
 
 const {
   getTceMock,
@@ -80,6 +80,24 @@ describe("loadContratosTceData", () => {
       }),
     );
     expect(dados.filtrosPncp.pagina).toBe(3);
+  });
+
+  it("busca a compra do deep link pelo número de controle, sem ano", async () => {
+    const compra = makeCompra();
+    getPncpMock.mockResolvedValue(makePncp({ compras: [compra] }));
+    const dados = await loadContratosTceData("cidade", { compra: " c-9 " });
+    expect(getPncpMock).toHaveBeenCalledWith({
+      portalSlug: "cidade",
+      numeroControlePncp: "c-9",
+      limit: 1,
+    });
+    expect(dados.compraEmDestaque).toEqual(compra);
+  });
+
+  it("sem ?compra= não faz a consulta extra", async () => {
+    const dados = await loadContratosTceData("cidade", {});
+    expect(getPncpMock).toHaveBeenCalledTimes(1);
+    expect(dados.compraEmDestaque).toBeNull();
   });
 
   it("falha das consultas auxiliares não derruba a página", async () => {

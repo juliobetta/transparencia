@@ -1,8 +1,10 @@
-import { fmtCurrency } from "@transparencia/ui";
 import Link from "next/link";
 import type { ContratosTceViewModel } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import { TEXTOS_SEM_DADO_NO_ANO } from "@/lib/ano-padrao-secao";
-import { ComprasPncpTable, LINK_GERAL_PNCP } from "./compras-pncp-table";
+import { contarFiltrosAtivos } from "@/lib/compras-pncp-filtros";
+import { LINK_GERAL_PNCP } from "./compra-pncp-modal";
+import { ComprasPncpErro } from "./compras-pncp-erro";
+import { ComprasPncpLista } from "./compras-pncp-lista";
 import { SectionWithHeader } from "./section-with-header";
 
 export interface LicitacoesPncpSectionProps {
@@ -12,9 +14,12 @@ export interface LicitacoesPncpSectionProps {
   selectedYear: number;
   portalSlug?: string;
   ultimoAnoComCompras?: number | null;
+  /** Filtros da URL, opções dos filtros, primeiro ano da série e compra do deep link. */
+  filtros: ContratosTceViewModel["filtrosPncp"];
+  opcoes: ContratosTceViewModel["opcoesFiltroPncp"];
+  primeiroAno: number | null;
+  compraEmDestaque: ContratosTceViewModel["compraEmDestaque"];
 }
-
-const SEM_VALOR = "—";
 
 function LinkPncp({ children }: { children: string }) {
   return (
@@ -32,19 +37,27 @@ export function LicitacoesPncpSection({
   selectedYear,
   portalSlug,
   ultimoAnoComCompras = null,
+  filtros,
+  opcoes,
+  primeiroAno,
+  compraEmDestaque,
 }: LicitacoesPncpSectionProps) {
-  const outroAnoComCompras = semCompras && ultimoAnoComCompras !== null;
-  const nenhumaCompra = semCompras && ultimoAnoComCompras === null;
+  // Com filtros ativos, zero compras é efeito do filtro: a lista continua na tela para o cidadão limpá-los.
+  const semComprasNoAno = semCompras && contarFiltrosAtivos(filtros) === 0;
+  const outroAnoComCompras = semComprasNoAno && ultimoAnoComCompras !== null;
+  const nenhumaCompra = semComprasNoAno && ultimoAnoComCompras === null;
   return (
     <SectionWithHeader
       id="compras-pncp"
       title="Quais compras a Prefeitura publicou no Portal Nacional de Contratações Públicas (PNCP)?"
       description={`Fonte própria, separada do Tribunal de Contas: as duas listas não são somadas nem comparadas. Dados declarados pela Prefeitura em ${selectedYear}.`}
     >
-      {pncp === null && (
-        <p className="caption">
-          {SEM_VALOR} Não conseguimos carregar as compras do portal nacional
-          agora.
+      {pncp === null && <ComprasPncpErro />}
+      {primeiroAno !== null && (
+        <p className="caption" data-testid="aviso-cobertura-pncp">
+          Esta lista começa em {primeiroAno}, o primeiro ano em que encontramos
+          compras desta Prefeitura no PNCP. Compras de anos anteriores não
+          aparecem aqui.
         </p>
       )}
       {outroAnoComCompras && (
@@ -73,19 +86,15 @@ export function LicitacoesPncpSection({
           </p>
         </div>
       )}
-      {pncp && !semCompras && (
+      {pncp && !semComprasNoAno && (
         <div className="space-y-2">
-          <p className="caption">
-            {pncp.totais.quantidadeCompras} compra(s) · valor estimado{" "}
-            {fmtCurrency(pncp.totais.valorEstimado)}
-          </p>
-          {pncp.comprasTruncadas && (
-            <p className="caption" data-testid="aviso-lista-compras">
-              Mostrando {pncp.compras.length} de {pncp.totais.quantidadeCompras}{" "}
-              compras (as primeiras da lista); o total cobre todas.
-            </p>
-          )}
-          <ComprasPncpTable compras={compras} />
+          <ComprasPncpLista
+            compras={compras}
+            totais={pncp.totais}
+            filtros={filtros}
+            opcoes={opcoes}
+            compraEmDestaque={compraEmDestaque}
+          />
           <p className="caption">
             Abertura das propostas é quando começa a disputa. Dispensas e
             inexigibilidades não têm disputa, e por isso mostramos a data em que

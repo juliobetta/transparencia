@@ -54,6 +54,13 @@ describe("parseComprasPncpFiltros", () => {
     });
   });
 
+  it("parâmetro repetido vale o primeiro", () => {
+    expect(
+      parseComprasPncpFiltros({ modalidade: ["dispensa", "credenciamento"] })
+        .modalidade,
+    ).toBe("dispensa");
+  });
+
   it("aceita valor mínimo zero", () => {
     expect(parseComprasPncpFiltros({ valorMin: "0" }).valorMinimo).toBe(0);
   });
