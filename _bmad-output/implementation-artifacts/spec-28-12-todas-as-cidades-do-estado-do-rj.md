@@ -1,0 +1,126 @@
+---
+title: 'Todas as cidades do estado do RJ com dados federais e estaduais (carga por ondas)'
+type: 'feature'
+created: '2026-11-28'
+status: 'draft'
+route: 'dispatch'
+review_loop_iteration: 0
+context:
+  - '{project-root}/_bmad-output/planning-artifacts/epics.md'
+  - '{project-root}/_bmad-output/implementation-artifacts/epic-28-context.md'
+  - '{project-root}/_bmad-output/implementation-artifacts/spec-28-7-mais-cidades-do-rj-so-com-dados-federais-e-estaduais.md'
+  - '{project-root}/_bmad-output/implementation-artifacts/viabilidade-28-7-noroeste-fluminense.md'
+  - '{project-root}/docs/rodada-cidades-sem-provedor.md'
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** o portal tem 13 das 92 cidades do RJ. A 28.7 provou o caminho no noroeste (lotes, relatório, regras de sanidade), mas o cadastro corta por mesorregião inteira, a rodada de SIOPS/ObrasGov custa horas por cidade, a MSC é o gargalo, nada diz ao Julio quais cidades têm dado bom o bastante para ir ao ar, e as cidades grandes (volume e portal próprio) não foram tratadas à parte.
+
+**Approach:** cadastrar e carregar as 79 cidades restantes **por ondas de mesorregião do IBGE, das menores às maiores**, com as cidades acima do corte de população **fora das ondas e por último**. Cada onda: `--dry-run` confirmado pelo Julio, rodada local retomável, relatório de viabilidade, reconferência da sanidade da RCL e leitura no painel interno de qualidade. Todas entram **sem provedor municipal** (`base_host` vazio), só com dados federais e estaduais. Ajustes de extração (SIOPS por UF; ObrasGov por UF só se a rodada exigir) e o plano de produção entram como código/documento; **nenhuma carga em produção** nesta story.
+
+## Boundaries & Constraints
+
+**Always:** Regras 9, 10, 12, 15 (só 5544/5545 locais; a rodada é do Julio), 19, 23 (a lista de cidades, o corte e as mesorregiões são argumento de execução ou dado do IBGE, nunca constante; `join`/`group by` com `portal_slug`), 25, 27. Textos de tela passam pelo editor-cidadao; norma pelo jurista-fiscal; leitura contábil pelo contador-publico. Identificadores novos em inglês. Correção sempre genérica, com fixture sintética sem nome de cidade.
+
+**Never:** lista de mesorregiões, cidades ou população no código; `if` por município; alterar `itaperuna-rj`, `porciuncula_prefeitura`, `natividade_prefeitura` e as 10 cidades da 28.7; ajustar seed de qualidade para "fazer passar" uma cidade; recarregar anos anteriores do PNCP em produção (decisão do Julio: PNCP segue a janela de 12 meses + incremental da 28.15); seletor/agrupamento de cidades na UI (é a 28.18); rodar extração, carga ou dbt fora do local; push; commit (o orquestrador commita).
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|--------------|---------------------------|----------------|
+| Onda normal | `--mesorregiao <id>` + corte de população | tabela do `--dry-run` só com cidades abaixo do corte; cadastro idempotente | conflito de slug pulado com log |
+| Cidade acima do corte | população > corte | aparece no dry-run como `adiada_grande`, não é gravada | listada no resumo da onda |
+| Mesorregião inexistente | id inválido | recusa com mensagem do IBGE | exit ≠ 0, nada gravado |
+| SIOPS por UF, uma cidade sem indicador | lote da UF | cidades completas gravadas; a falha é registrada **só da cidade** (regra tudo-ou-nada vale por cidade) | status `erro` no JSONL, onda segue |
+| MSC rate-limited | HTTP 429 ou timeout | runner pausa e retoma da cidade/mês pendente | nunca paraleliza a MSC |
+| Cidade sem CNPJ da Prefeitura | `cnpj_prefeitura` vazio | PNCP `sem dado` com motivo; vira linha no relatório | rodar `propose_cnpj_prefeitura` por onda |
+| Cidade com dado ausente em seção | fonte vazia | tela mostra a lacuna (28.2/28.9/28.16), nunca "0" nem "dentro do limite" | achado no painel |
+
+## Decisões do Julio (2026-11-28, seguindo a análise da Mary)
+
+1. **Cidades grandes:** corte em 200 mil habitantes (14 cidades, ~75% da população do RJ). Todas são carregadas localmente em qualquer cenário. A publicação é decidida cidade a cidade pela régua do item 3: publica só com a página dizendo com clareza o que a cidade tem e não tem (cobertura da 28.2/28.9); quem não passar na régua fica carregada e não publicada, como exceção registrada no relatório da onda.
+2. **Painel de qualidade:** consulta SQL versionada e relatório Markdown por onda; rota interna na web só se o volume pedir.
+3. **Régua de "fica no ar":** piso objetivo por cidade: RGF e SIOPS presentes e nenhum `dado_a_conferir` aberto sem classificação. "Presente" = série esperada para a periodicidade da cidade (RGF semestral não é ausência) e o período mais recente dentro do prazo esperado. Classificação do período marcado em snake_case: `erro_da_fonte`, `variacao_real`, `indeterminado` (indeterminado não passa). Exceções caso a caso ficam registradas no relatório da onda. A régua é critério de publicação do portal, não certificação contábil; limitações aceitas (risco de falso negativo, ex.: pessoal a 88,5% em Miracema 2024p2) constam no relatório.
+4. **Sitemap e OpenGraph:** só medir na 28.12 (nº de URLs e tempo do build local); correção na 28.18.
+
+**Ajustes do contador-publico (revisão, não substitui contador CRC):** (a) SIOPS por UF casa a linha do TABNET com o cadastro pelo `cod_ibge` (6 dígitos) e grava sempre com `portal_slug` na chave; nunca grava linha de cidade fora da onda; (b) "tudo ou nada" por cidade = todos os indicadores esperados de todos os anos da onda, senão nada daquela cidade; (c) quando as duas vias do 3.1 divergem acima do limiar, a cidade passa na régua só com a nota de divergência já exibida; (d) o corte de 200 mil é parâmetro de volume do portal, sem base legal, e a população do corte (Censo) não é a do art. 63 da LRF; (e) SIOPE entra no relatório como indicador desejável, não como piso.
+
+</frozen-after-approval>
+
+## Code Map
+
+- `elt/scripts/registrar_municipio.py:395` (`registrar_lote`), `:153` (`fetch_municipios_da_mesorregiao`), `:167` (`fetch_populacoes`), `:471` (`format_batch_table`) -- cadastro em lote já com `--mesorregiao`, `--dry-run`, população por SIDRA 4714; **falta** filtro por população (`--populacao-maxima`/`--populacao-minima`) e status `adiada_grande`.
+- `elt/scripts/propose_cnpj_prefeitura.py` -- `--apply` grava só `novo`; o PNCP (28.15) exige `cnpj_prefeitura`; o cadastro **não** o preenche.
+- `elt/scripts/run_national_sources.py` (`SOURCES`, `run_round`, `--workers` máx. 8, `--limit`, `--incremental`, `--months`, pausa de rate limit do PNCP) -- rodada retomável por cidade e fonte em `data/rodadas/fontes-nacionais.jsonl`; `list_portals_without_provider` escolhe os tenants. Reusar; não paralelizar MSC/PNCP.
+- `elt/extract/run.py:393-405` -- SIOPS chama `extrair_siops([portal], ...)` com um portal só; `elt/extract/siops.py` (`extrair_siops`, `SiopsExtractor`) já aceita lista.
+- `elt/extract/obrasgov.py` -- por cidade (~100 s). Varredura por UF só com necessidade medida (viabilidade §13.3).
+- `elt/extract/siconfi_msc.py` -- `--months` mensal (2–3 min/mês para 92 cidades); carga anual ~95 s/cidade (~2,1 h para 79).
+- `elt/transform/seeds/seed_constantes_fiscais.csv` (`qualidade_dado`) e `fct_divida_rgf_metricas.sql`/`fct_pessoal_rgf_metricas.sql` -- regras de sanidade da RCL e de pessoal; só reconferir.
+- `docs/rodada-cidades-sem-provedor.md` -- runbook da 28.7; estender com ondas. `viabilidade-28-7-noroeste-fluminense.md` -- modelo do relatório por onda.
+- `apps/web/app/sitemap.ts`, `getAllPortais()` em `packages/db/src/queries/metadata.ts` -- só medir (OQ 4).
+
+## Ondas (ordem proposta; população IBGE Censo 2022, lista confirmada pelo `--dry-run`)
+
+| Onda | Mesorregião (id) | Cidades (sem as grandes) | Fica para a onda das grandes |
+|---|---|---|---|
+| 0 | Noroeste Fluminense (3301) | 13, **feita na 28.7** | nenhuma |
+| 1 | Centro Fluminense (3303) | 16 | nenhuma |
+| 2 | Baixadas (3304) | 9 | Cabo Frio |
+| 3 | Norte Fluminense (3302) | 7 | Campos, Macaé |
+| 4 | Sul Fluminense (3305) | 13 | Volta Redonda |
+| 5 | Metropolitana do RJ (3306) | 20 | 10 cidades (Rio, Duque de Caxias, S. Gonçalo, Nova Iguaçu, Belford Roxo, Niterói, S. J. de Meriti, Petrópolis, Magé, Itaboraí) |
+| 6 | Grandes (>200 mil) | 14, à parte | conforme OQ 1 |
+
+Total: 65 nas ondas 1–5 + 14 grandes = 79 novas (92 menos 13).
+
+## Tasks & Acceptance
+
+**Execution (código e documentos):**
+- [ ] `elt/scripts/registrar_municipio.py` -- filtro de população por argumento e status `adiada_grande` no resumo -- permite a onda "mesorregião sem as grandes" sem lista fixa
+- [ ] `elt/scripts/__tests__/` (teste do cadastro) -- lote com corte, conflito, repetição e IBGE mockado, fixtures sintéticas -- cobre a matriz
+- [ ] `elt/extract/run.py`, `elt/extract/siops.py`, `elt/scripts/run_national_sources.py` -- SIOPS por UF: um TABNET por ano para todas as cidades da onda, gravação e falha por cidade -- corta ~55 para ~17 min sem derrubar o lote
+- [ ] `elt/extract/obrasgov.py` -- varredura por UF **somente se** a onda 1 mostrar ObrasGov como gargalo -- evita mudança grande sem medição
+- [ ] consulta SQL do painel de qualidade (e UI só se OQ 2 = B) -- por cidade: períodos `dado_a_conferir`, séries curtas, fontes ausentes, contratos sem área, cod_ibge órfão -- insumo da decisão "fica no ar"
+- [ ] `_bmad-output/implementation-artifacts/viabilidade-28-12-<onda>.md` -- relatório por onda (cidade × fonte, tempo, volume, RCL, achados) -- modelo da 28.7
+- [ ] `docs/rodada-cidades-sem-provedor.md` -- runbook por onda: dry-run, `propose_cnpj_prefeitura`, rodada, `dbt`, painel -- passos humanos explícitos
+- [ ] `_bmad-output/implementation-artifacts/plano-producao-28-12.md` -- plano próprio (tamanho do banco, tempo do `dbt run`, backup antes, ordem das ondas, sem recarga de PNCP anterior); **não executa** -- Regra 15
+- [ ] medição local de tamanho do banco, tempo do `dbt run` com 92 cidades e custo do build (sitemap/OG) -- índices ou partição só com número
+- [x] itens herdados da 28.7 -- **verificados em 2026-11-28: todos já resolvidos, nada a fazer** (SIOPS 3.1 duas vias: `035dba66`, `65deca75`; LGPD do `objeto` definitiva: `09306567`; Natividade empresa 0: `e1e1da38`; os 30 testes `coletas_por_fonte`/`cobertura_secao` passam); Miracema 2024p2 segue risco aceito
+- [ ] `apps/web` (texto de cobertura da cidade grande, só se a revisão mostrar lacuna) -- aviso do que a cidade tem e não tem, texto pelo editor-cidadao -- condição para publicar via régua
+- [ ] `CHANGELOG.md`, `llms.txt` se aplicável; `make test`, `make check`, `make test/ts`, `pnpm typecheck`
+
+**Execution (rodadas humanas, uma por onda 1–6):** `make elt/registrar-municipios MESORREGIAO=<id> DRY_RUN=1` → Julio confirma tabela → grava → `propose_cnpj_prefeitura --apply` → `make elt/national-sources` retomável (`WORKERS` só nas fontes que permitem) → `dbt seed/run/test` local → relatório e painel. Entre ondas: reconferir a regra de sanidade da RCL com o contador-publico (falso positivo vira achado; reabrir o 30% só pela regra da 28.7).
+
+**Acceptance Criteria:**
+- Given mesorregião e corte, when roda `--dry-run`, then a tabela lista cidades, brasão, status e `adiada_grande` sem gravar nada e sem literal de cidade no código.
+- Given as ondas 1 a 5 concluídas localmente, when o Julio roda `make elt/registrar-municipios` e a rodada, then cada cidade tem tenant `nome-uf`, `base_host` vazio e as seções mostram dado ou lacuna explícita.
+- Given falha de uma cidade no SIOPS por UF, when o lote termina, then só essa cidade fica `erro` e as demais estão carregadas e idempotentes.
+- Given o fim de cada onda, when o relatório é gerado, then há tabela cidade × fonte, tempo, volume, RCL reconferida e a leitura do painel.
+- Given o plano de produção, when revisado, then nenhuma etapa foi executada fora do 5544/5545 e o PNCP não recarrega anos anteriores.
+
+## Implementation Notes
+
+## Spec Change Log
+
+## Review Triage Log
+
+## Design Notes
+
+- Ordem das ondas = menor população da mesorregião (sem as grandes) para a maior: Centro (494 mil), Baixadas (868 mil), Norte (921 mil), Sul (1,08 mi), Metropolitana (12,4 mi). Metropolitana fica por último entre as ondas porque concentra 20 das 65 cidades restantes.
+- MSC fica serial e no intervalo atual de 1 s (limite de taxa do Tesouro **NÃO VERIFICADO**): ~95 s/cidade, ~2,1 h para as 79, diluídas nas ondas; depois, só `--months` (2–3 min/mês).
+- SIOPS por UF: a regra "tudo ou nada" passa a valer **por cidade** (cidade com lacuna não grava nada), não por lote. Revisar com o contador-publico.
+- Aviso da cidade sem portal municipal (revisão do editor-cidadao; sem lei citada, jurista-fiscal não se aplica): "Aqui estão os dados que o Governo Federal e o Estado publicam sobre a cidade: saúde, educação, repasses, obras, emendas e contratos acompanhados pelo Tribunal de Contas. As despesas do dia a dia da Prefeitura vêm do portal dela e não estão nesta página. Por isso, algumas seções podem aparecer vazias ou com menos detalhe." Usar só se o texto de cobertura da 28.2/28.9 não disser o mesmo; sem cidade, UF ou ano fixos.
+- Cidades grandes têm portal próprio com dado mais rico; página só federal passa impressão de pouco dado (por isso a OQ 1).
+
+## Verification
+
+**Commands:**
+- `make test` e `make check` -- expected: verdes
+- `make test/ts` e `pnpm typecheck` -- expected: verdes
+- `make elt/registrar-municipios MESORREGIAO=3303 DRY_RUN=1` -- expected: 16 linhas, nada gravado
+
+**Manual checks:**
+- Julio confirma a tabela do `--dry-run` de cada onda antes de gravar; relatórios por onda em `implementation-artifacts/`.
