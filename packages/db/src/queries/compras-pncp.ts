@@ -25,6 +25,8 @@ export interface CompraPncpDTO {
    * Valores iguais (`sem_economia`) não geram economia: a tela mostra "R$ 0 (0%)" pela situação.
    */
   economia: EconomiaCompraPncpDTO | null;
+  /** Fornecedores registrados nos itens (só compras homologadas têm); vazio quando não há. */
+  fornecedores: string[];
   /** Link da compra no PNCP, montado do número de controle; nulo se o formato não bater. */
   linkPncp: string | null;
   /** Sala de disputa em outro sistema; nulo quando o link aponta para o próprio PNCP. */
@@ -285,6 +287,32 @@ async function somarItensDasCompras(
   );
 }
 
+/** Fornecedores dos itens de cada compra (nomes distintos, em ordem alfabética), por número de controle do PNCP. */
+async function fornecedoresDasCompras(
+  portalSlug: string,
+  numerosControle: string[],
+): Promise<Map<string, string[]>> {
+  if (numerosControle.length === 0) return new Map();
+  const linhas = await db
+    .selectFrom("fct_licitacoes_itens")
+    .where("portal_slug", "=", portalSlug)
+    .where("numero_controle_pncp", "in", numerosControle)
+    .where("fornecedor_nome", "is not", null)
+    .select([
+      "numero_controle_pncp",
+      sql<
+        string[]
+      >`array_agg(distinct fornecedor_nome order by fornecedor_nome)`.as(
+        "fornecedores",
+      ),
+    ])
+    .groupBy("numero_controle_pncp")
+    .execute();
+  return new Map(
+    linhas.map((linha) => [linha.numero_controle_pncp, linha.fornecedores]),
+  );
+}
+
 /** Número inteiro >= 0; NaN, infinito e negativo caem no padrão, nunca chegam ao SQL. */
 const inteiroNaoNegativo = (
   valor: number | undefined,
@@ -407,7 +435,7 @@ export async function getComprasPncp({
 
   const quantidadeCompras = Number(totais?.quantidade ?? 0);
 
-  const [ultimoAno, itensPorCompra] = await Promise.all([
+  const [ultimoAno, itensPorCompra, fornecedoresPorCompra] = await Promise.all([
     quantidadeCompras === 0
       ? db
           .selectFrom("fct_pncp_compras")
@@ -416,6 +444,10 @@ export async function getComprasPncp({
           .executeTakeFirst()
       : Promise.resolve(undefined),
     somarItensDasCompras(portalSlug, compras),
+    fornecedoresDasCompras(
+      portalSlug,
+      compras.map((linha) => linha.numero_controle_pncp),
+    ),
   ]);
 
   return {
@@ -440,6 +472,8 @@ export async function getComprasPncp({
         objeto: linha.objeto,
         linkSistemaOrigem: linkForaDoPncp(linha.link_sistema_origem),
         linkPncp: montarLinkPncp(linha.numero_controle_pncp),
+        fornecedores:
+          fornecedoresPorCompra.get(linha.numero_controle_pncp) ?? [],
         modalidade: linha.modalidade,
         situacaoCompra: linha.situacao_compra,
         dataPublicacao: linha.data_publicacao_pncp,

@@ -68,6 +68,13 @@ function CompraExpandida({
           </dd>
         </div>
       </dl>
+      {compra.fornecedores.length > 0 && (
+        <p className="text-ink">
+          <span className="eyebrow">Fornecedores</span>
+          <br />
+          {compra.fornecedoresTexto}
+        </p>
+      )}
       {organName && <p className="caption uppercase">{organName}</p>}
       <div className="flex flex-wrap items-center gap-x-4">
         <button
@@ -215,8 +222,13 @@ export function ComprasPncpLista({
           />
         )}
         hideCsvOnMobile
-        searchPlaceholder="Buscar por objeto, processo ou modalidade..."
-        searchableKeys={["objeto", "numeroExibicao", "modalidadeRotulo"]}
+        searchPlaceholder="Buscar por objeto, processo, modalidade ou fornecedor..."
+        searchableKeys={[
+          "objeto",
+          "numeroExibicao",
+          "modalidadeRotulo",
+          "fornecedoresTexto",
+        ]}
         pageSize={10}
         sortable
         defaultSortKey="valorEstimado"

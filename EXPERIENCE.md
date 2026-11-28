@@ -87,7 +87,7 @@ Nomes iguais aos de `DESIGN.md > Components`.
 - Nenhuma informação sai: só mudam posição e estado inicial. Sem sigla nem número no título.
 
 **`filtered-list`.** Lista de compras do PNCP em `/licitacoes` (cidades sem provedor municipal), na mesma `DenseTable` das licitações de cidades com portal próprio.
-- **Tudo no navegador:** a página carrega as compras do ano de uma vez; busca (objeto, processo, modalidade), ordenação por coluna, 10 por página e exportação CSV são da `DenseTable`. Sem filtros de modalidade e situação e sem soma de valores: modalidades diferentes não se somam.
+- **Tudo no navegador:** a página carrega as compras do ano de uma vez; busca (objeto, processo, modalidade e fornecedor, este só nas compras homologadas), ordenação por coluna, 10 por página e exportação CSV são da `DenseTable`. Sem filtros de modalidade e situação e sem soma de valores: modalidades diferentes não se somam.
 - **Estado na URL** (`nuqs`): só `ano` (global) e `compra` (modal "Detalhes da Licitação").
 - **Accordion:** a seta da linha abre o objeto completo, modalidade, data, situação, homologação e os links "Ver detalhes" (modal), "Sala de Disputa" e "Ver no PNCP".
 - **Estados:** vazio (mensagem da causa e link para o último ano com dado); erro (`panel-danger` com "Tentar novamente", sem fingir lista vazia).

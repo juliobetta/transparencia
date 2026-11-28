@@ -97,6 +97,7 @@ export function makeCompra(
     processo: null,
     objeto: "Compra de material",
     linkSistemaOrigem: null,
+    fornecedores: [],
     linkPncp: "https://pncp.gov.br/app/editais/11111111000111/2031/10",
     modalidade: "pregao_eletronico",
     situacaoCompra: "homologado",

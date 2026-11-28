@@ -315,4 +315,26 @@ describe("LicitacoesPncpSection", () => {
     );
     expect(screen.getByText("Ver detalhes")).toBeInTheDocument();
   });
+
+  it("a busca da tabela acha a compra pelo nome do fornecedor", () => {
+    const comFornecedor = makeCompra({
+      numeroControlePncp: "c-forn",
+      numeroCompra: "1/2031",
+      fornecedores: ["Auto Mecânica São José Ltda"],
+    });
+    const semFornecedor = makeCompra({
+      numeroControlePncp: "c-sem",
+      numeroCompra: "2/2031",
+    });
+    desenhar({
+      pncp: makePncp({ compras: [comFornecedor, semFornecedor] }),
+    });
+    fireEvent.change(
+      screen.getByPlaceholderText(/Buscar por objeto, processo/),
+      { target: { value: "são josé" } },
+    );
+    expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(
+      2,
+    );
+  });
 });

@@ -164,6 +164,15 @@ describe("getComprasPncp com paginação, busca e filtros no servidor", () => {
     expect(await controles({ busca: "alheia" })).toEqual([]);
   });
 
+  it("devolve os fornecedores dos itens de cada compra, só do próprio município", async () => {
+    const { compras } = await getComprasPncp({ portalSlug: PORTAL, ano: 2033 });
+    const fornecedoresPorCompra = Object.fromEntries(
+      compras.map((compra) => [compra.numeroControlePncp, compra.fornecedores]),
+    );
+    expect(fornecedoresPorCompra.b2).toEqual(["Auto Mecânica São José Ltda"]);
+    expect(fornecedoresPorCompra.b1).toEqual([]);
+  });
+
   it("filtra por modalidade, situação", async () => {
     expect(await controles({ modalidade: "dispensa" })).toEqual(["b1", "b3"]);
     expect(await controles({ situacao: "revogada" })).toEqual(["b3"]);

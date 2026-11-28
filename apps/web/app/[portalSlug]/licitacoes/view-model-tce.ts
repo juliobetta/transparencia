@@ -41,6 +41,8 @@ export interface CompraPncpLinha extends CompraPncpDTO {
   dataRotulo: string;
   /** Data principal em ISO para exibir e ordenar; vazia quando a compra não tem nenhuma das duas. */
   dataExibicao: string;
+  /** Fornecedores em um texto só, para a busca da tabela. */
+  fornecedoresTexto: string;
 }
 
 export interface ContratosTceViewModel {
@@ -136,6 +138,7 @@ const linhaCompra = (compra: CompraPncpDTO): CompraPncpLinha => ({
   dataExibicao: compra.dataPrincipal?.data ?? "",
   modalidadeRotulo: rotuloModalidade(compra.modalidade),
   situacaoRotulo: rotuloSituacaoCompra(compra.situacaoCompra),
+  fornecedoresTexto: compra.fornecedores.join(" · "),
 });
 
 /** Só organiza o que o `@transparencia/db` entrega: nenhuma conta nova. */
