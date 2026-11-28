@@ -381,4 +381,29 @@ describe("LicitacoesPncpSection", () => {
       within(screen.getByRole("table")).getByText("Não informada"),
     ).toBeInTheDocument();
   });
+
+  it("modal: mostra o fornecedor da compra quando há itens com vencedor", () => {
+    desenhar({
+      pncp: pncpComUma(),
+      searchParams: { compra: "com-fornecedor" },
+      destaque: makeCompra({
+        numeroControlePncp: "com-fornecedor",
+        fornecedores: ["Gráfica Exemplo Ltda"],
+      }),
+    });
+    const modal = screen.getByRole("dialog");
+    expect(within(modal).getByText("Fornecedor")).toBeInTheDocument();
+    expect(within(modal).getByText("Gráfica Exemplo Ltda")).toBeInTheDocument();
+  });
+
+  it("modal: sem fornecedor registrado, não mostra o campo", () => {
+    desenhar({
+      pncp: pncpComUma(),
+      searchParams: { compra: "sem-fornecedor" },
+      destaque: makeCompra({ numeroControlePncp: "sem-fornecedor" }),
+    });
+    expect(
+      within(screen.getByRole("dialog")).queryByText(/^Fornecedor/),
+    ).toBeNull();
+  });
 });

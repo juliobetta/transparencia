@@ -58,6 +58,16 @@ const purchaseMetadata = (compra: CompraPncpLinha) => [
     valor: purchaseDate(compra),
   },
   { rotulo: "Exercício", valor: compra.ano },
+  ...(compra.fornecedores.length === 0
+    ? []
+    : [
+        {
+          rotulo:
+            compra.fornecedores.length === 1 ? "Fornecedor" : "Fornecedores",
+          destaque: true,
+          valor: compra.fornecedores.join(" · "),
+        },
+      ]),
   ...declaredFields(compra),
 ];
 
