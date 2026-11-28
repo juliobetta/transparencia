@@ -48,10 +48,8 @@ export function makeTce(
     fonte: "tce_estadual",
     declaradoPeloMunicipio: true,
     contratos: [contratoPessoaJuridica],
-    licitacoes: [],
     contratosTruncados: false,
     contratosEmConferencia: [],
-    licitacoesTruncadas: false,
     totais: {
       quantidadeContratos: 1,
       valorContrato: 1000,
@@ -60,15 +58,6 @@ export function makeTce(
       pagoContrato: 500,
       pagoContratoSemConferir: 500,
       quantidadeValorAConferir: 0,
-      quantidadeLicitacoes: 0,
-      quantidadeLicitacoesSigilosas: 0,
-      valorEstimadoLicitacoes: 0,
-    },
-    completude: {
-      estimativa: true,
-      parcial: false,
-      anos: [],
-      explicacao: "Estimativa: explicação do cálculo.",
     },
     ...overrides,
   };

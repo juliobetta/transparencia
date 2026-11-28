@@ -16,9 +16,8 @@ export interface ContratosTceSectionProps {
 
 /** Contratos que a Prefeitura declara ao Tribunal de Contas do Estado, só o que o db entrega. */
 export function ContratosTceSection({ viewModel }: ContratosTceSectionProps) {
-  const { selectedYear, doisTotais, tce, semContratos, completudeParcial } =
-    viewModel;
-  const { totais, completude } = tce;
+  const { selectedYear, doisTotais, tce, semContratos } = viewModel;
+  const { totais } = tce;
 
   return (
     <SectionWithHeader
@@ -66,25 +65,6 @@ export function ContratosTceSection({ viewModel }: ContratosTceSectionProps) {
                     Contrato {contrato.numeroExibicao}: valor do contrato{" "}
                     {fmtCurrency(contrato.valorContrato)}, pago{" "}
                     {fmtCurrency(contrato.pagoContrato)}
-                  </li>
-                ))}
-              </ul>
-            </DetalhesRecolhiveis>
-          </AlertBox>
-        )}
-
-        {completudeParcial && (
-          <AlertBox type="info" title="A lista pode estar incompleta">
-            Neste ano, menos órgãos e fundos da Prefeitura enviaram contratos do
-            que licitações, então pode faltar contrato nesta lista. Isto é uma
-            estimativa.
-            <DetalhesRecolhiveis>
-              <p>{completude.explicacao}</p>
-              <ul>
-                {completude.anos.map((item) => (
-                  <li key={item.ano}>
-                    {item.ano}: {item.unidadesContratos} órgão(s) ou fundo(s)
-                    com contratos e {item.unidadesLicitacoes} com licitações
                   </li>
                 ))}
               </ul>

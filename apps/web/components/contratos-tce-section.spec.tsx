@@ -106,34 +106,6 @@ describe("ContratosTceSection", () => {
     expect(screen.queryByRole("heading", { name: "Contratos" })).toBeNull();
   });
 
-  it("completude parcial: estimativa e 'Ver detalhes' com o cálculo", () => {
-    const tce = makeTce({
-      completude: {
-        estimativa: true,
-        parcial: true,
-        anos: [
-          {
-            ano: 2031,
-            unidadesContratos: 1,
-            unidadesLicitacoes: 2,
-            parcial: true,
-          },
-        ],
-        explicacao: "Estimativa: explicação do cálculo.",
-      },
-    });
-    render(
-      <ContratosTceSection
-        viewModel={buildContratosTceViewModel({ ...base, tce })}
-      />,
-    );
-    expect(
-      screen.getByText("A lista pode estar incompleta"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Ver detalhes")).toBeInTheDocument();
-    expect(screen.getByText(/explicação do cálculo/)).toBeInTheDocument();
-  });
-
   it("lista cortada: avisa com o número real e que os totais cobrem todos; sem lista de licitações", () => {
     const padrao = makeTce();
     render(
@@ -150,7 +122,6 @@ describe("ContratosTceSection", () => {
     expect(screen.getByTestId("aviso-lista-contratos").textContent).toMatch(
       new RegExp(`Mostrando ${padrao.contratos.length} de 130 contratos`),
     );
-    expect(screen.queryByTestId("aviso-lista-licitacoes")).toBeNull();
   });
 
   it("aviso de lista cortada segue com o mesmo número depois de filtrar a lista", () => {
@@ -227,23 +198,5 @@ describe("ContratosTceSection", () => {
         /Contrato 0002\/2031: valor do contrato .*100,00, pago .*5\.000,00/,
       ),
     ).toBeInTheDocument();
-  });
-
-  it("licitações do Tribunal de Contas não aparecem: a lista única é a do PNCP", () => {
-    const tce = makeTce({
-      totais: {
-        ...makeTce().totais,
-        quantidadeLicitacoes: 3,
-        quantidadeLicitacoesSigilosas: 2,
-        valorEstimadoLicitacoes: 1000,
-      },
-    });
-    const { container } = render(
-      <ContratosTceSection
-        viewModel={buildContratosTceViewModel({ ...base, tce })}
-      />,
-    );
-    expect(screen.queryByText("Orçamento sigiloso")).toBeNull();
-    expect(container.textContent).not.toMatch(/orçamento sigiloso/i);
   });
 });

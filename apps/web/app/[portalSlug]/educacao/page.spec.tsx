@@ -509,13 +509,11 @@ describe("EducacaoPage (Server Component)", () => {
     );
   });
 
-  it("sem portal municipal: omite 'Quanto do que a Prefeitura reservou' e mostra só licitações do Tribunal e emendas da educação", async () => {
+  it("sem portal municipal: omite 'Quanto do que a Prefeitura reservou' e mostra só as emendas da educação", async () => {
     loadEducacaoDataMock.mockResolvedValue(
       makeRawEducacaoData({
         semPortalMunicipal: true,
         fiscalizacaoFederal: {
-          licitacoes: [],
-          quantidadeLicitacoes: 0,
           emendas: null,
           favorecidos: null,
         },
