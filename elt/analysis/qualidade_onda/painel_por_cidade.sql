@@ -1,9 +1,11 @@
 -- Painel de qualidade por cidade (somente leitura): insumo da decisao "fica no ar" de cada onda.
 -- Parametro :portais = slugs separados por virgula; vazio = todas as cidades. Rode por `relatorio_qualidade_onda.py`
 -- (ele recusa banco fora do localhost). "Periodo no prazo": o periodo mais recente publicado ainda e o esperado hoje, ou
--- seja, o proximo periodo (fim + duracao do periodo) so vence apos a defasagem de publicacao da fonte (0 quando o
--- catalogo nao informa) mais a tolerancia, ambas de seed_fontes_coleta. A duracao segue o calendario fixo da
--- periodicidade (bimestre 61, quadrimestre 122, semestre 184 dias); granularidade desconhecida nunca esta no prazo.
+-- seja, o proximo periodo (fim + duracao em meses de calendario: bimestre 2, quadrimestre 4, semestre 6) so vence apos a
+-- defasagem de publicacao da fonte (defasagem_publicacao_dias de seed_fontes_coleta). So quando o catalogo nao informa
+-- a defasagem (hoje o SIOPS) a tolerancia da fonte faz o papel de folga; com defasagem, a tolerancia (frescor de coleta,
+-- nao prazo de publicacao) fica fora da regra (revisao do contador-publico).
+-- Granularidade desconhecida nunca esta no prazo. O prazo legal de transmissao ao SIOPS nao foi verificado.
 -- siops_periodos_com_divergencia_entre_vias: anos em que as duas vias do indicador 3.1 (transferencias do SUS)
 -- divergem acima do limiar da tela (fct_saude_minimo_constitucional); a regua exige nota exibida nesses casos.
 with portais as (
@@ -19,9 +21,9 @@ fontes_base as (
         ultima_coleta_total_linhas,
         periodo_mais_recente_fim,
         granularidade_periodo,
-        case granularidade_periodo when 'bimestre' then 61 when 'quadrimestre' then 122 when 'semestre' then 184 end
-            as duracao_periodo_dias,
-        coalesce(defasagem_publicacao_dias, 0) + tolerancia_dias as folga_dias
+        case granularidade_periodo when 'bimestre' then 2 when 'quadrimestre' then 4 when 'semestre' then 6 end
+            as duracao_periodo_meses,
+        coalesce(defasagem_publicacao_dias, tolerancia_dias) as defasagem_dias
     from analytics.fct_coletas_por_fonte
     where fonte in ('siconfi_rgf', 'siops', 'siope')
 ),
@@ -33,7 +35,11 @@ fontes as (
         ultima_coleta_total_linhas,
         periodo_mais_recente_fim,
         granularidade_periodo,
-        coalesce(current_date <= periodo_mais_recente_fim + duracao_periodo_dias + folga_dias, false)
+        coalesce(
+            current_date
+            <= (periodo_mais_recente_fim + make_interval(months => duracao_periodo_meses))::date + defasagem_dias,
+            false
+        )
             as periodo_no_prazo
     from fontes_base
 ),
