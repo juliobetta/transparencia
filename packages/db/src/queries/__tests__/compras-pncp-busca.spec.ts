@@ -164,16 +164,9 @@ describe("getComprasPncp com paginação, busca e filtros no servidor", () => {
     expect(await controles({ busca: "alheia" })).toEqual([]);
   });
 
-  it("filtra por modalidade, situação e faixa de valor estimado", async () => {
+  it("filtra por modalidade, situação", async () => {
     expect(await controles({ modalidade: "dispensa" })).toEqual(["b1", "b3"]);
     expect(await controles({ situacao: "revogada" })).toEqual(["b3"]);
-    expect(await controles({ valorMinimo: 1000, valorMaximo: 50000 })).toEqual([
-      "b1",
-      "b2",
-    ]);
-    expect(
-      await controles({ modalidade: "dispensa", valorMinimo: 100000 }),
-    ).toEqual(["b3"]);
   });
 
   it("os totais cobrem só as compras que passam nos filtros", async () => {
@@ -186,17 +179,11 @@ describe("getComprasPncp com paginação, busca e filtros no servidor", () => {
     expect(resultado.totais.valorEstimado).toBe(201000);
   });
 
-  it("nunca leva NaN, infinito ou negativo ao SQL: valores inválidos caem no padrão ou em zero", async () => {
+  it("nunca leva NaN, infinito ou negativo ao SQL: limite e deslocamento inválidos caem no padrão ou em zero", async () => {
     expect(await controles({ offset: Number.NaN })).toHaveLength(4);
     expect(await controles({ offset: -5 })).toHaveLength(4);
     expect(await controles({ limit: Number.NaN })).toHaveLength(4);
     expect(await controles({ limit: -3 })).toEqual([]);
-    expect(
-      await controles({
-        valorMinimo: Number.NaN,
-        valorMaximo: Number.POSITIVE_INFINITY,
-      }),
-    ).toHaveLength(4);
   });
 });
 

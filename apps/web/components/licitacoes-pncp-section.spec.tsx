@@ -215,7 +215,7 @@ describe("LicitacoesPncpSection", () => {
   it("mostra o contador de filtros ativos no botão do celular", () => {
     desenhar({
       pncp: pncpComUma(),
-      searchParams: { modalidade: "dispensa", valorMin: "10" },
+      searchParams: { modalidade: "dispensa", situacao: "homologado" },
     });
     expect(
       screen.getByRole("button", { name: /Filtrar \(2\)/ }),

@@ -51,16 +51,12 @@ interface Draft {
   busca: string;
   modalidade: string;
   situacao: string;
-  valorMinimo: string;
-  valorMaximo: string;
 }
 
 const draftFromFilters = (filters: ComprasPncpFiltros): Draft => ({
   busca: filters.busca ?? "",
   modalidade: filters.modalidade ?? "",
   situacao: filters.situacao ?? "",
-  valorMinimo: filters.valorMinimo?.toString() ?? "",
-  valorMaximo: filters.valorMaximo?.toString() ?? "",
 });
 
 interface FilterFieldsProps {
@@ -142,25 +138,6 @@ function FilterFields({
           ))}
         </select>
       </div>
-      <fieldset className="grid grid-cols-2 gap-2 md:col-span-2">
-        <legend className="eyebrow mb-1">Valor estimado (R$)</legend>
-        <input
-          aria-label="Valor estimado a partir de"
-          inputMode="decimal"
-          placeholder="De"
-          value={draft.valorMinimo}
-          onChange={(e) => onChange({ valorMinimo: e.target.value })}
-          className={FIELD_CLASS}
-        />
-        <input
-          aria-label="Valor estimado até"
-          inputMode="decimal"
-          placeholder="Até"
-          value={draft.valorMaximo}
-          onChange={(e) => onChange({ valorMaximo: e.target.value })}
-          className={FIELD_CLASS}
-        />
-      </fieldset>
     </>
   );
 }
@@ -209,8 +186,6 @@ export function ComprasPncpLista({
       q: parseAsString,
       modalidade: parseAsString,
       situacao: parseAsString,
-      valorMin: parseAsString,
-      valorMax: parseAsString,
       pagina: parseAsInteger,
     },
     { shallow: false, startTransition: startTransition },
@@ -249,8 +224,6 @@ export function ComprasPncpLista({
       q: values.busca.trim() || null,
       modalidade: values.modalidade || null,
       situacao: values.situacao || null,
-      valorMin: values.valorMinimo.trim() || null,
-      valorMax: values.valorMaximo.trim() || null,
       pagina: null,
     });
   };

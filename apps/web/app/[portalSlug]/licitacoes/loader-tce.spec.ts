@@ -68,14 +68,12 @@ describe("loadContratosTceData", () => {
     const dados = await loadContratosTceData("cidade", {
       q: "merenda",
       modalidade: "dispensa",
-      valorMin: "100",
       pagina: "3",
     });
     expect(getPncpMock).toHaveBeenCalledWith(
       expect.objectContaining({
         busca: "merenda",
         modalidade: "dispensa",
-        valorMinimo: 100,
         offset: 50,
       }),
     );

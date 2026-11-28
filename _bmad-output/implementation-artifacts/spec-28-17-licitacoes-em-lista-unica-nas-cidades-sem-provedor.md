@@ -191,7 +191,7 @@ O Julio conferiu duas compras de Varre-Sai no PNCP.
 
 - **Busca por fornecedor:** passou de `EXISTS` correlacionado dentro do `OR` (um subplano por linha) para `numero_controle_pncp IN (subconsulta não correlacionada)` filtrada por `portal_slug`, uma varredura por termo, mantendo a Decisão 11 e o isolamento por município.
 - **Índices:** `fct_licitacoes_itens (portal_slug, numero_controle_pncp)` e `fct_pncp_compras (portal_slug, ano)` por `config(indexes=)`. Sem índice trigram/GIN por ora: o `like '%termo%'` com `unaccent` não o aproveita sem uma coluna normalizada, e o volume atual (milhares de compras por cidade, dezenas de milhares de itens) não justifica o custo de manter esse índice; reavaliar se a busca passar de ~1 s com mais cidades.
-- **Entradas inválidas:** `limit`, `offset`, `valorMinimo` e `valorMaximo` com NaN, infinito ou negativo nunca chegam ao SQL (caem no padrão ou em zero).
+- **Entradas inválidas:** `limit` e `offset` com NaN, infinito ou negativo nunca chegam ao SQL (caem no padrão ou em zero).
 - **Testes dbt:** `assert_pncp_modalidade_credenciamento_no_seed` (id 12 = `credenciamento`) e, como aviso, `assert_pncp_modalidade_id_sem_correspondencia_no_seed`.
 - **Extrator:** `--inicio` fora do modo completo agora gera aviso no log.
 
@@ -212,7 +212,7 @@ O Julio conferiu duas compras de Varre-Sai no PNCP.
 ## Parte 3: desenho e textos (Sally e editor-cidadão)
 
 - **Ordem da página:** `h1`, aviso de cobertura, seção PNCP (busca, filtros, resumo, tabela, "Mostrando 1–25 de N", paginação), contratos do TCE-RJ abaixo. Licitações do TCE-RJ saem da página.
-- **Filtros:** desktop em barra (busca, modalidade, situação, valor estimado de/até, "Limpar filtros"); celular com busca e botão "Filtrar" (contador de filtros ativos) que abre `ModalDialog`. Estado todo na URL (`nuqs`): `q`, `modalidade`, `situacao`, `valorMin`, `valorMax`, `pagina`, `compra`, `ano`.
+- **Filtros:** desktop em barra (busca, modalidade, situação, "Limpar filtros"); celular com busca e botão "Filtrar" (contador de filtros ativos) que abre `ModalDialog`. Estado todo na URL (`nuqs`): `q`, `modalidade`, `situacao`, `pagina`, `compra`, `ano`.
 - **Linha:** compra (abre "Ver detalhes"), objeto, modalidade, data com rótulo, valor estimado, link para o PNCP. Legada: modalidade "Não informada", sem selo de registro de preços, número e processo como declarados.
 - **Estados:** carregando (esqueleto, `aria-busy`), vazio (com "Limpar filtros"), erro (`panel-danger`, "Tentar novamente").
 - **Textos finais:** aviso "Esta lista começa em {ano}, o primeiro ano em que encontramos compras desta Prefeitura no PNCP. Compras de anos anteriores não aparecem aqui."; resumo "{N} compras · valor estimado somado: {R$}"; fornecedor "só encontra compras já homologadas, que são as que têm vencedor registrado"; preço acima do estimado "O preço homologado ficou acima do estimado. Isso pode ter explicação (preço de mercado, quantidade); vale consultar o processo."; desconto alto "merece atenção. Vale consultar o processo no PNCP."; sem desconto "O preço homologado ficou igual ao estimado, sem desconto na disputa."

@@ -98,9 +98,6 @@ export interface GetComprasPncpParams {
   modalidade?: string;
   /** Código da situação da compra (ex.: `divulgada_no_pncp`). */
   situacao?: string;
-  /** Faixa sobre o valor estimado da compra, em reais, com os limites incluídos. */
-  valorMinimo?: number;
-  valorMaximo?: number;
   /** Uma compra só, pelo número de controle do PNCP (deep link `?compra=`); respeita `portalSlug`. */
   numeroControlePncp?: string;
 }
@@ -297,9 +294,6 @@ const inteiroNaoNegativo = (
     ? Math.max(0, Math.floor(valor))
     : padrao;
 
-const numeroFinito = (valor: number | undefined): number | undefined =>
-  valor !== undefined && Number.isFinite(valor) ? valor : undefined;
-
 const escaparLike = (texto: string): string =>
   texto.replace(/[\\%_]/g, (caractere) => `\\${caractere}`);
 
@@ -322,14 +316,10 @@ export async function getComprasPncp({
   busca,
   modalidade,
   situacao,
-  valorMinimo,
-  valorMaximo,
   numeroControlePncp,
 }: GetComprasPncpParams): Promise<ComprasPncpDTO> {
   const limite = inteiroNaoNegativo(limit, DEFAULT_LIMIT);
   const deslocamento = inteiroNaoNegativo(offset, 0);
-  const faixaMinima = numeroFinito(valorMinimo);
-  const faixaMaxima = numeroFinito(valorMaximo);
   if (typeof portalSlug !== "string" || portalSlug.trim() === "") {
     return emptyResult;
   }
@@ -346,12 +336,6 @@ export async function getComprasPncp({
     )
     .$if(!!numeroControlePncp, (qb) =>
       qb.where("numero_controle_pncp", "=", numeroControlePncp as string),
-    )
-    .$if(faixaMinima !== undefined, (qb) =>
-      qb.where("valor_total_estimado", ">=", faixaMinima as number),
-    )
-    .$if(faixaMaxima !== undefined, (qb) =>
-      qb.where("valor_total_estimado", "<=", faixaMaxima as number),
     )
     .where((eb) =>
       eb.and(

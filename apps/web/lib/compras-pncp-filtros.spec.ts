@@ -10,8 +10,6 @@ describe("parseComprasPncpFiltros", () => {
       busca: undefined,
       modalidade: undefined,
       situacao: undefined,
-      valorMinimo: undefined,
-      valorMaximo: undefined,
       pagina: 1,
     });
   });
@@ -22,16 +20,12 @@ describe("parseComprasPncpFiltros", () => {
         q: "  merenda ",
         modalidade: "dispensa",
         situacao: "homologado",
-        valorMin: "100",
-        valorMax: "5000.5",
         pagina: "3",
       }),
     ).toEqual({
       busca: "merenda",
       modalidade: "dispensa",
       situacao: "homologado",
-      valorMinimo: 100,
-      valorMaximo: 5000.5,
       pagina: 3,
     });
   });
@@ -40,16 +34,12 @@ describe("parseComprasPncpFiltros", () => {
     const filtros = parseComprasPncpFiltros({
       q: "   ",
       modalidade: "DROP TABLE;",
-      valorMin: "abc",
-      valorMax: "-5",
       pagina: "0",
     });
     expect(filtros).toEqual({
       busca: undefined,
       modalidade: undefined,
       situacao: undefined,
-      valorMinimo: undefined,
-      valorMaximo: undefined,
       pagina: 1,
     });
   });
@@ -61,10 +51,6 @@ describe("parseComprasPncpFiltros", () => {
     ).toBe("dispensa");
   });
 
-  it("aceita valor mínimo zero", () => {
-    expect(parseComprasPncpFiltros({ valorMin: "0" }).valorMinimo).toBe(0);
-  });
-
   it("corta a busca em 100 caracteres", () => {
     expect(parseComprasPncpFiltros({ q: "a".repeat(300) }).busca).toHaveLength(
       100,
@@ -73,13 +59,13 @@ describe("parseComprasPncpFiltros", () => {
 });
 
 describe("contarFiltrosAtivos", () => {
-  it("não conta a página e conta o valor zero", () => {
+  it("não conta a página", () => {
     expect(
       countActiveFilters(
         parseComprasPncpFiltros({
           pagina: "4",
           modalidade: "dispensa",
-          valorMin: "0",
+          situacao: "homologado",
         }),
       ),
     ).toBe(2);

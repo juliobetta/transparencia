@@ -92,8 +92,6 @@ export async function loadContratosTceData(
       busca: filtrosPncp.busca,
       modalidade: filtrosPncp.modalidade,
       situacao: filtrosPncp.situacao,
-      valorMinimo: filtrosPncp.valorMinimo,
-      valorMaximo: filtrosPncp.valorMaximo,
     });
   const [tce, requestedPncp, primeiroAnoPncp, opcoesFiltroPncp, destaque] =
     await Promise.all([

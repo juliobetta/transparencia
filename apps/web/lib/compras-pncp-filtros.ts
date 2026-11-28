@@ -1,13 +1,11 @@
 /** Compras por página na lista única do PNCP. */
 export const PURCHASES_PER_PAGE = 25;
 
-/** Parâmetros da URL (`?q`, `?modalidade`, `?situacao`, `?valorMin`, `?valorMax`, `?pagina`), como chegam do Next. */
+/** Parâmetros da URL (`?q`, `?modalidade`, `?situacao`, `?pagina`), como chegam do Next. */
 export interface ComprasPncpSearchParams {
   q?: string | string[];
   modalidade?: string | string[];
   situacao?: string | string[];
-  valorMin?: string | string[];
-  valorMax?: string | string[];
   pagina?: string | string[];
 }
 
@@ -21,8 +19,6 @@ export interface ComprasPncpFiltros {
   busca?: string;
   modalidade?: string;
   situacao?: string;
-  valorMinimo?: number;
-  valorMaximo?: number;
   /** Começa em 1; valor inválido vira 1. */
   pagina: number;
 }
@@ -35,12 +31,6 @@ const textOrUndefined = (valor: string | undefined): string | undefined =>
 
 const codeOrUndefined = (valor: string | undefined): string | undefined =>
   valor && CODE_PATTERN.test(valor) ? valor : undefined;
-
-const reaisOrUndefined = (valor: string | undefined): number | undefined => {
-  if (valor === undefined || valor.trim() === "") return undefined;
-  const numero = Number(valor);
-  return Number.isFinite(numero) && numero >= 0 ? numero : undefined;
-};
 
 const pageNumber = (valor: string | undefined): number => {
   const numero = Number(valor);
@@ -55,18 +45,12 @@ export function parseComprasPncpFiltros(
     busca: textOrUndefined(firstValue(searchParams.q)),
     modalidade: codeOrUndefined(firstValue(searchParams.modalidade)),
     situacao: codeOrUndefined(firstValue(searchParams.situacao)),
-    valorMinimo: reaisOrUndefined(firstValue(searchParams.valorMin)),
-    valorMaximo: reaisOrUndefined(firstValue(searchParams.valorMax)),
     pagina: pageNumber(firstValue(searchParams.pagina)),
   };
 }
 
 /** Quantos filtros o cidadão aplicou (a página não conta); alimenta o contador do botão "Filtrar". */
 export const countActiveFilters = (filtros: ComprasPncpFiltros): number =>
-  [
-    filtros.busca,
-    filtros.modalidade,
-    filtros.situacao,
-    filtros.valorMinimo,
-    filtros.valorMaximo,
-  ].filter((valor) => valor !== undefined).length;
+  [filtros.busca, filtros.modalidade, filtros.situacao].filter(
+    (valor) => valor !== undefined,
+  ).length;
