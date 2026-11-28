@@ -361,7 +361,7 @@ describe("LicitacoesPncpSection", () => {
 });
 
 describe("carregamento da lista", () => {
-  it("esqueleto tem 5 linhas de 6 colunas", () => {
+  it("esqueleto tem 5 linhas de 5 colunas", () => {
     const { container } = render(
       <table>
         <tbody>
@@ -371,7 +371,7 @@ describe("carregamento da lista", () => {
     );
     const linhas = container.querySelectorAll("tr");
     expect(linhas).toHaveLength(5);
-    expect(linhas[0].querySelectorAll("td")).toHaveLength(6);
+    expect(linhas[0].querySelectorAll("td")).toHaveLength(5);
   });
 
   it("anuncia 'Carregando compras...' só enquanto carrega, em região de status", () => {

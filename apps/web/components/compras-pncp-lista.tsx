@@ -7,7 +7,7 @@ import {
   ModalDialog,
   PaginationFooter,
 } from "@transparencia/ui";
-import { ExternalLink, Search, SlidersHorizontal } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
 import {
   parseAsInteger,
   parseAsString,
@@ -29,7 +29,6 @@ import {
   CompraPncpModal,
   currency,
   NO_VALUE,
-  PNCP_SEARCH_URL,
   purchaseDate,
 } from "./compra-pncp-modal";
 
@@ -143,7 +142,7 @@ function FilterFields({
 }
 
 const SKELETON_ROWS = ["a", "b", "c", "d", "e"];
-const SKELETON_COLUMNS = ["a", "b", "c", "d", "e", "f"];
+const SKELETON_COLUMNS = ["a", "b", "c", "d", "e"];
 
 /** Anuncia o carregamento para leitor de tela; a região fica sempre na página para o aviso ser lido. */
 export function LoadingAnnouncement({ isLoading }: { isLoading: boolean }) {
@@ -330,7 +329,7 @@ export function ComprasPncpLista({
 
       <LoadingAnnouncement isLoading={isPending} />
       <div aria-busy={isPending} className="overflow-x-auto">
-        <table>
+        <table className="w-full text-xs">
           <caption className="sr-only">Compras publicadas no PNCP</caption>
           <thead>
             <tr>
@@ -341,9 +340,6 @@ export function ComprasPncpLista({
               <th scope="col" className="text-right">
                 Valor estimado
               </th>
-              <th scope="col">
-                <span className="sr-only">Ver no PNCP</span>
-              </th>
             </tr>
           </thead>
           <tbody>
@@ -352,12 +348,12 @@ export function ComprasPncpLista({
             ) : (
               compras.map((compra) => (
                 <tr key={compra.numeroControlePncp}>
-                  <td>
+                  <td className="whitespace-nowrap">
                     <button
                       type="button"
                       aria-haspopup="dialog"
                       onClick={() => setOpenPurchase(compra.numeroControlePncp)}
-                      className="text-brand-text min-h-11 cursor-pointer text-left font-medium underline underline-offset-2"
+                      className="text-brand-text cursor-pointer text-left font-medium underline underline-offset-2"
                     >
                       {compra.numeroExibicao}
                     </button>
@@ -366,23 +362,8 @@ export function ComprasPncpLista({
                     <p className="line-clamp-2">{compra.objeto ?? NO_VALUE}</p>
                   </td>
                   <td>{compra.modalidadeRotulo}</td>
-                  <td className="whitespace-nowrap">
-                    <span className="caption block">{compra.dataRotulo}</span>
-                    {purchaseDate(compra)}
-                  </td>
-                  <td className="numeric text-right">
-                    {currency(compra.valorEstimado)}
-                  </td>
-                  <td>
-                    <a
-                      href={compra.linkPncp ?? PNCP_SEARCH_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Ver compra ${compra.numeroExibicao} no PNCP`}
-                    >
-                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                    </a>
-                  </td>
+                  <td className="whitespace-nowrap">{purchaseDate(compra)}</td>
+                  <td className="numeric">{currency(compra.valorEstimado)}</td>
                 </tr>
               ))
             )}
