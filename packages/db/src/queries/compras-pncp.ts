@@ -502,3 +502,36 @@ export async function getPrimeiroAnoComprasPncp(
     .executeTakeFirst();
   return toNullableNumber(linha?.primeiro_ano);
 }
+
+export interface OpcoesFiltroComprasPncpDTO {
+  /** Códigos de modalidade que existem nas compras do município no ano, em ordem alfabética. */
+  modalidades: string[];
+  /** Códigos de situação da compra que existem nas compras do município no ano, em ordem alfabética. */
+  situacoes: string[];
+}
+
+/** Valores que o cidadão pode escolher nos filtros: só o que existe nas compras do município no ano. */
+export async function getOpcoesFiltroComprasPncp(
+  portalSlug: string,
+  ano?: number,
+): Promise<OpcoesFiltroComprasPncpDTO> {
+  if (typeof portalSlug !== "string" || portalSlug.trim() === "") {
+    return { modalidades: [], situacoes: [] };
+  }
+  const base = db
+    .selectFrom("fct_pncp_compras")
+    .where("portal_slug", "=", portalSlug)
+    .$if(typeof ano === "number", (qb) => qb.where("ano", "=", Number(ano)));
+  const [modalidades, situacoes] = await Promise.all([
+    base.select("modalidade").distinct().orderBy("modalidade").execute(),
+    base
+      .select("situacao_compra")
+      .distinct()
+      .orderBy("situacao_compra")
+      .execute(),
+  ]);
+  return {
+    modalidades: modalidades.map((linha) => linha.modalidade),
+    situacoes: situacoes.map((linha) => linha.situacao_compra),
+  };
+}

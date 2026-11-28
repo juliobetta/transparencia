@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "../../client";
-import { getComprasPncp, getPrimeiroAnoComprasPncp } from "../compras-pncp";
+import {
+  getComprasPncp,
+  getOpcoesFiltroComprasPncp,
+  getPrimeiroAnoComprasPncp,
+} from "../compras-pncp";
 
 const PORTAL = "portal_pncp_busca_teste";
 const OUTRO_PORTAL = "portal_pncp_busca_outro_teste";
@@ -233,5 +237,66 @@ describe("getPrimeiroAnoComprasPncp", () => {
   it("devolve nulo sem compras ou sem portal", async () => {
     expect(await getPrimeiroAnoComprasPncp(OUTRO_PORTAL)).toBeNull();
     expect(await getPrimeiroAnoComprasPncp("  ")).toBeNull();
+  });
+});
+
+describe("getOpcoesFiltroComprasPncp", () => {
+  beforeAll(async () => {
+    await limpar();
+    await db
+      .insertInto("fct_pncp_compras")
+      .values([
+        compra({
+          controle: "f1",
+          objeto: "a",
+          modalidade: "dispensa",
+          estimado: 1,
+          publicacao: "2033-01-01",
+        }),
+        compra({
+          controle: "f2",
+          objeto: "b",
+          modalidade: "pregao_eletronico",
+          situacao: "homologado",
+          estimado: 1,
+          publicacao: "2033-01-02",
+        }),
+        compra({
+          controle: "f3",
+          objeto: "c",
+          modalidade: "dispensa",
+          estimado: 1,
+          publicacao: "2033-01-03",
+        }),
+        compra({
+          portalSlug: OUTRO_PORTAL,
+          controle: "f4",
+          objeto: "d",
+          modalidade: "leilao_eletronico",
+          estimado: 1,
+          publicacao: "2033-01-04",
+        }),
+      ])
+      .execute();
+  });
+
+  afterAll(limpar);
+
+  it("lista só os códigos existentes no município, sem repetir", async () => {
+    expect(await getOpcoesFiltroComprasPncp(PORTAL, 2033)).toEqual({
+      modalidades: ["dispensa", "pregao_eletronico"],
+      situacoes: ["divulgada_no_pncp", "homologado"],
+    });
+  });
+
+  it("devolve vazio sem portal ou em ano sem compras", async () => {
+    expect(await getOpcoesFiltroComprasPncp("", 2033)).toEqual({
+      modalidades: [],
+      situacoes: [],
+    });
+    expect(await getOpcoesFiltroComprasPncp(PORTAL, 1999)).toEqual({
+      modalidades: [],
+      situacoes: [],
+    });
   });
 });
