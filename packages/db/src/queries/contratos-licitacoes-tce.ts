@@ -76,15 +76,15 @@ const DEFAULT_LIMIT = 500;
 
 const TAMANHO_CNPJ = 14;
 
-/** Objeto exibível: nulo continua nulo; dado pessoal vira o texto neutro. */
-const objetoExibivel = (
-  objeto: string | null,
-  ocultar: boolean,
-): string | null => {
+/**
+ * Objeto exibível: nulo continua nulo; conteúdo com dado pessoal vira o texto neutro.
+ * Decisão do Julio (2026-11-28): o objeto de contrato de fornecedor pessoa física deixou
+ * de ser omitido só por isso (nome e documento do fornecedor seguem ocultos). O risco
+ * LGPD (arts. 5º e 7º) e da LAI (art. 31) foi aceito por ele, em transparência ativa.
+ */
+const objetoExibivel = (objeto: string | null): string | null => {
   if (objeto === null) return null;
-  return ocultar || objetoCasaPadraoPessoal(objeto)
-    ? TEXTO_OBJETO_NAO_EXIBIDO
-    : objeto;
+  return objetoCasaPadraoPessoal(objeto) ? TEXTO_OBJETO_NAO_EXIBIDO : objeto;
 };
 
 /** Razão social de empresário individual costuma trazer o CPF no nome: tratada como pessoa física. */
@@ -231,11 +231,7 @@ export async function getContratosLicitacoesTce({
     ...fornecedorDoContrato(linha.contratado, linha.documento_contratado),
     modalidade: linha.modalidade,
     tipoContrato: linha.tipo_contrato,
-    objeto: objetoExibivel(
-      linha.objeto,
-      fornecedorDoContrato(linha.contratado, linha.documento_contratado)
-        .tipoFornecedor === "pessoa_fisica",
-    ),
+    objeto: objetoExibivel(linha.objeto),
     dataAssinatura: linha.data_assinatura_contrato,
     dataVencimento: linha.data_vencimento_contrato,
     valorContrato: toNumber(linha.valor_contrato),

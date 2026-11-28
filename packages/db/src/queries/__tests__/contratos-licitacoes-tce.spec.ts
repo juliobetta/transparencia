@@ -230,14 +230,14 @@ describe("getContratosLicitacoesTce", () => {
   });
 
   describe("objeto com dado pessoal (regra provisória de LGPD)", () => {
-    it("contrato: pessoa física e padrão de beneficiário trocam o objeto pelo texto neutro", async () => {
+    it("contrato: pessoa física mantém o objeto; só o padrão de beneficiário troca pelo texto neutro", async () => {
       const { contratos } = await getContratosLicitacoesTce({
         portalSlug: PORTAL_OBJETO,
       });
       const objetos = Object.fromEntries(
         contratos.map((item) => [item.contratoNumero, item.objeto]),
       );
-      expect(objetos.o1).toBe(TEXTO_OBJETO_NAO_EXIBIDO);
+      expect(objetos.o1).toBe("Aquisição de materiais");
       expect(objetos.o2).toBe(TEXTO_OBJETO_NAO_EXIBIDO);
       expect(objetos.o3).toBe(TEXTO_OBJETO_NAO_EXIBIDO);
       expect(objetos.o4).toBe("Serviço de limpeza urbana");
