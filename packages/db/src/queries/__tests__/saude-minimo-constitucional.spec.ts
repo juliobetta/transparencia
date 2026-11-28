@@ -48,6 +48,28 @@ describe("getSaudeMinimoConstitucional", () => {
     expect([resultado.anoInicial, resultado.anoFinal]).toEqual([2023, 2024]);
   });
 
+  it("sinaliza transferências do SUS acima da despesa total só quando o 3.1 passa de 100%, sem alterar o valor", async () => {
+    await seedSaudeMinimo([
+      { portalSlug: PORTAL_A, ano: 2022, percentualTransferenciasSaude: 100 },
+      { portalSlug: PORTAL_A, ano: 2023, percentualTransferenciasSaude: 125.2 },
+      { portalSlug: PORTAL_A, ano: 2024, percentualTransferenciasSaude: null },
+    ]);
+
+    const anoDe = async (ano: number) =>
+      (await getSaudeMinimoConstitucional({ portalSlug: PORTAL_A, ano })).atual;
+
+    expect(await anoDe(2023)).toMatchObject({
+      percentualTransferenciasSaude: 125.2,
+      transferenciasSaudeAcimaDaDespesaTotal: true,
+    });
+    expect((await anoDe(2022))?.transferenciasSaudeAcimaDaDespesaTotal).toBe(
+      false,
+    );
+    expect((await anoDe(2024))?.transferenciasSaudeAcimaDaDespesaTotal).toBe(
+      false,
+    );
+  });
+
   it("marca abaixo do mínimo sem tratar como zero", async () => {
     await seedSaudeMinimo({
       portalSlug: PORTAL_A,

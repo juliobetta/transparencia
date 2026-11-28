@@ -38,6 +38,8 @@ export interface SaudeMinimoAnoDTO {
   percentualTransferenciasSaudeTabnet: number | null;
   /** As duas vias do 3.1 diferem mais que o limiar do portal (seed `qualidade_dado`, não é regra legal). */
   divergenciaTransferenciasAcimaDoLimiar: boolean;
+  /** O 3.1 passa de 100%: a Prefeitura recebeu do SUS mais do que gastou em saúde no período (não é erro de conta). */
+  transferenciasSaudeAcimaDaDespesaTotal: boolean;
   receitaImpostosTransferenciasConstitucionais: number | null;
   despesaRecursosProprios: number | null;
   despesaTotalSaude: number | null;
@@ -108,6 +110,9 @@ interface SaudeMinimoLinha {
   coletado_em: unknown;
 }
 
+/** O 3.1 é transferências sobre despesa total: acima de 100 pontos, a receita do SUS superou a despesa. */
+const TRANSFERENCIAS_IGUAIS_A_DESPESA_TOTAL_PONTOS = 100;
+
 const mapearAno = (linha: SaudeMinimoLinha): SaudeMinimoAnoDTO => ({
   ano: Number(linha.ano),
   periodo: Number(linha.periodo),
@@ -122,6 +127,9 @@ const mapearAno = (linha: SaudeMinimoLinha): SaudeMinimoAnoDTO => ({
   ),
   divergenciaTransferenciasAcimaDoLimiar:
     linha.divergencia_transferencias_acima_do_limiar === true,
+  transferenciasSaudeAcimaDaDespesaTotal:
+    (numeroOuNulo(linha.percentual_transferencias_saude) ?? 0) >
+    TRANSFERENCIAS_IGUAIS_A_DESPESA_TOTAL_PONTOS,
   receitaImpostosTransferenciasConstitucionais: numeroOuNulo(
     linha.receita_impostos_transferencias_constitucionais,
   ),

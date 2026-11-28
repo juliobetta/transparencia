@@ -198,6 +198,14 @@ export function SaudeMinimoDestaque({
                 )}
               />
             </dl>
+            {atual.transferenciasSaudeAcimaDaDespesaTotal && (
+              <p className="caption" data-testid="nota-transferencias-acima">
+                Este percentual passa de 100% porque a Prefeitura recebeu do SUS
+                mais do que gastou em saúde no período.
+                {atual.situacao === "parcial" &&
+                  " O ano ainda está em andamento."}
+              </p>
+            )}
             {atual.divergenciaTransferenciasAcimaDoLimiar &&
               atual.percentualTransferenciasSaude !== null &&
               atual.percentualTransferenciasSaudeTabnet !== null && (

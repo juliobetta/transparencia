@@ -23,7 +23,7 @@ export function QuemRecebeuEmendasTable({
           renderCell: (linha) => (
             <span>
               {linha.nomeExibicao}
-              <span className="caption numeric block">
+              <span className="caption block">
                 {linha.categoriaRotulo} ·{" "}
                 {fmtCpfCnpj(linha.documentoFavorecido)}
               </span>
