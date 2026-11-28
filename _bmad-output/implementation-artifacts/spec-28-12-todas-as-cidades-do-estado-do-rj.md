@@ -2,7 +2,7 @@
 title: 'Todas as cidades do estado do RJ com dados federais e estaduais (carga por ondas)'
 type: 'feature'
 created: '2026-11-28'
-status: 'draft'
+status: 'ready-for-dev'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
