@@ -1,0 +1,105 @@
+portal_slug,dominio,ano,periodicidade,periodo,classificacao,nota
+areal-rj,divida,2021,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+areal-rj,divida,2021,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+areal-rj,divida,2023,quadrimestral,2,erro_da_fonte,"receita 19,1 mi vs mediana 128,8 mi da série não marcada (15%): receita lançada parcial; percentual distorcido pelo denominador"
+areal-rj,divida,2023,quadrimestral,3,variacao_real,"receita 129,6 mi vs mediana 129,5 mi da série não marcada (100%): falso positivo da marca dos vizinhos, valor coerente com a série própria"
+areal-rj,divida,2024,quadrimestral,1,erro_da_fonte,"receita 25,5 mi vs mediana 131,9 mi da série não marcada (19%): receita lançada parcial; percentual distorcido pelo denominador"
+areal-rj,divida,2024,quadrimestral,2,indeterminado,"receita 70,0 mi vs mediana 135,2 mi da série não marcada (52%): a evidência não decide"
+areal-rj,divida,2024,quadrimestral,3,erro_da_fonte,"receita 45,3 mi vs mediana 135,2 mi da série não marcada (34%): receita lançada parcial; percentual distorcido pelo denominador"
+areal-rj,pessoal,2023,quadrimestral,2,erro_da_fonte,"receita 19,0 mi vs mediana 126,8 mi da série não marcada (15%); gasto 56,6 mi (111% da mediana): receita lançada parcial; gasto estável"
+areal-rj,pessoal,2023,quadrimestral,3,erro_da_fonte,"receita 26,7 mi vs mediana 128,9 mi da série não marcada (21%); gasto 59,2 mi (110% da mediana): receita lançada parcial; gasto estável"
+areal-rj,pessoal,2024,quadrimestral,1,erro_da_fonte,"receita 25,5 mi vs mediana 131,3 mi da série não marcada (19%); gasto 61,0 mi (97% da mediana): receita lançada parcial; gasto estável"
+areal-rj,pessoal,2024,quadrimestral,2,indeterminado,"receita 69,5 mi vs mediana 132,9 mi da série não marcada (52%); gasto 65,1 mi (92% da mediana): a evidência não decide"
+areal-rj,pessoal,2024,quadrimestral,3,erro_da_fonte,"receita 44,8 mi vs mediana 132,9 mi da série não marcada (34%); gasto 69,1 mi (97% da mediana): receita lançada parcial; gasto estável"
+bom-jardim-rj,divida,2022,quadrimestral,1,erro_da_fonte,"receita 30,6 mi vs mediana 130,6 mi da série não marcada (23%): receita lançada parcial; percentual distorcido pelo denominador"
+bom-jardim-rj,divida,2023,quadrimestral,1,erro_da_fonte,"receita 21,1 mi vs mediana 138,9 mi da série não marcada (15%): receita lançada parcial; percentual distorcido pelo denominador"
+bom-jardim-rj,divida,2023,quadrimestral,2,indeterminado,série de referência insuficiente ou instável (2 períodos não marcados na janela)
+bom-jardim-rj,divida,2023,quadrimestral,3,indeterminado,série de referência insuficiente ou instável (2 períodos não marcados na janela)
+bom-jardim-rj,divida,2024,quadrimestral,1,indeterminado,série de referência insuficiente ou instável (2 períodos não marcados na janela)
+bom-jardim-rj,divida,2024,quadrimestral,2,indeterminado,série de referência insuficiente ou instável (2 períodos não marcados na janela)
+bom-jardim-rj,divida,2024,quadrimestral,3,indeterminado,"receita 126,1 mi vs mediana 171,9 mi da série não marcada (73%): a evidência não decide"
+bom-jardim-rj,divida,2025,quadrimestral,1,erro_da_fonte,"receita 27,2 mi vs mediana 178,2 mi da série não marcada (15%): receita lançada parcial; percentual distorcido pelo denominador"
+bom-jardim-rj,pessoal,2022,quadrimestral,1,erro_da_fonte,"receita 30,6 mi vs mediana 130,6 mi da série não marcada (23%); gasto 46,6 mi (100% da mediana): receita lançada parcial; gasto estável"
+bom-jardim-rj,pessoal,2023,quadrimestral,1,erro_da_fonte,"receita 21,1 mi vs mediana 138,9 mi da série não marcada (15%); gasto 52,8 mi (108% da mediana): receita lançada parcial; gasto estável"
+bom-jardim-rj,pessoal,2023,quadrimestral,2,indeterminado,série de referência insuficiente ou instável (2 períodos não marcados na janela)
+bom-jardim-rj,pessoal,2023,quadrimestral,3,indeterminado,série de referência insuficiente ou instável (2 períodos não marcados na janela)
+bom-jardim-rj,pessoal,2024,quadrimestral,1,indeterminado,série de referência insuficiente ou instável (2 períodos não marcados na janela)
+bom-jardim-rj,pessoal,2024,quadrimestral,2,indeterminado,série de referência insuficiente ou instável (2 períodos não marcados na janela)
+bom-jardim-rj,pessoal,2024,quadrimestral,3,indeterminado,"receita 126,1 mi vs mediana 171,1 mi da série não marcada (74%); gasto 61,5 mi (66% da mediana): a evidência não decide"
+bom-jardim-rj,pessoal,2025,quadrimestral,1,erro_da_fonte,"receita 27,2 mi vs mediana 177,8 mi da série não marcada (15%); gasto 71,7 mi (82% da mediana): receita lançada parcial; gasto estável"
+comendador-levy-gasparian-rj,divida,2021,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+comendador-levy-gasparian-rj,divida,2021,quadrimestral,3,indeterminado,série de referência insuficiente ou instável (2 períodos não marcados na janela)
+comendador-levy-gasparian-rj,divida,2022,quadrimestral,1,erro_da_fonte,"receita 28,3 mi vs mediana 85,2 mi da série não marcada (33%): receita lançada parcial; percentual distorcido pelo denominador"
+comendador-levy-gasparian-rj,divida,2022,quadrimestral,2,indeterminado,"receita 56,8 mi vs mediana 85,4 mi da série não marcada (67%): a evidência não decide"
+comendador-levy-gasparian-rj,divida,2024,quadrimestral,1,erro_da_fonte,"receita 14,0 mi vs mediana 88,0 mi da série não marcada (16%): receita lançada parcial; percentual distorcido pelo denominador"
+comendador-levy-gasparian-rj,pessoal,2021,quadrimestral,1,indeterminado,série de referência insuficiente ou instável (0 períodos não marcados na janela)
+comendador-levy-gasparian-rj,pessoal,2021,quadrimestral,2,indeterminado,série de referência insuficiente ou instável (1 períodos não marcados na janela)
+comendador-levy-gasparian-rj,pessoal,2021,quadrimestral,3,indeterminado,série de referência insuficiente ou instável (2 períodos não marcados na janela)
+comendador-levy-gasparian-rj,pessoal,2022,quadrimestral,1,erro_da_fonte,"receita 28,3 mi vs mediana 85,2 mi da série não marcada (33%); gasto 32,0 mi (81% da mediana): receita lançada parcial; gasto estável"
+comendador-levy-gasparian-rj,pessoal,2022,quadrimestral,2,indeterminado,"receita 56,8 mi vs mediana 85,1 mi da série não marcada (67%); gasto 34,2 mi (85% da mediana): a evidência não decide"
+comendador-levy-gasparian-rj,pessoal,2024,quadrimestral,1,erro_da_fonte,"receita 14,0 mi vs mediana 87,6 mi da série não marcada (16%); gasto 43,1 mi (107% da mediana): receita lançada parcial; gasto estável"
+cordeiro-rj,divida,2023,quadrimestral,2,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+cordeiro-rj,divida,2024,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+cordeiro-rj,divida,2024,quadrimestral,2,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+cordeiro-rj,divida,2024,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+cordeiro-rj,divida,2025,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+cordeiro-rj,divida,2026,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+cordeiro-rj,divida,2026,quadrimestral,2,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+duas-barras-rj,divida,2021,quadrimestral,1,indeterminado,série de referência insuficiente ou instável (4 períodos não marcados na janela)
+duas-barras-rj,divida,2024,quadrimestral,1,erro_da_fonte,"receita 17,3 mi vs mediana 90,1 mi da série não marcada (19%): receita lançada parcial; percentual distorcido pelo denominador"
+duas-barras-rj,divida,2024,quadrimestral,2,erro_da_fonte,limite em reais do Siconfi destoa 45.4% do limite legal sobre a mesma receita
+duas-barras-rj,divida,2024,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+duas-barras-rj,divida,2025,quadrimestral,1,erro_da_fonte,"receita 16,0 mi vs mediana 102,2 mi da série não marcada (16%): receita lançada parcial; percentual distorcido pelo denominador"
+duas-barras-rj,pessoal,2021,quadrimestral,1,erro_da_fonte,"receita 15,1 mi vs mediana 90,1 mi da série não marcada (17%); gasto 29,8 mi (95% da mediana): receita lançada parcial; gasto estável"
+duas-barras-rj,pessoal,2024,quadrimestral,1,erro_da_fonte,"receita 17,3 mi vs mediana 93,9 mi da série não marcada (18%); gasto 45,0 mi (108% da mediana): receita lançada parcial; gasto estável"
+duas-barras-rj,pessoal,2025,quadrimestral,1,erro_da_fonte,"receita 16,0 mi vs mediana 101,4 mi da série não marcada (16%); gasto 40,7 mi (92% da mediana): receita lançada parcial; gasto estável"
+macuco-rj,divida,2023,quadrimestral,1,indeterminado,série de referência insuficiente ou instável (0 períodos não marcados na janela)
+macuco-rj,divida,2023,quadrimestral,2,indeterminado,série de referência insuficiente ou instável (0 períodos não marcados na janela)
+macuco-rj,divida,2023,quadrimestral,3,indeterminado,série de referência insuficiente ou instável (0 períodos não marcados na janela)
+macuco-rj,divida,2021,semestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+macuco-rj,pessoal,2023,quadrimestral,1,indeterminado,série de referência insuficiente ou instável (0 períodos não marcados na janela)
+macuco-rj,pessoal,2023,quadrimestral,2,indeterminado,série de referência insuficiente ou instável (0 períodos não marcados na janela)
+macuco-rj,pessoal,2023,quadrimestral,3,indeterminado,série de referência insuficiente ou instável (0 períodos não marcados na janela)
+nova-friburgo-rj,divida,2022,quadrimestral,1,erro_da_fonte,"receita 131,4 mi vs mediana 730,6 mi da série não marcada (18%): receita lançada parcial; percentual distorcido pelo denominador"
+nova-friburgo-rj,divida,2025,quadrimestral,1,erro_da_fonte,"receita 309,9 mi vs mediana 808,2 mi da série não marcada (38%): receita lançada parcial; percentual distorcido pelo denominador"
+nova-friburgo-rj,divida,2025,quadrimestral,2,indeterminado,"receita 568,5 mi vs mediana 829,9 mi da série não marcada (69%): a evidência não decide"
+nova-friburgo-rj,pessoal,2022,quadrimestral,1,erro_da_fonte,"receita 131,4 mi vs mediana 730,6 mi da série não marcada (18%); gasto 306,9 mi (94% da mediana): receita lançada parcial; gasto estável"
+nova-friburgo-rj,pessoal,2025,quadrimestral,1,erro_da_fonte,"receita 308,0 mi vs mediana 804,2 mi da série não marcada (38%); gasto 444,5 mi (106% da mediana): receita lançada parcial; gasto estável"
+nova-friburgo-rj,pessoal,2025,quadrimestral,2,indeterminado,"receita 564,6 mi vs mediana 824,6 mi da série não marcada (68%); gasto 456,6 mi (105% da mediana): a evidência não decide"
+paraiba-do-sul-rj,divida,2022,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+santa-maria-madalena-rj,divida,2021,quadrimestral,1,erro_da_fonte,"receita 12,1 mi vs mediana 88,0 mi da série não marcada (14%): receita lançada parcial; percentual distorcido pelo denominador"
+santa-maria-madalena-rj,pessoal,2021,quadrimestral,1,erro_da_fonte,"receita 12,1 mi vs mediana 88,0 mi da série não marcada (14%); gasto 33,3 mi (93% da mediana): receita lançada parcial; gasto estável"
+sumidouro-rj,divida,2021,quadrimestral,3,indeterminado,série de referência insuficiente ou instável (4 períodos não marcados na janela)
+sumidouro-rj,divida,2022,quadrimestral,1,indeterminado,série de referência insuficiente ou instável (4 períodos não marcados na janela)
+sumidouro-rj,divida,2022,quadrimestral,2,indeterminado,série de referência insuficiente ou instável (4 períodos não marcados na janela)
+sumidouro-rj,divida,2023,quadrimestral,2,indeterminado,série de referência insuficiente ou instável (5 períodos não marcados na janela)
+sumidouro-rj,divida,2023,quadrimestral,3,indeterminado,série de referência insuficiente ou instável (6 períodos não marcados na janela)
+sumidouro-rj,pessoal,2021,quadrimestral,3,indeterminado,série de referência insuficiente ou instável (4 períodos não marcados na janela)
+sumidouro-rj,pessoal,2022,quadrimestral,1,indeterminado,série de referência insuficiente ou instável (4 períodos não marcados na janela)
+sumidouro-rj,pessoal,2022,quadrimestral,2,indeterminado,série de referência insuficiente ou instável (5 períodos não marcados na janela)
+sumidouro-rj,pessoal,2023,quadrimestral,2,indeterminado,série de referência insuficiente ou instável (6 períodos não marcados na janela)
+trajano-de-moraes-rj,divida,2021,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+trajano-de-moraes-rj,divida,2021,quadrimestral,2,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+trajano-de-moraes-rj,divida,2021,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+trajano-de-moraes-rj,divida,2022,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+trajano-de-moraes-rj,divida,2022,quadrimestral,2,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+trajano-de-moraes-rj,divida,2022,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+trajano-de-moraes-rj,divida,2023,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+trajano-de-moraes-rj,divida,2023,quadrimestral,2,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+trajano-de-moraes-rj,divida,2023,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+trajano-de-moraes-rj,divida,2024,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+trajano-de-moraes-rj,divida,2024,quadrimestral,2,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+trajano-de-moraes-rj,divida,2024,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+trajano-de-moraes-rj,divida,2025,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+trajano-de-moraes-rj,divida,2026,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+trajano-de-moraes-rj,divida,2026,quadrimestral,2,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+tres-rios-rj,divida,2021,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+tres-rios-rj,divida,2021,quadrimestral,2,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+tres-rios-rj,divida,2021,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+tres-rios-rj,divida,2022,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+tres-rios-rj,divida,2022,quadrimestral,2,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+tres-rios-rj,divida,2022,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+tres-rios-rj,divida,2023,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+tres-rios-rj,divida,2023,quadrimestral,2,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+tres-rios-rj,divida,2023,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+tres-rios-rj,divida,2024,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
