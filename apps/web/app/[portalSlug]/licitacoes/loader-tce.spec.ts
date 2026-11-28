@@ -100,6 +100,49 @@ describe("loadContratosTceData", () => {
     expect(dados.compraEmDestaque).toBeNull();
   });
 
+  it("página além do fim: reconsulta a última página em vez de devolver lista vazia", async () => {
+    const totais = {
+      quantidadeCompras: 60,
+      valorEstimado: 1,
+      valorHomologado: 0,
+    };
+    getPncpMock
+      .mockResolvedValueOnce(makePncp({ compras: [], totais }))
+      .mockResolvedValueOnce(makePncp({ compras: [makeCompra()], totais }));
+    const dados = await loadContratosTceData("cidade", { pagina: "99" });
+    expect(getPncpMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ offset: 50, limit: 25 }),
+    );
+    expect(dados.filtrosPncp.pagina).toBe(3);
+    expect(dados.pncp?.compras).toHaveLength(1);
+  });
+
+  it("sem compras no conjunto (total zero) não reconsulta", async () => {
+    getPncpMock.mockResolvedValue(makePncp());
+    await loadContratosTceData("cidade", { pagina: "99" });
+    expect(getPncpMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("?compra= que não existe marca compraNaoEncontrada", async () => {
+    getPncpMock.mockResolvedValue(makePncp());
+    const dados = await loadContratosTceData("cidade", {
+      compra: "inexistente",
+    });
+    expect(dados.compraNaoEncontrada).toBe(true);
+    expect(dados.compraEmDestaque).toBeNull();
+  });
+
+  it("?compra= achada ou ausente não marca compraNaoEncontrada", async () => {
+    getPncpMock.mockResolvedValue(makePncp({ compras: [makeCompra()] }));
+    expect(
+      (await loadContratosTceData("cidade", { compra: "c-1" }))
+        .compraNaoEncontrada,
+    ).toBe(false);
+    expect((await loadContratosTceData("cidade", {})).compraNaoEncontrada).toBe(
+      false,
+    );
+  });
+
   it("falha das consultas auxiliares não derruba a página", async () => {
     getPrimeiroAnoMock.mockRejectedValue(new Error("falha"));
     getOpcoesMock.mockRejectedValue(new Error("falha"));

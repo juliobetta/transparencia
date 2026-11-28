@@ -74,6 +74,8 @@ export interface ContratosTceViewModel {
   opcoesFiltroPncp: OpcoesFiltroComprasPncpDTO;
   /** Compra do deep link `?compra=`; abre o modal mesmo fora da página atual. */
   compraEmDestaque: CompraPncpLinha | null;
+  /** `?compra=` sem compra correspondente: a tela avisa. */
+  compraNaoEncontrada: boolean;
 }
 
 const detalhesDoContrato = (
@@ -154,6 +156,7 @@ export function buildContratosTceViewModel({
   primeiroAnoPncp = null,
   opcoesFiltroPncp = { modalidades: [], situacoes: [] },
   compraEmDestaque = null,
+  compraNaoEncontrada = false,
 }: Pick<RawContratosTceData, "portalSlug" | "selectedYear" | "pncp"> &
   Partial<
     Pick<
@@ -162,6 +165,7 @@ export function buildContratosTceViewModel({
       | "primeiroAnoPncp"
       | "opcoesFiltroPncp"
       | "compraEmDestaque"
+      | "compraNaoEncontrada"
     >
   > & {
     tce: ContratosLicitacoesTceDTO;
@@ -187,5 +191,6 @@ export function buildContratosTceViewModel({
     primeiroAnoPncp,
     opcoesFiltroPncp,
     compraEmDestaque: compraEmDestaque ? linhaCompra(compraEmDestaque) : null,
+    compraNaoEncontrada,
   };
 }

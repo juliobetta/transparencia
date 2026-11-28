@@ -36,6 +36,8 @@ export interface RawContratosTceData {
   opcoesFiltroPncp: OpcoesFiltroComprasPncpDTO;
   /** Compra pedida por `?compra=` (deep link do Radar), mesmo fora da página atual; nula sem o parâmetro ou se não existe. */
   compraEmDestaque: CompraPncpDTO | null;
+  /** `?compra=` veio na URL e a consulta não achou a compra; a tela avisa e limpa o parâmetro. */
+  compraNaoEncontrada: boolean;
 }
 
 // Cache por consulta: a falha é lançada (não é cacheada) e tratada fora do cache.
@@ -81,24 +83,28 @@ export async function loadContratosTceData(
     ? searchParams.compra[0]
     : searchParams.compra;
   const controleEmDestaque = compraDaUrl?.trim() || undefined;
-  const [tce, pncp, primeiroAnoPncp, opcoesFiltroPncp, destaque] =
+  const consultarPagina = (pagina: number) =>
+    loadPncpCached({
+      portalSlug: tenantSlug,
+      ano: selectedYear,
+      limit: COMPRAS_POR_PAGINA,
+      offset: (pagina - 1) * COMPRAS_POR_PAGINA,
+      busca: filtrosPncp.busca,
+      modalidade: filtrosPncp.modalidade,
+      situacao: filtrosPncp.situacao,
+      valorMinimo: filtrosPncp.valorMinimo,
+      valorMaximo: filtrosPncp.valorMaximo,
+    });
+  const [tce, pncpPedida, primeiroAnoPncp, opcoesFiltroPncp, destaque] =
     await Promise.all([
       loadTceCached({
         portalSlug: tenantSlug,
         ano: selectedYear,
         limit: LIMITE_LISTA_FONTE,
       }).catch(reportFailure("licitacoes:tce")),
-      loadPncpCached({
-        portalSlug: tenantSlug,
-        ano: selectedYear,
-        limit: COMPRAS_POR_PAGINA,
-        offset: (filtrosPncp.pagina - 1) * COMPRAS_POR_PAGINA,
-        busca: filtrosPncp.busca,
-        modalidade: filtrosPncp.modalidade,
-        situacao: filtrosPncp.situacao,
-        valorMinimo: filtrosPncp.valorMinimo,
-        valorMaximo: filtrosPncp.valorMaximo,
-      }).catch(reportFailure("licitacoes:pncp")),
+      consultarPagina(filtrosPncp.pagina).catch(
+        reportFailure("licitacoes:pncp"),
+      ),
       loadPrimeiroAnoCached(tenantSlug).catch(
         reportFailure("licitacoes:pncp-primeiro-ano"),
       ),
@@ -113,14 +119,34 @@ export async function loadContratosTceData(
           }).catch(reportFailure("licitacoes:pncp-compra"))
         : Promise.resolve(null),
     ]);
+  // Página além do fim (URL antiga ou filtro novo): mostra a última página que existe, nunca "nenhuma compra".
+  const totalPaginas = Math.ceil(
+    (pncpPedida?.totais.quantidadeCompras ?? 0) / COMPRAS_POR_PAGINA,
+  );
+  const alemDoFim =
+    pncpPedida !== null &&
+    pncpPedida.compras.length === 0 &&
+    totalPaginas > 0 &&
+    filtrosPncp.pagina > totalPaginas;
+  const pncp = alemDoFim
+    ? await consultarPagina(totalPaginas).catch(
+        reportFailure("licitacoes:pncp"),
+      )
+    : pncpPedida;
   return {
     portalSlug: tenantSlug,
     selectedYear,
     tce,
     pncp,
-    filtrosPncp,
+    filtrosPncp: alemDoFim
+      ? { ...filtrosPncp, pagina: totalPaginas }
+      : filtrosPncp,
     primeiroAnoPncp,
     opcoesFiltroPncp: opcoesFiltroPncp ?? SEM_OPCOES,
     compraEmDestaque: destaque?.compras[0] ?? null,
+    compraNaoEncontrada:
+      controleEmDestaque !== undefined &&
+      destaque !== null &&
+      destaque.compras.length === 0,
   };
 }
