@@ -223,11 +223,26 @@ export function ComprasPncpLista({
   const [filterOpen, setFilterOpen] = useState(false);
   const activeFilterCount = countActiveFilters(filters);
 
+  const openPurchase =
+    openPurchaseId === null
+      ? null
+      : (compras.find(
+          (compra) => compra.numeroControlePncp === openPurchaseId,
+        ) ??
+        (compraEmDestaque?.numeroControlePncp === openPurchaseId
+          ? compraEmDestaque
+          : null));
+
+  // Limpa só um `?compra=` que não corresponde a nenhuma compra conhecida; uma compra válida aberta depois do aviso fica.
   useEffect(() => {
-    if (compraNaoEncontrada && openPurchaseId !== null) {
+    if (
+      compraNaoEncontrada &&
+      openPurchaseId !== null &&
+      openPurchase === null
+    ) {
       setOpenPurchase(null, { history: "replace" });
     }
-  }, [compraNaoEncontrada, openPurchaseId, setOpenPurchase]);
+  }, [compraNaoEncontrada, openPurchaseId, openPurchase, setOpenPurchase]);
 
   const apply = (values: Draft) => {
     setUrl({
@@ -255,16 +270,6 @@ export function ComprasPncpLista({
 
   const updateDraft = (partial: Partial<Draft>) =>
     setDraft((atual) => ({ ...atual, ...partial }));
-
-  const openPurchase =
-    openPurchaseId === null
-      ? null
-      : (compras.find(
-          (compra) => compra.numeroControlePncp === openPurchaseId,
-        ) ??
-        (compraEmDestaque?.numeroControlePncp === openPurchaseId
-          ? compraEmDestaque
-          : null));
 
   return (
     <div className="space-y-4">
@@ -339,7 +344,7 @@ export function ComprasPncpLista({
         </ModalDialog>
       )}
 
-      {compraNaoEncontrada && (
+      {compraNaoEncontrada && openPurchase === null && (
         <p role="status" className="caption">
           Compra não encontrada. O link pode estar desatualizado.
         </p>

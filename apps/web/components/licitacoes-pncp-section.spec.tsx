@@ -332,6 +332,28 @@ describe("LicitacoesPncpSection", () => {
     ).toBe(false);
   });
 
+  it("depois do aviso, abrir uma compra válida mantém o modal aberto", async () => {
+    desenhar({
+      pncp: pncpComUma(),
+      searchParams: { compra: "nao-existe" },
+      compraNaoEncontrada: true,
+    });
+    await waitFor(() =>
+      expect(screen.queryByText(/Compra não encontrada/)).not.toBeNull(),
+    );
+    fireEvent.click(
+      screen
+        .getAllByRole("button", { name: /10\/2031/ })
+        .find(
+          (botao) => botao.getAttribute("aria-haspopup") === "dialog",
+        ) as HTMLElement,
+    );
+    await waitFor(() => expect(screen.getByRole("dialog")).toBeInTheDocument());
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.queryByText(/Compra não encontrada/)).toBeNull();
+  });
+
   it("sem ?compra= ruim, não mostra o aviso de compra não encontrada", () => {
     desenhar({ pncp: pncpComUma() });
     expect(screen.queryByText(/Compra não encontrada/)).toBeNull();
