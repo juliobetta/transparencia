@@ -182,14 +182,34 @@ def test_carga_completa_filtra_pelo_cnpj_da_prefeitura_e_conta_o_descarte_por_es
     assert not (tmp_path / "pncp" / "itens_resultados.json").exists()
 
 
-def test_so_orgao_de_outro_cnpj_vira_cnpj_nao_confere_e_nada_e_atribuido(tmp_path):
+def _run_com_orgao_de_outro_cnpj(tmp_path, orgao_response):
     fake_get, _ = _serve({6: [_page([_header(1, cnpj=CNPJ_OUTRO_ORGAO)])]})
-    with patch("requests.get", side_effect=fake_get):
-        counts = extract_compras_por_municipio(
+
+    def roteador(url, params, headers, timeout):
+        if "/pncp/v1/orgaos/" in url:
+            return orgao_response()
+        return fake_get(url, params, headers, timeout)
+
+    with patch("requests.get", side_effect=roteador):
+        return extract_compras_por_municipio(
             CNPJ_PREFEITURA, COD_IBGE, extractor=_extractor(), run_dir=tmp_path, hoje=HOJE
         )
+
+
+def test_so_orgao_de_outro_cnpj_fora_do_cadastro_do_pncp_vira_cnpj_nao_confere_e_nada_e_atribuido(tmp_path):
+    counts = _run_com_orgao_de_outro_cnpj(tmp_path, lambda: _response(404))
     assert counts["reason"] == "cnpj_cadastro_nao_confere"
     assert json.loads((tmp_path / "pncp" / "compras.json").read_text()) == []
+
+
+def test_cnpj_cadastrado_no_pncp_sem_compra_da_prefeitura_vira_sem_publicacao(tmp_path):
+    counts = _run_com_orgao_de_outro_cnpj(tmp_path, lambda: _response(200, {"cnpj": CNPJ_PREFEITURA}))
+    assert counts["reason"] == "sem_publicacao_no_periodo"
+
+
+def test_cadastro_de_orgaos_fora_do_ar_deixa_o_cnpj_nao_verificado(tmp_path):
+    counts = _run_com_orgao_de_outro_cnpj(tmp_path, lambda: _response(503))
+    assert counts["reason"] == "cnpj_nao_verificado"
 
 
 def test_municipio_sem_publicacao_tem_motivo_proprio(tmp_path):

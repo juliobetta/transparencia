@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 
 # A consulta por município é outra base da API do PNCP, separada da base de contratações por órgão.
 CONSULTA_BASE_URL = "https://pncp.gov.br/api/consulta"
+ORGAOS_BASE_URL = "https://pncp.gov.br/api/pncp/v1/orgaos"
 DEFAULT_USER_AGENT = "TransparenciaPublica/1.0"
 PNCP_HOST = "pncp.gov.br"
 # Medido em 2026-11 (spike): 4 requisições em voo já provocam HTTP 429 sem `Retry-After`; o limite oficial NÃO foi
@@ -43,6 +44,7 @@ ENDPOINT_BY_MODE = {MODE_FULL: "v1/contratacoes/publicacao", MODE_INCREMENTAL: "
 # Motivos gravados em `requests.json` quando a cidade termina sem nenhuma compra da Prefeitura.
 REASON_NO_PUBLICATION = "sem_publicacao_no_periodo"
 REASON_CNPJ_MISMATCH = "cnpj_cadastro_nao_confere"
+REASON_CNPJ_NOT_VERIFIED = "cnpj_nao_verificado"
 REASON_NO_IBGE_CODE = "sem_cod_ibge"
 REASON_INVALID_IBGE_CODE = "cod_ibge_invalido"
 REASON_NO_CNPJ = "sem_cnpj"
@@ -189,6 +191,23 @@ class PncpExtractor:
                     self._sleep(2**attempt)
 
         raise PncpRequestError(f"{self.max_retries} tentativas falharam para {url}: {last_error}")
+
+    def orgao_cadastrado(self, cnpj: str) -> bool | None:
+        """O CNPJ está no cadastro de órgãos do PNCP? `None` quando a resposta não permite concluir (rede, 5xx, 429)."""
+        self._limiter.wait()
+        self.log.requests += 1
+        try:
+            resp = requests.get(
+                f"{ORGAOS_BASE_URL}/{cnpj}",
+                params={},
+                headers={"User-Agent": self.user_agent, "Accept": "application/json"},
+                timeout=self.timeout,
+            )
+            if resp.status_code == 404:
+                return False
+            return _digits(resp.json().get("cnpj")) == cnpj if resp.status_code == 200 else None
+        except (requests.RequestException, ValueError, AttributeError):
+            return None
 
     def fetch_consulta(
         self,
@@ -391,9 +410,14 @@ def extract_compras_por_municipio(
     if not rows:
         # Outros órgãos no município só indicam CNPJ errado numa carga completa; no incremental a Prefeitura pode
         # simplesmente não ter atualização.
-        counts["reason"] = (
-            REASON_CNPJ_MISMATCH if log.discarded_other_organ and effective_mode == MODE_FULL else REASON_NO_PUBLICATION
-        )
+        # O cadastro de órgãos do PNCP separa CNPJ errado (não consta) de Prefeitura que não publicou (consta).
+        counts["reason"] = REASON_NO_PUBLICATION
+        if log.discarded_other_organ and effective_mode == MODE_FULL:
+            registered = extractor.orgao_cadastrado(cnpj_digits)
+            if registered is None:
+                counts["reason"] = REASON_CNPJ_NOT_VERIFIED
+            elif not registered:
+                counts["reason"] = REASON_CNPJ_MISMATCH
     if run_dir:
         pncp_dir = run_dir / "pncp"
         pncp_dir.mkdir(parents=True, exist_ok=True)

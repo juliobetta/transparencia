@@ -164,7 +164,10 @@ PNCP_REASON_MESSAGES = {
     "sem_cod_ibge": NO_IBGE_CODE_REASON,
     "sem_cnpj": NO_CNPJ_REASON,
     "cnpj_cadastro_nao_confere": (
-        "CNPJ do cadastro não confere: há compras de outros órgãos no município e nenhuma com o CNPJ da Prefeitura"
+        "CNPJ do cadastro não confere: não consta no cadastro de órgãos do PNCP e há compras de outros órgãos no município"
+    ),
+    "cnpj_nao_verificado": (
+        "sem compra da Prefeitura e há compras de outros órgãos; não deu para conferir o CNPJ no cadastro de órgãos do PNCP"
     ),
 }
 PNCP_REQUESTS_FILE = Path("pncp") / "requests.json"

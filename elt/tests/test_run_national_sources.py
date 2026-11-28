@@ -792,6 +792,7 @@ def test_pncp_com_cnpj_extrai_carrega_e_conta_as_linhas(raw_runs_dir, log_path):
     [
         ("sem_publicacao_no_periodo", "sem publicação no período"),
         ("cnpj_cadastro_nao_confere", "CNPJ do cadastro não confere"),
+        ("cnpj_nao_verificado", "não deu para conferir o CNPJ"),
     ],
 )
 def test_pncp_sem_compras_distingue_sem_publicacao_de_cnpj_que_nao_confere(raw_runs_dir, log_path, reason, expected):
