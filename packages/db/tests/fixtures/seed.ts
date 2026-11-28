@@ -946,6 +946,9 @@ export interface LicitacaoRow {
 
 export interface LicitacaoItemRow {
   itemId?: string;
+  /** Itens da mesma licitação compartilham o número de controle; o padrão é derivado do portal, do ano e do número. */
+  numeroControlePncp?: string;
+  modalidade?: string;
   portalSlug: string;
   ano: number;
   licitacaoNumero: string;
@@ -1037,6 +1040,10 @@ export async function seedLicitacaoItem(row: LicitacaoItemRow): Promise<void> {
     .values({
       item_id: row.itemId ?? nextId("item"),
       portal_slug: row.portalSlug,
+      numero_controle_pncp:
+        row.numeroControlePncp ??
+        `${row.portalSlug}-${row.ano}-${row.licitacaoNumero}`,
+      modalidade: row.modalidade ?? "pregao_eletronico",
       ano: row.ano,
       licitacao_numero: row.licitacaoNumero,
       numero_item: row.numeroItem,
