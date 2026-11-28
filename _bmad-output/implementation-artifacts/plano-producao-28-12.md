@@ -23,6 +23,8 @@ Extrapolação para 92 cidades (pelo número de cidades, sem garantia de lineari
 4. Resultado de cada onda já validado **localmente** e com relatório de qualidade aprovado (régua "fica no ar").
 5. Cadastro das cidades (seed, yml e brasões) mesclado na `dev` pela PR; o deploy da Vercel faz o build do portal.
 
+Também antes da primeira onda: **conferir em produção o mesmo resíduo da MSC** (linhas de `siconfi_msc_patrimonial` com `cod_ibge = 3303401` sob `natividade-rj`; no banco local eram 12.311, origem em um cadastro antigo da Natividade com o código de Nova Friburgo). Só leitura primeiro; qualquer limpeza exige autorização explícita do Julio, na janela, com backup e contagem esperada.
+
 ## 3. Ordem em produção
 
 Mesma ordem local: Centro (3303), Baixadas (3304), Norte (3302), Sul (3305), Metropolitana (3306) sem as grandes, depois as 14 grandes (acima de 200 mil) à parte. Uma onda por vez, com leitura do painel antes da seguinte.
