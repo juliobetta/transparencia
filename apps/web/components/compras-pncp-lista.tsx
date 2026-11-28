@@ -241,9 +241,9 @@ export function ComprasPncpLista({
   };
 
   const clear = () => {
-    const vazio = draftFromFilters({ pagina: 1 });
-    setDraft(vazio);
-    apply(vazio);
+    const emptyDraft = draftFromFilters({ pagina: 1 });
+    setDraft(emptyDraft);
+    apply(emptyDraft);
     setFilterOpen(false);
   };
 
