@@ -286,6 +286,21 @@ def _brasilia_date(moment: datetime) -> date:
     return (moment.astimezone(BRASILIA) if moment.tzinfo else moment).date()
 
 
+def compute_history_windows(inicio: date, hoje: date | None = None) -> list[tuple[date, date]]:
+    """Janelas contíguas de até 365 dias de `inicio` até hoje, para recarregar compras mais antigas que a janela completa.
+
+    A janela completa cobre só o último ano; compras mais antigas, gravadas pelo extrator antigo, nunca eram regravadas.
+    """
+    end = hoje or datetime.now(BRASILIA).date()
+    windows: list[tuple[date, date]] = []
+    start = inicio
+    while start <= end:
+        window_end = min(start + timedelta(days=MAX_WINDOW_DAYS - 1), end)
+        windows.append((start, window_end))
+        start = window_end + timedelta(days=1)
+    return windows
+
+
 def compute_window(modo: str, desde: datetime | None, hoje: date | None = None) -> tuple[tuple[date, date], str]:
     """Janela da consulta: completo = 365 dias até hoje; incremental = desde a última carga menos 2 dias (máx. 365).
 
@@ -308,6 +323,7 @@ def extract_compras_por_municipio(
     extractor: PncpExtractor | None = None,
     run_dir: Path | None = None,
     hoje: date | None = None,
+    inicio: date | None = None,
 ) -> dict[str, Any]:
     """Cabeçalhos de compras do município; só entram as da Prefeitura (CNPJ do cadastro). Nunca atribui a outro tenant.
 
@@ -337,14 +353,17 @@ def extract_compras_por_municipio(
         return counts
 
     window, effective_mode = compute_window(modo, desde, hoje)
+    if inicio is not None and effective_mode != MODE_FULL:
+        logger.warning("PNCP %s: --inicio ignorado fora do modo completo (modo efetivo: %s)", ibge, effective_mode)
+    windows = compute_history_windows(inicio, hoje) if inicio is not None and effective_mode == MODE_FULL else [window]
     counts["modo"] = effective_mode
     endpoint = ENDPOINT_BY_MODE[effective_mode]
     extracted_at = datetime.now(timezone.utc).isoformat()
     kept: dict[str, dict[str, Any]] = {}
     try:
-        for modalidade in MODALIDADES:
-            logger.info("PNCP %s: modalidade %d, janela %s a %s", ibge, modalidade, *window)
-            for record in extractor.fetch_consulta_todas_paginas(endpoint, ibge, modalidade, window):
+        for current_window, modalidade in [(w, m) for w in windows for m in MODALIDADES]:
+            logger.info("PNCP %s: modalidade %d, janela %s a %s", ibge, modalidade, *current_window)
+            for record in extractor.fetch_consulta_todas_paginas(endpoint, ibge, modalidade, current_window):
                 orgao = record.get("orgaoEntidade") or {}
                 if _digits(orgao.get("cnpj")) != cnpj_digits:
                     esfera = orgao.get("esferaId") or "nao_informada"
@@ -402,6 +421,11 @@ def main() -> None:
         action="store_true",
         help="Também carrega no banco de dados após a extração (desaconselhado; prefira elt.load.run)",
     )
+    parser.add_argument(
+        "--inicio",
+        type=date.fromisoformat,
+        help="Recarga histórica (só modo completo): começa nesta data (AAAA-MM-DD) em janelas de 365 dias até hoje",
+    )
     parser.add_argument("--dir", help="Diretório de saída para raw JSON")
     args = parser.parse_args()
 
@@ -426,6 +450,7 @@ def main() -> None:
         desde=since,
         db=engine if args.with_db else None,
         run_dir=run_dir,
+        inicio=args.inicio,
     )
     logger.info("Processamento finalizado: %s", counts)
 

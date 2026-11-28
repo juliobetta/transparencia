@@ -19,12 +19,11 @@ export function ContratosTcePage({ viewModel }: ContratosTcePageProps) {
         </PageEyebrow>
         <h1>Licitações e Contratos</h1>
         <p>
-          Esta cidade ainda não tem o portal da Prefeitura neste site. Os dados
-          abaixo vêm do Tribunal de Contas do Estado e do portal nacional de
-          compras públicas, em listas separadas.
+          Esta cidade ainda não tem o portal da Prefeitura neste site. As
+          licitações vêm do portal nacional de compras públicas e os contratos
+          do Tribunal de Contas do Estado, em listas separadas.
         </p>
       </div>
-      <ContratosTceSection viewModel={viewModel} />
       <LicitacoesPncpSection
         pncp={viewModel.pncp}
         compras={viewModel.comprasPncp}
@@ -32,7 +31,13 @@ export function ContratosTcePage({ viewModel }: ContratosTcePageProps) {
         selectedYear={viewModel.selectedYear}
         portalSlug={viewModel.portalSlug}
         ultimoAnoComCompras={viewModel.ultimoAnoComComprasPncp}
+        filters={viewModel.filtrosPncp}
+        options={viewModel.opcoesFiltroPncp}
+        primeiroAno={viewModel.primeiroAnoPncp}
+        compraEmDestaque={viewModel.compraEmDestaque}
+        compraNaoEncontrada={viewModel.compraNaoEncontrada}
       />
+      <ContratosTceSection viewModel={viewModel} />
     </div>
   );
 }

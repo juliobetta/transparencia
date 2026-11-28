@@ -429,6 +429,15 @@ Cabeçalho de seção, em `packages/ui` (`SectionHeader`): filete de 2px `{color
 
 `CollapsibleSection` em `packages/ui`: mesma abertura do `section-header` (filete de 2px `{colors.ink}` no topo e título `h2` serifado), com chevron de 16px à esquerda e o resumo numérico logo abaixo do título em `{typography.body}` de 14px, `{colors.mute}`. A área do `summary` tem 44px de altura mínima e usa o `{colors.focus-ring}` no foco. O corpo aberto mantém o ritmo da `section`.
 
+### `filtered-list` e `pagination-footer`
+
+Lista com busca e filtros (compras do PNCP em `/licitacoes`). Aparência, sem token novo:
+- Campos de filtro: `border` `{colors.line}`, fundo `{colors.page}`, texto `{colors.ink}`, 44px de altura mínima (`{spacing.touch-target}`), rótulo em `{typography.eyebrow}` e anel `{colors.focus-ring}` no foco. Busca com ícone de lupa à esquerda; faixa de valor em duas colunas ("De" e "Até").
+- No desktop os campos ficam em grade de duas colunas acima da tabela; no celular só a busca e o botão `button` "Filtrar" (com o número de filtros ativos entre parênteses) ficam à vista, e o resto abre em `ModalDialog`.
+- Resumo da lista em `{typography.caption}` logo acima da `table` ("N compras · valor estimado somado: R$ X").
+- `pagination-footer` (`PaginationFooter` em `packages/ui`): faixa "Mostrando 1–25 de N" em `{typography.caption}` à esquerda; "Anterior", "Página x de y" e "Próxima" (`button` secundário) à direita. Quebra em duas linhas em telas estreitas.
+- Esqueleto de carregamento: células com `{colors.line2}` e `animate-pulse`, mesmo número de colunas da `table`.
+
 ### `ModalDialog`
 
 O detalhamento completo abre em `ModalDialog` do design system (regra 24). Este spec não altera o `ModalDialog`; só exige que o conteúdo use os elementos base e papéis.

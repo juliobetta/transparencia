@@ -86,6 +86,16 @@ Nomes iguais aos de `DESIGN.md > Components`.
 - **Abre sozinha** quando a URL aponta para ela (`#id`, inclusive ao mudar o hash) ou quando a página recebe um deep link para um item dentro dela (`?contratoNumero=`, via `defaultOpen`). **A impressão abre tudo** (`beforeprint`).
 - Nenhuma informação sai: só mudam posição e estado inicial. Sem sigla nem número no título.
 
+**`filtered-list`.** Lista longa com busca e filtros, paginada **no servidor** (compras do PNCP em `/licitacoes`, cidades sem provedor municipal).
+- **Estado na URL** (`nuqs`): `q`, `modalidade`, `situacao`, `valorMin`, `valorMax`, `pagina`, mais `ano` (global) e `compra` (modal). Filtro novo volta para a página 1. Valor fora do formato na URL é ignorado, nunca vira erro.
+- **Aplicar:** os filtros só valem ao enviar o formulário ("Filtrar", Enter ou "Aplicar" no modal); "Limpar filtros" aparece quando há filtro ativo e zera todos.
+- **Celular:** busca visível e botão "Filtrar" (com contador) que abre `ModalDialog` com modalidade, situação e faixa de valor; o foco volta ao botão ao fechar.
+- **Resumo e paginação:** o resumo mostra o total do conjunto filtrado, não só da página. `PaginationFooter` mostra "Mostrando 1–25 de N", troca de página sem recarregar a tela e fica desativado enquanto carrega.
+- **Estados:** carregando (esqueleto, `aria-busy`, botões de página desativados); vazio com filtro ("Nenhuma compra encontrada com esses filtros." + "Limpar filtros", a lista continua na tela); vazio sem filtro (mensagem da causa e link para o último ano com dado); erro (`panel-danger` com "Tentar novamente", sem fingir lista vazia).
+- **Linha:** o número da compra é um botão que abre "Detalhes da Licitação" (`?compra=`); há um link por compra para o PNCP. Campos que a Prefeitura não informou aparecem como "Não informada" ou "—", sem selo inventado.
+- **Deep link:** `?compra=` abre o modal mesmo quando a compra não está na página atual (o servidor a busca à parte); `?modalidade=` e `?ano=` pré-filtram a lista (vindos do Radar).
+- **Cobertura:** aviso no topo diz a partir de que ano a lista existe; vem do primeiro ano com dados, nunca de um ano fixo.
+
 **`ModalDialog`.** Componente existente do design system (regra 24), usado para o detalhamento completo. Este spec não o altera: o conteúdo interno segue os elementos base e papéis, e o título do modal é um `h2`.
 
 **`link`.** No texto corre o estilo base. Link para lei ou norma segue a regra 20: `target="_blank"`, `rel="noopener noreferrer"` e ícone `ExternalLink`. Links de navegação e de ação são componentes, não usam o estilo base.

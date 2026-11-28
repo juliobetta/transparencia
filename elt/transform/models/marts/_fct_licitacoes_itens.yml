@@ -11,7 +11,7 @@ models:
         data_type: text
         constraints:
           - type: not_null
-        description: "Chave surrogate MD5 (portal_slug | ano | licitacao_numero | numero_item)"
+        description: "Chave surrogate MD5 (portal_slug | ano | licitacao_numero | numero_controle_pncp | numero_item)"
         tests:
           - not_null
           - unique
@@ -21,6 +21,24 @@ models:
           - type: not_null
         tests:
           - not_null
+      - name: numero_controle_pncp
+        description: "Chave única da compra no PNCP; identifica a compra do item (licitacao_numero não é único entre modalidades)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+      - name: modalidade
+        description: "Modalidade da compra em snake_case, vinda da compra do PNCP; 'nao_informada' quando a compra não foi coletada."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: modalidade_id
+        description: "Código da modalidade no domínio do PNCP (nulo quando a coleta antiga não gravou)."
+        data_type: integer
+      - name: registro_de_precos
+        description: "Compra feita por sistema de registro de preços (SRP); nulo quando a coleta antiga não gravou o srp (desconhecido, não 'não')."
+        data_type: boolean
       - name: ano
         data_type: integer
         constraints:

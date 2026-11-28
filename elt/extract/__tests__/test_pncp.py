@@ -1,5 +1,5 @@
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -10,6 +10,7 @@ from elt.extract.pncp import (
     PncpExtractor,
     PncpRateLimited,
     PncpRequestError,
+    compute_history_windows,
     compute_window,
     extract_compras_por_municipio,
     rate_limit_pause_seconds,
@@ -227,6 +228,43 @@ def test_janela_incremental_parte_da_ultima_carga_menos_2_dias_e_limita_em_365()
     assert janela_antiga == (date(2025, 11, 26), HOJE)
     assert compute_window("incremental", None, HOJE)[1] == "completo"
     assert compute_window("completo", datetime(2026, 11, 20), HOJE)[0] == (date(2025, 11, 26), HOJE)
+
+
+def test_recarga_historica_divide_o_periodo_em_janelas_de_ate_365_dias():
+    janelas = compute_history_windows(date(2024, 4, 1), HOJE)
+    assert janelas[0][0] == date(2024, 4, 1) and janelas[-1][1] == HOJE
+    assert all((fim - inicio).days <= 364 for inicio, fim in janelas)
+    assert all(b[0] == a[1] + timedelta(days=1) for a, b in zip(janelas, janelas[1:]))
+
+
+def test_recarga_historica_consulta_cada_janela_e_junta_sem_duplicar(tmp_path):
+    fake_get, calls = _serve({6: [_page([_header(1)])]})
+    with patch("requests.get", side_effect=fake_get):
+        counts = extract_compras_por_municipio(
+            CNPJ_PREFEITURA, COD_IBGE, extractor=_extractor(), run_dir=tmp_path, hoje=HOJE, inicio=date(2024, 4, 1)
+        )
+    assert len({(c["dataInicial"], c["dataFinal"]) for c in calls}) == len(
+        compute_history_windows(date(2024, 4, 1), HOJE)
+    )
+    assert len(json.loads((tmp_path / "pncp" / "compras.json").read_text())) == 1
+    assert counts["compras"] == 1
+
+
+def test_inicio_fora_do_modo_completo_e_ignorado_com_aviso(tmp_path, caplog):
+    fake_get, calls = _serve({})
+    with patch("requests.get", side_effect=fake_get), caplog.at_level("WARNING"):
+        extract_compras_por_municipio(
+            CNPJ_PREFEITURA,
+            COD_IBGE,
+            modo="incremental",
+            desde=datetime(2026, 11, 20),
+            extractor=_extractor(),
+            run_dir=tmp_path,
+            hoje=HOJE,
+            inicio=date(2024, 1, 1),
+        )
+    assert "--inicio ignorado" in caplog.text
+    assert len({(c["dataInicial"], c["dataFinal"]) for c in calls}) == 1
 
 
 def test_incremental_usa_o_endpoint_de_atualizacao(tmp_path):

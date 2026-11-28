@@ -894,6 +894,7 @@ export interface AnomaliaFiscalRow {
   mesInicial?: number;
   mesFinal?: number;
   licitacaoNumero?: string | null;
+  numeroControlePncp?: string | null;
   metodoDeteccao?: string | null;
 }
 
@@ -915,6 +916,9 @@ export async function seedAnomaliaFiscal(
       mes_inicial: row.mesInicial ?? 1,
       mes_final: row.mesFinal ?? 12,
       licitacao_numero: row.licitacaoNumero ?? null,
+      ...(row.numeroControlePncp !== undefined && {
+        numero_controle_pncp: row.numeroControlePncp,
+      }),
       metodo_deteccao: row.metodoDeteccao ?? "iqr_fluxo_homologo",
     })
     .execute();

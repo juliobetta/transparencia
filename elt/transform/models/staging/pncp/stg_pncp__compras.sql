@@ -66,6 +66,7 @@ select
     r.link_sistema_origem,
     r.modalidade_id,
     r.modalidade_nome,
+    m.modalidade as modalidade_codigo,
     r.situacao_compra_id,
     r.situacao_compra_nome,
     r.data_publicacao_pncp,
@@ -78,5 +79,7 @@ select
     r.nome_unidade_orgao,
     r.data_atualizacao_global
 from renamed r
+left join {{ ref('seed_pncp_modalidades') }} m
+    on m.modalidade_id = r.modalidade_id
 left join orgaos_dedup o
     on o.cnpj_clean = regexp_replace(coalesce(r.cnpj_orgao, ''), '[^0-9]', '', 'g')

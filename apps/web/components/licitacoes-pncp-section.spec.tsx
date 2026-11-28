@@ -1,20 +1,24 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { withNuqsTestingAdapter } from "nuqs/adapters/testing";
+import { describe, expect, it, vi } from "vitest";
 import {
   makeCompra,
   makePncp,
   makeTce,
 } from "@/app/[portalSlug]/licitacoes/fixtures-tce";
 import { buildContratosTceViewModel } from "@/app/[portalSlug]/licitacoes/view-model-tce";
+import { parseComprasPncpFiltros } from "@/lib/compras-pncp-filtros";
+import { LoadingAnnouncement, LoadingRows } from "./compras-pncp-lista";
 import { LicitacoesPncpSection } from "./licitacoes-pncp-section";
 
-const comprasDe = (pncp: ReturnType<typeof makePncp> | null) =>
-  buildContratosTceViewModel({
-    portalSlug: "cidade",
-    selectedYear: 2031,
-    tce: makeTce(),
-    pncp,
-  }).comprasPncp;
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
 const compra = makeCompra({
   valorHomologado: null,
@@ -22,40 +26,104 @@ const compra = makeCompra({
   economia: null,
 });
 
-describe("LicitacoesPncpSection", () => {
-  afterEach(() => {
-    window.history.replaceState(null, "", "/");
+interface Opcoes {
+  pncp: ReturnType<typeof makePncp> | null;
+  semCompras?: boolean;
+  searchParams?: Record<string, string>;
+  ultimoAnoComCompras?: number | null;
+  primeiroAno?: number | null;
+  destaque?: ReturnType<typeof makeCompra> | null;
+  onUrlUpdate?: (event: { queryString: string }) => void;
+  compraNaoEncontrada?: boolean;
+}
+
+const desenhar = ({
+  pncp,
+  semCompras = false,
+  searchParams = {},
+  ultimoAnoComCompras = null,
+  primeiroAno = 2028,
+  destaque = null,
+  onUrlUpdate,
+  compraNaoEncontrada = false,
+}: Opcoes) => {
+  const viewModel = buildContratosTceViewModel({
+    portalSlug: "cidade",
+    selectedYear: 2031,
+    tce: makeTce(),
+    pncp,
+    filtrosPncp: parseComprasPncpFiltros(searchParams),
+    primeiroAnoPncp: primeiroAno,
+    opcoesFiltroPncp: {
+      modalidades: ["dispensa", "nao_informada"],
+      situacoes: ["homologado"],
+    },
+    compraEmDestaque: destaque,
+    compraNaoEncontrada,
+  });
+  return render(
+    <LicitacoesPncpSection
+      pncp={pncp}
+      compras={viewModel.comprasPncp}
+      semCompras={semCompras}
+      selectedYear={2031}
+      portalSlug="cidade"
+      ultimoAnoComCompras={ultimoAnoComCompras}
+      filters={viewModel.filtrosPncp}
+      options={viewModel.opcoesFiltroPncp}
+      primeiroAno={viewModel.primeiroAnoPncp}
+      compraEmDestaque={viewModel.compraEmDestaque}
+      compraNaoEncontrada={viewModel.compraNaoEncontrada}
+    />,
+    {
+      wrapper: withNuqsTestingAdapter({ searchParams, onUrlUpdate }),
+    },
+  );
+};
+
+const pncpComUma = (quantidade = 1) =>
+  makePncp({
+    compras: [compra],
+    totais: {
+      quantidadeCompras: quantidade,
+      valorEstimado: 100,
+      valorHomologado: 0,
+    },
   });
 
-  it("lista as compras com a fonte nomeada, rótulos traduzidos e '—' para valor ausente", () => {
-    const pncp = makePncp({
-      compras: [compra],
-      totais: { quantidadeCompras: 1, valorEstimado: 100, valorHomologado: 0 },
-    });
-    render(
-      <LicitacoesPncpSection
-        pncp={pncp}
-        compras={comprasDe(pncp)}
-        semCompras={false}
-        selectedYear={2031}
-      />,
-    );
+describe("LicitacoesPncpSection", () => {
+  it("lista as compras com a fonte nomeada, rótulos traduzidos e o resumo dos totais", () => {
+    desenhar({ pncp: pncpComUma(60) });
     expect(screen.getAllByText(/\(PNCP\)/).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Pregão eletrônico").length).toBeGreaterThan(0);
     expect(
       screen.getByText(/não são somadas nem comparadas/),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(/60 compras · valor estimado somado/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Mostrando 1–25 de 60")).toBeInTheDocument();
   });
 
-  it("sem compras: '—' com a causa", () => {
-    render(
-      <LicitacoesPncpSection
-        pncp={makePncp()}
-        compras={[]}
-        semCompras
-        selectedYear={2031}
-      />,
+  it("não mostra mais o aviso de lista parcial", () => {
+    desenhar({ pncp: pncpComUma(60) });
+    expect(screen.queryByTestId("aviso-lista-compras")).toBeNull();
+  });
+
+  it("aviso de cobertura diz o primeiro ano da série", () => {
+    desenhar({ pncp: pncpComUma(), primeiroAno: 2028 });
+    expect(screen.getByTestId("aviso-cobertura-pncp")).toHaveTextContent(
+      "Esta lista começa em 2028",
     );
+  });
+
+  it("sem série (nenhum ano), não mostra o aviso de cobertura", () => {
+    desenhar({ pncp: makePncp(), semCompras: true, primeiroAno: null });
+    expect(screen.queryByTestId("aviso-cobertura-pncp")).toBeNull();
+  });
+
+  it("sem compras: mensagem com a causa e link para o PNCP", () => {
+    desenhar({ pncp: makePncp(), semCompras: true, primeiroAno: null });
     expect(
       screen.getByText(
         "Não encontramos compras desta Prefeitura no Portal Nacional de Contratações Públicas (PNCP).",
@@ -68,65 +136,210 @@ describe("LicitacoesPncpSection", () => {
   });
 
   it("ano vazio com compras em outro ano: link para o último ano", () => {
-    render(
-      <LicitacoesPncpSection
-        pncp={makePncp({ ultimoAnoComCompras: 2029 })}
-        compras={[]}
-        semCompras
-        selectedYear={2031}
-        portalSlug="cidade"
-        ultimoAnoComCompras={2029}
-      />,
-    );
+    desenhar({
+      pncp: makePncp({ ultimoAnoComCompras: 2029 }),
+      semCompras: true,
+      ultimoAnoComCompras: 2029,
+    });
     expect(
       screen.getByRole("link", { name: /último ano com dado \(2029\)/ }),
     ).toHaveAttribute("href", "/cidade/licitacoes?ano=2029#compras-pncp");
-    expect(screen.queryByText(/Não encontramos compras/)).toBeNull();
   });
 
-  it("rodapé com nota de fonte única e legenda das datas; rótulo da data por linha", () => {
-    const pncp = makePncp({
-      compras: [
-        compra,
-        {
-          ...compra,
-          numeroControlePncp: "p2",
-          numeroCompra: "12/2031",
-          dataPrincipal: { tipo: "publicacao", data: "2031-03-01" },
-        },
-      ],
-      totais: { quantidadeCompras: 2, valorEstimado: 200, valorHomologado: 0 },
+  it("filtro sem resultado mantém a lista na tela com 'Limpar filtros'", () => {
+    desenhar({
+      pncp: makePncp(),
+      semCompras: true,
+      searchParams: { modalidade: "dispensa" },
     });
-    render(
-      <LicitacoesPncpSection
-        pncp={pncp}
-        compras={comprasDe(pncp)}
-        semCompras={false}
-        selectedYear={2031}
-      />,
-    );
-    expect(screen.getAllByText(/este site não os confere/)).toHaveLength(1);
     expect(
-      screen.getByText(/Abertura das propostas é quando/),
+      screen.getByText("Nenhuma compra encontrada com esses filtros."),
     ).toBeInTheDocument();
     expect(
-      screen.getAllByText("Abertura das propostas").length,
+      screen.getAllByRole("button", { name: "Limpar filtros" }).length,
     ).toBeGreaterThan(0);
-    expect(screen.getAllByText("Publicado em").length).toBeGreaterThan(0);
   });
 
-  it("modal único: faixa, objeto, cartões e a frase dos itens com o link; sem 'Detalhes da Compra'", () => {
-    const pncp = makePncp({
-      compras: [compra],
-      totais: { quantidadeCompras: 1, valorEstimado: 100, valorHomologado: 0 },
+  it("consulta que falhou: mensagem e 'Tentar novamente', sem fingir lista vazia", () => {
+    desenhar({ pncp: null, primeiroAno: null });
+    expect(
+      screen.getByText("Não conseguimos carregar as compras agora."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
+    expect(refresh).toHaveBeenCalled();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("filtrar escreve os filtros na URL e volta para a primeira página", async () => {
+    const onUrlUpdate = vi.fn();
+    desenhar({
+      pncp: pncpComUma(60),
+      searchParams: { pagina: "2" },
+      onUrlUpdate,
     });
-    render(
-      <LicitacoesPncpSection
-        pncp={pncp}
-        compras={comprasDe(pncp)}
-        semCompras={false}
-        selectedYear={2031}
-      />,
+    const busca = screen
+      .getAllByPlaceholderText("Buscar por objeto, número ou fornecedor")
+      .at(0) as HTMLElement;
+    fireEvent.change(busca, { target: { value: "merenda" } });
+    fireEvent.change(screen.getByLabelText("Modalidade"), {
+      target: { value: "dispensa" },
+    });
+    fireEvent.click(
+      screen
+        .getAllByRole("button", { name: "Filtrar" })
+        .find(
+          (botao) => botao.getAttribute("type") === "submit",
+        ) as HTMLElement,
+    );
+    await waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
+    const consulta = new URLSearchParams(
+      onUrlUpdate.mock.calls.at(-1)?.[0].queryString,
+    );
+    expect(consulta.get("q")).toBe("merenda");
+    expect(consulta.get("modalidade")).toBe("dispensa");
+    expect(consulta.get("pagina")).toBeNull();
+  });
+
+  it("Próxima escreve a página na URL", async () => {
+    const onUrlUpdate = vi.fn();
+    desenhar({ pncp: pncpComUma(60), onUrlUpdate });
+    fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
+    await waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
+    expect(
+      new URLSearchParams(onUrlUpdate.mock.calls.at(-1)?.[0].queryString).get(
+        "pagina",
+      ),
+    ).toBe("2");
+  });
+
+  it("mostra o contador de filtros ativos no botão do celular", () => {
+    desenhar({
+      pncp: pncpComUma(),
+      searchParams: { modalidade: "dispensa", valorMin: "10" },
+    });
+    expect(
+      screen.getByRole("button", { name: /Filtrar \(2\)/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("modal abre pelo deep link ?compra= mesmo fora da página atual", () => {
+    desenhar({
+      pncp: pncpComUma(),
+      searchParams: { compra: "destaque-1" },
+      destaque: makeCompra({
+        numeroControlePncp: "destaque-1",
+        objeto: "Objeto da compra do Radar",
+      }),
+    });
+    const modal = screen.getByRole("dialog");
+    expect(
+      within(modal).getByText("Detalhes da Licitação"),
+    ).toBeInTheDocument();
+    expect(
+      within(modal).getByText("Objeto da compra do Radar"),
+    ).toBeInTheDocument();
+    expect(
+      within(modal).getByRole("link", { name: /Ver no PNCP/ }),
+    ).toHaveAttribute("target", "_blank");
+  });
+
+  it("modal: linha legada mostra a nota da modalidade e não mostra selo de registro de preços", () => {
+    desenhar({
+      pncp: pncpComUma(),
+      searchParams: { compra: "legada" },
+      destaque: makeCompra({
+        numeroControlePncp: "legada",
+        modalidade: "nao_informada",
+        registroDePrecos: null,
+      }),
+    });
+    const modal = screen.getByRole("dialog");
+    expect(
+      within(modal).getByText(
+        "A Prefeitura não informou a modalidade desta compra ao PNCP.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(modal).queryByText("Registro de preços")).toBeNull();
+  });
+
+  it("modal: preço acima do estimado diz isso sem falar em desconto", () => {
+    desenhar({
+      pncp: pncpComUma(),
+      searchParams: { compra: "acima" },
+      destaque: makeCompra({
+        numeroControlePncp: "acima",
+        valorHomologadoSituacao: "acima_do_estimado",
+        economia: null,
+      }),
+    });
+    expect(
+      within(screen.getByRole("dialog")).getByText(
+        /O preço homologado ficou acima do estimado/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("nenhum texto da lista usa 'inexequível'", () => {
+    const { container } = desenhar({ pncp: pncpComUma() });
+    expect(container.textContent).not.toMatch(/inexequ/i);
+  });
+
+  it.each([
+    [true, /em registro de preços, o valor homologado não é o que foi gasto/],
+    [null, /não informou se a compra é registro de preços/],
+    [false, /não é homologada ou não tem itens registrados/],
+  ])(
+    "modal: desconto não avaliado com registro de preços %s",
+    (registroDePrecos, texto) => {
+      desenhar({
+        pncp: pncpComUma(),
+        searchParams: { compra: "rp" },
+        destaque: makeCompra({
+          numeroControlePncp: "rp",
+          registroDePrecos,
+          anomaliaDesconto: { situacao: "nao_avaliada" },
+        }),
+      });
+      const frase = within(screen.getByRole("dialog")).getByText(
+        /Desconto nos itens não avaliado/,
+      );
+      expect(frase).toHaveTextContent(texto);
+      if (registroDePrecos === null) {
+        expect(frase).not.toHaveTextContent(/em registro de preços/);
+      }
+    },
+  );
+
+  it("compra inexistente: avisa, não abre modal e limpa o parâmetro da URL", async () => {
+    const onUrlUpdate = vi.fn();
+    desenhar({
+      pncp: pncpComUma(),
+      searchParams: { compra: "nao-existe" },
+      compraNaoEncontrada: true,
+      onUrlUpdate,
+    });
+    expect(
+      screen.getByText(
+        "Compra não encontrada. O link pode estar desatualizado.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
+    expect(
+      new URLSearchParams(onUrlUpdate.mock.calls.at(-1)?.[0].queryString).has(
+        "compra",
+      ),
+    ).toBe(false);
+  });
+
+  it("depois do aviso, abrir uma compra válida mantém o modal aberto", async () => {
+    desenhar({
+      pncp: pncpComUma(),
+      searchParams: { compra: "nao-existe" },
+      compraNaoEncontrada: true,
+    });
+    await waitFor(() =>
+      expect(screen.queryByText(/Compra não encontrada/)).not.toBeNull(),
     );
     fireEvent.click(
       screen
@@ -135,67 +348,38 @@ describe("LicitacoesPncpSection", () => {
           (botao) => botao.getAttribute("aria-haspopup") === "dialog",
         ) as HTMLElement,
     );
-    expect(screen.getByText("Processo 10/2031")).toBeInTheDocument();
-    expect(screen.getByText("Fundo Municipal de Saúde")).toBeInTheDocument();
-    expect(screen.getAllByText("Municipio de Cidade").length).toBeGreaterThan(
-      0,
-    );
-    expect(
-      screen.getByText("Objeto Integral da Licitação"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/A lista de itens desta compra está no/),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Desconto nos itens não avaliado/),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/Detalhes da Compra/)).toBeNull();
-    expect(screen.queryByText("Economia Obtida")).toBeNull();
+    await waitFor(() => expect(screen.getByRole("dialog")).toBeInTheDocument());
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.queryByText(/Compra não encontrada/)).toBeNull();
   });
 
-  it("consulta que falhou: mensagem de falha, sem fingir lista vazia", () => {
-    render(
-      <LicitacoesPncpSection
-        pncp={null}
-        compras={[]}
-        semCompras={false}
-        selectedYear={2031}
-      />,
+  it("sem ?compra= ruim, não mostra o aviso de compra não encontrada", () => {
+    desenhar({ pncp: pncpComUma() });
+    expect(screen.queryByText(/Compra não encontrada/)).toBeNull();
+  });
+});
+
+describe("carregamento da lista", () => {
+  it("esqueleto tem 5 linhas de 6 colunas", () => {
+    const { container } = render(
+      <table>
+        <tbody>
+          <LoadingRows />
+        </tbody>
+      </table>,
     );
-    expect(screen.getByText(/Não conseguimos carregar/)).toBeInTheDocument();
-    expect(
-      screen.queryByText(/Não encontramos compras desta cidade/),
-    ).toBeNull();
+    const linhas = container.querySelectorAll("tr");
+    expect(linhas).toHaveLength(5);
+    expect(linhas[0].querySelectorAll("td")).toHaveLength(6);
   });
 
-  it("busca própria da lista do PNCP filtra por objeto", () => {
-    const pncp = makePncp({
-      compras: [
-        compra,
-        {
-          ...compra,
-          numeroControlePncp: "p2",
-          numeroCompra: "11/2031",
-          objeto: "Obra de praça",
-        },
-      ],
-      totais: { quantidadeCompras: 2, valorEstimado: 200, valorHomologado: 0 },
-    });
-    render(
-      <LicitacoesPncpSection
-        pncp={pncp}
-        compras={comprasDe(pncp)}
-        semCompras={false}
-        selectedYear={2031}
-      />,
+  it("anuncia 'Carregando compras...' só enquanto carrega, em região de status", () => {
+    const { rerender } = render(<LoadingAnnouncement isLoading />);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Carregando compras...",
     );
-    fireEvent.change(
-      screen.getByPlaceholderText(/Buscar por compra, objeto ou modalidade/),
-      {
-        target: { value: "praça" },
-      },
-    );
-    expect(screen.queryAllByText("Compra de material")).toHaveLength(0);
-    expect(screen.getAllByText("Obra de praça").length).toBeGreaterThan(0);
+    rerender(<LoadingAnnouncement isLoading={false} />);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 });

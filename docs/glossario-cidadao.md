@@ -122,6 +122,8 @@ Tradução de termos da administração pública para o texto exibido no portal.
 | Inexigibilidade | Contratação direta, sem disputa, porque só um fornecedor atende (a lei prevê o caso). Não tem fase de propostas, então aparece a data de publicação | "Sem licitação irregular", "dispensada" |
 | Economia obtida | Diferença entre o valor estimado e o homologado, só quando a compra foi homologada e tem os dois valores. Não aparece em registro de preços | "Dinheiro poupado" sem os dois valores |
 | Abertura das propostas / Publicado em | Abertura das propostas é quando começa a disputa. Dispensas e inexigibilidades não têm disputa, então mostramos a data em que a compra foi publicada | Uma data de publicação sob o rótulo "Abertura" |
+| Valor estimado somado | Soma do valor estimado das compras que aparecem com os filtros escolhidos. Não é o que a Prefeitura gastou | "Total gasto" |
+| Modalidade não informada | Compra cuja modalidade a Prefeitura não registrou no PNCP. Não é irregularidade, é campo em branco na fonte | "Compra sem licitação", "irregular" |
 
 ## Como acrescentar um termo
 1. Definir o texto ao cidadão em até uma frase, sem sigla não explicada.

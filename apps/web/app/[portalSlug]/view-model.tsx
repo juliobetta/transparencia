@@ -857,7 +857,7 @@ export function getBadgeMetodologia(
   }
 
   if (alerta.tipoAnomalia === "desagio_extremo_inexequibilidade") {
-    return "Risco de Inexequibilidade";
+    return "Preço muito abaixo do estimado";
   }
 
   if (alerta.tipoAnomalia === "inconsistencia_vinculo_pessoal") {
@@ -928,7 +928,7 @@ export function getCardTitulo(
     return "Desconto Nulo em Pregão";
   }
   if (alerta.tipoAnomalia === "desagio_extremo_inexequibilidade") {
-    return "Risco de Inexequibilidade Contratual";
+    return "Preço muito abaixo do estimado";
   }
   if (alerta.tipoAnomalia === "inconsistencia_vinculo_pessoal") {
     return "Inconsistência em Vínculos de Pessoal";
@@ -962,7 +962,7 @@ export function getCardCtaLabel(
     return `Explorar Despesas de ${nomeFuncao}`;
   }
   if (alerta.tipoAnomalia === "concentracao_dispensa") {
-    return "Examinar Licitações e Compras";
+    return "Ver as dispensas do ano";
   }
   if (alerta.tipoAnomalia === "opacidade_gastos_genericos") {
     return "Fiscalizar Gastos Genéricos";
@@ -974,10 +974,10 @@ export function getCardCtaLabel(
     return "Verificar Repasse Patronal";
   }
   if (alerta.tipoAnomalia === "desconto_nulo_pregao") {
-    return "Auditar Itens do Pregão";
+    return "Ver esta compra";
   }
   if (alerta.tipoAnomalia === "desagio_extremo_inexequibilidade") {
-    return "Verificar Propostas Homologadas";
+    return "Ver esta compra";
   }
   if (alerta.tipoAnomalia === "inconsistencia_vinculo_pessoal") {
     return "Auditar Vínculos Cadastrais";
@@ -997,7 +997,7 @@ export function getCardCtaLabel(
 export function getCardCtaUrl(
   alerta: Pick<RadarCivicoAlertaDTO, "tipoAnomalia"> &
     Partial<
-      Pick<RadarCivicoAlertaDTO, "portalSlug" | "ano" | "licitacaoNumero">
+      Pick<RadarCivicoAlertaDTO, "portalSlug" | "ano" | "numeroControlePncp">
     >,
   portalSlug: string,
   anoContexto?: number,
@@ -1006,7 +1006,7 @@ export function getCardCtaUrl(
     portalSlug: alerta.portalSlug || portalSlug,
     tipoAnomalia: alerta.tipoAnomalia,
     ano: alerta.ano || anoContexto,
-    licitacaoNumero: alerta.licitacaoNumero,
+    numeroControlePncp: alerta.numeroControlePncp,
   });
 }
 
@@ -1096,7 +1096,7 @@ export function buildRadarCivicoCards(
         return "Margem Esperada";
       }
       if (alerta.tipoAnomalia === "desagio_extremo_inexequibilidade") {
-        return "Limite de Exequibilidade";
+        return "Limite para Atenção";
       }
       if (alerta.tipoAnomalia === "inconsistencia_vinculo_pessoal") {
         return "Padrão Constitucional";
@@ -1129,12 +1129,6 @@ export function buildRadarCivicoCards(
         return {
           label: "Art. 5º da Lei nº 14.133/2021",
           url: urlLegislacao("lei14133", "art5"),
-        };
-      }
-      if (alerta.tipoAnomalia === "desagio_extremo_inexequibilidade") {
-        return {
-          label: "Art. 59, III da Lei nº 14.133/2021",
-          url: urlLegislacao("lei14133", "art59"),
         };
       }
       if (alerta.tipoAnomalia === "inconsistencia_vinculo_pessoal") {
@@ -1175,7 +1169,7 @@ export function buildRadarCivicoCards(
         portalSlug: alerta.portalSlug || portalSlug,
         tipoAnomalia: alerta.tipoAnomalia,
         ano: alerta.ano || anoContexto,
-        licitacaoNumero: alerta.licitacaoNumero,
+        numeroControlePncp: alerta.numeroControlePncp,
       },
       {
         entidade,

@@ -20,7 +20,7 @@ describe("ContratosTceSection", () => {
     );
     expect(
       screen.getByRole("heading", {
-        name: /Quais contratos e licitações a Prefeitura declarou/,
+        name: /Quais contratos a Prefeitura declarou ao Tribunal de Contas/,
       }),
     ).toBeInTheDocument();
     expect(screen.getByText(/sem conferir/)).toBeInTheDocument();
@@ -29,9 +29,8 @@ describe("ContratosTceSection", () => {
         "Quanto a Prefeitura declarou ter pago em contratos em 2031?",
       ),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("Quantas licitações a Prefeitura declarou em 2031?"),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/Quantas licitações/)).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Licitações" })).toBeNull();
     expect(
       screen.queryByText("Valor pago, sem os contratos em conferência"),
     ).not.toBeInTheDocument();
@@ -135,7 +134,7 @@ describe("ContratosTceSection", () => {
     expect(screen.getByText(/explicação do cálculo/)).toBeInTheDocument();
   });
 
-  it("lista cortada: avisa com o número real, antes da lista, e que os totais cobrem todos", () => {
+  it("lista cortada: avisa com o número real e que os totais cobrem todos; sem lista de licitações", () => {
     const padrao = makeTce();
     render(
       <ContratosTceSection
@@ -143,29 +142,15 @@ describe("ContratosTceSection", () => {
           ...base,
           tce: makeTce({
             contratosTruncados: true,
-            licitacoesTruncadas: true,
-            totais: {
-              ...padrao.totais,
-              quantidadeLicitacoes: 265,
-              quantidadeContratos: 130,
-            },
+            totais: { ...padrao.totais, quantidadeContratos: 130 },
           }),
         })}
       />,
     );
-    const avisoLicitacoes = screen.getByTestId("aviso-lista-licitacoes");
-    expect(avisoLicitacoes.textContent).toMatch(
-      new RegExp(`Mostrando ${padrao.licitacoes.length} de 265 licitações`),
-    );
     expect(screen.getByTestId("aviso-lista-contratos").textContent).toMatch(
       new RegExp(`Mostrando ${padrao.contratos.length} de 130 contratos`),
     );
-    const tabelaLicitacoes =
-      avisoLicitacoes.parentElement?.querySelector("table");
-    expect(
-      avisoLicitacoes.compareDocumentPosition(tabelaLicitacoes as Element) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(screen.queryByTestId("aviso-lista-licitacoes")).toBeNull();
   });
 
   it("aviso de lista cortada segue com o mesmo número depois de filtrar a lista", () => {
@@ -195,7 +180,7 @@ describe("ContratosTceSection", () => {
     );
   });
 
-  it("busca da lista de contratos filtra por fornecedor, sem tocar nas licitações", () => {
+  it("busca da lista de contratos filtra por fornecedor", () => {
     const tce = makeTce({
       contratos: [
         contratoPessoaJuridica,
@@ -243,7 +228,7 @@ describe("ContratosTceSection", () => {
     ).toBeInTheDocument();
   });
 
-  it("orçamento sigiloso: aviso com a contagem, valor fora do total e link oficial da lei", () => {
+  it("licitações do Tribunal de Contas não aparecem: a lista única é a do PNCP", () => {
     const tce = makeTce({
       totais: {
         ...makeTce().totais,
@@ -252,32 +237,12 @@ describe("ContratosTceSection", () => {
         valorEstimadoLicitacoes: 1000,
       },
     });
-    render(
+    const { container } = render(
       <ContratosTceSection
         viewModel={buildContratosTceViewModel({ ...base, tce })}
       />,
     );
-    expect(
-      screen.getByText(
-        /2 licitações com orçamento sigiloso\s*, valor não exibido/,
-      ),
-    ).toBeInTheDocument();
-    const link = screen.getByRole("link", {
-      name: /Lei 14.133\/2021, art. 24/,
-    });
-    expect(link).toHaveAttribute(
-      "href",
-      expect.stringContaining("planalto.gov.br"),
-    );
-    expect(link.getAttribute("href")).toMatch(/#art24$/);
-  });
-
-  it("sem licitação sigilosa: sem o aviso", () => {
-    render(
-      <ContratosTceSection
-        viewModel={buildContratosTceViewModel({ ...base, tce: makeTce() })}
-      />,
-    );
     expect(screen.queryByText("Orçamento sigiloso")).toBeNull();
+    expect(container.textContent).not.toMatch(/orçamento sigiloso/i);
   });
 });

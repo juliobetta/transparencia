@@ -2,42 +2,46 @@ import { describe, expect, it } from "vitest";
 import { buildAlertaUrl } from "../radar-url";
 
 describe("buildAlertaUrl", () => {
-  it("deve gerar rota correta para desconto nulo em pregão com número de licitação e âncora #itens", () => {
+  it("deve gerar rota correta para desconto nulo em pregão com a chave da compra no PNCP", () => {
     const url = buildAlertaUrl({
       tipoAnomalia: "desconto_nulo_pregao",
       ano: 2026,
-      licitacaoNumero: "000517",
+      numeroControlePncp: "11111111000111-1-000517/2026",
       portalSlug: "porciuncula",
     });
-    expect(url).toBe("/porciuncula/licitacoes?ano=2026&numero=000517#itens");
+    expect(url).toBe(
+      "/porciuncula/licitacoes?ano=2026&compra=11111111000111-1-000517%2F2026",
+    );
   });
 
-  it("deve omitir parâmetro numero quando licitacaoNumero for nulo ou vazio", () => {
+  it("deve omitir parâmetro compra quando numeroControlePncp for nulo ou vazio", () => {
     const urlNull = buildAlertaUrl({
       tipoAnomalia: "desconto_nulo_pregao",
       ano: 2026,
-      licitacaoNumero: null,
+      numeroControlePncp: null,
       portalSlug: "porciuncula",
     });
-    expect(urlNull).toBe("/porciuncula/licitacoes?ano=2026#itens");
+    expect(urlNull).toBe("/porciuncula/licitacoes?ano=2026");
 
     const urlEmpty = buildAlertaUrl({
       tipoAnomalia: "desconto_nulo_pregao",
       ano: 2026,
-      licitacaoNumero: "   ",
+      numeroControlePncp: "   ",
       portalSlug: "porciuncula",
     });
-    expect(urlEmpty).toBe("/porciuncula/licitacoes?ano=2026#itens");
+    expect(urlEmpty).toBe("/porciuncula/licitacoes?ano=2026");
   });
 
   it("deve gerar rota correta para deságio extremo com número de licitação", () => {
     const url = buildAlertaUrl({
       tipoAnomalia: "desagio_extremo_inexequibilidade",
       ano: 2026,
-      licitacaoNumero: "000290",
+      numeroControlePncp: "11111111000111-1-000290/2026",
       portalSlug: "porciuncula",
     });
-    expect(url).toBe("/porciuncula/licitacoes?ano=2026&numero=000290#itens");
+    expect(url).toBe(
+      "/porciuncula/licitacoes?ano=2026&compra=11111111000111-1-000290%2F2026",
+    );
   });
 
   it("deve incluir parâmetro entidade quando especificado nas opções", () => {
@@ -138,13 +142,13 @@ describe("buildAlertaUrl", () => {
     expect(url).toBe("/porciuncula/receitas?ano=2024");
   });
 
-  it("deve gerar rota correta para concentração de dispensas sem âncora", () => {
+  it("deve gerar rota correta para concentração de dispensas na lista filtrada por modalidade", () => {
     const url = buildAlertaUrl({
       tipoAnomalia: "concentracao_dispensa",
       ano: 2024,
       portalSlug: "porciuncula",
     });
-    expect(url).toBe("/porciuncula/licitacoes?ano=2024");
+    expect(url).toBe("/porciuncula/licitacoes?ano=2024&modalidade=dispensa");
   });
 
   it("deve fornecer fallback seguro para raiz do portal quando anomalia for desconhecida", () => {
@@ -165,18 +169,18 @@ describe("buildAlertaUrl", () => {
     expect(url).toBe("/porciuncula/despesas?ano=2024");
   });
 
-  it("deve combinar ano, numero e entidade na ordem canônica com âncora ao final", () => {
+  it("deve combinar ano, compra e entidade na ordem canônica", () => {
     const url = buildAlertaUrl(
       {
         tipoAnomalia: "desconto_nulo_pregao",
         ano: 2026,
-        licitacaoNumero: "000517",
+        numeroControlePncp: "11111111000111-1-000517/2026",
         portalSlug: "porciuncula",
       },
       { entidade: "saude" },
     );
     expect(url).toBe(
-      "/porciuncula/licitacoes?ano=2026&numero=000517&entidade=saude#itens",
+      "/porciuncula/licitacoes?ano=2026&compra=11111111000111-1-000517%2F2026&entidade=saude",
     );
   });
 

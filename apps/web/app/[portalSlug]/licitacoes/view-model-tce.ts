@@ -4,8 +4,13 @@ import type {
   ContratosLicitacoesTceDTO,
   ContratoTceDTO,
   LicitacaoTceDTO,
+  OpcoesFiltroComprasPncpDTO,
 } from "@transparencia/db";
 import type { ContratoDetalhesData } from "@/components/contrato-detalhes-modal";
+import {
+  type ComprasPncpFiltros,
+  parseComprasPncpFiltros,
+} from "@/lib/compras-pncp-filtros";
 import {
   rotuloModalidade,
   rotuloSituacaoCompra,
@@ -62,6 +67,15 @@ export interface ContratosTceViewModel {
   semComprasPncp: boolean;
   /** Último ano com compras do município; usado quando o ano pedido vem vazio. */
   ultimoAnoComComprasPncp: number | null;
+  /** Filtros e página lidos da URL; a lista do PNCP já veio filtrada por eles. */
+  filtrosPncp: ComprasPncpFiltros;
+  /** Primeiro ano com compras no PNCP; base do aviso de cobertura. */
+  primeiroAnoPncp: number | null;
+  opcoesFiltroPncp: OpcoesFiltroComprasPncpDTO;
+  /** Compra do deep link `?compra=`; abre o modal mesmo fora da página atual. */
+  compraEmDestaque: CompraPncpLinha | null;
+  /** `?compra=` sem compra correspondente: a tela avisa. */
+  compraNaoEncontrada: boolean;
 }
 
 const detalhesDoContrato = (
@@ -138,9 +152,24 @@ export function buildContratosTceViewModel({
   selectedYear,
   tce,
   pncp,
-}: RawContratosTceData & {
-  tce: ContratosLicitacoesTceDTO;
-}): ContratosTceViewModel {
+  filtrosPncp = parseComprasPncpFiltros({}),
+  primeiroAnoPncp = null,
+  opcoesFiltroPncp = { modalidades: [], situacoes: [] },
+  compraEmDestaque = null,
+  compraNaoEncontrada = false,
+}: Pick<RawContratosTceData, "portalSlug" | "selectedYear" | "pncp"> &
+  Partial<
+    Pick<
+      RawContratosTceData,
+      | "filtrosPncp"
+      | "primeiroAnoPncp"
+      | "opcoesFiltroPncp"
+      | "compraEmDestaque"
+      | "compraNaoEncontrada"
+    >
+  > & {
+    tce: ContratosLicitacoesTceDTO;
+  }): ContratosTceViewModel {
   return {
     portalSlug,
     selectedYear,
@@ -158,5 +187,10 @@ export function buildContratosTceViewModel({
     comprasPncp: pncp?.compras.map(linhaCompra) ?? [],
     semComprasPncp: pncp !== null && pncp.totais.quantidadeCompras === 0,
     ultimoAnoComComprasPncp: pncp?.ultimoAnoComCompras ?? null,
+    filtrosPncp,
+    primeiroAnoPncp,
+    opcoesFiltroPncp,
+    compraEmDestaque: compraEmDestaque ? linhaCompra(compraEmDestaque) : null,
+    compraNaoEncontrada,
   };
 }

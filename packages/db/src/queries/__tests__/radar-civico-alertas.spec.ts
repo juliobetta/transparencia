@@ -19,6 +19,36 @@ afterEach(async () => {
 
 describe("radar-civico-alertas", () => {
   describe("getRadarCivicoAlertas", () => {
+    it("deve devolver numeroControlePncp do alerta de uma compra e nulo nos demais", async () => {
+      await seedAnomaliaFiscal({
+        portalSlug: PORTAL,
+        ano: 2025,
+        tipoAnomalia: "desagio_extremo_inexequibilidade",
+        dimensaoReferencia: "compra_chave_teste",
+        grauSeveridade: "alto",
+        numeroControlePncp: "00000000000100-1-000001/2025",
+      });
+      await seedAnomaliaFiscal({
+        portalSlug: PORTAL,
+        ano: 2025,
+        tipoAnomalia: "rombo_caixa",
+        dimensaoReferencia: "caixa",
+        grauSeveridade: "alto",
+      });
+
+      const alertas = await getRadarCivicoAlertas(PORTAL);
+
+      expect(
+        alertas.find(
+          (a) => a.tipoAnomalia === "desagio_extremo_inexequibilidade",
+        )?.numeroControlePncp,
+      ).toBe("00000000000100-1-000001/2025");
+      expect(
+        alertas.find((a) => a.tipoAnomalia === "rombo_caixa")
+          ?.numeroControlePncp,
+      ).toBeNull();
+    });
+
     it("deve retornar array vazio se portalSlug for vazio ou inválido", async () => {
       expect(await getRadarCivicoAlertas("")).toEqual([]);
       expect(await getRadarCivicoAlertas("   ")).toEqual([]);

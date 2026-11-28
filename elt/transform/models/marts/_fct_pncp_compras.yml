@@ -18,7 +18,7 @@ models:
       - name: situacao_compra
         tests: [not_null]
       - name: registro_de_precos
-        tests: [not_null]
+        description: "Compra por registro de preços (SRP). Nulo = desconhecido (coleta antiga sem o srp), nunca 'não'."
       - name: razao_social_orgao
         description: "Razão social do órgão no cabeçalho do PNCP. Nulo nas compras carregadas só pela varredura antiga."
       - name: nome_unidade_orgao

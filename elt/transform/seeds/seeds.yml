@@ -147,6 +147,20 @@ seeds:
         sequencial_compra: integer
         confianca: text
 
+  - name: seed_pncp_modalidades
+    description: "Domínio de modalidades de contratação do PNCP (modalidade_id -> código lowercase snake_case). Os ids 1, 4, 6, 8, 9 e 12 foram conferidos na API em 2026-11-26; os demais seguem a tabela de domínio do manual do PNCP e NÃO foram conferidos na fonte neste ambiente. `disputa_de_preco` marca as modalidades em que o preço disputa contra a estimativa (pregão e concorrência); só nelas o alerta de deságio é avaliado."
+    config:
+      column_types:
+        modalidade_id: integer
+        modalidade: text
+        modalidade_nome: text
+        disputa_de_preco: boolean
+    columns:
+      - name: modalidade_id
+        tests: [unique, not_null]
+      - name: modalidade
+        tests: [unique, not_null]
+
   - name: seed_unidade_gestora_area
     description: "Padrões (LIKE) do nome da unidade gestora do TCE-RJ que indicam a área da licitação, sem cidade no padrão. Unidade sem padrão fica em 'outras'."
     config:

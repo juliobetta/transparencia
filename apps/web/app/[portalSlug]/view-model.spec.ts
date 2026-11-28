@@ -217,6 +217,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "iqr_estoque",
         },
         {
@@ -232,6 +233,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 12,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "iqr_estoque",
         },
         {
@@ -247,6 +249,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 8,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "iqr_fluxo_homologo",
         },
         {
@@ -262,6 +265,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 8,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "iqr_fluxo_homologo",
         },
       ],
@@ -330,8 +334,10 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
       "48.5% dos processos de contratação foram realizados por dispensa",
     );
     expect(cardDispensa.valorObservadoFormatted).toBe("48.5%");
-    expect(cardDispensa.ctaLabel).toBe("Examinar Licitações e Compras");
-    expect(cardDispensa.ctaUrl).toBe("/porciuncula/licitacoes?ano=2024");
+    expect(cardDispensa.ctaLabel).toBe("Ver as dispensas do ano");
+    expect(cardDispensa.ctaUrl).toBe(
+      "/porciuncula/licitacoes?ano=2024&modalidade=dispensa",
+    );
   });
 
   it("mapeia dimensao_referencia com acentuação correta usando o dicionário (ex: habitacao -> Habitação)", () => {
@@ -350,6 +356,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 8,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "iqr_fluxo_homologo",
         },
       ],
@@ -383,6 +390,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "limite_prudencial",
         },
       ],
@@ -419,6 +427,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "limite_normativo_adimplencia",
         },
       ],
@@ -460,6 +469,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "fluxo_patronal_em_aberto",
         },
       ],
@@ -501,6 +511,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: "000517",
+          numeroControlePncp: "11111111000111-1-000517/2026",
           metodoDeteccao: "limite_competitividade_pregao",
         },
       ],
@@ -515,9 +526,9 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
     expect(card.valorObservadoFormatted).toBe("0%");
     expect(card.valorEsperadoFormatted).toBe("10%");
     expect(card.desvioPercentualFormatted).toBe("-10%");
-    expect(card.ctaLabel).toBe("Auditar Itens do Pregão");
+    expect(card.ctaLabel).toBe("Ver esta compra");
     expect(card.ctaUrl).toBe(
-      "/porciuncula/licitacoes?ano=2026&numero=000517#itens",
+      "/porciuncula/licitacoes?ano=2026&compra=11111111000111-1-000517%2F2026",
     );
     expect(card.fundamentacaoLegal).toEqual({
       label: "Art. 5º da Lei nº 14.133/2021",
@@ -528,7 +539,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
     );
   });
 
-  it("monta card para risco de inexequibilidade com fundamentação no Art. 59, III da Lei 14.133/2021", () => {
+  it("monta card de preço muito abaixo do estimado sem citar artigo de lei", () => {
     const raw = makeRawVisaoGeral({
       radarAlertas: [
         {
@@ -544,6 +555,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: "000290",
+          numeroControlePncp: "11111111000111-1-000290/2026",
           metodoDeteccao: "limite_desagio_extremo",
         },
       ],
@@ -551,24 +563,20 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
 
     const vm = buildVisaoGeralViewModel(raw);
     const card = vm.radarCivicoFeedData[0];
-    expect(card.titulo).toBe("Risco de Inexequibilidade Contratual");
-    expect(card.metodologiaBadge).toBe("Risco de Inexequibilidade");
-    expect(card.esperadoLabel).toBe("Limite de Exequibilidade");
+    expect(card.titulo).toBe("Preço muito abaixo do estimado");
+    expect(card.metodologiaBadge).toBe("Preço muito abaixo do estimado");
+    expect(card.esperadoLabel).toBe("Limite para Atenção");
     expect(card.tipoMetodologia).toBe("estoque");
     expect(card.valorObservadoFormatted).toBe("72.4%");
     expect(card.valorEsperadoFormatted).toBe("50%");
     expect(card.desvioPercentualFormatted).toBe("+22.4%");
-    expect(card.ctaLabel).toBe("Verificar Propostas Homologadas");
+    expect(card.ctaLabel).toBe("Ver esta compra");
     expect(card.ctaUrl).toBe(
-      "/porciuncula/licitacoes?ano=2026&numero=000290#itens",
+      "/porciuncula/licitacoes?ano=2026&compra=11111111000111-1-000290%2F2026",
     );
-    expect(card.fundamentacaoLegal).toEqual({
-      label: "Art. 59, III da Lei nº 14.133/2021",
-      url: "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm#art59",
-    });
-    expect(card.textoFactual).toContain(
-      "patamar que exige comprovação de exequibilidade da proposta contratual (50%)",
-    );
+    expect(card.fundamentacaoLegal).toBeUndefined();
+    expect(card.textoFactual).toContain("Merece atenção");
+    expect(card.textoFactual).not.toMatch(/inexequ/i);
   });
 
   it("monta card para inconsistência em vínculos de pessoal com fundamentação no Art. 37 da CF/88", () => {
@@ -587,6 +595,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "harmonizacao_vinculo_art37",
         },
       ],
@@ -628,6 +637,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "art11_lrf_arrecadacao_propria",
         },
       ],
@@ -669,6 +679,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "variacao_trienal_patrimonio",
         },
       ],
@@ -717,6 +728,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "art20_lrf_limite_maximo",
         },
       ],

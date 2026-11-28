@@ -13,6 +13,7 @@ def _purchase(
     cnpj=NATIVIDADE_CNPJ,
     year="2025",
     modality="Pregão - Eletrônico",
+    modality_id="6",
     sequential="1",
     published="2025-03-10",
     srp="false",
@@ -22,6 +23,7 @@ def _purchase(
         "cnpj_orgao": cnpj,
         "ano_compra": year,
         "sequencial_compra": sequential,
+        "modalidade_id": modality_id,
         "modalidade_nome": modality,
         "situacao_compra_nome": "Divulgada no PNCP",
         "data_publicacao_pncp": published,
@@ -84,11 +86,29 @@ def test_modality_and_status_are_lowercase_snake_case_codes(conn, raw):
     assert row.situacao_compra == "divulgada_no_pncp"
 
 
+def test_modality_comes_from_the_id_and_never_from_the_legacy_name(conn, raw):
+    raw(
+        [
+            _purchase(control="a", modality="Credenciamento", modality_id="12"),
+            _purchase(control="b", modality="menor valor", modality_id="8"),
+            _purchase(control="c", modality="menor preco", modality_id=None),
+        ]
+    )
+    by_control = {row.numero_controle_pncp: row.modalidade for row in _rows(conn)}
+    assert by_control == {"a": "credenciamento", "b": "dispensa", "c": "nao_informada"}
+
+
 def test_years_before_2021_stay_out_and_srp_becomes_boolean(conn, raw):
     raw([_purchase(control="velha", year="2019"), _purchase(control="nova", srp="true")])
     rows = _rows(conn)
     assert [row.numero_controle_pncp for row in rows] == ["nova"]
     assert rows[0].registro_de_precos is True
+
+
+def test_empty_srp_stays_unknown_instead_of_false(conn, raw):
+    raw([_purchase(control="a", srp=""), _purchase(control="b", srp="false"), _purchase(control="c", srp=None)])
+    by_control = {row.numero_controle_pncp: row.registro_de_precos for row in _rows(conn)}
+    assert by_control == {"a": None, "b": False, "c": None}
 
 
 def test_header_columns_from_the_consulta_pass_through_with_official_object(conn, raw):

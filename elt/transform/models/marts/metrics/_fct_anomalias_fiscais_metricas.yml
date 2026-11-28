@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: fct_anomalias_fiscais_metricas
-    description: "Motor estatístico automatizado para detecção de anomalias fiscais tempestivas."
+    description: "Motor estatístico automatizado para detecção de anomalias fiscais tempestivas. Licitações: o deságio (desagio_extremo_inexequibilidade) mede o preço unitário ponderado pela quantidade estimada, só com itens de quantidade e preço estimado positivos (nulo quando não calculável), e a exclusão de valor homologado simbólico no filtro compartilhado também altera o total e o desconto do desconto_nulo_pregao (o limiar de 1% do estimado fica quase inerte). Compras com registro de preços ou modalidade desconhecidos (coleta antiga) não geram deságio; o desconto_nulo_pregao também some para compras de modalidade desconhecida (não são reconhecidas como pregão) até a recarga."
     config:
       materialized: "{{ 'view' if var('test_mode', false) else 'table' }}"
     columns:
@@ -54,7 +54,7 @@ models:
         data_type: numeric
 
       - name: valor_observado
-        description: "Valor ou métrica calculada/observada para o ano de referência."
+        description: "Valor ou métrica calculada/observada para o ano de referência. No deságio de compra (desagio_extremo_inexequibilidade) é o percentual abaixo do estimado medido pelo preço unitário ponderado pela quantidade estimada, não pelo total homologado."
         data_type: numeric
 
       - name: valor_esperado
@@ -77,6 +77,10 @@ models:
         description: "Número do processo licitatório relacionado à anomalia (preenchido exclusivamente para anomalias de compras públicas)."
         data_type: text
 
+      - name: numero_controle_pncp
+        description: "Chave única da compra no PNCP a que o alerta se refere (preenchida só nos alertas de deságio e desconto de compras); permite abrir exatamente uma compra."
+        data_type: text
+
       - name: metodo_deteccao
         description: "Método estatístico utilizado para detectar a anomalia."
         data_type: text
@@ -86,6 +90,8 @@ unit_tests:
     description: "Valida deteccao de anomalias previdenciarias de aporte atuarial e retencao patronal"
     model: fct_anomalias_fiscais_metricas
     given:
+      - input: ref('seed_pncp_modalidades')
+        rows: []
       - input: ref('seed_constantes_fiscais')
         rows:
           - { dominio: qualidade_dado, chave: desconto_esperado_pregao_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 10 }
@@ -134,14 +140,23 @@ unit_tests:
         - { portal_slug: "porciuncula-rj", ano: 2023, tipo_anomalia: "inadimplencia_aporte_rpps", dimensao_referencia: "aporte_atuarial", grau_severidade: "alto", desvio_percentual: 20.00, valor_observado: 400000.00, valor_esperado: 500000.00, mes_inicial: 1, mes_final: 12, licitacao_numero: null, metodo_deteccao: "limite_normativo_adimplencia" }
 
   - name: test_fct_anomalias_fiscais_licitacoes_pncp
-    description: "Valida deteccao de anomalias licitatorias de desconto nulo em pregao e desagio extremo"
+    description: "Valida deteccao de anomalias licitatorias de desconto nulo em pregao (por total) e desagio extremo (por preco unitario ponderado pela quantidade estimada)"
     model: fct_anomalias_fiscais_metricas
     given:
+      - input: ref('seed_pncp_modalidades')
+        rows:
+          - { modalidade_id: 4, modalidade: "concorrencia_eletronica", disputa_de_preco: true }
+          - { modalidade_id: 6, modalidade: "pregao_eletronico", disputa_de_preco: true }
+          - { modalidade_id: 8, modalidade: "dispensa", disputa_de_preco: false }
+          - { modalidade_id: 9, modalidade: "inexigibilidade", disputa_de_preco: false }
+          - { modalidade_id: 12, modalidade: "credenciamento", disputa_de_preco: false }
       - input: ref('seed_constantes_fiscais')
         rows:
           - { dominio: qualidade_dado, chave: desconto_esperado_pregao_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 10 }
           - { dominio: qualidade_dado, chave: desagio_extremo_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 50 }
           - { dominio: qualidade_dado, chave: valor_minimo_licitacao_anomalia_reais, ano_inicio: null, ano_fim: 2099, valor_num: 20000 }
+          - { dominio: qualidade_dado, chave: valor_unitario_homologado_simbolico_reais, ano_inicio: null, ano_fim: 2099, valor_num: 1 }
+          - { dominio: qualidade_dado, chave: percentual_homologado_simbolico_minimo, ano_inicio: null, ano_fim: 2099, valor_num: 1 }
       - input: ref('fct_despesas')
         rows: []
       - input: ref('fct_pessoal_regime_metricas')
@@ -171,22 +186,62 @@ unit_tests:
       - input: ref('fct_licitacoes_itens')
         rows:
           # Desconto nulo em pregao (homologado R$ 50.000, desconto 0.00%) -> anomalia critica
-          - { portal_slug: "porciuncula-rj", ano: 2026, licitacao_numero: "000517", numero_item: 1, valor_total_estimado: 50000.00, valor_total_homologado: 50000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c517", licitacao_numero: "000517", numero_item: 1, quantidade: 1, valor_unitario_estimado: 50000.00, valor_unitario_homologado: 50000.00, valor_total_estimado: 50000.00, valor_total_homologado: 50000.00, modalidade: "pregao_eletronico", registro_de_precos: false }
           # Desagio extremo (estimado R$ 100.000, homologado R$ 30.000 => desconto 70.00%) -> anomalia critica
-          - { portal_slug: "porciuncula-rj", ano: 2026, licitacao_numero: "000290", numero_item: 1, valor_total_estimado: 100000.00, valor_total_homologado: 30000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c290", licitacao_numero: "000290", numero_item: 1, quantidade: 1, valor_unitario_estimado: 100000.00, valor_unitario_homologado: 30000.00, valor_total_estimado: 100000.00, valor_total_homologado: 30000.00, modalidade: "pregao_eletronico", registro_de_precos: false }
           # Competitiva normal (desconto 20.00%) -> sem anomalia
-          - { portal_slug: "porciuncula-rj", ano: 2026, licitacao_numero: "000100", numero_item: 1, valor_total_estimado: 50000.00, valor_total_homologado: 40000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c100", licitacao_numero: "000100", numero_item: 1, quantidade: 1, valor_unitario_estimado: 50000.00, valor_unitario_homologado: 40000.00, valor_total_estimado: 50000.00, valor_total_homologado: 40000.00, modalidade: "pregao_eletronico", registro_de_precos: false }
+          # Mesmo numero de licitacao em duas compras: o alerta aponta so a compra com desagio (70%), nao a media das duas (35%); a dispensa c900b (desconto 0) nao vira desconto_nulo_pregao porque a modalidade vem da compra
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c900a", licitacao_numero: "000900", numero_item: 1, quantidade: 1, valor_unitario_estimado: 100000.00, valor_unitario_homologado: 30000.00, valor_total_estimado: 100000.00, valor_total_homologado: 30000.00, modalidade: "pregao_eletronico", registro_de_precos: false }
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c900b", licitacao_numero: "000900", numero_item: 1, quantidade: 1, valor_unitario_estimado: 100000.00, valor_unitario_homologado: 100000.00, valor_total_estimado: 100000.00, valor_total_homologado: 100000.00, modalidade: "dispensa", registro_de_precos: false }
+          # Homologado de R$ 13 contra R$ 644 mil (menos de 1% do estimado) -> sem alerta
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c013", licitacao_numero: "000013", numero_item: 1, quantidade: 1, valor_unitario_estimado: 644000.00, valor_unitario_homologado: 13.00, valor_total_estimado: 644000.00, valor_total_homologado: 13.00, modalidade: "dispensa", registro_de_precos: false }
+          # Itens a R$ 1,00 (valor simbolico) -> sem alerta
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c001", licitacao_numero: "000001", numero_item: 1, quantidade: 1, valor_unitario_estimado: 100000.00, valor_unitario_homologado: 1.00, valor_total_estimado: 100000.00, valor_total_homologado: 1.00, modalidade: "dispensa", registro_de_precos: false }
+          # Credenciamento com 70% de diferenca -> sem alerta
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c012", licitacao_numero: "000012", numero_item: 1, quantidade: 1, valor_unitario_estimado: 100000.00, valor_unitario_homologado: 30000.00, valor_total_estimado: 100000.00, valor_total_homologado: 30000.00, modalidade: "credenciamento", registro_de_precos: false }
+          # Registro de precos com 70% de diferenca -> sem alerta
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c777", licitacao_numero: "000777", numero_item: 1, quantidade: 1, valor_unitario_estimado: 100000.00, valor_unitario_homologado: 30000.00, valor_total_estimado: 100000.00, valor_total_homologado: 30000.00, modalidade: "pregao_eletronico", registro_de_precos: true }
+          # Preco unitario igual ao estimado, so parte da quantidade homologada (total cai 91%) -> sem alerta de desagio
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c018", licitacao_numero: "000018", numero_item: 1, quantidade: 40000, valor_unitario_estimado: 5.50, valor_unitario_homologado: 5.50, valor_total_estimado: 220000.00, valor_total_homologado: 18150.00, modalidade: "nao_se_aplica", registro_de_precos: false }
+          # Preco unitario caiu de R$ 94.992,54 para R$ 20.800,00 (quantidade 1) -> alerta
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c040", licitacao_numero: "000040", numero_item: 1, quantidade: 1, valor_unitario_estimado: 94992.54, valor_unitario_homologado: 20800.00, valor_total_estimado: 94992.54, valor_total_homologado: 20800.00, modalidade: "concorrencia_eletronica", registro_de_precos: false }
           # Desconto nulo mas abaixo da materialidade (< 20.000) -> sem anomalia
-          - { portal_slug: "porciuncula-rj", ano: 2026, licitacao_numero: "000200", numero_item: 1, valor_total_estimado: 5000.00, valor_total_homologado: 5000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c200", licitacao_numero: "000200", numero_item: 1, quantidade: 1, valor_unitario_estimado: 5000.00, valor_unitario_homologado: 5000.00, valor_total_estimado: 5000.00, valor_total_homologado: 5000.00, modalidade: "pregao_eletronico", registro_de_precos: false }
+          # Item sem preco estimado fica fora das duas somas do desagio: o alerta mede so o item com preco (70%)
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c019", licitacao_numero: "000019", numero_item: 1, quantidade: 1, valor_unitario_estimado: 100000.00, valor_unitario_homologado: 30000.00, valor_total_estimado: 100000.00, valor_total_homologado: 30000.00, modalidade: "concorrencia_eletronica", registro_de_precos: false }
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c019", licitacao_numero: "000019", numero_item: 2, quantidade: 10, valor_unitario_estimado: 0.00, valor_unitario_homologado: 50000.00, valor_total_estimado: 0.00, valor_total_homologado: 500000.00, modalidade: "concorrencia_eletronica", registro_de_precos: false }
+          # Nenhum item com preco estimado (desagio nao calculavel -> nulo) -> sem alerta
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c020", licitacao_numero: "000020", numero_item: 1, quantidade: 10, valor_unitario_estimado: 0.00, valor_unitario_homologado: 50000.00, valor_total_estimado: 0.00, valor_total_homologado: 500000.00, modalidade: "concorrencia_eletronica", registro_de_precos: false }
+          # Inexigibilidade: parcela mensal x valor do contrato (28 meses) nao e desagio -> sem alerta
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c243", licitacao_numero: "000243", numero_item: 1, quantidade: 28, valor_unitario_estimado: 28800.00, valor_unitario_homologado: 28800.00, valor_total_estimado: 806400.00, valor_total_homologado: 28800.00, modalidade: "inexigibilidade", registro_de_precos: false }
+          # Dispensa com 70% de diferenca: contratacao direta nunca gera alerta de desagio
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c112", licitacao_numero: "000112", numero_item: 1, quantidade: 1, valor_unitario_estimado: 100000.00, valor_unitario_homologado: 30000.00, valor_total_estimado: 100000.00, valor_total_homologado: 30000.00, modalidade: "dispensa", registro_de_precos: false }
+          # So um dos dois itens foi homologado: compara so o homologado (70%), nao o estimado da compra inteira -> alerta
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c130", licitacao_numero: "000130", numero_item: 1, quantidade: 1, valor_unitario_estimado: 100000.00, valor_unitario_homologado: 30000.00, valor_total_estimado: 100000.00, valor_total_homologado: 30000.00, modalidade: "pregao_eletronico", registro_de_precos: false }
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c130", licitacao_numero: "000130", numero_item: 2, quantidade: 1, valor_unitario_estimado: 900000.00, valor_unitario_homologado: null, valor_total_estimado: 900000.00, valor_total_homologado: null, modalidade: "pregao_eletronico", registro_de_precos: false }
+          # Item de valor simbolico (R$ 0,50) nao esconde o desconto real do pregao (36,9%) -> sem desconto_nulo_pregao
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c124", licitacao_numero: "000124", numero_item: 1, quantidade: 1, valor_unitario_estimado: 50000.00, valor_unitario_homologado: 50000.00, valor_total_estimado: 50000.00, valor_total_homologado: 50000.00, modalidade: "pregao_eletronico", registro_de_precos: false }
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c124", licitacao_numero: "000124", numero_item: 2, quantidade: 1, valor_unitario_estimado: 30000.00, valor_unitario_homologado: 0.50, valor_total_estimado: 30000.00, valor_total_homologado: 0.50, modalidade: "pregao_eletronico", registro_de_precos: false }
+          # Registro de precos desconhecido (srp vazio na coleta antiga) com 70% de diferenca -> sem alerta ate a recarga
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c007", licitacao_numero: "000007", numero_item: 1, quantidade: 1, valor_unitario_estimado: 100000.00, valor_unitario_homologado: 30000.00, valor_total_estimado: 100000.00, valor_total_homologado: 30000.00, modalidade: "dispensa", registro_de_precos: null }
+          # Modalidade desconhecida (coleta antiga sem modalidade) com 70% de diferenca -> sem alerta ate a recarga
+          - { portal_slug: "porciuncula-rj", ano: 2026, numero_controle_pncp: "c008", licitacao_numero: "000008", numero_item: 1, quantidade: 1, valor_unitario_estimado: 100000.00, valor_unitario_homologado: 30000.00, valor_total_estimado: 100000.00, valor_total_homologado: 30000.00, modalidade: "nao_informada", registro_de_precos: false }
     expect:
       rows:
-        - { portal_slug: "porciuncula-rj", ano: 2026, tipo_anomalia: "desconto_nulo_pregao", dimensao_referencia: "licitacao_000517", grau_severidade: "critico", desvio_percentual: 10.00, valor_observado: 0.00, valor_esperado: 10.00, mes_inicial: 1, mes_final: 12, licitacao_numero: "000517", metodo_deteccao: "limite_competitividade_pregao" }
-        - { portal_slug: "porciuncula-rj", ano: 2026, tipo_anomalia: "desagio_extremo_inexequibilidade", dimensao_referencia: "licitacao_000290", grau_severidade: "critico", desvio_percentual: 20.00, valor_observado: 70.00, valor_esperado: 50.00, mes_inicial: 1, mes_final: 12, licitacao_numero: "000290", metodo_deteccao: "limite_desagio_extremo" }
+        - { portal_slug: "porciuncula-rj", ano: 2026, tipo_anomalia: "desconto_nulo_pregao", dimensao_referencia: "compra_c517", grau_severidade: "critico", desvio_percentual: 10.00, valor_observado: 0.00, valor_esperado: 10.00, mes_inicial: 1, mes_final: 12, licitacao_numero: "000517", numero_controle_pncp: "c517", metodo_deteccao: "limite_competitividade_pregao" }
+        - { portal_slug: "porciuncula-rj", ano: 2026, tipo_anomalia: "desagio_extremo_inexequibilidade", dimensao_referencia: "compra_c290", grau_severidade: "critico", desvio_percentual: 20.00, valor_observado: 70.00, valor_esperado: 50.00, mes_inicial: 1, mes_final: 12, licitacao_numero: "000290", numero_controle_pncp: "c290", metodo_deteccao: "limite_desagio_extremo" }
+        - { portal_slug: "porciuncula-rj", ano: 2026, tipo_anomalia: "desagio_extremo_inexequibilidade", dimensao_referencia: "compra_c900a", grau_severidade: "critico", desvio_percentual: 20.00, valor_observado: 70.00, valor_esperado: 50.00, mes_inicial: 1, mes_final: 12, licitacao_numero: "000900", numero_controle_pncp: "c900a", metodo_deteccao: "limite_desagio_extremo" }
+        - { portal_slug: "porciuncula-rj", ano: 2026, tipo_anomalia: "desagio_extremo_inexequibilidade", dimensao_referencia: "compra_c040", grau_severidade: "critico", desvio_percentual: 28.10, valor_observado: 78.10, valor_esperado: 50.00, mes_inicial: 1, mes_final: 12, licitacao_numero: "000040", numero_controle_pncp: "c040", metodo_deteccao: "limite_desagio_extremo" }
+        - { portal_slug: "porciuncula-rj", ano: 2026, tipo_anomalia: "desagio_extremo_inexequibilidade", dimensao_referencia: "compra_c019", grau_severidade: "critico", desvio_percentual: 20.00, valor_observado: 70.00, valor_esperado: 50.00, mes_inicial: 1, mes_final: 12, licitacao_numero: "000019", numero_controle_pncp: "c019", metodo_deteccao: "limite_desagio_extremo" }
+        - { portal_slug: "porciuncula-rj", ano: 2026, tipo_anomalia: "desagio_extremo_inexequibilidade", dimensao_referencia: "compra_c130", grau_severidade: "critico", desvio_percentual: 20.00, valor_observado: 70.00, valor_esperado: 50.00, mes_inicial: 1, mes_final: 12, licitacao_numero: "000130", numero_controle_pncp: "c130", metodo_deteccao: "limite_desagio_extremo" }
 
   - name: test_fct_anomalias_fiscais_pessoal_divergencias
     description: "Valida deteccao de anomalias de harmonizacao cadastral de pessoal sob Art. 37 da CF/88"
     model: fct_anomalias_fiscais_metricas
     given:
+      - input: ref('seed_pncp_modalidades')
+        rows: []
       - input: ref('seed_constantes_fiscais')
         rows:
           - { dominio: qualidade_dado, chave: desconto_esperado_pregao_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 10 }
@@ -272,6 +327,8 @@ unit_tests:
     description: "Valida deteccao de anomalias de dependencia de transferencias sob Art. 11 da LRF para anos fechados"
     model: fct_anomalias_fiscais_metricas
     given:
+      - input: ref('seed_pncp_modalidades')
+        rows: []
       - input: ref('seed_constantes_fiscais')
         rows:
           - { dominio: qualidade_dado, chave: desconto_esperado_pregao_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 10 }
@@ -315,6 +372,8 @@ unit_tests:
     description: "Valida deteccao de desidratacao de patrimonio do RPPS superior a 20% em janela trienal para anos fechados"
     model: fct_anomalias_fiscais_metricas
     given:
+      - input: ref('seed_pncp_modalidades')
+        rows: []
       - input: ref('seed_constantes_fiscais')
         rows:
           - { dominio: qualidade_dado, chave: desconto_esperado_pregao_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 10 }
@@ -364,6 +423,8 @@ unit_tests:
     description: "Valida deteccao de anomalia quando a despesa total com pessoal ultrapassa o limite maximo legal de 54% da LRF para anos fechados"
     model: fct_anomalias_fiscais_metricas
     given:
+      - input: ref('seed_pncp_modalidades')
+        rows: []
       - input: ref('seed_constantes_fiscais')
         rows:
           - { dominio: qualidade_dado, chave: desconto_esperado_pregao_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 10 }

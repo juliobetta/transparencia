@@ -2,7 +2,10 @@
 -- Grao: (portal_slug, numero_controle_pncp). O raw ja guarda um registro por numero de controle; a deduplicacao e so defensiva.
 -- modalidade e situacao_compra sao codigos lowercase snake_case; a tela traduz para o rotulo.
 {{ config(
-    materialized = 'view' if var('test_mode', false) else 'table'
+    materialized = 'view' if var('test_mode', false) else 'table',
+    indexes = [
+        {'columns': ['portal_slug','ano']}
+    ]
 ) }}
 
 with base as (
@@ -26,13 +29,18 @@ select
     processo,
     objeto_compra as objeto,
     link_sistema_origem,
-    coalesce({{ codigo_snake_case('modalidade_nome') }}, 'nao_informada') as modalidade,
+    -- a modalidade vem do id do PNCP; o nome da coleta antiga (criterio de julgamento do item) nao e confiavel
+    coalesce(modalidade_codigo, 'nao_informada') as modalidade,
     coalesce({{ codigo_snake_case('situacao_compra_nome') }}, 'nao_informada') as situacao_compra,
     data_publicacao_pncp,
     data_abertura_proposta,
     valor_total_estimado,
     valor_total_homologado,
-    coalesce(lower(trim(srp)) in ('true', 't', 'sim', 's', '1'), false) as registro_de_precos,
+    -- nulo quando a coleta antiga nao gravou o srp: desconhecido nao e "nao"
+    case
+        when lower(trim(srp)) in ('true', 't', 'sim', 's', '1') then true
+        when lower(trim(srp)) in ('false', 'f', 'nao', 'n', '0') then false
+    end as registro_de_precos,
     razao_social_orgao,
     nome_unidade_orgao,
     data_atualizacao_global
