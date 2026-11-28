@@ -87,9 +87,10 @@ export function LicitacoesPncpSection({
         <div className="space-y-2">
           {pncp.comprasTruncadas && (
             <p className="caption" data-testid="aviso-lista-compras-cortada">
-              Mostrando as {fmtNumber(compras.length)} compras mais recentes de{" "}
-              {selectedYear}, de {fmtNumber(pncp.totais.quantidadeCompras)} no
-              ano. Para ver as demais, consulte o PNCP.
+              Esta lista mostra as {fmtNumber(compras.length)} compras mais
+              recentes de {selectedYear}. No ano há{" "}
+              {fmtNumber(pncp.totais.quantidadeCompras)} compras; para ver as
+              demais, consulte o PNCP.
             </p>
           )}
           <ComprasPncpLista
@@ -98,8 +99,8 @@ export function LicitacoesPncpSection({
             compraNaoEncontrada={compraNaoEncontrada}
           />
           <p className="caption">
-            A busca por fornecedor só encontra compras já homologadas, que são
-            as que têm vencedor registrado.
+            A busca por fornecedor só encontra compras já homologadas, isto é,
+            com resultado aprovado e vencedor registrado.
           </p>
           <p className="caption">
             Abertura das propostas é quando começa a disputa. Dispensas e

@@ -352,7 +352,9 @@ describe("LicitacoesPncpSection", () => {
     });
     expect(
       screen.getByTestId("aviso-lista-compras-cortada").textContent,
-    ).toMatch(/Mostrando as 1 compras mais recentes de 2031, de 730 no ano/);
+    ).toMatch(
+      /Esta lista mostra as 1 compras mais recentes de 2031\. No ano há 730 compras/,
+    );
   });
 
   it("lista completa: sem aviso de corte", () => {
@@ -364,7 +366,7 @@ describe("LicitacoesPncpSection", () => {
     desenhar({ pncp: pncpComUma() });
     expect(
       screen.getByText(
-        /busca por fornecedor só encontra compras já homologadas/,
+        /busca por fornecedor só encontra compras já homologadas, isto é/,
       ),
     ).toBeInTheDocument();
   });
