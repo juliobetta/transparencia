@@ -1,0 +1,86 @@
+-- Painel de qualidade por cidade (somente leitura): insumo da decisao "fica no ar" de cada onda.
+-- Parametro :portais = slugs separados por virgula; vazio = todas as cidades. Rode por `relatorio_qualidade_onda.py`
+-- (ele recusa banco fora do localhost). "Periodo no prazo": o periodo mais recente publicado ainda e o esperado hoje, ou
+-- seja, o proximo periodo (fim + duracao do periodo) so vence apos a defasagem de publicacao da fonte (0 quando o
+-- catalogo nao informa) mais a tolerancia, ambas de seed_fontes_coleta. Granularidade desconhecida nunca esta no prazo.
+with portais as (
+    select portal_slug, cod_ibge
+    from analytics.dim_portais
+    where :portais = '' or portal_slug = any(string_to_array(:portais, ','))
+),
+fontes_base as (
+    select
+        portal_slug,
+        fonte,
+        situacao_monitoramento,
+        ultima_coleta_total_linhas,
+        periodo_mais_recente_fim,
+        granularidade_periodo,
+        case granularidade_periodo when 'bimestre' then 61 when 'quadrimestre' then 122 when 'semestre' then 184 end
+            as duracao_periodo_dias,
+        coalesce(defasagem_publicacao_dias, 0) + tolerancia_dias as folga_dias
+    from analytics.fct_coletas_por_fonte
+    where fonte in ('siconfi_rgf', 'siops', 'siope')
+),
+fontes as (
+    select
+        portal_slug,
+        fonte,
+        situacao_monitoramento,
+        ultima_coleta_total_linhas,
+        periodo_mais_recente_fim,
+        granularidade_periodo,
+        coalesce(current_date <= periodo_mais_recente_fim + duracao_periodo_dias + folga_dias, false)
+            as periodo_no_prazo
+    from fontes_base
+),
+licitacoes_tce as (
+    select
+        portal_slug,
+        count(*) as licitacoes_tce_total,
+        count(*) filter (where area_unidade_gestora = 'outras') as licitacoes_tce_sem_area
+    from analytics.fct_tcerj_licitacoes
+    group by portal_slug
+),
+codigos as (
+    select portal_slug, cod_ibge, count(*) over (partition by cod_ibge) as portais_com_o_mesmo_codigo
+    from analytics.dim_portais
+)
+select
+    p.portal_slug,
+    p.cod_ibge,
+    (p.cod_ibge is null or c.portais_com_o_mesmo_codigo > 1) as cod_ibge_orfao_ou_repetido,
+    coalesce(q.periodos_pessoal_total, 0) as periodos_pessoal_total,
+    coalesce(q.periodos_divida_total, 0) as periodos_divida_total,
+    coalesce(q.periodos_pessoal_a_conferir, 0) as periodos_pessoal_a_conferir,
+    coalesce(q.periodos_divida_a_conferir, 0) as periodos_divida_a_conferir,
+    coalesce(q.series_pessoal_curtas, 0) as series_pessoal_curtas,
+    coalesce(q.fontes_ausentes, array[]::text[]) as fontes_ausentes,
+    coalesce(rgf.situacao_monitoramento, 'sem_registro') <> 'sem_registro'
+        and coalesce(q.periodos_pessoal_total, 0) > 0
+        and coalesce(q.periodos_divida_total, 0) > 0
+        and coalesce(rgf.periodo_no_prazo, false) as rgf_presente,
+    rgf.periodo_mais_recente_fim as rgf_periodo_mais_recente_fim,
+    rgf.granularidade_periodo as rgf_granularidade_periodo,
+    coalesce(siops.situacao_monitoramento, 'sem_registro') <> 'sem_registro'
+        and coalesce(siops.ultima_coleta_total_linhas, 0) > 0
+        and coalesce(siops.periodo_no_prazo, false) as siops_presente,
+    siops.periodo_mais_recente_fim as siops_periodo_mais_recente_fim,
+    coalesce(siope.situacao_monitoramento, 'sem_registro') <> 'sem_registro'
+        and coalesce(siope.ultima_coleta_total_linhas, 0) > 0 as siope_presente,
+    coalesce(l.licitacoes_tce_total, 0) as licitacoes_tce_total,
+    coalesce(l.licitacoes_tce_sem_area, 0) as licitacoes_tce_sem_area
+from portais p
+left join codigos c
+    on c.portal_slug = p.portal_slug
+left join analytics.fct_qualidade_por_cidade q
+    on q.portal_slug = p.portal_slug
+left join fontes rgf
+    on rgf.portal_slug = p.portal_slug and rgf.fonte = 'siconfi_rgf'
+left join fontes siops
+    on siops.portal_slug = p.portal_slug and siops.fonte = 'siops'
+left join fontes siope
+    on siope.portal_slug = p.portal_slug and siope.fonte = 'siope'
+left join licitacoes_tce l
+    on l.portal_slug = p.portal_slug
+order by p.portal_slug
