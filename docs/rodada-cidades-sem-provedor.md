@@ -193,7 +193,13 @@ Cada período marcado recebe uma classificação em snake_case num CSV (`portal_
 | `variacao_real` | a evidência mostra que o salto é real | sim |
 | `indeterminado` | a evidência não decide | **não** |
 
-A classificação é **proposta com evidência** e revista pelo contador-publico; o Julio só aprova ou ajusta a lista. Período marcado sem linha no CSV conta como sem classificação (não passa). Exceções de publicação, caso a caso, vão em `EXCECOES=` (CSV `portal_slug,nota`) e aparecem no relatório como `publica_por_excecao`. Quem não passar fica **carregada e não publicada**.
+A classificação é **proposta com evidência** e revista pelo contador-publico; o Julio só aprova ou ajusta a lista. O arquivo nasce do proponente, que lê o banco local e escreve a evidência (valor, mediana da série não marcada da própria cidade, gasto, percentuais) na `nota`:
+
+```bash
+PYTHONPATH=. uv run --project elt python elt/scripts/propor_classificacoes.py --portais <slugs da onda> --saida <onda>-classificacoes.csv
+```
+
+`variacao_real` é rótulo fixo: a `nota` diz se é falso positivo da marca dos vizinhos ou diferença de base de cálculo do limite do Siconfi. `indeterminado` é o que a evidência não decide e não passa; o Julio pode trocar a linha (e o motivo fica na nota). Para as 13 cidades do noroeste a proposta está em `_bmad-output/implementation-artifacts/classificacoes-propostas-28-12-noroeste.csv`. Período marcado sem linha no CSV conta como sem classificação (não passa). Exceções de publicação, caso a caso, vão em `EXCECOES=` (CSV `portal_slug,nota`) e aparecem no relatório como `publica_por_excecao`. Quem não passar fica **carregada e não publicada**.
 
 O relatório mostra os vereditos `publica`, `publica_por_excecao` e `carregada_nao_publicada`, a rodada cidade × fonte, as limitações aceitas (risco de falso negativo, SIOPE só desejável, corte sem base legal) e a seção da RCL. **3. Reconferir a regra de sanidade da RCL** entre as ondas (falso positivo vira achado; reabrir o 30% só pela regra da 28.7). Esta régua é critério de publicação do portal, não certificação contábil.
 
