@@ -1,4 +1,6 @@
 import { render, screen } from "@testing-library/react";
+import { DenseTable } from "@transparencia/ui";
+import { isValidElement, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import {
   makeEmendas,
@@ -116,5 +118,22 @@ describe("FiscalizacaoFederalArea", () => {
     expect(
       resumirFiscalizacaoFederal({ quantidadeLicitacoes: 2, emendas }),
     ).toHaveLength(2);
+  });
+
+  it("não passa colunas com função de renderização direto de servidor para o cliente", () => {
+    const contemDenseTable = (no: ReactNode): boolean =>
+      Array.isArray(no)
+        ? no.some(contemDenseTable)
+        : isValidElement<{ children?: ReactNode }>(no) &&
+          (no.type === DenseTable || contemDenseTable(no.props.children));
+    const arvore = FiscalizacaoFederalArea({
+      area: "saúde",
+      selectedYear: 2031,
+      licitacoes: [licitacao],
+      quantidadeLicitacoes: 1,
+      emendas,
+      mostrarQuemRecebeu: true,
+    });
+    expect(contemDenseTable(arvore)).toBe(false);
   });
 });
