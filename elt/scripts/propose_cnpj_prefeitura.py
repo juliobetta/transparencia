@@ -23,6 +23,7 @@ Uso: PYTHONPATH=. uv run --project elt python elt/scripts/propose_cnpj_prefeitur
 
 import argparse
 import csv
+import json
 import re
 import sys
 from dataclasses import dataclass
@@ -60,15 +61,28 @@ def only_digits(value: str | None) -> str:
     return re.sub(r"\D", "", value or "")
 
 
-def fetch_entes(session: requests.Session | None = None) -> list[dict]:
-    """Todos os entes do Tesouro, paginando por `offset` (linhas) até `hasMore` acabar."""
+def fetch_entes(session: requests.Session | None = None, estado_prefix: str | None = None) -> list[dict]:
+    """Entes do Tesouro, paginando por `offset` (linhas) até `hasMore` acabar.
+
+    A API não ordena: paginar a lista nacional (mais de 5000 linhas) perde entes entre as páginas.
+    Com `estado_prefix` (2 primeiros dígitos do `cod_ibge`) a consulta cabe numa página só.
+    """
     http = session or requests.Session()
     items: list[dict] = []
     offset = 0
+    estado_filter = (
+        {
+            "q": json.dumps(
+                {"cod_ibge": {"$between": [int(estado_prefix) * 100000, int(estado_prefix) * 100000 + 99999]}}
+            )
+        }
+        if estado_prefix
+        else {}
+    )
     while True:
         response = http.get(
             ENTES_URL,
-            params={"offset": offset, "limit": PAGE_SIZE},
+            params={"offset": offset, "limit": PAGE_SIZE, **estado_filter},
             headers={"User-Agent": USER_AGENT},
             timeout=TIMEOUT_SECONDS,
         )
@@ -206,7 +220,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    proposals = build_proposals(read_seed(), fetch_entes())
+    seed_rows = read_seed()
+    estado_prefixes = sorted(
+        {row["cod_ibge"].strip()[:2] for row in seed_rows if row.get("cod_ibge", "").strip().isdigit()}
+    )
+    entes = [ente for prefix in estado_prefixes for ente in fetch_entes(estado_prefix=prefix)]
+    proposals = build_proposals(seed_rows, entes)
     print_report(proposals)
     if args.csv_out:
         write_csv(args.csv_out, proposals)

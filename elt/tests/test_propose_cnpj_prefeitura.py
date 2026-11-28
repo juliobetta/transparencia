@@ -1,3 +1,4 @@
+import json
 from unittest.mock import MagicMock
 
 import pytest
@@ -57,6 +58,18 @@ def test_fetch_entes_pagina_ate_acabar():
 
     assert [e["cod_ibge"] for e in pc.fetch_entes(session)] == [1, 2]
     assert session.get.call_args_list[1].kwargs["params"]["offset"] == 1
+
+
+def test_fetch_entes_filtra_pela_faixa_de_codigo_ibge_do_estado():
+    session = MagicMock()
+    session.get.return_value = MagicMock(
+        json=MagicMock(return_value={"items": [{"cod_ibge": 3300209}], "hasMore": False})
+    )
+
+    pc.fetch_entes(session, estado_prefix="33")
+
+    filtro = json.loads(session.get.call_args.kwargs["params"]["q"])
+    assert filtro == {"cod_ibge": {"$between": [3300000, 3399999]}}
 
 
 def test_entidades_sem_seed_ficam_nao_levantadas(tmp_path):
