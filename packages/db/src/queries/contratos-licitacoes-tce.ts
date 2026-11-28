@@ -102,6 +102,8 @@ export interface ContratosLicitacoesTceDTO {
   licitacoes: LicitacaoTceDTO[];
   /** A lista de contratos foi cortada em `limit` itens; os totais cobrem todos os contratos. */
   contratosTruncados: boolean;
+  /** Todos os contratos com valor a conferir do ano, mesmo os que ficaram fora de `contratos` pelo limite. */
+  contratosEmConferencia: ContratoTceDTO[];
   /** A lista de licitações foi cortada em `limit` itens; os totais cobrem todas as licitações. */
   licitacoesTruncadas: boolean;
   totais: TotaisContratosTceDTO;
@@ -199,6 +201,7 @@ const emptyResult: ContratosLicitacoesTceDTO = {
   fonte: "tce_estadual",
   declaradoPeloMunicipio: true,
   contratos: [],
+  contratosEmConferencia: [],
   licitacoes: [],
   contratosTruncados: false,
   licitacoesTruncadas: false,
@@ -212,6 +215,30 @@ const emptyResult: ContratosLicitacoesTceDTO = {
 };
 
 type NumericValue = string | number | null;
+
+const colunasContrato = [
+  "id_registro",
+  "ano",
+  "unidade_gestora",
+  "numero_contrato",
+  "contratado",
+  "documento_contratado",
+  "modalidade",
+  "tipo_contrato",
+  "objeto",
+  sql<string | null>`data_assinatura_contrato::text`.as(
+    "data_assinatura_contrato",
+  ),
+  sql<string | null>`data_vencimento_contrato::text`.as(
+    "data_vencimento_contrato",
+  ),
+  "valor_contrato",
+  "empenhado_contrato",
+  "liquidado_contrato",
+  "pago_contrato",
+  "valor_a_conferir",
+  "motivo_valor_a_conferir",
+] as const;
 
 /** Contratos e licitações que a Prefeitura declara ao TCE; duas listas da mesma fonte, sem cruzar com o PNCP. */
 export async function getContratosLicitacoesTce({
@@ -232,99 +259,83 @@ export async function getContratosLicitacoesTce({
     .where("portal_slug", "=", portalSlug)
     .$if(ano !== undefined, (qb) => qb.where("ano", "=", ano as number));
 
-  const [contratos, licitacoes, totaisContratos, totaisLicitacoes, completude] =
-    await Promise.all([
-      contratosBase
-        .select([
-          "id_registro",
-          "ano",
-          "unidade_gestora",
-          "numero_contrato",
-          "contratado",
-          "documento_contratado",
-          "modalidade",
-          "tipo_contrato",
-          "objeto",
-          sql<string | null>`data_assinatura_contrato::text`.as(
-            "data_assinatura_contrato",
-          ),
-          sql<string | null>`data_vencimento_contrato::text`.as(
-            "data_vencimento_contrato",
-          ),
-          "valor_contrato",
-          "empenhado_contrato",
-          "liquidado_contrato",
-          "pago_contrato",
-          "valor_a_conferir",
-          "motivo_valor_a_conferir",
-        ])
-        .orderBy("data_assinatura_contrato", (ob) => ob.desc().nullsLast())
-        .orderBy("id_registro")
-        .limit(limit)
-        .execute(),
-      licitacoesBase
-        .select([
-          "id_registro",
-          "ano",
-          "unidade_gestora",
-          "area_unidade_gestora",
-          "modalidade",
-          "tipo_licitacao",
-          "processo_licitatorio",
-          "numero_edital",
-          "objeto",
-          sql<string | null>`data_publicacao_oficial::text`.as(
-            "data_publicacao_oficial",
-          ),
-          sql<string | null>`data_homologacao::text`.as("data_homologacao"),
-          "valor_estimado",
-          "orcamento_sigiloso",
-        ])
-        .orderBy("data_publicacao_oficial", (ob) => ob.desc().nullsLast())
-        .orderBy("id_registro")
-        .limit(limit)
-        .execute(),
-      contratosBase
-        .select([
-          sql<string>`count(*)`.as("quantidade"),
-          sql<NumericValue>`coalesce(sum(valor_contrato), 0)`.as("valor"),
-          sql<NumericValue>`coalesce(sum(empenhado_contrato), 0)`.as(
-            "empenhado",
-          ),
-          sql<NumericValue>`coalesce(sum(liquidado_contrato), 0)`.as(
-            "liquidado",
-          ),
-          sql<NumericValue>`coalesce(sum(pago_contrato), 0)`.as("pago"),
-          sql<NumericValue>`coalesce(sum(pago_contrato) filter (where not valor_a_conferir), 0)`.as(
-            "pago_sem_conferir",
-          ),
-          sql<string>`count(*) filter (where valor_a_conferir)`.as("conferir"),
-        ])
-        .executeTakeFirst(),
-      licitacoesBase
-        .select([
-          sql<string>`count(*)`.as("quantidade"),
-          sql<NumericValue>`coalesce(sum(valor_estimado) filter (where not orcamento_sigiloso), 0)`.as(
-            "valor",
-          ),
-          sql<string>`count(*) filter (where orcamento_sigiloso)`.as(
-            "sigilosas",
-          ),
-        ])
-        .executeTakeFirst(),
-      db
-        .selectFrom("fct_tcerj_completude")
-        .select([
-          "ano",
-          "unidades_contratos",
-          "unidades_licitacoes",
-          "completude_parcial",
-        ])
-        .where("portal_slug", "=", portalSlug)
-        .$if(ano !== undefined, (qb) => qb.where("ano", "=", ano as number))
-        .orderBy("ano")
-        .execute(),
-    ]);
+  const [
+    contratos,
+    contratosEmConferencia,
+    licitacoes,
+    totaisContratos,
+    totaisLicitacoes,
+    completude,
+  ] = await Promise.all([
+    contratosBase
+      .select(colunasContrato)
+      .orderBy("data_assinatura_contrato", (ob) => ob.desc().nullsLast())
+      .orderBy("id_registro")
+      .limit(limit)
+      .execute(),
+    contratosBase
+      .where("valor_a_conferir", "=", true)
+      .select(colunasContrato)
+      .orderBy("data_assinatura_contrato", (ob) => ob.desc().nullsLast())
+      .orderBy("id_registro")
+      .execute(),
+    licitacoesBase
+      .select([
+        "id_registro",
+        "ano",
+        "unidade_gestora",
+        "area_unidade_gestora",
+        "modalidade",
+        "tipo_licitacao",
+        "processo_licitatorio",
+        "numero_edital",
+        "objeto",
+        sql<string | null>`data_publicacao_oficial::text`.as(
+          "data_publicacao_oficial",
+        ),
+        sql<string | null>`data_homologacao::text`.as("data_homologacao"),
+        "valor_estimado",
+        "orcamento_sigiloso",
+      ])
+      .orderBy("data_publicacao_oficial", (ob) => ob.desc().nullsLast())
+      .orderBy("id_registro")
+      .limit(limit)
+      .execute(),
+    contratosBase
+      .select([
+        sql<string>`count(*)`.as("quantidade"),
+        sql<NumericValue>`coalesce(sum(valor_contrato), 0)`.as("valor"),
+        sql<NumericValue>`coalesce(sum(empenhado_contrato), 0)`.as("empenhado"),
+        sql<NumericValue>`coalesce(sum(liquidado_contrato), 0)`.as("liquidado"),
+        sql<NumericValue>`coalesce(sum(pago_contrato), 0)`.as("pago"),
+        sql<NumericValue>`coalesce(sum(pago_contrato) filter (where not valor_a_conferir), 0)`.as(
+          "pago_sem_conferir",
+        ),
+        sql<string>`count(*) filter (where valor_a_conferir)`.as("conferir"),
+      ])
+      .executeTakeFirst(),
+    licitacoesBase
+      .select([
+        sql<string>`count(*)`.as("quantidade"),
+        sql<NumericValue>`coalesce(sum(valor_estimado) filter (where not orcamento_sigiloso), 0)`.as(
+          "valor",
+        ),
+        sql<string>`count(*) filter (where orcamento_sigiloso)`.as("sigilosas"),
+      ])
+      .executeTakeFirst(),
+    db
+      .selectFrom("fct_tcerj_completude")
+      .select([
+        "ano",
+        "unidades_contratos",
+        "unidades_licitacoes",
+        "completude_parcial",
+      ])
+      .where("portal_slug", "=", portalSlug)
+      .$if(ano !== undefined, (qb) => qb.where("ano", "=", ano as number))
+      .orderBy("ano")
+      .execute(),
+  ]);
 
   const anos: CompletudeAnoTceDTO[] = completude.map((linha) => ({
     ano: Number(linha.ano),
@@ -336,38 +347,43 @@ export async function getContratosLicitacoesTce({
   const quantidadeContratos = Number(totaisContratos?.quantidade ?? 0);
   const quantidadeLicitacoes = Number(totaisLicitacoes?.quantidade ?? 0);
 
+  const paraContratoDTO = (
+    linha: (typeof contratos)[number],
+  ): ContratoTceDTO => ({
+    idRegistro: linha.id_registro,
+    ano: Number(linha.ano),
+    unidadeGestora: linha.unidade_gestora,
+    contratoNumero: linha.numero_contrato,
+    ...fornecedorDoContrato(linha.contratado, linha.documento_contratado),
+    modalidade: linha.modalidade,
+    tipoContrato: linha.tipo_contrato,
+    objeto: objetoExibivel(
+      linha.objeto,
+      fornecedorDoContrato(linha.contratado, linha.documento_contratado)
+        .tipoFornecedor === "pessoa_fisica",
+    ),
+    dataAssinatura: linha.data_assinatura_contrato,
+    dataVencimento: linha.data_vencimento_contrato,
+    valorContrato: toNumber(linha.valor_contrato),
+    empenhadoContrato: toNumber(linha.empenhado_contrato),
+    liquidadoContrato: toNumber(linha.liquidado_contrato),
+    pagoContrato: toNumber(linha.pago_contrato),
+    percentualPagoContrato: percentualPago(
+      toNumber(linha.pago_contrato),
+      toNumber(linha.valor_contrato),
+      Boolean(linha.valor_a_conferir),
+    ),
+    valorAConferir: Boolean(linha.valor_a_conferir),
+    motivoValorAConferir: linha.motivo_valor_a_conferir ?? null,
+  });
+
   return {
     fonte: "tce_estadual",
     declaradoPeloMunicipio: true,
     contratosTruncados: quantidadeContratos > contratos.length,
     licitacoesTruncadas: quantidadeLicitacoes > licitacoes.length,
-    contratos: contratos.map((linha) => ({
-      idRegistro: linha.id_registro,
-      ano: Number(linha.ano),
-      unidadeGestora: linha.unidade_gestora,
-      contratoNumero: linha.numero_contrato,
-      ...fornecedorDoContrato(linha.contratado, linha.documento_contratado),
-      modalidade: linha.modalidade,
-      tipoContrato: linha.tipo_contrato,
-      objeto: objetoExibivel(
-        linha.objeto,
-        fornecedorDoContrato(linha.contratado, linha.documento_contratado)
-          .tipoFornecedor === "pessoa_fisica",
-      ),
-      dataAssinatura: linha.data_assinatura_contrato,
-      dataVencimento: linha.data_vencimento_contrato,
-      valorContrato: toNumber(linha.valor_contrato),
-      empenhadoContrato: toNumber(linha.empenhado_contrato),
-      liquidadoContrato: toNumber(linha.liquidado_contrato),
-      pagoContrato: toNumber(linha.pago_contrato),
-      percentualPagoContrato: percentualPago(
-        toNumber(linha.pago_contrato),
-        toNumber(linha.valor_contrato),
-        Boolean(linha.valor_a_conferir),
-      ),
-      valorAConferir: Boolean(linha.valor_a_conferir),
-      motivoValorAConferir: linha.motivo_valor_a_conferir ?? null,
-    })),
+    contratos: contratos.map(paraContratoDTO),
+    contratosEmConferencia: contratosEmConferencia.map(paraContratoDTO),
     licitacoes: licitacoes.map((linha) => ({
       idRegistro: linha.id_registro,
       ano: Number(linha.ano),

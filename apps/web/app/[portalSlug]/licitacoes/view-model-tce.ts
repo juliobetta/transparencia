@@ -166,9 +166,9 @@ export function buildContratosTceViewModel({
     tce,
     contratos: tce.contratos.map(linhaContrato(portalSlug)),
     licitacoes: tce.licitacoes.map(linhaLicitacao),
-    contratosEmConferencia: tce.contratos
-      .filter((contrato) => contrato.valorAConferir)
-      .map(linhaContrato(portalSlug)),
+    contratosEmConferencia: tce.contratosEmConferencia.map(
+      linhaContrato(portalSlug),
+    ),
     semContratos: tce.totais.quantidadeContratos === 0,
     semLicitacoes: tce.totais.quantidadeLicitacoes === 0,
     completudeParcial: tce.completude.parcial,

@@ -209,6 +209,7 @@ describe("ContratosTceSection", () => {
   it("conferência: o detalhe mostra valor do contrato e pago de cada contrato marcado", () => {
     const tce = makeTce({
       contratos: [contratoPessoaFisicaEmConferencia],
+      contratosEmConferencia: [contratoPessoaFisicaEmConferencia],
       totais: {
         ...makeTce().totais,
         quantidadeValorAConferir: 1,

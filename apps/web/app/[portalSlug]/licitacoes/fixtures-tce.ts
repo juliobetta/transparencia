@@ -50,6 +50,7 @@ export function makeTce(
     contratos: [contratoPessoaJuridica],
     licitacoes: [],
     contratosTruncados: false,
+    contratosEmConferencia: [],
     licitacoesTruncadas: false,
     totais: {
       quantidadeContratos: 1,
