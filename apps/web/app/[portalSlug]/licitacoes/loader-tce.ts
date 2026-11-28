@@ -3,12 +3,21 @@ import {
   type ContratosLicitacoesTceDTO,
   getComprasPncp,
   getContratosLicitacoesTce,
+  getOpcoesFiltroComprasPncp,
+  getPrimeiroAnoComprasPncp,
+  type OpcoesFiltroComprasPncpDTO,
 } from "@transparencia/db";
 import { createCachedDataLoader } from "@/lib/cache";
+import {
+  COMPRAS_POR_PAGINA,
+  type ComprasPncpFiltros,
+  type ComprasPncpSearchParams,
+  parseComprasPncpFiltros,
+} from "@/lib/compras-pncp-filtros";
 import { getPostHogServer } from "@/posthog-server";
 import { type LicitacoesSearchParams, parseLicitacoesContext } from "./loader";
 
-/** Cada lista mostra até este número de linhas; os totais cobrem todas. */
+/** Os contratos do Tribunal de Contas mostram até este número de linhas; os totais cobrem todos. */
 export const LIMITE_LISTA_FONTE = 100;
 
 export interface RawContratosTceData {
@@ -18,6 +27,12 @@ export interface RawContratosTceData {
   tce: ContratosLicitacoesTceDTO | null;
   /** Nulo quando a consulta falhou: a lista do PNCP mostra a causa e o TCE segue. */
   pncp: ComprasPncpDTO | null;
+  /** Filtros e página lidos da URL; a lista do PNCP foi consultada com eles. */
+  filtrosPncp: ComprasPncpFiltros;
+  /** Primeiro ano com compras no PNCP, para o aviso de cobertura; nulo se a consulta falhou ou não há compras. */
+  primeiroAnoPncp: number | null;
+  /** Modalidades e situações existentes no ano, para os filtros. */
+  opcoesFiltroPncp: OpcoesFiltroComprasPncpDTO;
 }
 
 // Cache por consulta: a falha é lançada (não é cacheada) e tratada fora do cache.
@@ -30,6 +45,20 @@ const loadPncpCached = createCachedDataLoader(
   "licitacoes-pncp",
 );
 
+const loadPrimeiroAnoCached = createCachedDataLoader(
+  getPrimeiroAnoComprasPncp,
+  "licitacoes-pncp-primeiro-ano",
+);
+const loadOpcoesCached = createCachedDataLoader(
+  getOpcoesFiltroComprasPncp,
+  "licitacoes-pncp-opcoes",
+);
+
+const SEM_OPCOES: OpcoesFiltroComprasPncpDTO = {
+  modalidades: [],
+  situacoes: [],
+};
+
 const reportFailure =
   (route: string) =>
   (erro: unknown): null => {
@@ -39,18 +68,42 @@ const reportFailure =
 
 export async function loadContratosTceData(
   portalSlug: string,
-  searchParams: LicitacoesSearchParams,
+  searchParams: LicitacoesSearchParams & ComprasPncpSearchParams,
 ): Promise<RawContratosTceData> {
   const tenantSlug = portalSlug.trim();
   const { selectedYear } = parseLicitacoesContext(searchParams);
-  const params = {
-    portalSlug: tenantSlug,
-    ano: selectedYear,
-    limit: LIMITE_LISTA_FONTE,
-  };
-  const [tce, pncp] = await Promise.all([
-    loadTceCached(params).catch(reportFailure("licitacoes:tce")),
-    loadPncpCached(params).catch(reportFailure("licitacoes:pncp")),
+  const filtrosPncp = parseComprasPncpFiltros(searchParams);
+  const [tce, pncp, primeiroAnoPncp, opcoesFiltroPncp] = await Promise.all([
+    loadTceCached({
+      portalSlug: tenantSlug,
+      ano: selectedYear,
+      limit: LIMITE_LISTA_FONTE,
+    }).catch(reportFailure("licitacoes:tce")),
+    loadPncpCached({
+      portalSlug: tenantSlug,
+      ano: selectedYear,
+      limit: COMPRAS_POR_PAGINA,
+      offset: (filtrosPncp.pagina - 1) * COMPRAS_POR_PAGINA,
+      busca: filtrosPncp.busca,
+      modalidade: filtrosPncp.modalidade,
+      situacao: filtrosPncp.situacao,
+      valorMinimo: filtrosPncp.valorMinimo,
+      valorMaximo: filtrosPncp.valorMaximo,
+    }).catch(reportFailure("licitacoes:pncp")),
+    loadPrimeiroAnoCached(tenantSlug).catch(
+      reportFailure("licitacoes:pncp-primeiro-ano"),
+    ),
+    loadOpcoesCached(tenantSlug, selectedYear).catch(
+      reportFailure("licitacoes:pncp-opcoes"),
+    ),
   ]);
-  return { portalSlug: tenantSlug, selectedYear, tce, pncp };
+  return {
+    portalSlug: tenantSlug,
+    selectedYear,
+    tce,
+    pncp,
+    filtrosPncp,
+    primeiroAnoPncp,
+    opcoesFiltroPncp: opcoesFiltroPncp ?? SEM_OPCOES,
+  };
 }

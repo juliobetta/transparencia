@@ -4,8 +4,10 @@ import type {
   ContratosLicitacoesTceDTO,
   ContratoTceDTO,
   LicitacaoTceDTO,
+  OpcoesFiltroComprasPncpDTO,
 } from "@transparencia/db";
 import type { ContratoDetalhesData } from "@/components/contrato-detalhes-modal";
+import type { ComprasPncpFiltros } from "@/lib/compras-pncp-filtros";
 import {
   rotuloModalidade,
   rotuloSituacaoCompra,
@@ -62,6 +64,11 @@ export interface ContratosTceViewModel {
   semComprasPncp: boolean;
   /** Último ano com compras do município; usado quando o ano pedido vem vazio. */
   ultimoAnoComComprasPncp: number | null;
+  /** Filtros e página lidos da URL; a lista do PNCP já veio filtrada por eles. */
+  filtrosPncp: ComprasPncpFiltros;
+  /** Primeiro ano com compras no PNCP; base do aviso de cobertura. */
+  primeiroAnoPncp: number | null;
+  opcoesFiltroPncp: OpcoesFiltroComprasPncpDTO;
 }
 
 const detalhesDoContrato = (
@@ -138,6 +145,9 @@ export function buildContratosTceViewModel({
   selectedYear,
   tce,
   pncp,
+  filtrosPncp,
+  primeiroAnoPncp,
+  opcoesFiltroPncp,
 }: RawContratosTceData & {
   tce: ContratosLicitacoesTceDTO;
 }): ContratosTceViewModel {
@@ -158,5 +168,8 @@ export function buildContratosTceViewModel({
     comprasPncp: pncp?.compras.map(linhaCompra) ?? [],
     semComprasPncp: pncp !== null && pncp.totais.quantidadeCompras === 0,
     ultimoAnoComComprasPncp: pncp?.ultimoAnoComCompras ?? null,
+    filtrosPncp,
+    primeiroAnoPncp,
+    opcoesFiltroPncp,
   };
 }

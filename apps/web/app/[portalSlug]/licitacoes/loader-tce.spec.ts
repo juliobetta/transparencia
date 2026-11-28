@@ -1,15 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makePncp, makeTce } from "./fixtures-tce";
 
-const { getTceMock, getPncpMock, captureExceptionMock } = vi.hoisted(() => ({
+const {
+  getTceMock,
+  getPncpMock,
+  getPrimeiroAnoMock,
+  getOpcoesMock,
+  captureExceptionMock,
+} = vi.hoisted(() => ({
   getTceMock: vi.fn(),
   getPncpMock: vi.fn(),
+  getPrimeiroAnoMock: vi.fn(),
+  getOpcoesMock: vi.fn(),
   captureExceptionMock: vi.fn(),
 }));
 
 vi.mock("@transparencia/db", () => ({
   getContratosLicitacoesTce: getTceMock,
   getComprasPncp: getPncpMock,
+  getPrimeiroAnoComprasPncp: getPrimeiroAnoMock,
+  getOpcoesFiltroComprasPncp: getOpcoesMock,
 }));
 vi.mock("@/posthog-server", () => ({
   getPostHogServer: () => ({ captureException: captureExceptionMock }),
@@ -26,19 +36,58 @@ describe("loadContratosTceData", () => {
   beforeEach(() => {
     getTceMock.mockReset().mockResolvedValue(makeTce());
     getPncpMock.mockReset().mockResolvedValue(makePncp());
+    getPrimeiroAnoMock.mockReset().mockResolvedValue(2024);
+    getOpcoesMock
+      .mockReset()
+      .mockResolvedValue({ modalidades: ["dispensa"], situacoes: [] });
     captureExceptionMock.mockClear();
   });
 
-  it("consulta as duas fontes com portal, ano e limite", async () => {
+  it("consulta o TCE com o limite e o PNCP com a primeira página de 25", async () => {
     const dados = await loadContratosTceData(" cidade ", {});
-    const params = {
+    expect(getTceMock).toHaveBeenCalledWith({
       portalSlug: "cidade",
       ano: 2031,
       limit: LIMITE_LISTA_FONTE,
-    };
-    expect(getTceMock).toHaveBeenCalledWith(params);
-    expect(getPncpMock).toHaveBeenCalledWith(params);
+    });
+    expect(getPncpMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        portalSlug: "cidade",
+        ano: 2031,
+        limit: 25,
+        offset: 0,
+      }),
+    );
     expect(dados.tce).not.toBeNull();
+    expect(dados.pncp).not.toBeNull();
+    expect(dados.primeiroAnoPncp).toBe(2024);
+    expect(dados.opcoesFiltroPncp.modalidades).toEqual(["dispensa"]);
+  });
+
+  it("passa a página e os filtros da URL para a consulta do PNCP", async () => {
+    const dados = await loadContratosTceData("cidade", {
+      q: "merenda",
+      modalidade: "dispensa",
+      valorMin: "100",
+      pagina: "3",
+    });
+    expect(getPncpMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        busca: "merenda",
+        modalidade: "dispensa",
+        valorMinimo: 100,
+        offset: 50,
+      }),
+    );
+    expect(dados.filtrosPncp.pagina).toBe(3);
+  });
+
+  it("falha das consultas auxiliares não derruba a página", async () => {
+    getPrimeiroAnoMock.mockRejectedValue(new Error("falha"));
+    getOpcoesMock.mockRejectedValue(new Error("falha"));
+    const dados = await loadContratosTceData("cidade", {});
+    expect(dados.primeiroAnoPncp).toBeNull();
+    expect(dados.opcoesFiltroPncp).toEqual({ modalidades: [], situacoes: [] });
     expect(dados.pncp).not.toBeNull();
   });
 
