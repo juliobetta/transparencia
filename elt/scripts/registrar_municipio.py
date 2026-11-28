@@ -364,7 +364,11 @@ def registrar(
 
 @dataclass(frozen=True)
 class BatchResult:
-    """Uma linha do resumo do lote. `status`: a_criar (só dry-run), criado, ja_cadastrado, conflito_slug ou erro."""
+    """Uma linha do resumo do lote.
+
+    `status`: a_criar (só dry-run), criado, ja_cadastrado, conflito_slug, adiada_grande (população acima do corte),
+    abaixo_do_piso (população abaixo do mínimo) ou erro. Cidade fora da faixa de população nunca é gravada.
+    """
 
     cod_ibge: int
     nome: str
@@ -397,11 +401,17 @@ def registrar_lote(
     cod_ibge_list: list[int] | None = None,
     mesorregiao_id: int | None = None,
     dry_run: bool = False,
+    populacao_maxima: int | None = None,
+    populacao_minima: int | None = None,
     portals_dir: Path = PORTALS_DIR,
     seed_path: Path = SEED_PATH,
     brasoes_dir: Path = BRASOES_DIR,
 ) -> list[BatchResult]:
     """Cadastra vários municípios; a falha de um vira linha `erro` e os demais seguem.
+
+    `populacao_maxima` (inclusive) adia as cidades maiores (`adiada_grande`) e `populacao_minima` (inclusive) deixa de
+    fora as menores (`abaixo_do_piso`); com algum dos dois e população indisponível, a cidade vira `erro` (sem
+    população não há como decidir) e nada é gravado.
 
     Só a mesorregião inexistente ou a API do IBGE fora do ar na listagem inicial aborta (nada a processar).
     """
@@ -436,11 +446,27 @@ def registrar_lote(
             BatchResult(item.cod_ibge, item.nome, item.slug, None, None, "conflito_slug", detalhe) if detalhe else None
         )
 
+    def _fora_da_faixa(item: Municipio, populacao: int | None) -> BatchResult | None:
+        def _linha(status: str, detalhe: str) -> BatchResult:
+            return BatchResult(item.cod_ibge, item.nome, item.slug, populacao, None, status, detalhe)
+
+        if populacao_maxima is None and populacao_minima is None:
+            return None
+        if populacao is None:
+            return _linha("erro", "população indisponível: não dá para aplicar o corte")
+        if populacao_maxima is not None and populacao > populacao_maxima:
+            return _linha("adiada_grande", f"população acima de {populacao_maxima}")
+        if populacao_minima is not None and populacao < populacao_minima:
+            return _linha("abaixo_do_piso", f"população abaixo de {populacao_minima}")
+        return None
+
     def _processar(item: Municipio | BatchResult) -> BatchResult:
         if isinstance(item, BatchResult):
             return item
         populacao = populacoes.get(item.cod_ibge)
-        pulado = _classify_existing(item, read_seed(seed_path)) or _repetido_no_lote(item)
+        pulado = (
+            _classify_existing(item, read_seed(seed_path)) or _fora_da_faixa(item, populacao) or _repetido_no_lote(item)
+        )
         if pulado:
             return replace(pulado, populacao=populacao)
         try:
@@ -492,6 +518,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cod-ibge", type=int, nargs="+", help="código(s) IBGE do município (7 dígitos)")
     parser.add_argument("--mesorregiao", type=int, help="id da mesorregião no IBGE: cadastra todos os municípios dela")
     parser.add_argument("--dry-run", action="store_true", help="imprime o que seria cadastrado sem gravar nada")
+    parser.add_argument(
+        "--populacao-maxima", type=int, help="adia (adiada_grande) cidades com população acima deste valor"
+    )
+    parser.add_argument(
+        "--populacao-minima", type=int, help="deixa de fora (abaixo_do_piso) cidades abaixo deste valor"
+    )
     args = parser.parse_args(argv)
     if not args.cod_ibge and args.mesorregiao is None:
         parser.error("informe --cod-ibge e/ou --mesorregiao")
@@ -511,7 +543,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     try:
-        results = registrar_lote(cod_ibge_list=args.cod_ibge, mesorregiao_id=args.mesorregiao, dry_run=args.dry_run)
+        results = registrar_lote(
+            cod_ibge_list=args.cod_ibge,
+            mesorregiao_id=args.mesorregiao,
+            dry_run=args.dry_run,
+            populacao_maxima=args.populacao_maxima,
+            populacao_minima=args.populacao_minima,
+        )
     except ErroRegistroMunicipio as err:
         print(f"erro: {err}", file=sys.stderr)
         return 1

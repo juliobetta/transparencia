@@ -430,7 +430,13 @@ def test_main_em_lote_imprime_tabela_e_sai_com_erro_se_algum_falhou(capsys):
         codigo = rm.main(["--mesorregiao", str(MESORREGIAO_ID), "--cod-ibge", "1", "2", "--dry-run"])
 
     assert codigo == 1
-    assert batch.call_args.kwargs == {"cod_ibge_list": [1, 2], "mesorregiao_id": MESORREGIAO_ID, "dry_run": True}
+    assert batch.call_args.kwargs == {
+        "cod_ibge_list": [1, 2],
+        "mesorregiao_id": MESORREGIAO_ID,
+        "dry_run": True,
+        "populacao_maxima": None,
+        "populacao_minima": None,
+    }
     assert "[dry-run: nada gravado]" in capsys.readouterr().out
 
 
@@ -494,3 +500,58 @@ def test_seed_novo_nasce_sem_slugs_legados_e_a_releitura_preserva_o_que_ja_exist
 
     assert rm.build_seed_row(municipio, "2020", "", "")["slugs_legados"] == ""
     assert rm.read_seed(seed)[0]["slugs_legados"] == "exemplo;cidade-exemplo"
+
+
+def test_lote_com_corte_adia_a_grande_e_nao_grava_nada_dela(paths):
+    router = _roteador(
+        MUNICIPIOS,
+        mesorregiao=[COD_ALFA, COD_BETA, COD_GAMA],
+        populacoes={COD_ALFA: 11034, COD_BETA: 200001, COD_GAMA: 200000},
+    )
+
+    resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, populacao_maxima=200000)
+
+    assert {r.slug: r.status for r in resultados} == {
+        "cidade-alfa-zz": "criado",
+        "cidade-beta-zz": "adiada_grande",
+        "cidade-gama-zz": "criado",
+    }
+    assert "cidade-beta-zz" not in {r["portal_slug"] for r in _seed_rows(paths)}
+    assert not (paths["portals_dir"] / "cidade-beta-zz.yml").exists()
+    assert not (paths["brasoes_dir"] / "cidade-beta-zz.svg").exists()
+
+
+def test_lote_com_corte_em_dry_run_marca_adiada_grande_sem_gravar(paths):
+    router = _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA, COD_BETA], populacoes={COD_ALFA: 10, COD_BETA: 500})
+    antes = paths["seed_path"].read_text(encoding="utf-8")
+
+    resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, dry_run=True, populacao_maxima=100)
+
+    assert [r.status for r in resultados] == ["a_criar", "adiada_grande"]
+    assert paths["seed_path"].read_text(encoding="utf-8") == antes
+
+
+def test_lote_com_piso_deixa_de_fora_as_menores(paths):
+    router = _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA, COD_BETA], populacoes={COD_ALFA: 10, COD_BETA: 500})
+
+    resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, populacao_minima=100)
+
+    assert [r.status for r in resultados] == ["abaixo_do_piso", "criado"]
+
+
+def test_lote_com_corte_e_populacao_indisponivel_vira_erro_sem_gravar(paths):
+    router = _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA], populacoes=None)
+
+    resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, populacao_maxima=100)
+
+    assert resultados[0].status == "erro"
+    assert "cidade-alfa-zz" not in {r["portal_slug"] for r in _seed_rows(paths)}
+
+
+def test_lote_com_corte_repetido_continua_idempotente(paths):
+    router = _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA, COD_BETA], populacoes={COD_ALFA: 10, COD_BETA: 500})
+    _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, populacao_maxima=100)
+
+    resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, populacao_maxima=100)
+
+    assert [r.status for r in resultados] == ["ja_cadastrado", "adiada_grande"]
