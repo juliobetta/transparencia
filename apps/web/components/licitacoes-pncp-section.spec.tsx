@@ -14,7 +14,7 @@ import {
 } from "@/app/[portalSlug]/licitacoes/fixtures-tce";
 import { buildContratosTceViewModel } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import { parseComprasPncpFiltros } from "@/lib/compras-pncp-filtros";
-import { AnuncioDeCarregamento, LinhasEmEsqueleto } from "./compras-pncp-lista";
+import { LoadingAnnouncement, LoadingRows } from "./compras-pncp-lista";
 import { LicitacoesPncpSection } from "./licitacoes-pncp-section";
 
 const refresh = vi.fn();
@@ -33,7 +33,7 @@ interface Opcoes {
   ultimoAnoComCompras?: number | null;
   primeiroAno?: number | null;
   destaque?: ReturnType<typeof makeCompra> | null;
-  onUrlUpdate?: (evento: { queryString: string }) => void;
+  onUrlUpdate?: (event: { queryString: string }) => void;
   compraNaoEncontrada?: boolean;
 }
 
@@ -69,8 +69,8 @@ const desenhar = ({
       selectedYear={2031}
       portalSlug="cidade"
       ultimoAnoComCompras={ultimoAnoComCompras}
-      filtros={viewModel.filtrosPncp}
-      opcoes={viewModel.opcoesFiltroPncp}
+      filters={viewModel.filtrosPncp}
+      options={viewModel.opcoesFiltroPncp}
       primeiroAno={viewModel.primeiroAnoPncp}
       compraEmDestaque={viewModel.compraEmDestaque}
       compraNaoEncontrada={viewModel.compraNaoEncontrada}
@@ -343,7 +343,7 @@ describe("carregamento da lista", () => {
     const { container } = render(
       <table>
         <tbody>
-          <LinhasEmEsqueleto />
+          <LoadingRows />
         </tbody>
       </table>,
     );
@@ -353,11 +353,11 @@ describe("carregamento da lista", () => {
   });
 
   it("anuncia 'Carregando compras...' só enquanto carrega, em região de status", () => {
-    const { rerender } = render(<AnuncioDeCarregamento carregando />);
+    const { rerender } = render(<LoadingAnnouncement isLoading />);
     expect(screen.getByRole("status")).toHaveTextContent(
       "Carregando compras...",
     );
-    rerender(<AnuncioDeCarregamento carregando={false} />);
+    rerender(<LoadingAnnouncement isLoading={false} />);
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 });

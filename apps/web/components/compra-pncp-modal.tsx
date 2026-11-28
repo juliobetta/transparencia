@@ -6,25 +6,25 @@ import type { CompraPncpLinha } from "@/app/[portalSlug]/licitacoes/view-model-t
 import { LicitacaoDetalheModal } from "./licitacao-detalhe-modal";
 
 /** Busca de compras do PNCP, sem município: o link de cada compra vem do número de controle (`linkPncp`). */
-export const LINK_GERAL_PNCP = "https://pncp.gov.br/app/editais";
+export const PNCP_SEARCH_URL = "https://pncp.gov.br/app/editais";
 
-export const SEM_VALOR = "—";
+export const NO_VALUE = "—";
 
 /** Valor ausente ou zerado não é dado medido: o cartão some, nunca "R$ 0,00". */
-const moedaOuNulo = (valor: number | null): string | null =>
+const currencyOrNull = (valor: number | null): string | null =>
   valor === null || valor <= 0 ? null : fmtCurrency(valor);
 
-export const moeda = (valor: number | null): string =>
-  moedaOuNulo(valor) ?? SEM_VALOR;
+export const currency = (valor: number | null): string =>
+  currencyOrNull(valor) ?? NO_VALUE;
 
-export const dataDaCompra = (compra: CompraPncpLinha): string =>
-  compra.dataExibicao ? fmtDate(compra.dataExibicao) : SEM_VALOR;
+export const purchaseDate = (compra: CompraPncpLinha): string =>
+  compra.dataExibicao ? fmtDate(compra.dataExibicao) : NO_VALUE;
 
-const nomeDoOrgao = (compra: CompraPncpLinha): string | null =>
+const organName = (compra: CompraPncpLinha): string | null =>
   compra.orgao.unidade ?? compra.orgao.razaoSocial;
 
 /** Número e processo são declarados pela Prefeitura e variam de uma compra para outra: mostrados como vieram, sem supor o significado. */
-const camposDeclarados = (compra: CompraPncpLinha) => [
+const declaredFields = (compra: CompraPncpLinha) => [
   ...(compra.numeroCompra
     ? [{ rotulo: "Número da compra", valor: compra.numeroCompra }]
     : []),
@@ -33,8 +33,8 @@ const camposDeclarados = (compra: CompraPncpLinha) => [
     : []),
 ];
 
-const metadadosDaCompra = (compra: CompraPncpLinha) => [
-  ...(nomeDoOrgao(compra) === null
+const purchaseMetadata = (compra: CompraPncpLinha) => [
+  ...(organName(compra) === null
     ? []
     : [
         {
@@ -42,7 +42,7 @@ const metadadosDaCompra = (compra: CompraPncpLinha) => [
           destaque: true,
           valor: (
             <>
-              {nomeDoOrgao(compra)}
+              {organName(compra)}
               {compra.orgao.unidade && compra.orgao.razaoSocial && (
                 <span className="caption block font-normal">
                   {compra.orgao.razaoSocial}
@@ -55,13 +55,13 @@ const metadadosDaCompra = (compra: CompraPncpLinha) => [
   { rotulo: "Modalidade", valor: compra.modalidadeRotulo },
   {
     rotulo: compra.dataRotulo || "Publicado em",
-    valor: dataDaCompra(compra),
+    valor: purchaseDate(compra),
   },
   { rotulo: "Exercício", valor: compra.ano },
-  ...camposDeclarados(compra),
+  ...declaredFields(compra),
 ];
 
-export function LinkExterno({
+export function ExternalAnchor({
   href,
   children,
 }: {
@@ -82,7 +82,7 @@ export function LinkExterno({
 }
 
 /** Registro de preços desconhecido (`null`) nunca vira "é registro de preços": o texto diz que não dá para saber. */
-const motivoDescontoNaoAvaliado = (
+const unevaluatedDiscountReason = (
   registroDePrecos: boolean | null,
 ): string => {
   if (registroDePrecos === true) {
@@ -94,10 +94,10 @@ const motivoDescontoNaoAvaliado = (
   return "Desconto nos itens não avaliado: a compra não é homologada ou não tem itens registrados.";
 };
 
-const fraseAnomalia = (compra: CompraPncpLinha): string => {
+const discountNote = (compra: CompraPncpLinha): string => {
   const { anomaliaDesconto } = compra;
   if (anomaliaDesconto.situacao === "nao_avaliada") {
-    return motivoDescontoNaoAvaliado(compra.registroDePrecos);
+    return unevaluatedDiscountReason(compra.registroDePrecos);
   }
   const desconto = anomaliaDesconto.percentualDesconto;
   return desconto === null
@@ -105,7 +105,7 @@ const fraseAnomalia = (compra: CompraPncpLinha): string => {
     : `Desconto de ${fmtPercent(desconto, 1)} sobre o estimado. Calculado pela soma dos itens registrados.`;
 };
 
-const NOTA_MODALIDADE_NAO_INFORMADA =
+const UNKNOWN_MODALITY_NOTE =
   "A Prefeitura não informou a modalidade desta compra ao PNCP.";
 
 export interface CompraPncpModalProps {
@@ -132,20 +132,20 @@ export function CompraPncpModal({ compra, onClose }: CompraPncpModalProps) {
       footer={
         <div className="flex w-full flex-wrap justify-end gap-x-4 gap-y-1 text-xs">
           {compra.linkSistemaOrigem && (
-            <LinkExterno href={compra.linkSistemaOrigem}>
+            <ExternalAnchor href={compra.linkSistemaOrigem}>
               Sala de Disputa
-            </LinkExterno>
+            </ExternalAnchor>
           )}
-          <LinkExterno href={compra.linkPncp ?? LINK_GERAL_PNCP}>
+          <ExternalAnchor href={compra.linkPncp ?? PNCP_SEARCH_URL}>
             Ver no PNCP
-          </LinkExterno>
+          </ExternalAnchor>
         </div>
       }
-      metadados={metadadosDaCompra(compra)}
+      metadados={purchaseMetadata(compra)}
       objeto={compra.objeto}
       cartoes={{
-        valorEstimado: moedaOuNulo(compra.valorEstimado),
-        valorHomologado: moedaOuNulo(compra.valorHomologado),
+        valorEstimado: currencyOrNull(compra.valorEstimado),
+        valorHomologado: currencyOrNull(compra.valorHomologado),
         economia: compra.economia,
         economiaSituacao: compra.valorHomologadoSituacao,
       }}
@@ -157,9 +157,9 @@ export function CompraPncpModal({ compra, onClose }: CompraPncpModalProps) {
         </p>
       )}
       {compra.modalidade === "nao_informada" && (
-        <p className="caption">{NOTA_MODALIDADE_NAO_INFORMADA}</p>
+        <p className="caption">{UNKNOWN_MODALITY_NOTE}</p>
       )}
-      <p className="caption">{fraseAnomalia(compra)}</p>
+      <p className="caption">{discountNote(compra)}</p>
       <p className="caption">
         A lista de itens desta compra está no PNCP. Os dados são declarados pela
         Prefeitura; este site não os confere.

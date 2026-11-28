@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { ContratosTceViewModel } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import { TEXTOS_SEM_DADO_NO_ANO } from "@/lib/ano-padrao-secao";
-import { contarFiltrosAtivos } from "@/lib/compras-pncp-filtros";
-import { LINK_GERAL_PNCP } from "./compra-pncp-modal";
+import { countActiveFilters } from "@/lib/compras-pncp-filtros";
+import { PNCP_SEARCH_URL } from "./compra-pncp-modal";
 import { ComprasPncpErro } from "./compras-pncp-erro";
 import { ComprasPncpLista } from "./compras-pncp-lista";
 import { SectionWithHeader } from "./section-with-header";
@@ -15,8 +15,8 @@ export interface LicitacoesPncpSectionProps {
   portalSlug?: string;
   ultimoAnoComCompras?: number | null;
   /** Filtros da URL, opções dos filtros, primeiro ano da série e compra do deep link. */
-  filtros: ContratosTceViewModel["filtrosPncp"];
-  opcoes: ContratosTceViewModel["opcoesFiltroPncp"];
+  filters: ContratosTceViewModel["filtrosPncp"];
+  options: ContratosTceViewModel["opcoesFiltroPncp"];
   primeiroAno: number | null;
   compraEmDestaque: ContratosTceViewModel["compraEmDestaque"];
   compraNaoEncontrada?: boolean;
@@ -24,7 +24,7 @@ export interface LicitacoesPncpSectionProps {
 
 function LinkPncp({ children }: { children: string }) {
   return (
-    <a href={LINK_GERAL_PNCP} target="_blank" rel="noopener noreferrer">
+    <a href={PNCP_SEARCH_URL} target="_blank" rel="noopener noreferrer">
       {children}
     </a>
   );
@@ -38,14 +38,14 @@ export function LicitacoesPncpSection({
   selectedYear,
   portalSlug,
   ultimoAnoComCompras = null,
-  filtros,
-  opcoes,
+  filters,
+  options,
   primeiroAno,
   compraEmDestaque,
   compraNaoEncontrada = false,
 }: LicitacoesPncpSectionProps) {
   // Com filtros ativos, zero compras é efeito do filtro: a lista continua na tela para o cidadão limpá-los.
-  const semComprasNoAno = semCompras && contarFiltrosAtivos(filtros) === 0;
+  const semComprasNoAno = semCompras && countActiveFilters(filters) === 0;
   const outroAnoComCompras = semComprasNoAno && ultimoAnoComCompras !== null;
   const nenhumaCompra = semComprasNoAno && ultimoAnoComCompras === null;
   return (
@@ -92,9 +92,9 @@ export function LicitacoesPncpSection({
         <div className="space-y-2">
           <ComprasPncpLista
             compras={compras}
-            totais={pncp.totais}
-            filtros={filtros}
-            opcoes={opcoes}
+            totals={pncp.totais}
+            filters={filters}
+            options={options}
             compraEmDestaque={compraEmDestaque}
             compraNaoEncontrada={compraNaoEncontrada}
           />

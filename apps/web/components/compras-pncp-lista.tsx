@@ -17,9 +17,9 @@ import {
 import { type FormEvent, useEffect, useState, useTransition } from "react";
 import type { CompraPncpLinha } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import {
-  COMPRAS_POR_PAGINA,
   type ComprasPncpFiltros,
-  contarFiltrosAtivos,
+  countActiveFilters,
+  PURCHASES_PER_PAGE,
 } from "@/lib/compras-pncp-filtros";
 import {
   rotuloModalidade,
@@ -27,27 +27,27 @@ import {
 } from "@/lib/rotulos-contratacao";
 import {
   CompraPncpModal,
-  dataDaCompra,
-  LINK_GERAL_PNCP,
-  moeda,
-  SEM_VALOR,
+  currency,
+  NO_VALUE,
+  PNCP_SEARCH_URL,
+  purchaseDate,
 } from "./compra-pncp-modal";
 
-const CAMPO =
+const FIELD_CLASS =
   "border-line bg-page text-ink focus-visible:outline-focus-ring min-h-11 w-full rounded-md border px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2";
 
 export interface ComprasPncpListaProps {
   compras: CompraPncpLinha[];
-  totais: { quantidadeCompras: number; valorEstimado: number };
-  filtros: ComprasPncpFiltros;
-  opcoes: { modalidades: string[]; situacoes: string[] };
+  totals: { quantidadeCompras: number; valorEstimado: number };
+  filters: ComprasPncpFiltros;
+  options: { modalidades: string[]; situacoes: string[] };
   /** Compra do deep link `?compra=` que pode não estar na página atual. */
   compraEmDestaque: CompraPncpLinha | null;
   /** `?compra=` sem compra correspondente: avisa e limpa o parâmetro da URL. */
   compraNaoEncontrada: boolean;
 }
 
-interface Rascunho {
+interface Draft {
   busca: string;
   modalidade: string;
   situacao: string;
@@ -55,34 +55,34 @@ interface Rascunho {
   valorMaximo: string;
 }
 
-const rascunhoDosFiltros = (filtros: ComprasPncpFiltros): Rascunho => ({
-  busca: filtros.busca ?? "",
-  modalidade: filtros.modalidade ?? "",
-  situacao: filtros.situacao ?? "",
-  valorMinimo: filtros.valorMinimo?.toString() ?? "",
-  valorMaximo: filtros.valorMaximo?.toString() ?? "",
+const draftFromFilters = (filters: ComprasPncpFiltros): Draft => ({
+  busca: filters.busca ?? "",
+  modalidade: filters.modalidade ?? "",
+  situacao: filters.situacao ?? "",
+  valorMinimo: filters.valorMinimo?.toString() ?? "",
+  valorMaximo: filters.valorMaximo?.toString() ?? "",
 });
 
-interface CamposDeFiltroProps {
-  prefixo: string;
-  rascunho: Rascunho;
-  opcoes: ComprasPncpListaProps["opcoes"];
-  aoMudar: (parcial: Partial<Rascunho>) => void;
-  comBusca: boolean;
+interface FilterFieldsProps {
+  idPrefix: string;
+  draft: Draft;
+  options: ComprasPncpListaProps["options"];
+  onChange: (partial: Partial<Draft>) => void;
+  withSearch: boolean;
 }
 
-function CamposDeFiltro({
-  prefixo,
-  rascunho,
-  opcoes,
-  aoMudar,
-  comBusca,
-}: CamposDeFiltroProps) {
+function FilterFields({
+  idPrefix,
+  draft,
+  options,
+  onChange,
+  withSearch,
+}: FilterFieldsProps) {
   return (
     <>
-      {comBusca && (
+      {withSearch && (
         <div className="space-y-1 md:col-span-2">
-          <label htmlFor={`${prefixo}-busca`} className="eyebrow">
+          <label htmlFor={`${idPrefix}-busca`} className="eyebrow">
             Buscar
           </label>
           <div className="relative">
@@ -91,33 +91,33 @@ function CamposDeFiltro({
               aria-hidden="true"
             />
             <input
-              id={`${prefixo}-busca`}
+              id={`${idPrefix}-busca`}
               type="search"
-              value={rascunho.busca}
-              onChange={(e) => aoMudar({ busca: e.target.value })}
+              value={draft.busca}
+              onChange={(e) => onChange({ busca: e.target.value })}
               placeholder="Buscar por objeto, número ou fornecedor"
-              aria-describedby={`${prefixo}-busca-ajuda`}
-              className={`${CAMPO} pl-9`}
+              aria-describedby={`${idPrefix}-busca-ajuda`}
+              className={`${FIELD_CLASS} pl-9`}
             />
           </div>
-          <p id={`${prefixo}-busca-ajuda`} className="caption">
+          <p id={`${idPrefix}-busca-ajuda`} className="caption">
             A busca por fornecedor só encontra compras já homologadas, que são
             as que têm vencedor registrado.
           </p>
         </div>
       )}
       <div className="space-y-1">
-        <label htmlFor={`${prefixo}-modalidade`} className="eyebrow">
+        <label htmlFor={`${idPrefix}-modalidade`} className="eyebrow">
           Modalidade
         </label>
         <select
-          id={`${prefixo}-modalidade`}
-          value={rascunho.modalidade}
-          onChange={(e) => aoMudar({ modalidade: e.target.value })}
-          className={CAMPO}
+          id={`${idPrefix}-modalidade`}
+          value={draft.modalidade}
+          onChange={(e) => onChange({ modalidade: e.target.value })}
+          className={FIELD_CLASS}
         >
           <option value="">Todas</option>
-          {opcoes.modalidades.map((codigo) => (
+          {options.modalidades.map((codigo) => (
             <option key={codigo} value={codigo}>
               {rotuloModalidade(codigo)}
             </option>
@@ -125,17 +125,17 @@ function CamposDeFiltro({
         </select>
       </div>
       <div className="space-y-1">
-        <label htmlFor={`${prefixo}-situacao`} className="eyebrow">
+        <label htmlFor={`${idPrefix}-situacao`} className="eyebrow">
           Situação
         </label>
         <select
-          id={`${prefixo}-situacao`}
-          value={rascunho.situacao}
-          onChange={(e) => aoMudar({ situacao: e.target.value })}
-          className={CAMPO}
+          id={`${idPrefix}-situacao`}
+          value={draft.situacao}
+          onChange={(e) => onChange({ situacao: e.target.value })}
+          className={FIELD_CLASS}
         >
           <option value="">Todas</option>
-          {opcoes.situacoes.map((codigo) => (
+          {options.situacoes.map((codigo) => (
             <option key={codigo} value={codigo}>
               {rotuloSituacaoCompra(codigo)}
             </option>
@@ -148,43 +148,43 @@ function CamposDeFiltro({
           aria-label="Valor estimado a partir de"
           inputMode="decimal"
           placeholder="De"
-          value={rascunho.valorMinimo}
-          onChange={(e) => aoMudar({ valorMinimo: e.target.value })}
-          className={CAMPO}
+          value={draft.valorMinimo}
+          onChange={(e) => onChange({ valorMinimo: e.target.value })}
+          className={FIELD_CLASS}
         />
         <input
           aria-label="Valor estimado até"
           inputMode="decimal"
           placeholder="Até"
-          value={rascunho.valorMaximo}
-          onChange={(e) => aoMudar({ valorMaximo: e.target.value })}
-          className={CAMPO}
+          value={draft.valorMaximo}
+          onChange={(e) => onChange({ valorMaximo: e.target.value })}
+          className={FIELD_CLASS}
         />
       </fieldset>
     </>
   );
 }
 
-const LINHAS_DO_ESQUELETO = ["a", "b", "c", "d", "e"];
-const COLUNAS_DO_ESQUELETO = ["a", "b", "c", "d", "e", "f"];
+const SKELETON_ROWS = ["a", "b", "c", "d", "e"];
+const SKELETON_COLUMNS = ["a", "b", "c", "d", "e", "f"];
 
 /** Anuncia o carregamento para leitor de tela; a região fica sempre na página para o aviso ser lido. */
-export function AnuncioDeCarregamento({ carregando }: { carregando: boolean }) {
+export function LoadingAnnouncement({ isLoading }: { isLoading: boolean }) {
   return (
     <p role="status" className="sr-only">
-      {carregando ? "Carregando compras..." : ""}
+      {isLoading ? "Carregando compras..." : ""}
     </p>
   );
 }
 
 /** Linhas de esqueleto com o mesmo número de colunas da tabela. */
-export function LinhasEmEsqueleto() {
+export function LoadingRows() {
   return (
     <>
-      {LINHAS_DO_ESQUELETO.map((linha) => (
-        <tr key={linha}>
-          {COLUNAS_DO_ESQUELETO.map((coluna) => (
-            <td key={coluna}>
+      {SKELETON_ROWS.map((row) => (
+        <tr key={row}>
+          {SKELETON_COLUMNS.map((column) => (
+            <td key={column}>
               <div className="bg-line2 h-4 animate-pulse rounded" />
             </td>
           ))}
@@ -197,14 +197,14 @@ export function LinhasEmEsqueleto() {
 /** Lista única de compras do PNCP: filtros, página e compra aberta vivem na URL; a consulta é feita no servidor. */
 export function ComprasPncpLista({
   compras,
-  totais,
-  filtros,
-  opcoes,
+  totals,
+  filters,
+  options,
   compraEmDestaque,
   compraNaoEncontrada,
 }: ComprasPncpListaProps) {
-  const [emTransicao, iniciarTransicao] = useTransition();
-  const [, definirUrl] = useQueryStates(
+  const [isPending, startTransition] = useTransition();
+  const [, setUrl] = useQueryStates(
     {
       q: parseAsString,
       modalidade: parseAsString,
@@ -213,73 +213,73 @@ export function ComprasPncpLista({
       valorMax: parseAsString,
       pagina: parseAsInteger,
     },
-    { shallow: false, startTransition: iniciarTransicao },
+    { shallow: false, startTransition: startTransition },
   );
-  const [compraAberta, definirCompraAberta] = useQueryState(
+  const [openPurchaseId, setOpenPurchase] = useQueryState(
     "compra",
     parseAsString.withOptions({ shallow: true, history: "push" }),
   );
-  const [rascunho, definirRascunho] = useState(() =>
-    rascunhoDosFiltros(filtros),
-  );
-  const [filtroAberto, definirFiltroAberto] = useState(false);
-  const filtrosAtivos = contarFiltrosAtivos(filtros);
+  const [draft, setDraft] = useState(() => draftFromFilters(filters));
+  const [filterOpen, setFilterOpen] = useState(false);
+  const activeFilterCount = countActiveFilters(filters);
 
   useEffect(() => {
-    if (compraNaoEncontrada && compraAberta !== null) {
-      definirCompraAberta(null, { history: "replace" });
+    if (compraNaoEncontrada && openPurchaseId !== null) {
+      setOpenPurchase(null, { history: "replace" });
     }
-  }, [compraNaoEncontrada, compraAberta, definirCompraAberta]);
+  }, [compraNaoEncontrada, openPurchaseId, setOpenPurchase]);
 
-  const aplicar = (valores: Rascunho) => {
-    definirUrl({
-      q: valores.busca.trim() || null,
-      modalidade: valores.modalidade || null,
-      situacao: valores.situacao || null,
-      valorMin: valores.valorMinimo.trim() || null,
-      valorMax: valores.valorMaximo.trim() || null,
+  const apply = (values: Draft) => {
+    setUrl({
+      q: values.busca.trim() || null,
+      modalidade: values.modalidade || null,
+      situacao: values.situacao || null,
+      valorMin: values.valorMinimo.trim() || null,
+      valorMax: values.valorMaximo.trim() || null,
       pagina: null,
     });
   };
 
-  const limpar = () => {
-    const vazio = rascunhoDosFiltros({ pagina: 1 });
-    definirRascunho(vazio);
-    aplicar(vazio);
-    definirFiltroAberto(false);
+  const clear = () => {
+    const vazio = draftFromFilters({ pagina: 1 });
+    setDraft(vazio);
+    apply(vazio);
+    setFilterOpen(false);
   };
 
-  const aoEnviar = (evento: FormEvent) => {
-    evento.preventDefault();
-    aplicar(rascunho);
-    definirFiltroAberto(false);
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    apply(draft);
+    setFilterOpen(false);
   };
 
-  const mudarRascunho = (parcial: Partial<Rascunho>) =>
-    definirRascunho((atual) => ({ ...atual, ...parcial }));
+  const updateDraft = (partial: Partial<Draft>) =>
+    setDraft((atual) => ({ ...atual, ...partial }));
 
-  const aberta =
-    compraAberta === null
+  const openPurchase =
+    openPurchaseId === null
       ? null
-      : (compras.find((compra) => compra.numeroControlePncp === compraAberta) ??
-        (compraEmDestaque?.numeroControlePncp === compraAberta
+      : (compras.find(
+          (compra) => compra.numeroControlePncp === openPurchaseId,
+        ) ??
+        (compraEmDestaque?.numeroControlePncp === openPurchaseId
           ? compraEmDestaque
           : null));
 
   return (
     <div className="space-y-4">
       <form
-        onSubmit={aoEnviar}
+        onSubmit={onSubmit}
         className="space-y-3"
         aria-label="Filtrar compras"
       >
         <div className="hidden gap-3 md:grid md:grid-cols-2">
-          <CamposDeFiltro
-            prefixo="desktop"
-            rascunho={rascunho}
-            opcoes={opcoes}
-            aoMudar={mudarRascunho}
-            comBusca
+          <FilterFields
+            idPrefix="desktop"
+            draft={draft}
+            options={options}
+            onChange={updateDraft}
+            withSearch
           />
         </div>
         <div className="flex gap-2 md:hidden">
@@ -292,51 +292,48 @@ export function ComprasPncpLista({
               type="search"
               aria-label="Buscar por objeto, número ou fornecedor"
               placeholder="Buscar por objeto, número ou fornecedor"
-              value={rascunho.busca}
-              onChange={(e) => mudarRascunho({ busca: e.target.value })}
-              className={`${CAMPO} pl-9`}
+              value={draft.busca}
+              onChange={(e) => updateDraft({ busca: e.target.value })}
+              className={`${FIELD_CLASS} pl-9`}
             />
           </div>
-          <Button
-            aria-haspopup="dialog"
-            onClick={() => definirFiltroAberto(true)}
-          >
+          <Button aria-haspopup="dialog" onClick={() => setFilterOpen(true)}>
             <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-            Filtrar{filtrosAtivos > 0 ? ` (${filtrosAtivos})` : ""}
+            Filtrar{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
           </Button>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="submit" variant="primary">
             Filtrar
           </Button>
-          {filtrosAtivos > 0 && (
-            <Button onClick={limpar}>Limpar filtros</Button>
+          {activeFilterCount > 0 && (
+            <Button onClick={clear}>Limpar filtros</Button>
           )}
         </div>
       </form>
 
-      {filtroAberto && (
+      {filterOpen && (
         <ModalDialog
           isOpen
-          onClose={() => definirFiltroAberto(false)}
+          onClose={() => setFilterOpen(false)}
           title="Filtrar compras"
           maxWidth="md"
         >
-          <form onSubmit={aoEnviar} className="space-y-4">
+          <form onSubmit={onSubmit} className="space-y-4">
             <div className="grid gap-3">
-              <CamposDeFiltro
-                prefixo="modal"
-                rascunho={rascunho}
-                opcoes={opcoes}
-                aoMudar={mudarRascunho}
-                comBusca={false}
+              <FilterFields
+                idPrefix="modal"
+                draft={draft}
+                options={options}
+                onChange={updateDraft}
+                withSearch={false}
               />
             </div>
             <div className="flex flex-wrap gap-2">
               <Button type="submit" variant="primary">
                 Aplicar
               </Button>
-              <Button onClick={limpar}>Limpar filtros</Button>
+              <Button onClick={clear}>Limpar filtros</Button>
             </div>
           </form>
         </ModalDialog>
@@ -349,12 +346,12 @@ export function ComprasPncpLista({
       )}
 
       <p className="caption" aria-live="polite">
-        {fmtNumber(totais.quantidadeCompras)} compras · valor estimado somado:{" "}
-        {fmtCurrency(totais.valorEstimado)}
+        {fmtNumber(totals.quantidadeCompras)} compras · valor estimado somado:{" "}
+        {fmtCurrency(totals.valorEstimado)}
       </p>
 
-      <AnuncioDeCarregamento carregando={emTransicao} />
-      <div aria-busy={emTransicao} className="overflow-x-auto">
+      <LoadingAnnouncement isLoading={isPending} />
+      <div aria-busy={isPending} className="overflow-x-auto">
         <table>
           <caption className="sr-only">Compras publicadas no PNCP</caption>
           <thead>
@@ -372,8 +369,8 @@ export function ComprasPncpLista({
             </tr>
           </thead>
           <tbody>
-            {emTransicao ? (
-              <LinhasEmEsqueleto />
+            {isPending ? (
+              <LoadingRows />
             ) : (
               compras.map((compra) => (
                 <tr key={compra.numeroControlePncp}>
@@ -381,28 +378,26 @@ export function ComprasPncpLista({
                     <button
                       type="button"
                       aria-haspopup="dialog"
-                      onClick={() =>
-                        definirCompraAberta(compra.numeroControlePncp)
-                      }
+                      onClick={() => setOpenPurchase(compra.numeroControlePncp)}
                       className="text-brand-text min-h-11 cursor-pointer text-left font-medium underline underline-offset-2"
                     >
                       {compra.numeroExibicao}
                     </button>
                   </td>
                   <td className="max-w-[360px]">
-                    <p className="line-clamp-2">{compra.objeto ?? SEM_VALOR}</p>
+                    <p className="line-clamp-2">{compra.objeto ?? NO_VALUE}</p>
                   </td>
                   <td>{compra.modalidadeRotulo}</td>
                   <td className="whitespace-nowrap">
                     <span className="caption block">{compra.dataRotulo}</span>
-                    {dataDaCompra(compra)}
+                    {purchaseDate(compra)}
                   </td>
                   <td className="numeric text-right">
-                    {moeda(compra.valorEstimado)}
+                    {currency(compra.valorEstimado)}
                   </td>
                   <td>
                     <a
-                      href={compra.linkPncp ?? LINK_GERAL_PNCP}
+                      href={compra.linkPncp ?? PNCP_SEARCH_URL}
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`Ver compra ${compra.numeroExibicao} no PNCP`}
@@ -417,29 +412,29 @@ export function ComprasPncpLista({
         </table>
       </div>
 
-      {compras.length === 0 && !emTransicao && (
+      {compras.length === 0 && !isPending && (
         <div className="space-y-2">
           <p>Nenhuma compra encontrada com esses filtros.</p>
-          {filtrosAtivos > 0 && (
-            <Button onClick={limpar}>Limpar filtros</Button>
+          {activeFilterCount > 0 && (
+            <Button onClick={clear}>Limpar filtros</Button>
           )}
         </div>
       )}
 
       <PaginationFooter
-        page={filtros.pagina}
-        pageSize={COMPRAS_POR_PAGINA}
-        totalItems={totais.quantidadeCompras}
-        isPending={emTransicao}
+        page={filters.pagina}
+        pageSize={PURCHASES_PER_PAGE}
+        totalItems={totals.quantidadeCompras}
+        isPending={isPending}
         onPageChange={(pagina) =>
-          definirUrl({ pagina: pagina === 1 ? null : pagina })
+          setUrl({ pagina: pagina === 1 ? null : pagina })
         }
       />
 
-      {aberta && (
+      {openPurchase && (
         <CompraPncpModal
-          compra={aberta}
-          onClose={() => definirCompraAberta(null, { history: "replace" })}
+          compra={openPurchase}
+          onClose={() => setOpenPurchase(null, { history: "replace" })}
         />
       )}
     </div>

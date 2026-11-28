@@ -10,9 +10,9 @@ import {
 } from "@transparencia/db";
 import { createCachedDataLoader } from "@/lib/cache";
 import {
-  COMPRAS_POR_PAGINA,
   type ComprasPncpFiltros,
   type ComprasPncpSearchParams,
+  PURCHASES_PER_PAGE,
   parseComprasPncpFiltros,
 } from "@/lib/compras-pncp-filtros";
 import { getPostHogServer } from "@/posthog-server";
@@ -79,73 +79,69 @@ export async function loadContratosTceData(
   const tenantSlug = portalSlug.trim();
   const { selectedYear } = parseLicitacoesContext(searchParams);
   const filtrosPncp = parseComprasPncpFiltros(searchParams);
-  const compraDaUrl = Array.isArray(searchParams.compra)
+  const purchaseFromUrl = Array.isArray(searchParams.compra)
     ? searchParams.compra[0]
     : searchParams.compra;
-  const controleEmDestaque = compraDaUrl?.trim() || undefined;
-  const consultarPagina = (pagina: number) =>
+  const highlightedControlNumber = purchaseFromUrl?.trim() || undefined;
+  const queryPage = (pagina: number) =>
     loadPncpCached({
       portalSlug: tenantSlug,
       ano: selectedYear,
-      limit: COMPRAS_POR_PAGINA,
-      offset: (pagina - 1) * COMPRAS_POR_PAGINA,
+      limit: PURCHASES_PER_PAGE,
+      offset: (pagina - 1) * PURCHASES_PER_PAGE,
       busca: filtrosPncp.busca,
       modalidade: filtrosPncp.modalidade,
       situacao: filtrosPncp.situacao,
       valorMinimo: filtrosPncp.valorMinimo,
       valorMaximo: filtrosPncp.valorMaximo,
     });
-  const [tce, pncpPedida, primeiroAnoPncp, opcoesFiltroPncp, destaque] =
+  const [tce, requestedPncp, primeiroAnoPncp, opcoesFiltroPncp, destaque] =
     await Promise.all([
       loadTceCached({
         portalSlug: tenantSlug,
         ano: selectedYear,
         limit: LIMITE_LISTA_FONTE,
       }).catch(reportFailure("licitacoes:tce")),
-      consultarPagina(filtrosPncp.pagina).catch(
-        reportFailure("licitacoes:pncp"),
-      ),
+      queryPage(filtrosPncp.pagina).catch(reportFailure("licitacoes:pncp")),
       loadPrimeiroAnoCached(tenantSlug).catch(
         reportFailure("licitacoes:pncp-primeiro-ano"),
       ),
       loadOpcoesCached(tenantSlug, selectedYear).catch(
         reportFailure("licitacoes:pncp-opcoes"),
       ),
-      controleEmDestaque
+      highlightedControlNumber
         ? loadPncpCached({
             portalSlug: tenantSlug,
-            numeroControlePncp: controleEmDestaque,
+            numeroControlePncp: highlightedControlNumber,
             limit: 1,
           }).catch(reportFailure("licitacoes:pncp-compra"))
         : Promise.resolve(null),
     ]);
   // Página além do fim (URL antiga ou filtro novo): mostra a última página que existe, nunca "nenhuma compra".
-  const totalPaginas = Math.ceil(
-    (pncpPedida?.totais.quantidadeCompras ?? 0) / COMPRAS_POR_PAGINA,
+  const pageCount = Math.ceil(
+    (requestedPncp?.totais.quantidadeCompras ?? 0) / PURCHASES_PER_PAGE,
   );
-  const alemDoFim =
-    pncpPedida !== null &&
-    pncpPedida.compras.length === 0 &&
-    totalPaginas > 0 &&
-    filtrosPncp.pagina > totalPaginas;
-  const pncp = alemDoFim
-    ? await consultarPagina(totalPaginas).catch(
-        reportFailure("licitacoes:pncp"),
-      )
-    : pncpPedida;
+  const pastTheEnd =
+    requestedPncp !== null &&
+    requestedPncp.compras.length === 0 &&
+    pageCount > 0 &&
+    filtrosPncp.pagina > pageCount;
+  const pncp = pastTheEnd
+    ? await queryPage(pageCount).catch(reportFailure("licitacoes:pncp"))
+    : requestedPncp;
   return {
     portalSlug: tenantSlug,
     selectedYear,
     tce,
     pncp,
-    filtrosPncp: alemDoFim
-      ? { ...filtrosPncp, pagina: totalPaginas }
+    filtrosPncp: pastTheEnd
+      ? { ...filtrosPncp, pagina: pageCount }
       : filtrosPncp,
     primeiroAnoPncp,
     opcoesFiltroPncp: opcoesFiltroPncp ?? SEM_OPCOES,
     compraEmDestaque: destaque?.compras[0] ?? null,
     compraNaoEncontrada:
-      controleEmDestaque !== undefined &&
+      highlightedControlNumber !== undefined &&
       destaque !== null &&
       destaque.compras.length === 0,
   };

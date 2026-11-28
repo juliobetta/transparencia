@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  contarFiltrosAtivos,
+  countActiveFilters,
   parseComprasPncpFiltros,
 } from "./compras-pncp-filtros";
 
@@ -75,7 +75,7 @@ describe("parseComprasPncpFiltros", () => {
 describe("contarFiltrosAtivos", () => {
   it("não conta a página e conta o valor zero", () => {
     expect(
-      contarFiltrosAtivos(
+      countActiveFilters(
         parseComprasPncpFiltros({
           pagina: "4",
           modalidade: "dispensa",
