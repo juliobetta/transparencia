@@ -27,7 +27,7 @@ Extrapolação para 92 cidades (pelo número de cidades, sem garantia de lineari
 
 Mesma ordem local: Centro (3303), Baixadas (3304), Norte (3302), Sul (3305), Metropolitana (3306) sem as grandes, depois as 14 grandes (acima de 200 mil) à parte. Uma onda por vez, com leitura do painel antes da seguinte.
 
-Por onda:
+Por onda (o dry-run do cadastro, a rodada retomável e o relatório seguem o runbook `docs/rodada-cidades-sem-provedor.md`, seção 5; em produção cada passo precisa de autorização explícita):
 1. Cadastro e deploy do portal (cidade nasce sem provedor municipal, só com dados federais e estaduais).
 2. Carga das fontes nacionais **do banco local para a produção** não existe como passo automático: a rodada de extração roda contra o banco alvo, por isso exige `DATABASE_URL` de produção e **autorização explícita**. Alternativa a decidir com o Julio: carga local e restauração só das tabelas raw das cidades novas.
 3. `dbt seed`, `dbt run` e `dbt test`. Preferir `run` normal (os marts de cidades antigas são reconstruídos de qualquer forma). `--full-refresh` só se a estrutura mudar.

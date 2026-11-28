@@ -71,6 +71,14 @@ def read_classifications(path: Path | None) -> dict[PeriodKey, str]:
     return {period_key(row): row["classificacao"] for row in rows}
 
 
+def read_classification_notes(path: Path | None) -> dict[PeriodKey, str]:
+    """Nota (evidência) de cada período classificado; o relatório a mostra junto da classe."""
+    if path is None:
+        return {}
+    with path.open(encoding="utf-8", newline="") as handle:
+        return {period_key(row): row.get("nota") or "" for row in csv.DictReader(handle)}
+
+
 def read_exceptions(path: Path | None) -> dict[str, str]:
     """CSV `portal_slug,nota`: cidades que o Julio decidiu publicar mesmo sem passar na régua."""
     if path is None:
@@ -148,6 +156,7 @@ def render_report(
     exceptions: dict[str, str],
     attempts: dict[tuple[str, str], dict[str, Any]],
     generated_on: date,
+    notes: dict[PeriodKey, str] | None = None,
 ) -> str:
     verdicts = {s["portal_slug"]: evaluate_city(s, periods, classifications, exceptions) for s in summaries}
     sources = sorted({source for _, source in attempts})
@@ -167,7 +176,8 @@ def render_report(
     ]
     period_rows = [
         f"| {p['portal_slug']} | {p['dominio']} | {p['ano']} | {p['periodicidade']} {p['periodo']} | "
-        f"{classifications.get(period_key(p), 'sem_classificacao')} | {p['motivo'] or '-'} |"
+        f"{classifications.get(period_key(p), 'sem_classificacao')} | {p['motivo'] or '-'} | "
+        f"{(notes or {}).get(period_key(p)) or '-'} |"
         for p in periods
     ]
     attempt_rows = [
@@ -189,7 +199,8 @@ def render_report(
         "",
         f"Gerado em {generated_on.isoformat()} a partir do banco local. Régua de publicação do portal, não certificação "
         "contábil: RGF e SIOPS presentes (série esperada para a periodicidade e período mais recente dentro do prazo) e "
-        "nenhum período `dado_a_conferir` sem classificação. `indeterminado` não passa.",
+        "nenhum período `dado_a_conferir` sem classificação. `indeterminado` não passa; `erro_da_fonte` e `variacao_real` "
+        "passam, então aprovar as classificações é decidir o que vai ao ar.",
         "",
         "## Cidades",
         "",
@@ -205,7 +216,11 @@ def render_report(
         "## Períodos marcados dado_a_conferir",
         "",
         *(
-            ["| cidade | domínio | ano | período | classificação | motivo |", "|---|---|---|---|---|---|", *period_rows]
+            [
+                "| cidade | domínio | ano | período | classificação | motivo | nota da classificação |",
+                "|---|---|---|---|---|---|---|",
+                *period_rows,
+            ]
             if period_rows
             else ["Nenhum período marcado."]
         ),
@@ -277,6 +292,7 @@ def main(argv: list[str] | None = None) -> int:
         read_exceptions(args.excecoes),
         latest_attempts(args.log, set(args.portais)),
         date.today(),
+        read_classification_notes(args.classificacoes),
     )
     if args.saida:
         args.saida.write_text(report, encoding="utf-8")

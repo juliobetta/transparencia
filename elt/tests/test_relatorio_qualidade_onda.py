@@ -166,6 +166,30 @@ def test_relatorio_traz_tabela_veredito_periodos_rodada_e_limitacoes():
     assert "Limitações aceitas" in texto and "falso negativo" in texto
 
 
+def test_relatorio_mostra_a_nota_junto_da_classificacao(tmp_path: Path):
+    periodo = _period()
+    arquivo = tmp_path / "c.csv"
+    arquivo.write_text(
+        "portal_slug,dominio,ano,periodicidade,periodo,classificacao,nota\n"
+        "alfa-zz,pessoal,2024,semestre,1,variacao_real,diferença de base de cálculo do limite\n",
+        encoding="utf-8",
+    )
+
+    texto = rq.render_report(
+        "x",
+        [_summary()],
+        [periodo],
+        rq.read_classifications(arquivo),
+        {},
+        {},
+        date(2026, 1, 2),
+        rq.read_classification_notes(arquivo),
+    )
+
+    assert "| variacao_real | salto brusco | diferença de base de cálculo do limite |" in texto
+    assert "nota da classificação" in texto
+
+
 def test_relatorio_sem_periodos_nem_rodada_diz_isso():
     texto = rq.render_report("x", [_summary()], [], {}, {}, {}, date(2026, 1, 2))
     assert "Nenhum período marcado." in texto and "Sem registro da rodada" in texto
