@@ -15,6 +15,7 @@ const anoBase: SaudeMinimoAnoDTO = {
   percentualTransferenciasSaude: 40,
   percentualTransferenciasSaudeTabnet: 40,
   divergenciaTransferenciasAcimaDoLimiar: false,
+  transferenciasSaudeAcimaDaDespesaTotal: false,
   receitaImpostosTransferenciasConstitucionais: 50_000_000,
   despesaRecursosProprios: 10_700_000,
   despesaTotalSaude: 30_000_000,
@@ -157,6 +158,40 @@ describe("SaudeMinimoDestaque", () => {
       screen.getByText(/não tem dado de saúde publicado para 2026/),
     ).toBeTruthy();
     expect(screen.queryByTestId("saude-minimo-ver-detalhes")).toBeNull();
+  });
+
+  it("nota de transferências acima de 100% aparece só quando a flag vem ligada, e avisa se o ano está em andamento", () => {
+    const acima = (situacao: "encerrado" | "parcial") => ({
+      ...base,
+      atual: {
+        ...anoBase,
+        situacao,
+        percentualTransferenciasSaude: 125.2,
+        transferenciasSaudeAcimaDaDespesaTotal: true,
+      },
+    });
+    const { unmount } = render(
+      <SaudeMinimoDestaque minimoSaude={acima("encerrado")} />,
+    );
+    fireEvent.click(screen.getByTestId("saude-minimo-ver-detalhes"));
+    const nota = screen.getByTestId("nota-transferencias-acima").textContent;
+    expect(nota).toMatch(/passa de 100% porque a Prefeitura recebeu do SUS/);
+    expect(nota).not.toMatch(/em andamento/);
+    expect(screen.getByText(/125,20%/)).toBeTruthy();
+    unmount();
+
+    const parcial = render(
+      <SaudeMinimoDestaque minimoSaude={acima("parcial")} />,
+    );
+    fireEvent.click(screen.getByTestId("saude-minimo-ver-detalhes"));
+    expect(screen.getByTestId("nota-transferencias-acima").textContent).toMatch(
+      /ano ainda está em andamento/,
+    );
+    parcial.unmount();
+
+    render(<SaudeMinimoDestaque minimoSaude={base} />);
+    fireEvent.click(screen.getByTestId("saude-minimo-ver-detalhes"));
+    expect(screen.queryByTestId("nota-transferencias-acima")).toBeNull();
   });
 
   it("nota de divergência do SIOPS só aparece acima do limiar, com as duas consultas", () => {

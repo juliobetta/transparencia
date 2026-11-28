@@ -1,16 +1,11 @@
-import {
-  DenseTable,
-  fmtCompact,
-  fmtCpfCnpj,
-  fmtCurrency,
-  fmtDate,
-} from "@transparencia/ui";
+import { fmtCompact, fmtDate } from "@transparencia/ui";
 import type { EmendasFederaisViewModel } from "@/app/[portalSlug]/emendas/view-model";
 import type { LicitacaoTceLinha } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { EmendasFederaisTable } from "./emendas-federais-table";
 import { LeiLink, LinhaLeiEFonte } from "./lei-e-fonte";
 import { LicitacoesTceTable } from "./licitacoes-tce-table";
+import { QuemRecebeuEmendasTable } from "./quem-recebeu-emendas-table";
 import { SectionWithHeader } from "./section-with-header";
 
 export interface FiscalizacaoFederalAreaProps {
@@ -128,33 +123,7 @@ export function FiscalizacaoFederalArea({
           title={`Quem recebeu das emendas federais da ${area} em ${selectedYear}?`}
           summary={`${pluralizar(quemRecebeu.length, "pagamento", "pagamentos")} a empresas e entidades`}
         >
-          <DenseTable
-            data={quemRecebeu}
-            rowKey="documentoFavorecido"
-            enableExportCsv={false}
-            columns={[
-              {
-                header: "Empresa ou entidade",
-                accessorKey: "nomeExibicao",
-                renderCell: (linha) => (
-                  <span>
-                    {linha.nomeExibicao}
-                    <span className="caption numeric block">
-                      {linha.categoriaRotulo} ·{" "}
-                      {fmtCpfCnpj(linha.documentoFavorecido)}
-                    </span>
-                  </span>
-                ),
-              },
-              { header: "Emenda", accessorKey: "codigoEmenda" },
-              {
-                header: "Recebido",
-                accessorKey: "recebidoFavorecido",
-                align: "right",
-                renderCell: (linha) => fmtCurrency(linha.recebidoFavorecido),
-              },
-            ]}
-          />
+          <QuemRecebeuEmendasTable fornecedores={quemRecebeu} />
           <p className="caption">
             Segundo o Portal da Transparência da União. Só empresas e entidades
             (pessoa jurídica). Não é o total que a {area} pagou: mostra apenas o
