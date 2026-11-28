@@ -1,4 +1,4 @@
-"""Carregador do raw_tcerj: contratos e licitações municipais do TCE-RJ, colunas TEXT (Regra 16).
+"""Carregador do raw_tcerj: contratos municipais do TCE-RJ, colunas TEXT (Regra 16).
 
 A API não tem chave natural única (o número do contrato se repete com contratados diferentes), então a tabela guarda
 cada linha devolvida com a posição na resposta e o hash do conteúdo. A carga substitui tudo de (portal_slug, ano) em
@@ -45,25 +45,6 @@ COLUMNS_BY_TABLE: dict[str, dict[str, str]] = {
         "PercentualRecursosUniao": "percentual_recursos_uniao",
         "UtilizaLei14133": "utiliza_lei_14133",
         "PossuiRecursoDaUniao": "possui_recurso_da_uniao",
-    },
-    "licitacoes": {
-        "Ente": "ente",
-        "Unidade": "unidade",
-        "Mes": "mes",
-        "Modalidade": "modalidade",
-        "Tipo": "tipo",
-        "ProcessoLicitatorio": "processo_licitatorio",
-        "NumeroEdital": "numero_edital",
-        "PublicacaoOficial": "publicacao_oficial",
-        "DataPublicacaoOficial": "data_publicacao_oficial",
-        "DataHomologacao": "data_homologacao",
-        "DataPublicacaoEdital": "data_publicacao_edital",
-        "Objeto": "objeto",
-        "Parecer": "parecer",
-        "ValorEstimado": "valor_estimado",
-        "AdiadoSineDie": "adiado_sine_die",
-        "OrcamentoSigiloso": "orcamento_sigiloso",
-        "PercentualRecursosUniao": "percentual_recursos_uniao",
     },
 }
 KEY_COLUMNS = ["portal_slug", "ano", "ordem_linha"]

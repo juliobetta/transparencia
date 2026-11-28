@@ -22,7 +22,6 @@ def clean(engine):
         ensure_tcerj_tables(engine)
         with engine.begin() as conn:
             conn.execute(text(f'DELETE FROM "{SCHEMA}"."contratos"'))
-            conn.execute(text(f'DELETE FROM "{SCHEMA}"."licitacoes"'))
 
     wipe()
     yield
@@ -66,7 +65,7 @@ def test_replaces_only_the_same_portal_and_year(engine):
 
 @pytest.mark.usefixtures("clean")
 def test_empty_year_loads_zero_rows_without_failing(engine):
-    assert load_tcerj_year(engine, "licitacoes", "cidade-a", 2022, [], LOADED_AT) == 0
+    assert load_tcerj_year(engine, "contratos", "cidade-a", 2022, [], LOADED_AT) == 0
 
 
 @pytest.mark.usefixtures("clean")
@@ -131,7 +130,6 @@ def test_main_loads_each_year_file_and_records_one_tce_estadual_collection(monke
         {
             "tcerj_contratos/2025.json": [CONTRACT, CONTRACT],
             "tcerj_contratos/2024.json": [],
-            "tcerj_licitacoes/2025.json": [{"Ente": "ITAPERUNA", "Unidade": "FUNDO A", "ValorEstimado": 10.5}],
         },
     )
 
@@ -141,18 +139,14 @@ def test_main_loads_each_year_file_and_records_one_tce_estadual_collection(monke
         contracts = conn.execute(
             text(f'SELECT ano, count(*) FROM "{SCHEMA}"."contratos" WHERE portal_slug = \'portal_tcerj\' GROUP BY ano')
         ).fetchall()
-        bids = conn.execute(
-            text(f'SELECT count(*) FROM "{SCHEMA}"."licitacoes" WHERE portal_slug = \'portal_tcerj\'')
-        ).scalar_one()
     assert contracts == [("2025", 2)]
-    assert bids == 1
-    assert _collections(engine) == [("tce_estadual", "3", "sucesso")]
+    assert _collections(engine) == [("tce_estadual", "2", "sucesso")]
 
 
 @pytest.mark.usefixtures("clean_collections")
 def test_main_records_an_empty_tce_estadual_collection_without_failing(monkeypatch, engine, tmp_path):
     run_dir = tmp_path / "20261119_090000"
-    _write_files(run_dir, {"tcerj_contratos/2025.json": [], "tcerj_licitacoes/2025.json": []})
+    _write_files(run_dir, {"tcerj_contratos/2025.json": []})
 
     _run_main(monkeypatch, engine, run_dir)
 

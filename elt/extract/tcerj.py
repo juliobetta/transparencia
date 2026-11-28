@@ -1,4 +1,4 @@
-"""Extrator de contratos e licitações municipais da API aberta do TCE-RJ.
+"""Extrator de contratos municipais da API aberta do TCE-RJ.
 
 A API filtra pelo nome do ente (exato, sem diferença de caixa). Cada ano de cada conjunto é lido com `jsonfull=true`,
 uma chamada determinística que devolve todas as linhas do ano. A paginação por `inicio`/`limite` não serve: a API muda
@@ -37,7 +37,6 @@ BROWSER_USER_AGENT = (
 # Pasta de saída, endpoint e chave da lista dentro da resposta.
 DATASETS = {
     "tcerj_contratos": ("contratos_municipio", "Contratos"),
-    "tcerj_licitacoes": ("licitacoes", "Licitacoes"),
 }
 
 

@@ -82,7 +82,7 @@ def main() -> None:
     siconfi_rgf_keys = {"siconfi", "siconfi_rgf"}
     pncp_keys = {"pncp", "pncp_compras", "pncp_itens"}
     obrasgov_keys = {"obrasgov"}
-    tcerj_keys = {"tce_estadual", "tcerj_contratos", "tcerj_licitacoes"}
+    tcerj_keys = {"tce_estadual", "tcerj_contratos"}
     emendas_federais_keys = {"emendas_federais"}
     farmacia_sus_keys = {"farmacia_sus"}
     # Coleta estadual por sistema de origem: só quando nomeada (uma chamada por município da UF).
@@ -287,9 +287,7 @@ def main() -> None:
 
         # Só portais sem provedor municipal: os demais já têm portal próprio e ficam fora desta fonte.
         if not portal.provider and serves_uf(portal.uf):
-            logger.info(
-                "Extracting TCE-RJ contracts and bids for %s (entity: %s)...", portal.slug, portal.nome_ente_tcerj
-            )
+            logger.info("Extracting TCE-RJ contracts for %s (entity: %s)...", portal.slug, portal.nome_ente_tcerj)
             try:
                 tcerj_data = TcerjExtractor().extract(portal.nome_ente_tcerj, years)
                 for dataset, rows_by_year in tcerj_data.items():

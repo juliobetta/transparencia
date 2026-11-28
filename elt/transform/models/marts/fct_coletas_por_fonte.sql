@@ -152,10 +152,10 @@ periodos_candidatos as (
     select
         portal_slug,
         'tce_estadual' as fonte,
-        (make_date(ano, mes, 1) + interval '1 month - 1 day')::date as periodo_fim,
-        'mes' as granularidade_periodo
-    from {{ ref('fct_tcerj_licitacoes') }}
-    where mes between 1 and 12
+        data_assinatura_contrato as periodo_fim,
+        'dia' as granularidade_periodo
+    from {{ ref('fct_tcerj_contratos') }}
+    where data_assinatura_contrato is not null
 ),
 
 periodos_publicados as (

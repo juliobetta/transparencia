@@ -1,4 +1,4 @@
-"""Integration tests for the TCE-RJ staging and marts (contracts, bids, completeness)."""
+"""Integration tests for the TCE-RJ staging and marts (contracts)."""
 
 import pytest
 from sqlalchemy import text
@@ -35,14 +35,10 @@ def _contract(
     }
 
 
-def _bid(unit, hash_, modality="PREGÃO ELETRÔNICO", year="2025"):
-    return {"ano": year, "unidade": unit, "modalidade": modality, "hash_conteudo": hash_}
-
-
 @pytest.fixture
 def raw(conn):
     def wipe():
-        conn.execute(text("TRUNCATE raw_tcerj.contratos, raw_tcerj.licitacoes"))
+        conn.execute(text("TRUNCATE raw_tcerj.contratos"))
         conn.commit()
 
     wipe()
@@ -132,39 +128,6 @@ def test_paid_far_above_contract_value_is_marked_without_changing_the_data(conn,
     assert paid == 5000
 
 
-def test_completeness_is_partial_when_contracts_have_fewer_units_than_bids(conn, raw):
-    raw("contratos", PORTAL_A, [_contract(unit="24")])
-    raw("licitacoes", PORTAL_A, [_bid("FUNDO A", "b1"), _bid("FUNDO B", "b2"), _bid("FUNDO B", "b3")])
-    raw("contratos", PORTAL_B, [_contract(unit="1", hash_="x1"), _contract(unit="2", hash_="x2")])
-    raw("licitacoes", PORTAL_B, [_bid("PREFEITURA", "y1")])
-
-    rows = dict(
-        conn.execute(
-            text(
-                "SELECT portal_slug, (unidades_contratos, unidades_licitacoes, completude_parcial)::text "
-                "FROM analytics.fct_tcerj_completude"
-            )
-        ).fetchall()
-    )
-
-    assert rows[PORTAL_A] == "(1,2,t)"
-    assert rows[PORTAL_B] == "(2,1,f)"
-
-
-def test_bids_keep_modality_code_and_flags(conn, raw):
-    raw("licitacoes", PORTAL_A, [{**_bid("FUNDO A", "b1"), "orcamento_sigiloso": "SIM", "adiado_sine_die": "NÃO"}])
-
-    row = conn.execute(
-        text(
-            "SELECT modalidade, orcamento_sigiloso, adiada_sem_data FROM analytics.fct_tcerj_licitacoes "
-            "WHERE portal_slug = :p"
-        ),
-        {"p": PORTAL_A},
-    ).one()
-
-    assert row == ("pregao_eletronico", True, False)
-
-
 def _totals(conn, portal):
     return conn.execute(
         text(
@@ -242,30 +205,3 @@ def test_committed_and_settled_stay_out_of_the_contract_grain_and_the_lowest_row
         {"p": PORTAL_A},
     ).fetchall()
     assert rows == [(80, 60, 2)]
-
-
-def test_bid_area_comes_from_the_unit_name_pattern_without_the_city(conn, raw):
-    raw(
-        "licitacoes",
-        PORTAL_A,
-        [
-            _bid("FUNDO MUN SAUDE CIDADE A", "b1"),
-            _bid("FUNDO MUN EDUCACAO CIDADE A", "b2"),
-            _bid("PREFEITURA CIDADE A", "b3"),
-        ],
-    )
-
-    areas = dict(
-        conn.execute(
-            text(
-                "SELECT unidade_gestora, area_unidade_gestora FROM analytics.fct_tcerj_licitacoes WHERE portal_slug = :p"
-            ),
-            {"p": PORTAL_A},
-        ).all()
-    )
-
-    assert areas == {
-        "FUNDO MUN SAUDE CIDADE A": "saude",
-        "FUNDO MUN EDUCACAO CIDADE A": "educacao",
-        "PREFEITURA CIDADE A": "outras",
-    }

@@ -3,7 +3,7 @@ version: 2
 sources:
   - name: raw_tcerj
     schema: raw_tcerj
-    description: "Contratos e licitações municipais declarados ao TCE-RJ, lidos da API aberta dados.tcerj.tc.br; uma carga substitui tudo de (portal_slug, ano)"
+    description: "Contratos municipais declarados ao TCE-RJ, lidos da API aberta dados.tcerj.tc.br; uma carga substitui tudo de (portal_slug, ano)"
     tables:
       - name: contratos
         description: "Contratos do município, uma linha por registro devolvido pela API (a API repete linhas idênticas)"
@@ -35,34 +35,5 @@ sources:
           - name: percentual_recursos_uniao
           - name: utiliza_lei_14133
           - name: possui_recurso_da_uniao
-          - name: hash_conteudo
-          - name: carregado_em
-
-      - name: licitacoes
-        description: "Licitações do município, uma linha por registro devolvido pela API"
-        meta:
-          primary_key: [portal_slug, ano, ordem_linha]
-        columns:
-          - name: portal_slug
-          - name: ano
-            data_type: text
-          - name: ordem_linha
-          - name: ente
-          - name: unidade
-          - name: mes
-          - name: modalidade
-          - name: tipo
-          - name: processo_licitatorio
-          - name: numero_edital
-          - name: publicacao_oficial
-          - name: data_publicacao_oficial
-          - name: data_homologacao
-          - name: data_publicacao_edital
-          - name: objeto
-          - name: parecer
-          - name: valor_estimado
-          - name: adiado_sine_die
-          - name: orcamento_sigiloso
-          - name: percentual_recursos_uniao
           - name: hash_conteudo
           - name: carregado_em

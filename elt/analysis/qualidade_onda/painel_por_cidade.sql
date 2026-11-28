@@ -51,14 +51,6 @@ divergencia_siops as (
     from analytics.fct_saude_minimo_constitucional
     group by portal_slug
 ),
-licitacoes_tce as (
-    select
-        portal_slug,
-        count(*) as licitacoes_tce_total,
-        count(*) filter (where area_unidade_gestora = 'outras') as licitacoes_tce_sem_area
-    from analytics.fct_tcerj_licitacoes
-    group by portal_slug
-),
 codigos as (
     select portal_slug, cod_ibge, count(*) over (partition by cod_ibge) as portais_com_o_mesmo_codigo
     from analytics.dim_portais
@@ -85,9 +77,7 @@ select
     siops.periodo_mais_recente_fim as siops_periodo_mais_recente_fim,
     coalesce(d.periodos_divergentes, 0) as siops_periodos_com_divergencia_entre_vias,
     coalesce(siope.situacao_monitoramento, 'sem_registro') <> 'sem_registro'
-        and coalesce(siope.ultima_coleta_total_linhas, 0) > 0 as siope_presente,
-    coalesce(l.licitacoes_tce_total, 0) as licitacoes_tce_total,
-    coalesce(l.licitacoes_tce_sem_area, 0) as licitacoes_tce_sem_area
+        and coalesce(siope.ultima_coleta_total_linhas, 0) > 0 as siope_presente
 from portais p
 left join codigos c
     on c.portal_slug = p.portal_slug
@@ -101,6 +91,4 @@ left join fontes siope
     on siope.portal_slug = p.portal_slug and siope.fonte = 'siope'
 left join divergencia_siops d
     on d.portal_slug = p.portal_slug
-left join licitacoes_tce l
-    on l.portal_slug = p.portal_slug
 order by p.portal_slug

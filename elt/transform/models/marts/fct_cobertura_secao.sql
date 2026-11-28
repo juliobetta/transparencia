@@ -6,8 +6,6 @@
 -- ficam fora da conta, nunca presumidas entregues nem ausentes; a tela as lista a parte.
 -- Fonte com aplica_a = portal_sem_provedor_municipal nao entra na secao de portal com provedor municipal (base_host preenchido).
 -- A fonte portal_municipal fica em receitas e despesas de todo portal: sem provedor ela nao tem coleta e a secao sai fonte_nao_configurada (lacuna da home).
--- Em contratos_licitacoes a secao tambem fica parcial quando os contratos do TCE vem de menos unidades gestoras que as
--- licitacoes em algum ano (fct_tcerj_completude): estimativa derivada, nao medida.
 -- fonte_nao_configurada so aparece quando nada da secao pode ser avaliado ou nenhuma fonte avaliada chegou a coletar;
 -- motivo_cobertura diz qual dos casos e. Datas em UTC, como as coletas.
 {{ config(
@@ -103,22 +101,11 @@ resumo_secao as (
     group by portal_slug, secao
 ),
 
-completude_contratos as (
-    select
-        portal_slug,
-        bool_or(completude_parcial) as contratos_possivelmente_incompletos
-    from {{ ref('fct_tcerj_completude') }}
-    group by portal_slug
-),
-
 secao_classificada as (
     select
         r.*,
         case
             when r.fontes_total = 0 then 'fonte_nao_configurada'
-            -- Contratos declarados por menos unidades gestoras que as licitacoes: estimativa, nao medida (fct_tcerj_completude).
-            when r.fontes_entregues = r.fontes_total and r.secao = 'contratos_licitacoes' and 'tce_estadual' = any(r.fontes)
-                and coalesce(cc.contratos_possivelmente_incompletos, false) then 'parcial'
             when r.fontes_entregues = r.fontes_total then 'completa'
             when r.fontes_entregues > 0 then 'parcial'
             when r.fontes_indisponiveis > 0 then 'fonte_indisponivel'
@@ -128,7 +115,6 @@ secao_classificada as (
             else 'fonte_nao_configurada'
         end as nivel_cobertura
     from resumo_secao r
-    left join completude_contratos cc on cc.portal_slug = r.portal_slug
 )
 
 select

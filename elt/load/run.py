@@ -179,7 +179,6 @@ _SOURCE_BY_TABLE = {
     "pncp": "pncp",
     "obrasgov": "obrasgov",
     "tcerj_contratos": "tce_estadual",
-    "tcerj_licitacoes": "tce_estadual",
     "emendas_federais_principal": "emendas_federais",
     "emendas_federais_por_favorecido": "emendas_federais",
     "emendas_federais_plano_transferencia_especial": "emendas_federais",
@@ -376,7 +375,7 @@ def main() -> None:
                 if is_known_file:
                     rows_loaded["pncp"] += count
                 continue
-            if table in ("tcerj_contratos", "tcerj_licitacoes"):
+            if table == "tcerj_contratos":
                 from elt.load.tcerj import load_tcerj_year
 
                 count = load_tcerj_year(

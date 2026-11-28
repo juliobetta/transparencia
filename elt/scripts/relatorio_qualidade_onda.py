@@ -164,7 +164,7 @@ def render_report(
         f"| {s['portal_slug']} | {yes_no(s['rgf_presente'])} | {yes_no(s['siops_presente'])} | "
         f"{yes_no(s['siope_presente'])} | "
         f"{s['periodos_pessoal_a_conferir'] + s['periodos_divida_a_conferir']} | {s['series_pessoal_curtas']} | "
-        f"{', '.join(s['fontes_ausentes']) or '-'} | {s['licitacoes_tce_sem_area']}/{s['licitacoes_tce_total']} | "
+        f"{', '.join(s['fontes_ausentes']) or '-'} | "
         f"{verdicts[s['portal_slug']].verdict} |"
         for s in summaries
     ]
@@ -205,8 +205,8 @@ def render_report(
         "## Cidades",
         "",
         "| cidade | RGF | SIOPS | SIOPE (desejável) | períodos a conferir | séries curtas | fontes ausentes "
-        "| licitações do TCE sem área | veredito |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| veredito |",
+        "|---|---|---|---|---|---|---|---|",
         *summary_rows,
         "",
         "## Veredito e motivos",
@@ -250,7 +250,6 @@ def render_report(
         "- O SIOPE entra como indicador desejável, não como piso.",
         "- O corte de população é parâmetro de volume do portal, sem base legal; a população do Censo não é a do "
         "art. 63 da LRF.",
-        '- "Licitações do TCE sem área": o TCE não classifica a área da unidade gestora (saúde ou educação) nessas linhas.',
         "",
     ]
     return "\n".join(lines)

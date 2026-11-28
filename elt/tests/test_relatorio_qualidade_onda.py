@@ -23,8 +23,6 @@ def _summary(slug="alfa-zz", **overrides):
         "siops_presente": True,
         "siope_presente": False,
         "siops_periodos_com_divergencia_entre_vias": 0,
-        "licitacoes_tce_total": 10,
-        "licitacoes_tce_sem_area": 2,
     }
     return {**base, **overrides}
 
@@ -159,7 +157,7 @@ def test_relatorio_traz_tabela_veredito_periodos_rodada_e_limitacoes():
     )
 
     assert texto.startswith("# Qualidade da onda onda de teste")
-    assert "| alfa-zz | sim | sim | não | 0 | 0 | - | 2/10 | publica |" in texto
+    assert "| alfa-zz | sim | sim | não | 0 | 0 | - | publica |" in texto
     assert "**beta-zz**: carregada_nao_publicada (SIOPS ausente, vazio ou fora do prazo; 1 período(s)" in texto
     assert "variacao_real" in texto and "sem_classificacao" in texto
     assert "ok (5 linhas, 2 s)" in texto
