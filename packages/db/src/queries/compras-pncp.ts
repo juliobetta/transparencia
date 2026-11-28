@@ -101,6 +101,8 @@ export interface GetComprasPncpParams {
   /** Faixa sobre o valor estimado da compra, em reais, com os limites incluídos. */
   valorMinimo?: number;
   valorMaximo?: number;
+  /** Uma compra só, pelo número de controle do PNCP (deep link `?compra=`); respeita `portalSlug`. */
+  numeroControlePncp?: string;
 }
 
 const DEFAULT_LIMIT = 500;
@@ -322,6 +324,7 @@ export async function getComprasPncp({
   situacao,
   valorMinimo,
   valorMaximo,
+  numeroControlePncp,
 }: GetComprasPncpParams): Promise<ComprasPncpDTO> {
   const limite = inteiroNaoNegativo(limit, DEFAULT_LIMIT);
   const deslocamento = inteiroNaoNegativo(offset, 0);
@@ -340,6 +343,9 @@ export async function getComprasPncp({
     )
     .$if(!!situacao, (qb) =>
       qb.where("situacao_compra", "=", situacao as string),
+    )
+    .$if(!!numeroControlePncp, (qb) =>
+      qb.where("numero_controle_pncp", "=", numeroControlePncp as string),
     )
     .$if(faixaMinima !== undefined, (qb) =>
       qb.where("valor_total_estimado", ">=", faixaMinima as number),

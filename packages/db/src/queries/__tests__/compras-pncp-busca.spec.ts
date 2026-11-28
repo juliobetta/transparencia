@@ -200,6 +200,48 @@ describe("getComprasPncp com paginação, busca e filtros no servidor", () => {
   });
 });
 
+describe("getComprasPncp por número de controle", () => {
+  beforeAll(async () => {
+    await limpar();
+    await db
+      .insertInto("fct_pncp_compras")
+      .values([
+        compra({
+          controle: "n1",
+          objeto: "Primeira",
+          estimado: 1,
+          publicacao: "2033-01-01",
+        }),
+        compra({
+          portalSlug: OUTRO_PORTAL,
+          controle: "n2",
+          objeto: "De outro município",
+          estimado: 1,
+          publicacao: "2033-01-01",
+        }),
+      ])
+      .execute();
+  });
+
+  afterAll(limpar);
+
+  it("acha a compra do município sem depender do ano", async () => {
+    const resultado = await getComprasPncp({
+      portalSlug: PORTAL,
+      numeroControlePncp: "n1",
+    });
+    expect(resultado.compras.map((c) => c.numeroControlePncp)).toEqual(["n1"]);
+  });
+
+  it("nunca devolve compra de outro município", async () => {
+    const resultado = await getComprasPncp({
+      portalSlug: PORTAL,
+      numeroControlePncp: "n2",
+    });
+    expect(resultado.compras).toEqual([]);
+  });
+});
+
 describe("getPrimeiroAnoComprasPncp", () => {
   beforeAll(async () => {
     await limpar();
