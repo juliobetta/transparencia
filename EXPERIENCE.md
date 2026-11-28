@@ -90,6 +90,7 @@ Nomes iguais aos de `DESIGN.md > Components`.
 - **Tudo no navegador:** a página carrega as compras do ano de uma vez; busca (objeto, processo, modalidade e fornecedor, este só nas compras homologadas), ordenação por coluna, 10 por página e exportação CSV são da `DenseTable`. Sem filtros de modalidade e situação e sem soma de valores: modalidades diferentes não se somam.
 - **Estado na URL** (`nuqs`): só `ano` (global) e `compra` (modal "Detalhes da Licitação").
 - **Accordion:** a seta da linha abre o objeto completo, modalidade, data, situação, homologação e os links "Ver detalhes" (modal), "Sala de Disputa" e "Ver no PNCP".
+- **Lista cortada:** acima de 500 compras no ano, um aviso diz quantas aparecem e quantas há, e manda ao PNCP para o restante. A busca por fornecedor tem a explicação "só compras homologadas" logo abaixo da tabela.
 - **Estados:** vazio (mensagem da causa e link para o último ano com dado); erro (`panel-danger` com "Tentar novamente", sem fingir lista vazia).
 - **Linha:** o número da compra é um botão que abre "Detalhes da Licitação" (`?compra=`); há um link por compra para o PNCP. Campos que a Prefeitura não informou aparecem como "Não informada" ou "—", sem selo inventado.
 - **Deep link:** `?compra=` abre o modal mesmo quando a compra não está na página atual (o servidor a busca à parte); `?modalidade=` e `?ano=` pré-filtram a lista (vindos do Radar).

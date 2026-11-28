@@ -337,4 +337,46 @@ describe("LicitacoesPncpSection", () => {
       2,
     );
   });
+
+  it("lista cortada: avisa quantas compras aparecem e quantas há no ano", () => {
+    desenhar({
+      pncp: makePncp({
+        compras: [makeCompra()],
+        comprasTruncadas: true,
+        totais: {
+          quantidadeCompras: 730,
+          valorEstimado: 1,
+          valorHomologado: 0,
+        },
+      }),
+    });
+    expect(
+      screen.getByTestId("aviso-lista-compras-cortada").textContent,
+    ).toMatch(/Mostrando as 1 compras mais recentes de 2031, de 730 no ano/);
+  });
+
+  it("lista completa: sem aviso de corte", () => {
+    desenhar({ pncp: pncpComUma() });
+    expect(screen.queryByTestId("aviso-lista-compras-cortada")).toBeNull();
+  });
+
+  it("explica que a busca por fornecedor só alcança compras homologadas", () => {
+    desenhar({ pncp: pncpComUma() });
+    expect(
+      screen.getByText(
+        /busca por fornecedor só encontra compras já homologadas/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("linha legada mostra a modalidade 'Não informada' na tabela", () => {
+    const legada = makeCompra({
+      numeroControlePncp: "legada",
+      modalidade: "nao_informada",
+    });
+    desenhar({ pncp: makePncp({ compras: [legada] }) });
+    expect(
+      within(screen.getByRole("table")).getByText("Não informada"),
+    ).toBeInTheDocument();
+  });
 });

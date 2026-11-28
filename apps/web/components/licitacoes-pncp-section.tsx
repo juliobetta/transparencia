@@ -1,3 +1,4 @@
+import { fmtNumber } from "@transparencia/ui";
 import Link from "next/link";
 import type { ContratosTceViewModel } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import { TEXTOS_SEM_DADO_NO_ANO } from "@/lib/ano-padrao-secao";
@@ -84,11 +85,22 @@ export function LicitacoesPncpSection({
       )}
       {pncp && !semComprasNoAno && (
         <div className="space-y-2">
+          {pncp.comprasTruncadas && (
+            <p className="caption" data-testid="aviso-lista-compras-cortada">
+              Mostrando as {fmtNumber(compras.length)} compras mais recentes de{" "}
+              {selectedYear}, de {fmtNumber(pncp.totais.quantidadeCompras)} no
+              ano. Para ver as demais, consulte o PNCP.
+            </p>
+          )}
           <ComprasPncpLista
             compras={compras}
             compraEmDestaque={compraEmDestaque}
             compraNaoEncontrada={compraNaoEncontrada}
           />
+          <p className="caption">
+            A busca por fornecedor só encontra compras já homologadas, que são
+            as que têm vencedor registrado.
+          </p>
           <p className="caption">
             Abertura das propostas é quando começa a disputa. Dispensas e
             inexigibilidades não têm disputa, e por isso mostramos a data em que
