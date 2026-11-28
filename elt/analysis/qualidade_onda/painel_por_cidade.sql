@@ -2,7 +2,10 @@
 -- Parametro :portais = slugs separados por virgula; vazio = todas as cidades. Rode por `relatorio_qualidade_onda.py`
 -- (ele recusa banco fora do localhost). "Periodo no prazo": o periodo mais recente publicado ainda e o esperado hoje, ou
 -- seja, o proximo periodo (fim + duracao do periodo) so vence apos a defasagem de publicacao da fonte (0 quando o
--- catalogo nao informa) mais a tolerancia, ambas de seed_fontes_coleta. Granularidade desconhecida nunca esta no prazo.
+-- catalogo nao informa) mais a tolerancia, ambas de seed_fontes_coleta. A duracao segue o calendario fixo da
+-- periodicidade (bimestre 61, quadrimestre 122, semestre 184 dias); granularidade desconhecida nunca esta no prazo.
+-- siops_periodos_com_divergencia_entre_vias: anos em que as duas vias do indicador 3.1 (transferencias do SUS)
+-- divergem acima do limiar da tela (fct_saude_minimo_constitucional); a regua exige nota exibida nesses casos.
 with portais as (
     select portal_slug, cod_ibge
     from analytics.dim_portais
@@ -33,6 +36,11 @@ fontes as (
         coalesce(current_date <= periodo_mais_recente_fim + duracao_periodo_dias + folga_dias, false)
             as periodo_no_prazo
     from fontes_base
+),
+divergencia_siops as (
+    select portal_slug, count(*) filter (where divergencia_transferencias_acima_do_limiar) as periodos_divergentes
+    from analytics.fct_saude_minimo_constitucional
+    group by portal_slug
 ),
 licitacoes_tce as (
     select
@@ -66,6 +74,7 @@ select
         and coalesce(siops.ultima_coleta_total_linhas, 0) > 0
         and coalesce(siops.periodo_no_prazo, false) as siops_presente,
     siops.periodo_mais_recente_fim as siops_periodo_mais_recente_fim,
+    coalesce(d.periodos_divergentes, 0) as siops_periodos_com_divergencia_entre_vias,
     coalesce(siope.situacao_monitoramento, 'sem_registro') <> 'sem_registro'
         and coalesce(siope.ultima_coleta_total_linhas, 0) > 0 as siope_presente,
     coalesce(l.licitacoes_tce_total, 0) as licitacoes_tce_total,
@@ -81,6 +90,8 @@ left join fontes siops
     on siops.portal_slug = p.portal_slug and siops.fonte = 'siops'
 left join fontes siope
     on siope.portal_slug = p.portal_slug and siope.fonte = 'siope'
+left join divergencia_siops d
+    on d.portal_slug = p.portal_slug
 left join licitacoes_tce l
     on l.portal_slug = p.portal_slug
 order by p.portal_slug

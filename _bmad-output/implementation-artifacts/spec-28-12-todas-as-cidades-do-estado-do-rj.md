@@ -103,6 +103,11 @@ Total: 65 nas ondas 1–5 + 14 grandes = 79 novas (92 menos 13).
 
 ## Implementation Notes
 
+- Régua no código (`elt/scripts/relatorio_qualidade_onda.py`): série curta no RGF de pessoal e divergência entre as vias do 3.1 do SIOPS (limiar da tela, `fct_saude_minimo_constitucional`) entram como motivo explícito; só o arquivo de exceções libera. Decisão de engenharia a confirmar com o contador-publico: série curta bloqueia (a marcação de qualidade não é confiável sem os vizinhos).
+- Janela "no prazo": calendário fixo da periodicidade (61, 122 e 184 dias) mais defasagem e tolerância do `seed_fontes_coleta`; aproximação a ajustar com o contador-publico.
+- "Contratos sem área": o modelo só tem `area_unidade_gestora` nas licitações do TCE; o painel mede licitações do TCE com área `outras`.
+- Lacuna de teste: a SQL do painel tem teste de fumaça no banco efêmero (sintaxe, colunas e uma linha por cidade); o caso positivo (RGF no prazo, dívida a conferir) exigiria fixtures nos marts, que no teste são views, e não foi coberto.
+
 ## Spec Change Log
 
 ## Review Triage Log

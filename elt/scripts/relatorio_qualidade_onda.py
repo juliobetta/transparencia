@@ -7,7 +7,6 @@ certificação contábil: RGF e SIOPS presentes e nenhum período `dado_a_confer
 
 import argparse
 import csv
-import json
 import logging
 import os
 import sys
@@ -18,7 +17,12 @@ from pathlib import Path
 from typing import Any
 
 from elt.core.db import get_engine
-from elt.scripts.run_national_sources import DEFAULT_LOG_PATH, assert_local_database
+from elt.scripts.run_national_sources import (
+    DEFAULT_LOG_PATH,
+    NonLocalDatabaseError,
+    _read_log_entries,
+    assert_local_database,
+)
 from sqlalchemy import text
 
 logger = logging.getLogger(__name__)
@@ -102,6 +106,13 @@ def evaluate_city(
             None if summary["rgf_presente"] else "RGF ausente, incompleto ou fora do prazo",
             None if summary["siops_presente"] else "SIOPS ausente, vazio ou fora do prazo",
             "cod_ibge ausente ou repetido entre cidades" if summary["cod_ibge_orfao_ou_repetido"] else None,
+            f"série curta no RGF de pessoal ({summary['series_pessoal_curtas']}): a regra dos vizinhos não se aplica"
+            if summary["series_pessoal_curtas"]
+            else None,
+            f"vias do SIOPS divergem em {summary['siops_periodos_com_divergencia_entre_vias']} ano(s): "
+            "só passa com a nota de divergência exibida (exceção registrada)"
+            if summary["siops_periodos_com_divergencia_entre_vias"]
+            else None,
             f"{len(pending)} período(s) dado_a_conferir sem classificação que resolva" if pending else None,
         )
         if reason is not None
@@ -118,13 +129,10 @@ def evaluate_city(
 
 def latest_attempts(log_path: Path, slugs: set[str]) -> dict[tuple[str, str], dict[str, Any]]:
     """Última tentativa por (cidade, fonte) no JSONL da rodada, só das cidades da onda."""
-    if not log_path.exists():
-        return {}
-    entries = (json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines() if line.strip())
     return {
         (entry["portal_slug"], entry["source"]): entry
-        for entry in entries
-        if isinstance(entry, dict) and entry.get("portal_slug") in slugs and "source" in entry
+        for entry in _read_log_entries(log_path)
+        if entry["portal_slug"] in slugs
     }
 
 
@@ -248,7 +256,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--saida", type=Path, help="arquivo Markdown (default: saída padrão)")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    assert_local_database(os.environ.get("DATABASE_URL"))
+    try:
+        assert_local_database(os.environ.get("DATABASE_URL"))
+    except NonLocalDatabaseError as err:
+        print(f"erro: {err}", file=sys.stderr)
+        return 1
 
     with get_engine().connect() as connection:
         summaries = query_rows(connection, "painel_por_cidade.sql", args.portais)

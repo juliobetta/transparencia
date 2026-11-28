@@ -3,6 +3,7 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from sqlalchemy import text
 
 from elt.scripts import relatorio_qualidade_onda as rq
 
@@ -21,6 +22,7 @@ def _summary(slug="alfa-zz", **overrides):
         "rgf_presente": True,
         "siops_presente": True,
         "siope_presente": False,
+        "siops_periodos_com_divergencia_entre_vias": 0,
         "licitacoes_tce_total": 10,
         "licitacoes_tce_sem_area": 2,
     }
@@ -36,6 +38,17 @@ def _period(slug="alfa-zz", periodo=1):
         "periodo": periodo,
         "motivo": "salto brusco",
     }
+
+
+def test_serie_curta_e_divergencia_entre_vias_do_siops_entram_na_regua_e_so_a_excecao_libera():
+    resumo = _summary(series_pessoal_curtas=1, siops_periodos_com_divergencia_entre_vias=2)
+
+    bloqueada = rq.evaluate_city(resumo, [], {}, {})
+    liberada = rq.evaluate_city(resumo, [], {}, {"alfa-zz": "nota de divergência exibida na tela"})
+
+    assert bloqueada.verdict == "carregada_nao_publicada"
+    assert any("série curta" in r for r in bloqueada.reasons) and any("vias do SIOPS" in r for r in bloqueada.reasons)
+    assert liberada.verdict == "publica_por_excecao"
 
 
 def test_cidade_com_rgf_siops_e_nada_marcado_publica():
@@ -100,6 +113,37 @@ def test_latest_attempts_pega_a_ultima_por_cidade_e_fonte_so_da_onda(tmp_path: P
 
     assert set(resultado) == {("alfa-zz", "siops")} and resultado[("alfa-zz", "siops")]["status"] == "ok"
     assert rq.latest_attempts(tmp_path / "nao-existe.jsonl", {"alfa-zz"}) == {}
+
+
+def test_latest_attempts_ignora_linha_truncada_do_log(tmp_path: Path):
+    log = tmp_path / "rodada.jsonl"
+    log.write_text(
+        json.dumps({"portal_slug": "alfa-zz", "source": "siops", "status": "ok"})
+        + '\n{"portal_slug": "alfa-zz", "sour',
+        encoding="utf-8",
+    )
+
+    assert set(rq.latest_attempts(log, {"alfa-zz"})) == {("alfa-zz", "siops")}
+
+
+def test_main_sem_database_url_imprime_erro_e_sai_com_1_sem_traceback(monkeypatch, capsys):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+
+    assert rq.main(["--onda", "x", "--portais", "alfa-zz"]) == 1
+    assert "erro:" in capsys.readouterr().err
+
+
+def test_sql_do_painel_roda_no_banco_de_teste_e_devolve_uma_linha_por_cidade(conn):
+    slugs = [r[0] for r in conn.execute(text("select portal_slug from analytics.dim_portais order by 1 limit 2"))]
+
+    resumo = rq.query_rows(conn, "painel_por_cidade.sql", slugs)
+    periodos = rq.query_rows(conn, "periodos_a_conferir.sql", slugs)
+
+    assert [r["portal_slug"] for r in resumo] == slugs
+    assert all(r["rgf_presente"] is False and r["siops_presente"] is False for r in resumo)
+    assert all(r["siops_periodos_com_divergencia_entre_vias"] == 0 for r in resumo)
+    assert periodos == []
+    assert rq.query_rows(conn, "painel_por_cidade.sql", [])  # vazio = todas as cidades
 
 
 def test_relatorio_traz_tabela_veredito_periodos_rodada_e_limitacoes():
