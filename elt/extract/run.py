@@ -287,9 +287,11 @@ def main() -> None:
 
         # Só portais sem provedor municipal: os demais já têm portal próprio e ficam fora desta fonte.
         if not portal.provider and serves_uf(portal.uf):
-            logger.info("Extracting TCE-RJ contracts and bids for %s (entity: %s)...", portal.slug, portal.cidade_clean)
+            logger.info(
+                "Extracting TCE-RJ contracts and bids for %s (entity: %s)...", portal.slug, portal.nome_ente_tcerj
+            )
             try:
-                tcerj_data = TcerjExtractor().extract(portal.cidade_clean, years)
+                tcerj_data = TcerjExtractor().extract(portal.nome_ente_tcerj, years)
                 for dataset, rows_by_year in tcerj_data.items():
                     for year, rows in rows_by_year.items():
                         _write_json(run_dir / dataset / f"{year}.json", rows)
