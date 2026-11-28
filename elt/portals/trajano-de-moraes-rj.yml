@@ -1,0 +1,13 @@
+slug: trajano-de-moraes-rj
+display_name: Prefeitura de Trajano de Moraes
+uf: RJ
+cod_ibge: 3305901
+portal_url: ''
+base_host: ''
+cidade_clean: TRAJANO DE MORAES
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/trajano-de-moraes-rj.png
+cnpj_prefeitura: '29115441000110'

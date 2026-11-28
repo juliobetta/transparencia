@@ -1,0 +1,13 @@
+slug: paraiba-do-sul-rj
+display_name: Prefeitura de Paraíba do Sul
+uf: RJ
+cod_ibge: 3303708
+portal_url: ''
+base_host: ''
+cidade_clean: PARAIBA DO SUL
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/paraiba-do-sul-rj.jpg
+cnpj_prefeitura: '29138385000130'
