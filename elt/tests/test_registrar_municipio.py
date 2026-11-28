@@ -555,3 +555,12 @@ def test_lote_com_corte_repetido_continua_idempotente(paths):
     resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, populacao_maxima=100)
 
     assert [r.status for r in resultados] == ["ja_cadastrado", "adiada_grande"]
+
+
+def test_lote_rejeita_piso_maior_que_o_corte_sem_gravar(paths):
+    router = _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA], populacoes={COD_ALFA: 10})
+
+    with pytest.raises(rm.ErroRegistroMunicipio, match="mínima"):
+        _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, populacao_minima=200, populacao_maxima=100)
+
+    assert "cidade-alfa-zz" not in {r["portal_slug"] for r in _seed_rows(paths)}

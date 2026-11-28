@@ -46,6 +46,7 @@ STATUS_FAILED = "failed"
 # Carga concluída, mas o extrator registrou requests que falharam (o motivo fica em `error`).
 STATUS_PARTIAL = "partial"
 COMPLETED_STATUSES = {STATUS_OK, STATUS_NO_DATA, STATUS_PARTIAL}
+KNOWN_STATUSES = COMPLETED_STATUSES | {STATUS_FAILED}
 # O libpq dá prioridade a estes parâmetros da URL sobre o host do endereço.
 DATABASE_URL_HOST_OVERRIDES = {"host", "hostaddr", "service"}
 
@@ -516,7 +517,13 @@ def run_state_source(
         # Cidade ausente do relatório não pode valer como carregada: falha e repete na retomada.
         report = por_cidade.get(slug) if source.reports_per_city and status == STATUS_OK else None
         cidade_status, cidade_error, cidade_rows = (
-            (report.get("status", STATUS_FAILED), report.get("error"), report.get("rows"))
+            (
+                report["status"] if report.get("status") in KNOWN_STATUSES else STATUS_FAILED,
+                report.get("error")
+                if report.get("status") in KNOWN_STATUSES
+                else f"status desconhecido no relatório do lote: {report.get('status')!r}",
+                report.get("rows"),
+            )
             if report is not None
             else (STATUS_FAILED, "cidade sem resultado no relatório do lote", None)
             if source.reports_per_city and status == STATUS_OK

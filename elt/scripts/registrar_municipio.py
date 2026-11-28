@@ -415,6 +415,10 @@ def registrar_lote(
 
     Só a mesorregião inexistente ou a API do IBGE fora do ar na listagem inicial aborta (nada a processar).
     """
+    if populacao_maxima is not None and populacao_minima is not None and populacao_minima > populacao_maxima:
+        raise ErroRegistroMunicipio(
+            f"população mínima ({populacao_minima}) maior que a máxima ({populacao_maxima}): nenhuma cidade passaria"
+        )
     da_mesorregiao = fetch_municipios_da_mesorregiao(mesorregiao_id) if mesorregiao_id is not None else []
     ja_resolvidos = {m.cod_ibge for m in da_mesorregiao}
     avulsos = [c for c in dict.fromkeys(cod_ibge_list or []) if c not in ja_resolvidos]

@@ -1018,3 +1018,16 @@ def test_siops_lote_inteiro_falho_marca_todas_as_cidades(raw_runs_dir, log_path)
     )
 
     assert [a.status for a in attempts] == ["failed", "failed"]
+
+
+def test_siops_status_desconhecido_no_relatorio_vira_failed(raw_runs_dir, log_path):
+    attempts = _round_with_state(
+        raw_runs_dir,
+        log_path,
+        [SLUG_ALFA],
+        ["siops"],
+        _siops_runner({SLUG_ALFA: {"status": "talvez", "rows": 1, "error": None}}),
+    )
+
+    assert attempts[0].status == "failed" and "talvez" in attempts[0].error
+    assert rns.read_completed(log_path) == set()
