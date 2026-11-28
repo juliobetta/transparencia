@@ -18,4 +18,4 @@ sources:
           - name: resultado
             description: "`sucesso` ou `falha`; registros antigos sem valor contam como sucesso"
           - name: erro_codigo
-            description: "Código snake_case da falha (fonte_fora_do_ar, formato_mudou, resposta_vazia_suspeita, erro_inesperado); nulo em sucesso"
+            description: "Código snake_case da falha (fonte_fora_do_ar, formato_mudou, resposta_vazia_suspeita, erro_inesperado, ente_sem_correspondencia, ente_ambiguo); nulo em sucesso"
