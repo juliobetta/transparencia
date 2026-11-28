@@ -40,7 +40,7 @@ O cadastro mexe em `elt/transform/seeds/seed_portais.csv`, `elt/portals/<slug>.y
 
 ## 2. Rodada das fontes nacionais
 
-Uma chamada por cidade e fonte, retomável. Fontes, na ordem: `obrasgov`, `emendas_federais`, `siops`, `siope`, `siconfi_rgf` (anexos 01, 02 e 06), `tce_estadual` (contratos e licitações), `farmacia_sus`, `siconfi_msc` (a maior), `saude_datasus` (CNES, produção, população; roda **por UF**, depois de todas as fontes por cidade).
+Uma chamada por cidade e fonte, retomável. Fontes, na ordem: `obrasgov`, `emendas_federais`, `siope`, `siconfi_rgf` (anexos 01, 02 e 06), `tce_estadual` (contratos e licitações), `farmacia_sus`, `siconfi_msc` (a maior), `saude_datasus` (CNES, produção, população) e `siops` rodam **por UF**, depois de todas as fontes por cidade. O `siops` baixa o TABNET uma vez por ano para todas as cidades pendentes da UF e grava só as cidades completas ("tudo ou nada" por cidade): cidade com lacuna fica `failed` no log, com o motivo em `error`, e as demais seguem. Fora do ar o TABNET, todas as cidades do lote ficam `failed`.
 
 Cada tentativa vira uma linha em `data/rodadas/fontes-nacionais.jsonl` (`LOG=` troca o arquivo): `portal_slug`, `source`, `status`, `started_at`, `finished_at`, `duration_seconds`, `rows`, `rows_by_table`, `error`. Linha truncada no log (queda no meio da gravação) é ignorada com aviso e a retomada segue.
 
@@ -143,6 +143,61 @@ Resumo rápido do log (precisa de `jq`):
 ```bash
 jq -r '[.portal_slug, .source, .status, (.rows // "n/d"), .duration_seconds, (.error // "")] | @tsv' data/rodadas/fontes-nacionais.jsonl
 ```
+
+## 5. Ondas por mesorregião (todas as cidades do estado)
+
+As 79 cidades que faltam entram por mesorregião, das menores às maiores, com as cidades acima do corte de população **fora das ondas** e por último. A lista de cidades, o corte e a mesorregião são sempre argumento (nada fixo no código); a ordem e os números esperados estão na spec da story, seção "Ondas". Cada onda repete os passos abaixo. **Passos humanos em negrito.**
+
+```bash
+export DATABASE_URL=postgresql://postgres:postgres@localhost:5544/postgres   # só localhost
+make db/backup
+# 1. Cadastro: o corte de 200 mil é o POPULACAO_MAXIMA (parâmetro de volume do portal, sem base legal)
+make elt/registrar-municipios MESORREGIAO=<id> POPULACAO_MAXIMA=200000 DRY_RUN=1
+```
+
+**1. Conferir a tabela.** Esperado: as cidades abaixo do corte como `a_criar`; as acima como `adiada_grande` (não são gravadas; entram na onda das grandes). `POPULACAO_MINIMA` serve à onda das grandes (use corte + 1, por exemplo 200001, porque os dois limites são inclusivos). Piso maior que o corte é recusado. Com corte e população indisponível a cidade vira `erro` e nada é gravado dela.
+
+```bash
+make elt/registrar-municipios MESORREGIAO=<id> POPULACAO_MAXIMA=200000         # grava
+PYTHONPATH=. uv run --project elt python elt/scripts/propose_cnpj_prefeitura.py            # proposta (só leitura)
+PYTHONPATH=. uv run --project elt python elt/scripts/propose_cnpj_prefeitura.py --apply    # grava só as linhas "novo"
+git status && git diff --stat                                                              # revisar e commitar o cadastro
+```
+
+**2. Conferir a proposta de CNPJ** antes do `--apply`: cidade sem `cnpj_prefeitura` fica com o PNCP `no_data` e vira linha do relatório.
+
+```bash
+make elt/national-sources PORTAIS="<slugs da onda>" DRY_RUN=1   # plano
+make elt/national-sources PORTAIS="<slugs da onda>"             # retomável; repetir o comando retoma só o pendente
+```
+
+- `WORKERS` (até 8) só acelera as fontes por cidade que permitem; **MSC e PNCP nunca em paralelo**. A MSC leva cerca de 95 s por cidade (estimativa; o limite de taxa do Tesouro não foi verificado); depois da carga anual use só `MONTHS`.
+- Se a rodada pausar por HTTP 429, esperar o tempo indicado e repetir o mesmo comando.
+- O ObrasGov por UF só entra se a onda 1 mostrar o ObrasGov como gargalo (medir pelo `duration_seconds` do log antes de mudar o código).
+
+```bash
+make dbt/seed && make dbt/run && make dbt/test     # banco local
+make elt/relatorio-qualidade ONDA="<nome>" PORTAIS="<slugs da onda>" \
+  CLASSIFICACOES=<onda>-classificacoes.csv SAIDA=_bmad-output/implementation-artifacts/viabilidade-28-12-<onda>.md
+```
+
+### Régua "fica no ar" e classificação dos períodos marcados
+
+Piso por cidade: **RGF e SIOPS presentes** e **nenhum período `dado_a_conferir` sem classificação**. "Presente" é a série esperada para a periodicidade da cidade (RGF semestral não é ausência) com o período mais recente dentro do prazo. A janela de prazo é uma aproximação: o próximo período (fim + 61, 122 ou 184 dias, conforme bimestre, quadrimestre ou semestre) só vence depois da defasagem de publicação da fonte mais a tolerância, ambas de `seed_fontes_coleta`; **a janela está a ajustar com o contador-publico** (fica em `elt/analysis/qualidade_onda/painel_por_cidade.sql`).
+
+Cada período marcado recebe uma classificação em snake_case num CSV (`portal_slug,dominio,ano,periodicidade,periodo,classificacao,nota`):
+
+| classificação | uso | passa na régua |
+|---|---|---|
+| `erro_da_fonte` | a evidência (valor, série da própria cidade e das vizinhas, comparação entre as duas vias) aponta lançamento errado na fonte | sim |
+| `variacao_real` | a evidência mostra que o salto é real | sim |
+| `indeterminado` | a evidência não decide | **não** |
+
+A classificação é **proposta com evidência** e revista pelo contador-publico; o Julio só aprova ou ajusta a lista. Período marcado sem linha no CSV conta como sem classificação (não passa). Exceções de publicação, caso a caso, vão em `EXCECOES=` (CSV `portal_slug,nota`) e aparecem no relatório como `publica_por_excecao`. Quem não passar fica **carregada e não publicada**.
+
+O relatório mostra os vereditos `publica`, `publica_por_excecao` e `carregada_nao_publicada`, a rodada cidade × fonte, as limitações aceitas (risco de falso negativo, SIOPE só desejável, corte sem base legal) e a seção da RCL. **3. Reconferir a regra de sanidade da RCL** entre as ondas (falso positivo vira achado; reabrir o 30% só pela regra da 28.7). Esta régua é critério de publicação do portal, não certificação contábil.
+
+Publicação das cidades grandes: cidade acima do corte é carregada em qualquer cenário e publicada só se a página disser com clareza o que tem e o que não tem.
 
 ## O que a rodada não faz
 

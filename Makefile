@@ -1,6 +1,6 @@
 SRC = elt
 
-.PHONY: install-uv install type-check lint lint/ruff lint/fix format format/check check test verify pipeline pipeline/extract pipeline/load elt/extract elt/extract-csv elt/load elt/load-csv elt/siconfi elt/siconfi-rgf elt/siope elt/siops elt/emendas-estaduais elt/registrar-municipios elt/national-sources elt/saude-datasus elt/inep-censo elt/pncp r2/pull r2/push dbt/deps dbt/run dbt/seed dbt/test dbt/debug dbt/compile dbt/docs dev build lint/ts test/ts digest/send digest/dry-run bot/post bot/dry-run push/send push/dry-run db/init-roles db/test/build db/backup db/restore-raw docker/elt/build docker/elt/run
+.PHONY: install-uv install type-check lint lint/ruff lint/fix format format/check check test verify pipeline pipeline/extract pipeline/load elt/extract elt/extract-csv elt/load elt/load-csv elt/siconfi elt/siconfi-rgf elt/siope elt/siops elt/emendas-estaduais elt/registrar-municipios elt/national-sources elt/relatorio-qualidade elt/saude-datasus elt/inep-censo elt/pncp r2/pull r2/push dbt/deps dbt/run dbt/seed dbt/test dbt/debug dbt/compile dbt/docs dev build lint/ts test/ts digest/send digest/dry-run bot/post bot/dry-run push/send push/dry-run db/init-roles db/test/build db/backup db/restore-raw docker/elt/build docker/elt/run
 
 # SETUP TASKS
 
@@ -124,6 +124,14 @@ endif
 # Retomável (pula o que terminou), registra início, fim, linhas e falhas em data/rodadas/fontes-nacionais.jsonl.
 # Só roda com DATABASE_URL no localhost (Regra 15). PORTAIS="slug ..." escolhe as cidades; LIMIT=N faz um lote.
 # Uso: make elt/national-sources [PORTAIS="a-zz b-zz"] [LIMIT=3] [FONTES="siops siope ..."] [YEARS="2024 2025"] [MONTHS="202510 202511"] [LOG=arquivo] [FORCE=1] [RETRY_PARTIAL=1] [DRY_RUN=1] [WORKERS=3] [INCREMENTAL=1]
+# Relatório de qualidade da onda (só leitura, banco local): régua "fica no ar" e veredito por cidade.
+# Uso: make elt/relatorio-qualidade ONDA=<nome> PORTAIS="a-zz b-zz" [CLASSIFICACOES=arquivo.csv] [EXCECOES=arquivo.csv] [SAIDA=arquivo.md]
+elt/relatorio-qualidade:
+ifeq ($(ONDA)$(PORTAIS),)
+	$(error ONDA e PORTAIS sao obrigatorios. Usage: make elt/relatorio-qualidade ONDA=<nome> PORTAIS="a-zz b-zz")
+endif
+	PYTHONPATH=. uv run --project elt python elt/scripts/relatorio_qualidade_onda.py --onda "$(ONDA)" --portais $(PORTAIS) $(if $(CLASSIFICACOES),--classificacoes $(CLASSIFICACOES)) $(if $(EXCECOES),--excecoes $(EXCECOES)) $(if $(SAIDA),--saida $(SAIDA))
+
 elt/national-sources:
 	PYTHONPATH=. uv run --project elt python elt/scripts/run_national_sources.py $(if $(PORTAIS),--portal $(PORTAIS)) $(if $(LIMIT),--limit $(LIMIT)) $(if $(FONTES),--source $(FONTES)) $(if $(YEARS),--years $(YEARS)) $(if $(MONTHS),--months $(MONTHS)) $(if $(LOG),--log $(LOG)) $(if $(FORCE),--force) $(if $(RETRY_PARTIAL),--retry-partial) $(if $(DRY_RUN),--dry-run) $(if $(WORKERS),--workers $(WORKERS)) $(if $(INCREMENTAL),--incremental)
 
