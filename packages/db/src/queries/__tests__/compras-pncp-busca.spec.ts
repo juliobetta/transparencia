@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "../../client";
-import { getComprasPncp } from "../compras-pncp";
+import { getComprasPncp, getPrimeiroAnoComprasPncp } from "../compras-pncp";
 
 const PORTAL = "portal_pncp_busca_teste";
 const OUTRO_PORTAL = "portal_pncp_busca_outro_teste";
@@ -193,5 +193,45 @@ describe("getComprasPncp com paginação, busca e filtros no servidor", () => {
         valorMaximo: Number.POSITIVE_INFINITY,
       }),
     ).toHaveLength(4);
+  });
+});
+
+describe("getPrimeiroAnoComprasPncp", () => {
+  beforeAll(async () => {
+    await limpar();
+    await db
+      .insertInto("fct_pncp_compras")
+      .values([
+        {
+          ...compra({
+            controle: "p1",
+            objeto: "Ano novo",
+            estimado: 1,
+            publicacao: "2034-01-01",
+          }),
+          ano: 2034,
+        },
+        {
+          ...compra({
+            controle: "p2",
+            objeto: "Ano velho",
+            estimado: 1,
+            publicacao: "2032-01-01",
+          }),
+          ano: 2032,
+        },
+      ])
+      .execute();
+  });
+
+  afterAll(limpar);
+
+  it("devolve o menor ano do município", async () => {
+    expect(await getPrimeiroAnoComprasPncp(PORTAL)).toBe(2032);
+  });
+
+  it("devolve nulo sem compras ou sem portal", async () => {
+    expect(await getPrimeiroAnoComprasPncp(OUTRO_PORTAL)).toBeNull();
+    expect(await getPrimeiroAnoComprasPncp("  ")).toBeNull();
   });
 });

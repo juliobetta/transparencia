@@ -489,3 +489,16 @@ export async function getComprasPncp({
     },
   };
 }
+
+/** Primeiro ano com compras do município no PNCP; base do aviso de cobertura. `null` sem compras ou sem portal. */
+export async function getPrimeiroAnoComprasPncp(
+  portalSlug: string,
+): Promise<number | null> {
+  if (typeof portalSlug !== "string" || portalSlug.trim() === "") return null;
+  const linha = await db
+    .selectFrom("fct_pncp_compras")
+    .where("portal_slug", "=", portalSlug)
+    .select(sql<number | null>`min(ano)`.as("primeiro_ano"))
+    .executeTakeFirst();
+  return toNullableNumber(linha?.primeiro_ano);
+}
