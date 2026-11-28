@@ -10,6 +10,9 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 * **Ferramentas para carregar todas as cidades do RJ por ondas (uso interno):** o cadastro em lote aceita corte de população (cidades grandes ficam para uma onda à parte), o SIOPS baixa um TABNET por UF e falha só na cidade com lacuna, e um relatório por onda aplica a régua de publicação (RGF e SIOPS presentes, períodos a conferir classificados) e propõe a classificação com evidência. Nada muda nas telas.
 * **Demonstrativo simplificado:** cidades que entregam o RGF Simplificado mostram só a dívida líquida e o limite.
 
+### 🗑️ Removido (Removed)
+* **Licitações do TCE-RJ:** a carga, os modelos e as telas das licitações que a Prefeitura declara ao Tribunal de Contas do Estado saíram, junto com o aviso "A lista pode estar incompleta" dos contratos e os blocos "Quais licitações da saúde/educação a Prefeitura declarou ao Tribunal de Contas" de `/saude` e `/educacao`. Ficam os contratos do TCE-RJ; a lista de licitações de `/licitacoes` segue vindo do PNCP. As emendas federais de "Para fiscalizar" continuam.
+
 ### 🐛 Correções & Refinamentos (Fixed & Polish)
 * **Card "Gasto com pessoal" da home no mesmo padrão de Saúde e Educação:** a régua abre com a pergunta ("O gasto com pessoal passou do limite?") e uma linha de status com "Em andamento" quando o período ainda não é o último do ano; o par "Aplicado / Limite legal" saiu por repetir essa linha, e os dois valores em reais ficam em destaque.
 * **Receita informada que foge dos períodos vizinhos não gera mais "acima do limite":** quando a receita corrente líquida de um período destoa dos dois vizinhos (erro de lançamento na fonte), o portal mostra o valor oficial sem barra e sem veredito, com o aviso de que parece inconsistente. Vale para a dívida e para o gasto com pessoal (que chegava a exibir 150% por causa da receita errada).
