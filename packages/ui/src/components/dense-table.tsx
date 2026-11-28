@@ -17,7 +17,6 @@ import {
   fmtNumber,
   fmtPercent,
 } from "../utils/formatters";
-import { getPageNumbers } from "../utils/page-numbers";
 import { Badge } from "./badge";
 
 export interface Column<T> {
@@ -406,10 +405,26 @@ export function DenseTable<T extends Record<string, any>>({
     return String(raw);
   };
 
-  const pageNumbers = useMemo(
-    () => getPageNumbers(totalPages, currentPage),
-    [totalPages, currentPage],
-  );
+  const pageNumbers = useMemo(() => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const pages: (number | string)[] = [];
+    pages.push(1);
+    if (currentPage > 3) {
+      pages.push("ellipsis-start");
+    }
+    const start = Math.max(2, currentPage - 1);
+    const end = Math.min(totalPages - 1, currentPage + 1);
+    for (let i = start; i <= end; i++) {
+      pages.push(i);
+    }
+    if (currentPage < totalPages - 2) {
+      pages.push("ellipsis-end");
+    }
+    pages.push(totalPages);
+    return pages;
+  }, [totalPages, currentPage]);
 
   const hasMobileRenderer = Boolean(renderMobileRow ?? renderMobileCard);
 

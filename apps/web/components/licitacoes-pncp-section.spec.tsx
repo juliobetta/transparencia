@@ -13,8 +13,6 @@ import {
   makeTce,
 } from "@/app/[portalSlug]/licitacoes/fixtures-tce";
 import { buildContratosTceViewModel } from "@/app/[portalSlug]/licitacoes/view-model-tce";
-import { parseComprasPncpFiltros } from "@/lib/compras-pncp-filtros";
-import { LoadingAnnouncement, LoadingRows } from "./compras-pncp-lista";
 import { LicitacoesPncpSection } from "./licitacoes-pncp-section";
 
 const refresh = vi.fn();
@@ -52,12 +50,7 @@ const desenhar = ({
     selectedYear: 2031,
     tce: makeTce(),
     pncp,
-    filtrosPncp: parseComprasPncpFiltros(searchParams),
     primeiroAnoPncp: primeiroAno,
-    opcoesFiltroPncp: {
-      modalidades: ["dispensa", "nao_informada"],
-      situacoes: ["homologado"],
-    },
     compraEmDestaque: destaque,
     compraNaoEncontrada,
   });
@@ -69,8 +62,6 @@ const desenhar = ({
       selectedYear={2031}
       portalSlug="cidade"
       ultimoAnoComCompras={ultimoAnoComCompras}
-      filters={viewModel.filtrosPncp}
-      options={viewModel.opcoesFiltroPncp}
       primeiroAno={viewModel.primeiroAnoPncp}
       compraEmDestaque={viewModel.compraEmDestaque}
       compraNaoEncontrada={viewModel.compraNaoEncontrada}
@@ -92,27 +83,19 @@ const pncpComUma = (quantidade = 1) =>
   });
 
 describe("LicitacoesPncpSection", () => {
-  it("lista as compras com a fonte nomeada, rótulos traduzidos e o resumo dos totais", () => {
-    desenhar({ pncp: pncpComUma(60) });
+  it("lista as compras na DenseTable, sem somar os valores de modalidades diferentes", () => {
+    desenhar({ pncp: pncpComUma() });
     expect(screen.getAllByText(/\(PNCP\)/).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Pregão eletrônico").length).toBeGreaterThan(0);
     expect(
       screen.getByText(/não são somadas nem comparadas/),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(/60 compras · valor estimado somado/),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        (_, element) =>
-          element?.tagName === "P" &&
-          element.textContent === "Mostrando 1–25 de 60",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/valor estimado somado/)).toBeNull();
+    expect(screen.getByText(/licitações/)).toBeInTheDocument();
   });
 
   it("não mostra mais o aviso de lista parcial", () => {
-    desenhar({ pncp: pncpComUma(60) });
+    desenhar({ pncp: pncpComUma() });
     expect(screen.queryByTestId("aviso-lista-compras")).toBeNull();
   });
 
@@ -152,20 +135,6 @@ describe("LicitacoesPncpSection", () => {
     ).toHaveAttribute("href", "/cidade/licitacoes?ano=2029#compras-pncp");
   });
 
-  it("filtro sem resultado mantém a lista na tela com 'Limpar filtros'", () => {
-    desenhar({
-      pncp: makePncp(),
-      semCompras: true,
-      searchParams: { modalidade: "dispensa" },
-    });
-    expect(
-      screen.getByText("Nenhuma compra encontrada com esses filtros."),
-    ).toBeInTheDocument();
-    expect(
-      screen.getAllByRole("button", { name: "Limpar filtros" }).length,
-    ).toBeGreaterThan(0);
-  });
-
   it("consulta que falhou: mensagem e 'Tentar novamente', sem fingir lista vazia", () => {
     desenhar({ pncp: null, primeiroAno: null });
     expect(
@@ -174,58 +143,6 @@ describe("LicitacoesPncpSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
     expect(refresh).toHaveBeenCalled();
     expect(screen.queryByRole("table")).toBeNull();
-  });
-
-  it("filtrar escreve os filtros na URL e volta para a primeira página", async () => {
-    const onUrlUpdate = vi.fn();
-    desenhar({
-      pncp: pncpComUma(60),
-      searchParams: { pagina: "2" },
-      onUrlUpdate,
-    });
-    const busca = screen
-      .getAllByPlaceholderText("Buscar por objeto, número ou fornecedor")
-      .at(0) as HTMLElement;
-    fireEvent.change(busca, { target: { value: "merenda" } });
-    fireEvent.change(screen.getByLabelText("Modalidade"), {
-      target: { value: "dispensa" },
-    });
-    fireEvent.click(
-      screen
-        .getAllByRole("button", { name: "Filtrar" })
-        .find(
-          (botao) => botao.getAttribute("type") === "submit",
-        ) as HTMLElement,
-    );
-    await waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
-    const consulta = new URLSearchParams(
-      onUrlUpdate.mock.calls.at(-1)?.[0].queryString,
-    );
-    expect(consulta.get("q")).toBe("merenda");
-    expect(consulta.get("modalidade")).toBe("dispensa");
-    expect(consulta.get("pagina")).toBeNull();
-  });
-
-  it("Próxima escreve a página na URL", async () => {
-    const onUrlUpdate = vi.fn();
-    desenhar({ pncp: pncpComUma(60), onUrlUpdate });
-    fireEvent.click(screen.getByRole("button", { name: "Próxima página" }));
-    await waitFor(() => expect(onUrlUpdate).toHaveBeenCalled());
-    expect(
-      new URLSearchParams(onUrlUpdate.mock.calls.at(-1)?.[0].queryString).get(
-        "pagina",
-      ),
-    ).toBe("2");
-  });
-
-  it("mostra o contador de filtros ativos no botão do celular", () => {
-    desenhar({
-      pncp: pncpComUma(),
-      searchParams: { modalidade: "dispensa", situacao: "homologado" },
-    });
-    expect(
-      screen.getByRole("button", { name: /Filtrar \(2\)/ }),
-    ).toBeInTheDocument();
   });
 
   it("modal abre pelo deep link ?compra= mesmo fora da página atual", () => {
@@ -364,28 +281,38 @@ describe("LicitacoesPncpSection", () => {
     desenhar({ pncp: pncpComUma() });
     expect(screen.queryByText(/Compra não encontrada/)).toBeNull();
   });
-});
 
-describe("carregamento da lista", () => {
-  it("esqueleto tem 5 linhas de 5 colunas", () => {
-    const { container } = render(
-      <table>
-        <tbody>
-          <LoadingRows />
-        </tbody>
-      </table>,
+  it("mostra 10 compras por página", () => {
+    const compras = Array.from({ length: 12 }, (_, indice) =>
+      makeCompra({ numeroControlePncp: `c-${indice}` }),
     );
-    const linhas = container.querySelectorAll("tr");
-    expect(linhas).toHaveLength(5);
-    expect(linhas[0].querySelectorAll("td")).toHaveLength(5);
+    desenhar({
+      pncp: makePncp({
+        compras,
+        totais: {
+          quantidadeCompras: 12,
+          valorEstimado: 1200,
+          valorHomologado: 0,
+        },
+      }),
+    });
+    expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(
+      11,
+    );
   });
 
-  it("anuncia 'Carregando compras...' só enquanto carrega, em região de status", () => {
-    const { rerender } = render(<LoadingAnnouncement isLoading />);
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Carregando compras...",
+  it("o accordion da linha mostra o objeto completo", () => {
+    const objeto = "Objeto longo ".repeat(40).trim();
+    const unica = makeCompra({ objeto });
+    desenhar({
+      pncp: makePncp({ compras: [unica] }),
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Expandir detalhes da linha" }),
     );
-    rerender(<LoadingAnnouncement isLoading={false} />);
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.getAllByText(objeto, { exact: true }).length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getByText("Ver detalhes")).toBeInTheDocument();
   });
 });

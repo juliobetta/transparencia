@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { ContratosTceViewModel } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import { TEXTOS_SEM_DADO_NO_ANO } from "@/lib/ano-padrao-secao";
-import { countActiveFilters } from "@/lib/compras-pncp-filtros";
 import { PNCP_SEARCH_URL } from "./compra-pncp-modal";
 import { ComprasPncpErro } from "./compras-pncp-erro";
 import { ComprasPncpLista } from "./compras-pncp-lista";
@@ -14,9 +13,7 @@ export interface LicitacoesPncpSectionProps {
   selectedYear: number;
   portalSlug?: string;
   ultimoAnoComCompras?: number | null;
-  /** Filtros da URL, opções dos filtros, primeiro ano da série e compra do deep link. */
-  filters: ContratosTceViewModel["filtrosPncp"];
-  options: ContratosTceViewModel["opcoesFiltroPncp"];
+  /** Primeiro ano da série e compra do deep link. */
   primeiroAno: number | null;
   compraEmDestaque: ContratosTceViewModel["compraEmDestaque"];
   compraNaoEncontrada?: boolean;
@@ -38,14 +35,11 @@ export function LicitacoesPncpSection({
   selectedYear,
   portalSlug,
   ultimoAnoComCompras = null,
-  filters,
-  options,
   primeiroAno,
   compraEmDestaque,
   compraNaoEncontrada = false,
 }: LicitacoesPncpSectionProps) {
-  // Com filtros ativos, zero compras é efeito do filtro: a lista continua na tela para o cidadão limpá-los.
-  const semComprasNoAno = semCompras && countActiveFilters(filters) === 0;
+  const semComprasNoAno = semCompras;
   const outroAnoComCompras = semComprasNoAno && ultimoAnoComCompras !== null;
   const nenhumaCompra = semComprasNoAno && ultimoAnoComCompras === null;
   return (
@@ -92,9 +86,6 @@ export function LicitacoesPncpSection({
         <div className="space-y-2">
           <ComprasPncpLista
             compras={compras}
-            totals={pncp.totais}
-            filters={filters}
-            options={options}
             compraEmDestaque={compraEmDestaque}
             compraNaoEncontrada={compraNaoEncontrada}
           />
