@@ -1,44 +1,44 @@
 # Qualidade da onda centro-fluminense
 
-Gerado em 2026-11-28 a partir do banco local. Régua de publicação do portal, não certificação contábil: RGF e SIOPS presentes (série esperada para a periodicidade e período mais recente dentro do prazo) e nenhum período `dado_a_conferir` sem classificação. `indeterminado` não passa; `erro_da_fonte` e `variacao_real` passam, então aprovar as classificações é decidir o que vai ao ar.
+Gerado em 2026-11-29 a partir do banco local. Régua de publicação do portal, não certificação contábil: RGF e SIOPS presentes (série esperada para a periodicidade e período mais recente dentro do prazo) e nenhum período recente `dado_a_conferir` sem classificação. Só o ano recente (o último com RGF da cidade e os anteriores até o parâmetro `anos_recentes_que_bloqueiam`) bloqueia; período de ano anterior não bloqueia e fica oculto na tela com o motivo. `indeterminado` recente não passa; `erro_da_fonte` e `variacao_real` passam, então aprovar as classificações é decidir o que vai ao ar.
 
 ## Cidades
 
 | cidade | RGF | SIOPS | SIOPE (desejável) | períodos a conferir | séries curtas | fontes ausentes | veredito |
 |---|---|---|---|---|---|---|---|
-| areal-rj | sim | sim | sim | 12 | 0 | - | carregada_nao_publicada |
-| bom-jardim-rj | sim | sim | sim | 16 | 0 | - | carregada_nao_publicada |
+| areal-rj | sim | sim | sim | 12 | 0 | - | publica |
+| bom-jardim-rj | sim | sim | sim | 16 | 0 | - | publica |
 | cantagalo-rj | sim | sim | sim | 0 | 0 | - | publica |
 | carmo-rj | não | sim | sim | 0 | 0 | - | carregada_nao_publicada |
-| comendador-levy-gasparian-rj | sim | sim | sim | 11 | 0 | - | carregada_nao_publicada |
+| comendador-levy-gasparian-rj | sim | sim | sim | 11 | 0 | - | publica |
 | cordeiro-rj | sim | sim | sim | 7 | 0 | - | publica |
-| duas-barras-rj | sim | sim | sim | 8 | 0 | - | carregada_nao_publicada |
-| macuco-rj | sim | sim | sim | 7 | 0 | - | carregada_nao_publicada |
+| duas-barras-rj | sim | sim | sim | 8 | 0 | - | publica |
+| macuco-rj | sim | sim | sim | 7 | 0 | - | publica |
 | nova-friburgo-rj | sim | sim | sim | 6 | 0 | - | carregada_nao_publicada |
 | paraiba-do-sul-rj | sim | sim | sim | 1 | 0 | - | publica |
 | santa-maria-madalena-rj | sim | sim | sim | 2 | 0 | - | publica |
 | sao-sebastiao-do-alto-rj | sim | sim | sim | 0 | 0 | - | publica |
 | sapucaia-rj | sim | sim | sim | 0 | 0 | - | publica |
-| sumidouro-rj | sim | sim | sim | 9 | 0 | - | carregada_nao_publicada |
+| sumidouro-rj | sim | sim | sim | 9 | 0 | - | publica_por_excecao |
 | trajano-de-moraes-rj | sim | sim | sim | 15 | 0 | - | publica |
 | tres-rios-rj | sim | sim | sim | 10 | 0 | - | publica |
 
 ## Veredito e motivos
 
-- **areal-rj**: carregada_nao_publicada (2 período(s) dado_a_conferir sem classificação que resolva)
-- **bom-jardim-rj**: carregada_nao_publicada (10 período(s) dado_a_conferir sem classificação que resolva)
+- **areal-rj**: publica
+- **bom-jardim-rj**: publica
 - **cantagalo-rj**: publica
 - **carmo-rj**: carregada_nao_publicada (RGF ausente, incompleto ou fora do prazo)
-- **comendador-levy-gasparian-rj**: carregada_nao_publicada (vias do SIOPS divergem em 1 ano(s): só passa com a nota de divergência exibida (exceção registrada); 6 período(s) dado_a_conferir sem classificação que resolva)
+- **comendador-levy-gasparian-rj**: publica
 - **cordeiro-rj**: publica
-- **duas-barras-rj**: carregada_nao_publicada (1 período(s) dado_a_conferir sem classificação que resolva)
-- **macuco-rj**: carregada_nao_publicada (6 período(s) dado_a_conferir sem classificação que resolva)
-- **nova-friburgo-rj**: carregada_nao_publicada (2 período(s) dado_a_conferir sem classificação que resolva)
+- **duas-barras-rj**: publica
+- **macuco-rj**: publica
+- **nova-friburgo-rj**: carregada_nao_publicada (2 período(s) recente(s) dado_a_conferir sem classificação que resolva)
 - **paraiba-do-sul-rj**: publica
 - **santa-maria-madalena-rj**: publica
 - **sao-sebastiao-do-alto-rj**: publica
 - **sapucaia-rj**: publica
-- **sumidouro-rj**: carregada_nao_publicada (vias do SIOPS divergem em 1 ano(s): só passa com a nota de divergência exibida (exceção registrada); 9 período(s) dado_a_conferir sem classificação que resolva)
+- **sumidouro-rj**: publica_por_excecao (vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada)). Exceção registrada: SIOPS 3.1 de 2025 diverge entre as vias (consulta por ano 44,97% e TABNET 55,60%, 10,63 pp, limiar de 10 pp: passa só 0,63 pp, caso de borda); mínimo de 15% em saúde cumprido (31,36% em 2025) e nota de divergência exibida na tela. Aprovada pelo Julio
 - **trajano-de-moraes-rj**: publica
 - **tres-rios-rj**: publica
 
@@ -151,6 +151,104 @@ Gerado em 2026-11-28 a partir do banco local. Régua de publicação do portal, 
 | tres-rios-rj | divida | 2023 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa | limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita |
 | tres-rios-rj | divida | 2024 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa | limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita |
 
+## Períodos ocultos por ano anterior
+
+Não bloqueiam a cidade. A tela não mostra o número destes períodos, qualquer que seja a classificação, e explica o motivo. Ordem: sem classificação ou `indeterminado`, `erro_da_fonte`, `variacao_real`.
+
+| cidade | fonte | ano | período | classificação | motivo |
+|---|---|---|---|---|---|
+| areal-rj | RGF divida | 2024 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos |
+| areal-rj | RGF pessoal | 2024 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos |
+| bom-jardim-rj | RGF divida | 2023 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos |
+| bom-jardim-rj | RGF divida | 2023 | quadrimestral 3 | indeterminado | receita_destoa_dos_vizinhos |
+| bom-jardim-rj | RGF divida | 2024 | quadrimestral 1 | indeterminado | receita_destoa_dos_vizinhos |
+| bom-jardim-rj | RGF divida | 2024 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos |
+| bom-jardim-rj | RGF divida | 2024 | quadrimestral 3 | indeterminado | receita_destoa_dos_vizinhos |
+| bom-jardim-rj | RGF pessoal | 2023 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos |
+| bom-jardim-rj | RGF pessoal | 2023 | quadrimestral 3 | indeterminado | receita_destoa_dos_vizinhos |
+| bom-jardim-rj | RGF pessoal | 2024 | quadrimestral 1 | indeterminado | receita_destoa_dos_vizinhos |
+| bom-jardim-rj | RGF pessoal | 2024 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos |
+| bom-jardim-rj | RGF pessoal | 2024 | quadrimestral 3 | indeterminado | receita_destoa_dos_vizinhos |
+| comendador-levy-gasparian-rj | RGF divida | 2021 | quadrimestral 3 | indeterminado | receita_destoa_dos_vizinhos |
+| comendador-levy-gasparian-rj | RGF divida | 2022 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos |
+| comendador-levy-gasparian-rj | RGF pessoal | 2021 | quadrimestral 1 | indeterminado | receita_destoa_dos_vizinhos |
+| comendador-levy-gasparian-rj | RGF pessoal | 2021 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos |
+| comendador-levy-gasparian-rj | RGF pessoal | 2021 | quadrimestral 3 | indeterminado | receita_destoa_dos_vizinhos |
+| comendador-levy-gasparian-rj | RGF pessoal | 2022 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos |
+| duas-barras-rj | RGF divida | 2021 | quadrimestral 1 | indeterminado | receita_destoa_dos_vizinhos |
+| macuco-rj | RGF divida | 2023 | quadrimestral 1 | indeterminado | receita_destoa_dos_vizinhos |
+| macuco-rj | RGF divida | 2023 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos |
+| macuco-rj | RGF divida | 2023 | quadrimestral 3 | indeterminado | receita_destoa_dos_vizinhos |
+| macuco-rj | RGF pessoal | 2023 | quadrimestral 1 | indeterminado | receita_destoa_dos_vizinhos |
+| macuco-rj | RGF pessoal | 2023 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos |
+| macuco-rj | RGF pessoal | 2023 | quadrimestral 3 | indeterminado | receita_destoa_dos_vizinhos |
+| sumidouro-rj | RGF divida | 2021 | quadrimestral 3 | indeterminado | receita_destoa_dos_vizinhos |
+| sumidouro-rj | RGF divida | 2022 | quadrimestral 1 | indeterminado | receita_destoa_dos_vizinhos |
+| sumidouro-rj | RGF divida | 2022 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos |
+| sumidouro-rj | RGF divida | 2023 | quadrimestral 2 | indeterminado | despesa_pessoal_acima_do_plausivel |
+| sumidouro-rj | RGF divida | 2023 | quadrimestral 3 | indeterminado | receita_destoa_dos_vizinhos |
+| sumidouro-rj | RGF pessoal | 2021 | quadrimestral 3 | indeterminado | receita_destoa_dos_vizinhos |
+| sumidouro-rj | RGF pessoal | 2022 | quadrimestral 1 | indeterminado | receita_destoa_dos_vizinhos |
+| sumidouro-rj | RGF pessoal | 2022 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos |
+| sumidouro-rj | RGF pessoal | 2023 | quadrimestral 2 | indeterminado | despesa_pessoal_acima_do_plausivel |
+| areal-rj | RGF divida | 2021 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa |
+| areal-rj | RGF divida | 2021 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa |
+| areal-rj | RGF divida | 2023 | quadrimestral 2 | erro_da_fonte | receita_destoa_dos_vizinhos |
+| areal-rj | RGF divida | 2024 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos |
+| areal-rj | RGF divida | 2024 | quadrimestral 3 | erro_da_fonte | receita_destoa_dos_vizinhos |
+| areal-rj | RGF pessoal | 2023 | quadrimestral 2 | erro_da_fonte | despesa_pessoal_acima_do_plausivel |
+| areal-rj | RGF pessoal | 2023 | quadrimestral 3 | erro_da_fonte | despesa_pessoal_acima_do_plausivel |
+| areal-rj | RGF pessoal | 2024 | quadrimestral 1 | erro_da_fonte | despesa_pessoal_acima_do_plausivel |
+| areal-rj | RGF pessoal | 2024 | quadrimestral 3 | erro_da_fonte | receita_destoa_dos_vizinhos |
+| bom-jardim-rj | RGF divida | 2022 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos |
+| bom-jardim-rj | RGF divida | 2023 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos |
+| bom-jardim-rj | RGF pessoal | 2022 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos |
+| bom-jardim-rj | RGF pessoal | 2023 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos |
+| comendador-levy-gasparian-rj | RGF divida | 2021 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa |
+| comendador-levy-gasparian-rj | RGF divida | 2022 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos |
+| comendador-levy-gasparian-rj | RGF divida | 2024 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos |
+| comendador-levy-gasparian-rj | RGF pessoal | 2022 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos |
+| comendador-levy-gasparian-rj | RGF pessoal | 2024 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos |
+| cordeiro-rj | RGF divida | 2023 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa |
+| cordeiro-rj | RGF divida | 2024 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa |
+| cordeiro-rj | RGF divida | 2024 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa |
+| cordeiro-rj | RGF divida | 2024 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa |
+| duas-barras-rj | RGF divida | 2024 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos |
+| duas-barras-rj | RGF divida | 2024 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa |
+| duas-barras-rj | RGF divida | 2024 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa |
+| duas-barras-rj | RGF pessoal | 2021 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos |
+| duas-barras-rj | RGF pessoal | 2024 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos |
+| macuco-rj | RGF divida | 2021 | semestral 1 | erro_da_fonte | limite_siconfi_destoa |
+| nova-friburgo-rj | RGF divida | 2022 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos |
+| nova-friburgo-rj | RGF pessoal | 2022 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos |
+| paraiba-do-sul-rj | RGF divida | 2022 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa |
+| santa-maria-madalena-rj | RGF divida | 2021 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos |
+| santa-maria-madalena-rj | RGF pessoal | 2021 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos |
+| trajano-de-moraes-rj | RGF divida | 2021 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa |
+| trajano-de-moraes-rj | RGF divida | 2021 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa |
+| trajano-de-moraes-rj | RGF divida | 2021 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa |
+| trajano-de-moraes-rj | RGF divida | 2022 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa |
+| trajano-de-moraes-rj | RGF divida | 2022 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa |
+| trajano-de-moraes-rj | RGF divida | 2022 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa |
+| trajano-de-moraes-rj | RGF divida | 2023 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa |
+| trajano-de-moraes-rj | RGF divida | 2023 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa |
+| trajano-de-moraes-rj | RGF divida | 2023 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa |
+| trajano-de-moraes-rj | RGF divida | 2024 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa |
+| trajano-de-moraes-rj | RGF divida | 2024 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa |
+| trajano-de-moraes-rj | RGF divida | 2024 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa |
+| tres-rios-rj | RGF divida | 2021 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa |
+| tres-rios-rj | RGF divida | 2021 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa |
+| tres-rios-rj | RGF divida | 2021 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa |
+| tres-rios-rj | RGF divida | 2022 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa |
+| tres-rios-rj | RGF divida | 2022 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa |
+| tres-rios-rj | RGF divida | 2022 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa |
+| tres-rios-rj | RGF divida | 2023 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa |
+| tres-rios-rj | RGF divida | 2023 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa |
+| tres-rios-rj | RGF divida | 2023 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa |
+| tres-rios-rj | RGF divida | 2024 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa |
+| areal-rj | RGF divida | 2023 | quadrimestral 3 | variacao_real | receita_destoa_dos_vizinhos |
+| comendador-levy-gasparian-rj | SIOPS 3.1 | 2024 | anual | - | vias divergem em 11.37 pontos percentuais |
+
 ## Rodada por cidade e fonte
 
 | cidade | emendas_federais | farmacia_sus | obrasgov | pncp | saude_datasus | siconfi_msc | siconfi_rgf | siope | siops | tce_estadual |
@@ -179,6 +277,6 @@ A preencher com o contador-publico: falso positivo da regra de sanidade vira ach
 ## Limitações aceitas
 
 - A régua pode ter falso negativo (ex.: pessoal a 88,5% em um período que a regra de vizinhos não marca).
-- Quando as duas vias do SIOPS divergem acima do limiar, a cidade só passa com a nota de divergência já exibida na tela.
+- Quando as duas vias do SIOPS divergem acima do limiar em ano recente, a cidade só passa com a nota de divergência já exibida na tela; em ano anterior, a tela oculta o indicador do ano e a cidade não é bloqueada.
 - O SIOPE entra como indicador desejável, não como piso.
 - O corte de população é parâmetro de volume do portal, sem base legal; a população do Censo não é a do art. 63 da LRF.
