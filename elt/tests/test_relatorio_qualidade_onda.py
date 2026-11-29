@@ -211,7 +211,10 @@ def test_indeterminado_em_ano_antigo_nao_bloqueia_e_fica_na_lista_de_ocultos():
 
     assert rq.evaluate_city(_summary(), [antigo], classificacoes, {}).verdict == "publica"
     assert rq.hidden_periods([antigo], classificacoes) == [antigo]
-    assert rq.hidden_periods([antigo], {rq.period_key(antigo): "erro_da_fonte"}) == []
+    # erro_da_fonte antigo também some da tela; variacao_real antigo continua exibido; recente nunca é oculto.
+    assert rq.hidden_periods([antigo], {rq.period_key(antigo): "erro_da_fonte"}) == [antigo]
+    assert rq.hidden_periods([antigo], {rq.period_key(antigo): "variacao_real"}) == []
+    assert rq.hidden_periods([{**antigo, "periodo_recente": True}], {}) == []
 
 
 def test_siops_antigo_nao_bloqueia_mas_o_recente_so_passa_com_excecao():

@@ -106,11 +106,11 @@ def unclassified_periods(
 
 
 def hidden_periods(periods: Iterable[dict[str, Any]], classifications: dict[PeriodKey, str]) -> list[dict[str, Any]]:
-    """Períodos de ano anterior sem classificação que resolva: não bloqueiam a cidade, a tela os oculta com o motivo."""
+    """Períodos de ano anterior que a tela oculta com o motivo (não bloqueiam a cidade): tudo, menos `variacao_real`."""
     return [
         period
         for period in periods
-        if not is_recent(period) and classifications.get(period_key(period)) not in RESOLVING_CLASSIFICATIONS
+        if not is_recent(period) and classifications.get(period_key(period)) != CLASSIFICATION_REAL_VARIATION
     ]
 
 
@@ -202,7 +202,7 @@ def render_report(
         *(
             f"| {p['portal_slug']} | RGF {p['dominio']} | {p['ano']} | {p['periodicidade']} {p['periodo']} | "
             f"{classifications.get(period_key(p), 'sem_classificacao')} | {p['motivo'] or '-'} |"
-            for p in hidden
+            for p in sorted(hidden, key=lambda p: classifications.get(period_key(p)) == CLASSIFICATION_ERROR_IN_SOURCE)
         ),
         *(
             f"| {d['portal_slug']} | SIOPS 3.1 | {d['ano']} | anual | - | vias divergem em "
@@ -261,7 +261,9 @@ def render_report(
         "",
         *(
             [
-                "Não bloqueiam a cidade. A tela não mostra o número deste período e explica o motivo.",
+                "Não bloqueiam a cidade. A tela não mostra o número destes períodos e explica o motivo. Primeiro os sem "
+                "classificação ou `indeterminado`, depois os `erro_da_fonte` de ano anterior (`variacao_real` de ano "
+                "anterior continua exibido).",
                 "",
                 "| cidade | fonte | ano | período | classificação | motivo |",
                 "|---|---|---|---|---|---|",
