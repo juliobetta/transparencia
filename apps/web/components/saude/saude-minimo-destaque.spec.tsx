@@ -22,6 +22,8 @@ const anoBase: SaudeMinimoAnoDTO = {
   divergenciaEntreVias: false,
   indicadoresDivergentes: [],
   coletadoEm: "2026-11-01T10:00:00.000Z",
+  ocultoPorAnoAnterior: false,
+  motivoOcultacao: null,
 };
 
 const base: SaudeMinimoConstitucionalDTO = {

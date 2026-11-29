@@ -1,4 +1,9 @@
 import { db } from "../client";
+import {
+  getAnoRecenteInicial,
+  type OcultacaoPorAnoAnteriorDTO,
+  ocultacaoPorAnoAnterior,
+} from "./ano-recente";
 
 export const SITUACOES_SAUDE_MINIMO = [
   "encerrado",
@@ -23,7 +28,7 @@ export const RESULTADOS_SAUDE_MINIMO = [
 export type ResultadoSaudeMinimo = (typeof RESULTADOS_SAUDE_MINIMO)[number];
 
 /** Indicadores do SIOPS de um exercício, calculados pelo Ministério da Saúde com dados da Prefeitura. */
-export interface SaudeMinimoAnoDTO {
+export interface SaudeMinimoAnoDTO extends OcultacaoPorAnoAnteriorDTO {
   ano: number;
   /** Período mais avançado disponível (6 = 6º bimestre, fechamento). */
   periodo: number;
@@ -32,7 +37,10 @@ export interface SaudeMinimoAnoDTO {
   percentualAplicadoSaude: number | null;
   /** Indicador 2.1, em R$ da época. */
   despesaSaudePorHabitante: number | null;
-  /** Indicador 3.1, em pontos percentuais. */
+  /**
+   * Indicador 3.1, em pontos percentuais. Em `ocultoPorAnoAnterior` (só este indicador: as duas vias divergem acima
+   * do limiar em ano anterior ao recente) a tela não mostra o 3.1 nem a nota; os demais indicadores seguem.
+   */
   percentualTransferenciasSaude: number | null;
   /** Indicador 3.1 pela via TABNET, só para a nota de divergência com a consulta por ano. */
   percentualTransferenciasSaudeTabnet: number | null;
@@ -113,7 +121,10 @@ interface SaudeMinimoLinha {
 /** O 3.1 é transferências sobre despesa total: acima de 100 pontos, a receita do SUS superou a despesa. */
 const TRANSFERENCIAS_IGUAIS_A_DESPESA_TOTAL_PONTOS = 100;
 
-const mapearAno = (linha: SaudeMinimoLinha): SaudeMinimoAnoDTO => ({
+const mapearAno = (
+  linha: SaudeMinimoLinha,
+  anoRecenteInicial: number | null,
+): SaudeMinimoAnoDTO => ({
   ano: Number(linha.ano),
   periodo: Number(linha.periodo),
   situacao: linha.situacao as SituacaoSaudeMinimo,
@@ -140,6 +151,11 @@ const mapearAno = (linha: SaudeMinimoLinha): SaudeMinimoAnoDTO => ({
     ? linha.indicadores_divergentes.split(",")
     : [],
   coletadoEm: dataOuNulo(linha.coletado_em),
+  ...ocultacaoPorAnoAnterior({
+    ano: Number(linha.ano),
+    marcado: linha.divergencia_transferencias_acima_do_limiar === true,
+    anoRecenteInicial,
+  }),
 });
 
 const classificarResultado = (
@@ -188,7 +204,7 @@ export async function getSaudeMinimoConstitucional({
   const cleanSlug = portalSlug?.trim();
   if (!cleanSlug) return dtoVazio(ano);
 
-  const [linhas, limites] = await Promise.all([
+  const [linhas, limites, anoRecenteInicial] = await Promise.all([
     db
       .selectFrom("fct_saude_minimo_constitucional")
       .select([
@@ -222,6 +238,7 @@ export async function getSaudeMinimoConstitucional({
       .orderBy("ano_inicio", "desc")
       .limit(1)
       .execute(),
+    getAnoRecenteInicial(cleanSlug),
   ]);
 
   const linhaAtual = linhas.find((linha) => Number(linha.ano) === ano);
@@ -230,7 +247,7 @@ export async function getSaudeMinimoConstitucional({
     numeroOuNulo(limites[0]?.valor_num);
 
   const serie = linhas
-    .map(mapearAno)
+    .map((linha) => mapearAno(linha, anoRecenteInicial))
     .filter(
       (item) =>
         item.situacao === "encerrado" &&
@@ -243,7 +260,7 @@ export async function getSaudeMinimoConstitucional({
   return {
     portalSlug: cleanSlug,
     ano,
-    atual: linhaAtual ? mapearAno(linhaAtual) : null,
+    atual: linhaAtual ? mapearAno(linhaAtual, anoRecenteInicial) : null,
     minimo: {
       limite,
       percentualAplicado: numeroOuNulo(linhaAtual?.percentual_aplicado_saude),

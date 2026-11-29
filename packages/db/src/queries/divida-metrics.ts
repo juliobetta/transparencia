@@ -1,4 +1,9 @@
 import { db } from "../client";
+import {
+  getAnoRecenteInicial,
+  type OcultacaoPorAnoAnteriorDTO,
+  ocultacaoPorAnoAnterior,
+} from "./ano-recente";
 import { ultimoPeriodoDoAno } from "./rgf-periodo";
 
 /** Códigos do mart `fct_divida_rgf_metricas` (Regra 10); o rótulo ao cidadão fica na UI. */
@@ -20,7 +25,7 @@ export type MotivoDadoAConferir =
  * Dívida consolidada líquida de um período do RGF (Anexo 02, ou Anexo 06 no demonstrativo simplificado).
  * O percentual do limite é cálculo do portal (dívida líquida ÷ limite legal sobre a RCL ajustada), não o percentual do RGF.
  */
-export interface DividaRgfDTO {
+export interface DividaRgfDTO extends OcultacaoPorAnoAnteriorDTO {
   periodicidade: "quadrimestral" | "semestral";
   periodo: number;
   origemAnexo: "divida_consolidada" | "simplificado";
@@ -81,7 +86,7 @@ export async function getRgfDividaPorAno({
   );
   if (!portalSlug || validYears.length === 0) return new Map();
 
-  const [rows, bases] = await Promise.all([
+  const [rows, bases, anoRecenteInicial] = await Promise.all([
     db
       .selectFrom("fct_divida_rgf_metricas")
       .select([
@@ -116,6 +121,7 @@ export async function getRgfDividaPorAno({
       .where("dominio", "=", "divida")
       .where("chave", "in", [CHAVE_LIMITE, CHAVE_ALERTA])
       .execute(),
+    getAnoRecenteInicial(portalSlug),
   ]);
 
   const baseLegalVigente = (
@@ -156,6 +162,11 @@ export async function getRgfDividaPorAno({
         motivoDadoAConferir:
           (r.motivo_dado_a_conferir as MotivoDadoAConferir | null) ?? null,
         statusDivida: r.status_divida as StatusDivida,
+        ...ocultacaoPorAnoAnterior({
+          ano,
+          marcado: r.status_divida === "dado_a_conferir",
+          anoRecenteInicial,
+        }),
       };
       return [
         ano,

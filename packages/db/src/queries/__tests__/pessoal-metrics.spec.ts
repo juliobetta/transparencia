@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   cleanupFixtures,
   createFixturePortalSlug,
+  seedAnoRecente,
   seedFontesReceita,
   seedPessoalDecimoTerceiroMensal,
   seedPessoalDepartamento,
@@ -302,5 +303,38 @@ describe("pessoal-metrics", () => {
       portalSlug: `${PORTAL}_outro`,
     });
     expect(outro.rgf).toBeNull();
+  });
+
+  it("oculta o RGF marcado dado_a_conferir de ano anterior ao recente e mantém o do ano recente", async () => {
+    await seedAnoRecente(PORTAL, 2025);
+    const rgf = (
+      ano: number,
+      qualidadeDado: "consistente" | "dado_a_conferir",
+    ) =>
+      seedPessoalRgf({
+        portalSlug: PORTAL,
+        ano,
+        periodo: 3,
+        despesaPessoal12Meses: 40_000_000,
+        receitaCorrenteLiquidaAjustada: 100_000_000,
+        percentualDespesaPessoal: 40,
+        qualidadeDado,
+      });
+    await rgf(2023, "consistente");
+    await rgf(2024, "dado_a_conferir");
+    await rgf(2025, "dado_a_conferir");
+
+    const porAno = await getRgfPessoalPorAno({
+      years: [2023, 2024, 2025],
+      portalSlug: PORTAL,
+    });
+
+    expect(porAno.get(2024)?.rgf).toMatchObject({
+      dadoAConferir: true,
+      ocultoPorAnoAnterior: true,
+      motivoOcultacao: "valores_inconsistentes_entre_si",
+    });
+    expect(porAno.get(2025)?.rgf?.ocultoPorAnoAnterior).toBe(false);
+    expect(porAno.get(2023)?.rgf?.ocultoPorAnoAnterior).toBe(false);
   });
 });
