@@ -1,0 +1,8 @@
+portal_slug,dominio,ano,periodicidade,periodo,classificacao,nota
+arraial-do-cabo-rj,divida,2023,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+iguaba-grande-rj,divida,2023,quadrimestral,2,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+sao-pedro-da-aldeia-rj,divida,2021,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+silva-jardim-rj,divida,2023,quadrimestral,1,indeterminado,série de referência insuficiente ou instável (8 períodos não marcados na janela)
+silva-jardim-rj,divida,2025,quadrimestral,2,indeterminado,"receita 226,6 mi vs mediana 334,2 mi da série não marcada (68%): a evidência não decide"
+silva-jardim-rj,pessoal,2023,quadrimestral,1,indeterminado,série de referência insuficiente ou instável (8 períodos não marcados na janela)
+silva-jardim-rj,pessoal,2025,quadrimestral,2,indeterminado,"receita 225,1 mi vs mediana 333,5 mi da série não marcada (68%); gasto 136,0 mi (102% da mediana): a evidência não decide"
