@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { TEXTOS_PERIODO_OCULTO } from "./dado-a-conferir";
 import {
   formatarPercentualDoLimite,
   type LrfDividaEntrada,
@@ -102,6 +103,24 @@ describe("montarSecaoDivida", () => {
     expect(secao?.notas[0]).toBe(TEXTOS_DIVIDA.notaDadoAConferir);
     expect(secao?.manchete).not.toMatch(/limite|dentro/i);
     expect(secao?.detalhes?.percentualReceitaTexto).toBeNull();
+  });
+
+  it("período marcado de ano anterior ao recente não mostra número nem detalhes, só o motivo", () => {
+    const secao = montarSecaoDivida(
+      divida({
+        statusDivida: "dado_a_conferir",
+        percentualDoLimite: null,
+        ocultoPorAnoAnterior: true,
+      }),
+    );
+    expect(secao?.estado).toBe("oculto_por_ano_anterior");
+    expect(secao?.manchete).toBe(TEXTOS_PERIODO_OCULTO.manchete);
+    expect(secao?.manchete).not.toMatch(/R\$/);
+    expect(secao?.linhaReais).toBeNull();
+    expect(secao?.detalhes).toBeNull();
+    expect(secao?.medidor).toBeNull();
+    expect(secao?.emAlerta).toBe(false);
+    expect(secao?.notas).toEqual([TEXTOS_PERIODO_OCULTO.motivo]);
   });
 
   it("sem dívida, sem limite cadastrado ou sem percentual, não há seção", () => {

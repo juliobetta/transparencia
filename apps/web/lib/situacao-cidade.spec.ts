@@ -654,9 +654,9 @@ describe("buildSituacaoCidadeCards - dívida da Prefeitura", () => {
     );
     // A nota fica separada da linha dos valores.
     expect(lrf?.notaPeriodo).toBe(
-      "Os valores que a Prefeitura informou ao Tesouro Nacional para este período, ou para os vizinhos, parecem inconsistentes. Por isso não mostramos o percentual do limite. O que aparece é o que foi informado; só a Prefeitura pode corrigir, reenviando o relatório. O gasto em reais pode estar correto.",
+      "Os valores enviados ao Tesouro Nacional para este período e para os períodos próximos são inconsistentes entre si. Por isso não mostramos o percentual do limite. O que aparece é o que foi enviado; o gasto em reais pode estar correto.",
     );
-    expect(lrf?.linhaComplementar).not.toMatch(/parecem inconsistentes/);
+    expect(lrf?.linhaComplementar).not.toMatch(/inconsistentes/);
     expect(JSON.stringify(lrf)).not.toMatch(/150,89|Acima do limite/);
   });
 
