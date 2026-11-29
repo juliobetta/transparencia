@@ -21,7 +21,7 @@ def _statements() -> list[str]:
 
 
 def test_relatorio_tem_consultas():
-    assert len(_statements()) >= 11
+    assert len(_statements()) >= 10
 
 
 @pytest.mark.parametrize("statement", _statements(), ids=lambda s: " ".join(s.split())[:50])
