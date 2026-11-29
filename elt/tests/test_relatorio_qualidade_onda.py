@@ -210,11 +210,11 @@ def test_indeterminado_em_ano_antigo_nao_bloqueia_e_fica_na_lista_de_ocultos():
     classificacoes = {rq.period_key(antigo): "indeterminado"}
 
     assert rq.evaluate_city(_summary(), [antigo], classificacoes, {}).verdict == "publica"
-    assert rq.hidden_periods([antigo], classificacoes) == [antigo]
-    # erro_da_fonte antigo também some da tela; variacao_real antigo continua exibido; recente nunca é oculto.
-    assert rq.hidden_periods([antigo], {rq.period_key(antigo): "erro_da_fonte"}) == [antigo]
-    assert rq.hidden_periods([antigo], {rq.period_key(antigo): "variacao_real"}) == []
-    assert rq.hidden_periods([{**antigo, "periodo_recente": True}], {}) == []
+    assert rq.hidden_periods([antigo]) == [antigo]
+    # A tela oculta todo período antigo marcado, qualquer classificação; recente nunca é oculto.
+    assert rq.hidden_periods([antigo]) == [antigo]
+    assert rq.hidden_periods([{**antigo, "periodo": 9}]) == [{**antigo, "periodo": 9}]
+    assert rq.hidden_periods([{**antigo, "periodo_recente": True}]) == []
 
 
 def test_siops_antigo_nao_bloqueia_mas_o_recente_so_passa_com_excecao():
@@ -253,3 +253,13 @@ def test_relatorio_lista_periodos_ocultos_por_ano_anterior_inclusive_siops():
 
 def test_sql_de_divergencia_do_siops_roda_no_banco_de_teste(conn):
     assert rq.query_rows(conn, "siops_divergencias_por_ano.sql", []) == []
+
+
+def test_relatorio_ordena_ocultos_por_classificacao():
+    a, b, c = ({**_period(periodo=n), "periodo_recente": False} for n in (1, 2, 3))
+    classificacoes = {rq.period_key(a): "variacao_real", rq.period_key(b): "erro_da_fonte"}
+
+    texto = rq.render_report("onda-teste", [_summary()], [a, b, c], classificacoes, {}, {}, date(2026, 11, 28))
+
+    ocultos = texto.split("## Períodos ocultos por ano anterior")[1]
+    assert ocultos.index("semestre 3") < ocultos.index("semestre 2") < ocultos.index("semestre 1")

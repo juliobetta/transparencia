@@ -105,13 +105,16 @@ def unclassified_periods(
     ]
 
 
-def hidden_periods(periods: Iterable[dict[str, Any]], classifications: dict[PeriodKey, str]) -> list[dict[str, Any]]:
-    """Períodos de ano anterior que a tela oculta com o motivo (não bloqueiam a cidade): tudo, menos `variacao_real`."""
-    return [
-        period
-        for period in periods
-        if not is_recent(period) and classifications.get(period_key(period)) != CLASSIFICATION_REAL_VARIATION
-    ]
+def hidden_periods(periods: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Períodos marcados de ano anterior: a tela oculta todos com o motivo (qualquer classificação) e a cidade não é bloqueada."""
+    return [period for period in periods if not is_recent(period)]
+
+
+def hidden_order(period: dict[str, Any], classifications: dict[PeriodKey, str]) -> int:
+    """Sem classificação ou `indeterminado` primeiro, depois `erro_da_fonte`, depois `variacao_real`."""
+    return {CLASSIFICATION_ERROR_IN_SOURCE: 1, CLASSIFICATION_REAL_VARIATION: 2}.get(
+        classifications.get(period_key(period)), 0
+    )
 
 
 def evaluate_city(
@@ -196,13 +199,13 @@ def render_report(
         f"{(notes or {}).get(period_key(p)) or '-'} |"
         for p in periods
     ]
-    hidden = hidden_periods(periods, classifications)
+    hidden = hidden_periods(periods)
     old_siops = [d for d in (siops_divergences or []) if not is_recent(d)]
     hidden_rows = [
         *(
             f"| {p['portal_slug']} | RGF {p['dominio']} | {p['ano']} | {p['periodicidade']} {p['periodo']} | "
             f"{classifications.get(period_key(p), 'sem_classificacao')} | {p['motivo'] or '-'} |"
-            for p in sorted(hidden, key=lambda p: classifications.get(period_key(p)) == CLASSIFICATION_ERROR_IN_SOURCE)
+            for p in sorted(hidden, key=lambda p: hidden_order(p, classifications))
         ),
         *(
             f"| {d['portal_slug']} | SIOPS 3.1 | {d['ano']} | anual | - | vias divergem em "
@@ -261,9 +264,8 @@ def render_report(
         "",
         *(
             [
-                "Não bloqueiam a cidade. A tela não mostra o número destes períodos e explica o motivo. Primeiro os sem "
-                "classificação ou `indeterminado`, depois os `erro_da_fonte` de ano anterior (`variacao_real` de ano "
-                "anterior continua exibido).",
+                "Não bloqueiam a cidade. A tela não mostra o número destes períodos, qualquer que seja a classificação, e "
+                "explica o motivo. Ordem: sem classificação ou `indeterminado`, `erro_da_fonte`, `variacao_real`.",
                 "",
                 "| cidade | fonte | ano | período | classificação | motivo |",
                 "|---|---|---|---|---|---|",
