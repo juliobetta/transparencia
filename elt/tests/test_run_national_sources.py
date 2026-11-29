@@ -1032,3 +1032,7 @@ def test_siops_status_desconhecido_no_relatorio_vira_failed(raw_runs_dir, log_pa
 
     assert attempts[0].status == "failed" and "talvez" in attempts[0].error
     assert rns.read_completed(log_path) == set()
+
+
+def test_format_summary_sem_tentativas_imprime_so_o_cabecalho():
+    assert rns.format_summary([]).split() == ["portal_slug", "source", "status", "rows", "seconds", "error"]
