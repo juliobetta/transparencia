@@ -207,7 +207,7 @@ export async function requirePortalConfig(
 
 export async function getAllPortais(): Promise<PortalConfig[]> {
   const result = await sql<Record<string, unknown>>`
-    select * from dim_portais order by display_name asc
+    select * from dim_portais order by unaccent(lower(display_name)) asc, display_name asc
   `.execute(db);
 
   return result.rows.map(parseRowToPortalConfig);
