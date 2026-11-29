@@ -1,6 +1,7 @@
 import type { RgfDividaAnoDTO } from "@transparencia/db";
 import { fmtCompact, fmtPercent } from "@transparencia/ui";
 import { urlLegislacao } from "@/lib/constants/legislacao";
+import { TEXTOS_PERIODO_OCULTO } from "@/lib/dado-a-conferir";
 import type { MedidorLimiteModel, SegmentoTexto } from "@/lib/situacao-cidade";
 
 /** Textos da dívida da Prefeitura (`/orcamento#divida` e card da home), num lugar só para a revisão de linguagem e jurídica. */
@@ -17,7 +18,7 @@ export const TEXTOS_DIVIDA = {
   notaCredor: (periodo: string) =>
     `No fim do ${periodo}, a Prefeitura tinha em caixa e a receber mais do que devia.`,
   notaDadoAConferir:
-    "Esses valores parecem inconsistentes. Mostramos o que a Prefeitura informou e não calculamos o percentual do limite. Só a Prefeitura pode corrigir, reenviando o relatório. Vale conferir no Siconfi.",
+    "Esses valores são inconsistentes entre si. Mostramos o que foi enviado ao Tesouro Nacional e não calculamos o percentual do limite. Vale conferir no Siconfi.",
   notaSemestral: "Esta Prefeitura publica o relatório a cada seis meses.",
   notaSimplificado:
     "A Prefeitura enviou a versão simplificada do relatório, que traz só o total da dívida e o limite, sem o detalhe.",
@@ -88,6 +89,8 @@ export interface LrfDividaEntrada {
     | "divida_liquida_negativa"
     | "dado_a_conferir"
     | "sem_limite_cadastrado";
+  /** Período marcado de ano anterior ao recente: a seção não mostra o número e explica o motivo. */
+  ocultoPorAnoAnterior?: boolean;
   /** Base legal do limite (do seed); `null` sem cadastro. */
   baseLegalLimite: {
     baseLegal: string | null;
@@ -123,7 +126,7 @@ export interface DetalhesDividaModel {
 
 /** Seção "A Prefeitura deve mais do que tem?": número-chave, régua do limite, notas em `caption` e composição. */
 export interface SecaoDividaModel {
-  estado: "barra" | "credor" | "dado_a_conferir";
+  estado: "barra" | "credor" | "dado_a_conferir" | "oculto_por_ano_anterior";
   /** Perto ou acima do limite: o card da home só existe nesses casos. */
   emAlerta: boolean;
   manchete: string;
@@ -338,6 +341,16 @@ export const montarSecaoDivida = (
     detalhes,
   };
 
+  if (divida.ocultoPorAnoAnterior) {
+    return {
+      ...base,
+      detalhes: null,
+      estado: "oculto_por_ano_anterior",
+      manchete: TEXTOS_PERIODO_OCULTO.manchete,
+      linhaReais: null,
+      notas: [TEXTOS_PERIODO_OCULTO.motivo],
+    };
+  }
   if (divida.statusDivida === "dado_a_conferir") {
     return {
       ...base,

@@ -11,7 +11,10 @@ import {
   type FonteOficial,
 } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
-import { TEXTOS_DADO_A_CONFERIR } from "@/lib/dado-a-conferir";
+import {
+  TEXTOS_DADO_A_CONFERIR,
+  TEXTOS_PERIODO_OCULTO,
+} from "@/lib/dado-a-conferir";
 import {
   type LrfDividaEntrada,
   montarSecaoDivida,
@@ -80,6 +83,8 @@ export interface LrfPessoalEntrada {
   limites: { maximo: number; prudencial: number; alerta: number } | null;
   /** A receita do período foge dos vizinhos ou é implausível diante do gasto com pessoal (indício de erro do ente na fonte): sem barra e sem veredito. */
   dadoAConferir?: boolean;
+  /** Período marcado de ano anterior ao recente: o card não mostra número nem valores e explica o motivo. */
+  ocultoPorAnoAnterior?: boolean;
 }
 
 /** Trecho de texto corrido; `destaque` marca os valores-chave (a tela os desenha com `strong`). */
@@ -450,6 +455,7 @@ const montarCardEducacao = (
 
 const textoSituacaoLrf = (lrf: LrfPessoalEntrada): string | null => {
   const { limites, statusLrf } = lrf;
+  if (lrf.ocultoPorAnoAnterior) return null;
   if (lrf.dadoAConferir)
     return TEXTOS_DADO_A_CONFERIR.valoresEnviados(
       fmtCompact(lrf.despesaPessoal12Meses),
@@ -486,7 +492,7 @@ const montarMedidorLimiteLrf = (
   lrf: LrfPessoalEntrada,
 ): MedidorLimiteModel | null => {
   const { limites, percentualDespesaPessoal } = lrf;
-  if (!limites || lrf.dadoAConferir) return null;
+  if (!limites || lrf.dadoAConferir || lrf.ocultoPorAnoAnterior) return null;
   const aplicadoTexto = fmtPercent(percentualDespesaPessoal, 2);
   const limiteTexto = fmtPercent(limites.maximo, 2);
   const andamento = ultimoPeriodoDoAno(lrf) ? "" : "Em andamento: ";
@@ -529,16 +535,27 @@ const montarCardLrf = (
     eyebrow: "Gasto com pessoal",
     pergunta: PERGUNTA_LRF,
     // Período a conferir: o percentual não é a manchete (a receita informada é suspeita); só os valores enviados.
-    manchete: lrfPessoal.dadoAConferir
-      ? TEXTOS_DADO_A_CONFERIR.manchete
-      : fmtPercent(lrfPessoal.percentualDespesaPessoal, 2),
-    complemento: lrfPessoal.dadoAConferir ? null : "da receita",
+    manchete: (() => {
+      if (lrfPessoal.ocultoPorAnoAnterior)
+        return TEXTOS_PERIODO_OCULTO.manchete;
+      if (lrfPessoal.dadoAConferir) return TEXTOS_DADO_A_CONFERIR.manchete;
+      return fmtPercent(lrfPessoal.percentualDespesaPessoal, 2);
+    })(),
+    complemento:
+      lrfPessoal.dadoAConferir || lrfPessoal.ocultoPorAnoAnterior
+        ? null
+        : "da receita",
     sentidoComplemento: null,
     fontes: FONTES_LRF,
-    notaOrigem: `Número oficial do RGF (${periodo}), enviado pela Prefeitura ao Tesouro; não é calculado por nós.`,
+    notaOrigem: lrfPessoal.ocultoPorAnoAnterior
+      ? null
+      : `Número oficial do RGF (${periodo}), enviado pela Prefeitura ao Tesouro; não é calculado por nós.`,
     linhaComplementar: textoSituacaoLrf(lrfPessoal),
     // Período a conferir: a nota (caption) fica separada da linha dos valores.
-    notaPeriodo: lrfPessoal.dadoAConferir ? NOTA_DADO_A_CONFERIR : null,
+    notaPeriodo: (() => {
+      if (lrfPessoal.ocultoPorAnoAnterior) return TEXTOS_PERIODO_OCULTO.motivo;
+      return lrfPessoal.dadoAConferir ? NOTA_DADO_A_CONFERIR : null;
+    })(),
     apoio: null,
     medidorLimite: montarMedidorLimiteLrf(lrfPessoal),
     motivoAtencao: null,

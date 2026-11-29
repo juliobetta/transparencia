@@ -33,6 +33,15 @@ def _wikidata(file_name: str | None = "Brasao_exemplo.svg") -> MagicMock:
     return _resp(json_body={"results": {"bindings": bindings}})
 
 
+@pytest.fixture(autouse=True)
+def sem_espera_do_wikimedia(monkeypatch):
+    """Sem sleep real e com o intervalo mínimo zerado: os testes não esperam o throttle do Wikimedia."""
+    esperas: list[float] = []
+    monkeypatch.setattr(rm.time, "sleep", esperas.append)
+    monkeypatch.setattr(rm, "_ultima_chamada_wikimedia", 0.0)
+    return esperas
+
+
 @pytest.fixture
 def paths(tmp_path: Path) -> dict:
     seed = tmp_path / "seed_portais.csv"
@@ -243,6 +252,9 @@ def _roteador(
     populacoes: dict[int, int] | None = None,
     sem_brasao: frozenset[int] = frozenset(),
     wikidata_fora_para: frozenset[int] = frozenset(),
+    download_fora_para: frozenset[int] = frozenset(),
+    wikidata_status_fora: int = 503,
+    wikidata_cabecalhos: dict[str, str] | None = None,
 ):
     """`requests.get` falso: roteia por URL e conta as chamadas por destino."""
     chamadas: list[str] = []
@@ -261,8 +273,12 @@ def _roteador(
         if "wikidata" in url:
             cod = next(int(c) for c in (params or {})["query"].split('"') if c.isdigit() and len(c) == 7)
             if cod in wikidata_fora_para:
-                return _resp(status=503)
+                resposta = _resp(status=wikidata_status_fora)
+                resposta.headers = wikidata_cabecalhos or {}
+                return resposta
             return _wikidata(None if cod in sem_brasao else f"Brasao_{cod}.svg")
+        if any(str(cod) in url for cod in download_fora_para):
+            return _resp(status=503)
         return _resp(content=b"<svg/>")
 
     return _get, chamadas
@@ -356,7 +372,7 @@ def test_lote_tolera_falha_parcial_e_continua_com_os_demais(paths):
         MUNICIPIOS,
         mesorregiao=[COD_ALFA, COD_BETA, COD_GAMA],
         populacoes={},
-        wikidata_fora_para={COD_BETA},
+        download_fora_para={COD_BETA},
     )
 
     resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID)
@@ -430,7 +446,14 @@ def test_main_em_lote_imprime_tabela_e_sai_com_erro_se_algum_falhou(capsys):
         codigo = rm.main(["--mesorregiao", str(MESORREGIAO_ID), "--cod-ibge", "1", "2", "--dry-run"])
 
     assert codigo == 1
-    assert batch.call_args.kwargs == {"cod_ibge_list": [1, 2], "mesorregiao_id": MESORREGIAO_ID, "dry_run": True}
+    assert batch.call_args.kwargs == {
+        "cod_ibge_list": [1, 2],
+        "mesorregiao_id": MESORREGIAO_ID,
+        "dry_run": True,
+        "populacao_maxima": None,
+        "populacao_minima": None,
+        "completar_brasoes": False,
+    }
     assert "[dry-run: nada gravado]" in capsys.readouterr().out
 
 
@@ -477,12 +500,12 @@ def test_municipio_com_erro_nao_toma_o_slug_do_lote(paths):
         {**MUNICIPIOS, homonimo: "Cidade Alfa"},
         mesorregiao=[COD_ALFA, homonimo],
         populacoes={},
-        wikidata_fora_para=frozenset({COD_ALFA}),
+        download_fora_para=frozenset({COD_ALFA}),
     )
 
-    resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, dry_run=True)
+    resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID)
 
-    assert [(r.cod_ibge, r.status) for r in resultados] == [(COD_ALFA, "erro"), (homonimo, "a_criar")]
+    assert [(r.cod_ibge, r.status) for r in resultados] == [(COD_ALFA, "erro"), (homonimo, "criado")]
 
 
 def test_seed_novo_nasce_sem_slugs_legados_e_a_releitura_preserva_o_que_ja_existe(tmp_path):
@@ -494,3 +517,147 @@ def test_seed_novo_nasce_sem_slugs_legados_e_a_releitura_preserva_o_que_ja_exist
 
     assert rm.build_seed_row(municipio, "2020", "", "")["slugs_legados"] == ""
     assert rm.read_seed(seed)[0]["slugs_legados"] == "exemplo;cidade-exemplo"
+
+
+def test_lote_com_corte_adia_a_grande_e_nao_grava_nada_dela(paths):
+    router = _roteador(
+        MUNICIPIOS,
+        mesorregiao=[COD_ALFA, COD_BETA, COD_GAMA],
+        populacoes={COD_ALFA: 11034, COD_BETA: 200001, COD_GAMA: 200000},
+    )
+
+    resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, populacao_maxima=200000)
+
+    assert {r.slug: r.status for r in resultados} == {
+        "cidade-alfa-zz": "criado",
+        "cidade-beta-zz": "adiada_grande",
+        "cidade-gama-zz": "criado",
+    }
+    assert "cidade-beta-zz" not in {r["portal_slug"] for r in _seed_rows(paths)}
+    assert not (paths["portals_dir"] / "cidade-beta-zz.yml").exists()
+    assert not (paths["brasoes_dir"] / "cidade-beta-zz.svg").exists()
+
+
+def test_lote_com_corte_em_dry_run_marca_adiada_grande_sem_gravar(paths):
+    router = _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA, COD_BETA], populacoes={COD_ALFA: 10, COD_BETA: 500})
+    antes = paths["seed_path"].read_text(encoding="utf-8")
+
+    resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, dry_run=True, populacao_maxima=100)
+
+    assert [r.status for r in resultados] == ["a_criar", "adiada_grande"]
+    assert paths["seed_path"].read_text(encoding="utf-8") == antes
+
+
+def test_lote_com_piso_deixa_de_fora_as_menores(paths):
+    router = _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA, COD_BETA], populacoes={COD_ALFA: 10, COD_BETA: 500})
+
+    resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, populacao_minima=100)
+
+    assert [r.status for r in resultados] == ["abaixo_do_piso", "criado"]
+
+
+def test_lote_com_corte_e_populacao_indisponivel_vira_erro_sem_gravar(paths):
+    router = _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA], populacoes=None)
+
+    resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, populacao_maxima=100)
+
+    assert resultados[0].status == "erro"
+    assert "cidade-alfa-zz" not in {r["portal_slug"] for r in _seed_rows(paths)}
+
+
+def test_lote_com_corte_repetido_continua_idempotente(paths):
+    router = _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA, COD_BETA], populacoes={COD_ALFA: 10, COD_BETA: 500})
+    _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, populacao_maxima=100)
+
+    resultados, _ = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, populacao_maxima=100)
+
+    assert [r.status for r in resultados] == ["ja_cadastrado", "adiada_grande"]
+
+
+def test_lote_rejeita_piso_maior_que_o_corte_sem_gravar(paths):
+    router = _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA], populacoes={COD_ALFA: 10})
+
+    with pytest.raises(rm.ErroRegistroMunicipio, match="mínima"):
+        _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, populacao_minima=200, populacao_maxima=100)
+
+    assert "cidade-alfa-zz" not in {r["portal_slug"] for r in _seed_rows(paths)}
+
+
+def test_wikidata_429_repete_respeitando_o_retry_after_e_depois_acha_o_brasao(paths, sem_espera_do_wikimedia):
+    respostas = iter([429, 429, 200])
+    cabecalhos_usados: list[dict] = []
+    get, _ = _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA], populacoes={COD_ALFA: 10})
+
+    def _get(url, params=None, headers=None, **kwargs):
+        if "wikidata" in url:
+            cabecalhos_usados.append(headers)
+            status = next(respostas)
+            if status != 200:
+                resposta = _resp(status=status)
+                resposta.headers = {"Retry-After": "7"}
+                return resposta
+        return get(url, params=params, **kwargs)
+
+    paths["portals_dir"].mkdir(exist_ok=True)
+    with patch.object(rm.requests, "get", side_effect=_get):
+        resultados = rm.registrar_lote(mesorregiao_id=MESORREGIAO_ID, **paths)
+
+    assert [(r.status, r.tem_brasao, r.detalhe) for r in resultados] == [("criado", True, "")]
+    assert sem_espera_do_wikimedia.count(7.0) == 2  # a espera veio do Retry-After, não do backoff
+    assert all(h["User-Agent"].startswith("TransparenciaPortal/") for h in cabecalhos_usados)
+    assert all("Mozilla" not in h["User-Agent"] for h in cabecalhos_usados)
+
+
+def test_wikidata_429_persistente_cadastra_com_selo_neutro_e_avisa_na_linha(paths):
+    router = _roteador(
+        MUNICIPIOS,
+        mesorregiao=[COD_ALFA, COD_BETA],
+        populacoes={COD_ALFA: 10, COD_BETA: 20},
+        wikidata_fora_para=frozenset({COD_ALFA, COD_BETA}),
+        wikidata_status_fora=429,
+    )
+
+    resultados, chamadas = _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, dry_run=True)
+
+    assert [(r.status, r.tem_brasao) for r in resultados] == [("a_criar", False), ("a_criar", False)]
+    assert all("selo neutro" in r.detalhe for r in resultados)
+    assert len([c for c in chamadas if "wikidata" in c]) == 2 * rm.WIKIMEDIA_MAX_ATTEMPTS
+
+
+def test_selo_neutro_por_429_grava_o_cadastro_sem_brasao_e_o_completar_busca_so_o_brasao(paths):
+    indisponivel = _roteador(
+        MUNICIPIOS,
+        mesorregiao=[COD_ALFA],
+        populacoes={COD_ALFA: 10},
+        wikidata_fora_para=frozenset({COD_ALFA}),
+        wikidata_status_fora=429,
+    )
+    primeira, _ = _lote(paths, indisponivel, mesorregiao_id=MESORREGIAO_ID)
+    assert primeira[0].status == "criado" and primeira[0].tem_brasao is False
+    assert _seed_rows(paths)[-1]["brasao_asset"] == ""
+
+    repetida, _ = _lote(
+        paths, _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA], populacoes={COD_ALFA: 10}), mesorregiao_id=MESORREGIAO_ID
+    )
+    assert repetida[0].status == "ja_cadastrado"  # sem a opção, nada é regravado
+
+    completada, _ = _lote(
+        paths,
+        _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA], populacoes={COD_ALFA: 10}),
+        mesorregiao_id=MESORREGIAO_ID,
+        completar_brasoes=True,
+    )
+    assert completada[0].tem_brasao is True
+    assert (paths["brasoes_dir"] / "cidade-alfa-zz.svg").exists()
+    assert _seed_rows(paths)[-1]["brasao_asset"].endswith("cidade-alfa-zz.svg")
+
+
+def test_chamadas_ao_wikimedia_respeitam_o_intervalo_minimo_entre_elas(paths, monkeypatch, sem_espera_do_wikimedia):
+    monkeypatch.setattr(rm.time, "monotonic", lambda: 100.0)
+    monkeypatch.setattr(rm, "_ultima_chamada_wikimedia", 99.5)
+    router = _roteador(MUNICIPIOS, mesorregiao=[COD_ALFA, COD_BETA], populacoes={COD_ALFA: 1, COD_BETA: 2})
+
+    _lote(paths, router, mesorregiao_id=MESORREGIAO_ID, dry_run=True)
+
+    # Uma consulta por cidade, uma atrás da outra: a primeira espera a folga e a seguinte o intervalo inteiro.
+    assert sem_espera_do_wikimedia == [rm.WIKIMEDIA_MIN_INTERVAL_SECONDS - 0.5, rm.WIKIMEDIA_MIN_INTERVAL_SECONDS]

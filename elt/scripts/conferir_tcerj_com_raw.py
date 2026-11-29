@@ -151,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
         table = dataset.removeprefix("tcerj_")
         existentes = ler_raw(table, portal.slug, anos)
         for ano in anos:
-            linhas_novas = extrator.fetch_year(dataset, portal.cidade_clean, ano)
+            linhas_novas = extrator.fetch_year(dataset, portal.nome_ente_tcerj, ano)
             comparacoes = [
                 comparar(
                     [conteudo_da_via_nova(table, linha, ignorar) for linha in linhas_novas],

@@ -121,7 +121,7 @@ def test_tcerj_runs_for_portal_without_provider_when_the_uf_is_served(harness, m
     class FakeTcerj:
         def extract(self, entity, years):
             calls.append((entity, years))
-            return {"tcerj_contratos": {2024: [{"Ente": entity}]}, "tcerj_licitacoes": {2024: []}}
+            return {"tcerj_contratos": {2024: [{"Ente": entity}]}}
 
     monkeypatch.setattr("elt.extract.tcerj.serves_uf", lambda uf: True)
     monkeypatch.setattr("elt.extract.tcerj.TcerjExtractor", FakeTcerj)
@@ -130,7 +130,7 @@ def test_tcerj_runs_for_portal_without_provider_when_the_uf_is_served(harness, m
 
     assert calls == [("CIDADE", [2024])]
     assert next(tmp_path.rglob("tcerj_contratos/2024.json")).read_text().count("CIDADE") == 1
-    assert next(tmp_path.rglob("tcerj_licitacoes/2024.json")).read_text() == "[]"
+    assert not list(tmp_path.rglob("tcerj_licitacoes"))
 
 
 def test_tcerj_is_skipped_when_the_uf_is_not_served(harness, monkeypatch, tmp_path):

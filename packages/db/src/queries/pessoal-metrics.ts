@@ -1,4 +1,9 @@
 import { db } from "../client";
+import {
+  getAnoRecenteInicial,
+  type OcultacaoPorAnoAnteriorDTO,
+  ocultacaoPorAnoAnterior,
+} from "./ano-recente";
 import { ultimoPeriodoDoAno } from "./rgf-periodo";
 
 export type StatusLrfPessoal = "normal" | "alerta" | "prudencial" | "excedido";
@@ -7,7 +12,7 @@ export type StatusLrfPessoal = "normal" | "alerta" | "prudencial" | "excedido";
  * Número oficial do RGF Anexo 01 (SICONFI): despesa de 12 meses, RCL ajustada e percentual
  * saem todos do mesmo período publicado. Só este bloco recebe veredito.
  */
-export interface PessoalRgfDTO {
+export interface PessoalRgfDTO extends OcultacaoPorAnoAnteriorDTO {
   periodicidade: "quadrimestral" | "semestral";
   periodo: number;
   despesaPessoal12Meses: number;
@@ -203,7 +208,7 @@ export async function getRgfPessoalPorAno({
 
   const anosRgf = [...new Set(validYears.flatMap((y) => [y, y - 1]))];
 
-  const [limitesPorAno, rgfRows] = await Promise.all([
+  const [limitesPorAno, rgfRows, anoRecenteInicial] = await Promise.all([
     getLimitesLrfPessoalPorAno(anosRgf),
     db
       .selectFrom("fct_pessoal_rgf_metricas")
@@ -219,6 +224,7 @@ export async function getRgfPessoalPorAno({
       .where("portal_slug", "=", portalSlug)
       .where("ano", "in", anosRgf)
       .execute(),
+    getAnoRecenteInicial(portalSlug),
   ]);
 
   const paraRgfDto = (
@@ -239,6 +245,11 @@ export async function getRgfPessoalPorAno({
         ? null
         : classificarStatusLrfPessoal(percentualDespesaPessoal, limites),
       dadoAConferir,
+      ...ocultacaoPorAnoAnterior({
+        ano: Number(r.ano),
+        marcado: dadoAConferir,
+        anoRecenteInicial,
+      }),
     };
   };
 

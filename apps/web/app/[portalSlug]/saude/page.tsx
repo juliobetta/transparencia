@@ -17,7 +17,6 @@ import {
 import type { Metadata } from "next";
 import { buildFornecedoresLinhas } from "@/app/[portalSlug]/despesas/view-model";
 import { buildEmendasFederaisViewModel } from "@/app/[portalSlug]/emendas/view-model";
-import { linhaLicitacao } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import { respostaDoAnoSemProvedor } from "@/components/ano-da-secao-sem-provedor";
 import { DespesasFornecedoresSection } from "@/components/despesas-fornecedores-section";
 import { EmendasSection } from "@/components/emendas-section";
@@ -113,9 +112,6 @@ export default async function SaudePage({
     emendasEstaduais,
   );
 
-  const licitacoesFederais = (fiscalizacaoFederal?.licitacoes ?? []).map(
-    linhaLicitacao,
-  );
   const emendasFederais = fiscalizacaoFederal?.emendas
     ? buildEmendasFederaisViewModel({
         portalSlug,
@@ -174,8 +170,6 @@ export default async function SaudePage({
         resumoFiscalizacao={
           semPortalMunicipal
             ? resumirFiscalizacaoFederal({
-                quantidadeLicitacoes:
-                  fiscalizacaoFederal?.quantidadeLicitacoes ?? 0,
                 emendas: emendasFederais,
               })
             : [resumoEmendas, resumoContratacao, resumoFornecedores]
@@ -253,8 +247,6 @@ export default async function SaudePage({
         <FiscalizacaoFederalArea
           area="saúde"
           selectedYear={selectedYear}
-          licitacoes={licitacoesFederais}
-          quantidadeLicitacoes={fiscalizacaoFederal?.quantidadeLicitacoes ?? 0}
           emendas={emendasFederais}
           mostrarQuemRecebeu
         />

@@ -434,9 +434,39 @@ describe("buildPessoalViewModel", () => {
       }),
     );
     expect(vm.percentualExibido).toBe(150.89);
-    expect(vm.folhaKpi.subtext).toMatch(/parecem inconsistentes/);
+    expect(vm.folhaKpi.subtext).toMatch(/inconsistentes entre si/);
     expect(vm.folhaKpi.alert).toBe(false);
     expect(vm.barraLimitesLrf).toBeNull();
+    expect(vm.folhaTrend).toBeUndefined();
+  });
+
+  it("período oculto de ano anterior: troca a nota pelo motivo e conta os períodos ocultos", () => {
+    const vm = buildPessoalViewModel(
+      makeRaw({
+        folhaData: [
+          {
+            totalFolha: 1000,
+            totalPago: 900,
+            receitaCorrenteLiquida: 2000,
+            percentualFolha: 45,
+            rgf: {
+              ...rgfDe(null, 150.89),
+              dadoAConferir: true,
+              ocultoPorAnoAnterior: true,
+            },
+            rgfAnoAnteriorMesmoPeriodo: {
+              ...rgfDe(null, 40),
+              dadoAConferir: true,
+              ocultoPorAnoAnterior: true,
+            },
+            limitesLrf: LIMITES_LRF,
+          },
+        ],
+      }),
+    );
+    expect(vm.periodoOcultoLrf).toBe(true);
+    expect(vm.periodosOcultos).toBe(2);
+    expect(vm.folhaKpi.subtext).toMatch(/^Não mostramos este período/);
     expect(vm.folhaTrend).toBeUndefined();
   });
 });

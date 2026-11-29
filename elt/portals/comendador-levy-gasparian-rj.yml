@@ -1,0 +1,13 @@
+slug: comendador-levy-gasparian-rj
+display_name: Prefeitura de Comendador Levy Gasparian
+uf: RJ
+cod_ibge: 3300951
+portal_url: ''
+base_host: ''
+cidade_clean: COMENDADOR LEVY GASPARIAN
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/comendador-levy-gasparian-rj.jpg
+cnpj_prefeitura: '39554597000151'

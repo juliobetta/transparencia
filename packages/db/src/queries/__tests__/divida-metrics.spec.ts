@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   cleanupFixtures,
   createFixturePortalSlug,
+  seedAnoRecente,
   seedDividaRgf,
 } from "../../../tests/fixtures/seed";
 import { getRgfDividaPorAno } from "../divida-metrics";
@@ -131,5 +132,44 @@ describe("divida-metrics", () => {
     expect(
       (await getRgfDividaPorAno({ years: [2024], portalSlug: "" })).size,
     ).toBe(0);
+  });
+
+  it("oculta o ano marcado dado_a_conferir anterior ao recente e mantém o recente e o ano limpo", async () => {
+    await seedAnoRecente(PORTAL, 2025);
+    await seedDividaRgf({
+      portalSlug: PORTAL,
+      ano: 2024,
+      periodo: 1,
+      dividaConsolidadaLiquida: 10,
+      motivoDadoAConferir: "receita_destoa_dos_vizinhos",
+      statusDivida: "dado_a_conferir",
+    });
+    await seedDividaRgf({
+      portalSlug: PORTAL,
+      ano: 2025,
+      periodo: 1,
+      dividaConsolidadaLiquida: 10,
+      motivoDadoAConferir: "receita_destoa_dos_vizinhos",
+      statusDivida: "dado_a_conferir",
+    });
+    await seedDividaRgf({
+      portalSlug: PORTAL,
+      ano: 2023,
+      periodo: 1,
+      dividaConsolidadaLiquida: 10,
+      statusDivida: "abaixo_do_alerta",
+    });
+
+    const porAno = await getRgfDividaPorAno({
+      years: [2023, 2024, 2025],
+      portalSlug: PORTAL,
+    });
+
+    expect(porAno.get(2024)?.rgf).toMatchObject({
+      ocultoPorAnoAnterior: true,
+      motivoOcultacao: "valores_inconsistentes_entre_si",
+    });
+    expect(porAno.get(2025)?.rgf?.ocultoPorAnoAnterior).toBe(false);
+    expect(porAno.get(2023)?.rgf?.ocultoPorAnoAnterior).toBe(false);
   });
 });

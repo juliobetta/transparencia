@@ -220,29 +220,11 @@ describe("SaudePage", () => {
     expect(screen.getByText(/Exigido por lei: 15%/)).toBeInTheDocument();
   });
 
-  it("sem portal municipal: omite o que depende da Prefeitura e traz só licitações do Tribunal e emendas da saúde", async () => {
+  it("sem portal municipal: omite o que depende da Prefeitura e não traz licitações do Tribunal", async () => {
     loadSaudeDataMock.mockResolvedValue(
       makeRaw({
         semPortalMunicipal: true,
         fiscalizacaoFederal: {
-          licitacoes: [
-            {
-              idRegistro: "l1",
-              ano: 2024,
-              unidadeGestora: "FUNDO X",
-              areaUnidadeGestora: "saude",
-              modalidade: "pregao_eletronico",
-              tipoLicitacao: "menor_preco",
-              processoLicitatorio: "0001/2024",
-              numeroEdital: null,
-              objeto: "Aquisição de material",
-              dataPublicacao: "2024-02-01",
-              dataHomologacao: null,
-              valorEstimado: 1000,
-              orcamentoSigiloso: false,
-            },
-          ],
-          quantidadeLicitacoes: 1,
           emendas: null,
           favorecidos: null,
         },
@@ -254,9 +236,7 @@ describe("SaudePage", () => {
     expect(container.textContent).not.toMatch(
       /O que entrou|Como mudou ao longo|Quanto do que o Fundo reservou|Tem o meu remédio|De onde vem o dinheiro|portal da Prefeitura/,
     );
-    expect(
-      screen.getByText(/Quais licitações da saúde a Prefeitura declarou/),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/Quais licitações da saúde/)).toBeNull();
     expect(container.textContent).toMatch(/Quantos leitos e profissionais/);
   });
 

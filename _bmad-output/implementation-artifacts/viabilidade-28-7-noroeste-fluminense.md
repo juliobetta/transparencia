@@ -470,47 +470,7 @@ Conferir no resultado o formato real da coluna `anexo` (o filtro `like '%02%'` a
 
 ### E. Contratos do TCE-RJ sem área, por cidade
 
-Mesma regra de `fct_tcerj_licitacoes` (padrões do seed global; sem padrão = sem área).
-
-```sql
-with contratos as (
-  select portal_slug, unidade_gestora
-  from analytics.fct_tcerj_contratos
-),
-classificados as (
-  select
-    contrato.portal_slug,
-    contrato.unidade_gestora,
-    exists (
-      select 1
-      from analytics.seed_unidade_gestora_area as mapeamento
-      where contrato.unidade_gestora like mapeamento.padrao_unidade_gestora
-    ) as tem_area
-  from contratos as contrato
-)
-select
-  portal_slug,
-  count(*) as contratos,
-  count(*) filter (where tem_area) as com_area,
-  count(*) filter (where not tem_area) as sem_area,
-  round(100.0 * count(*) filter (where not tem_area) / nullif(count(*), 0), 1) as percentual_sem_area,
-  round(100.0 * count(*) filter (where not tem_area) / nullif(count(*), 0), 1) > 30 as acima_do_corte
-from classificados
-group by portal_slug
-order by percentual_sem_area desc nulls last;
-
--- Padrões frequentes de unidade gestora sem área, para avaliar um padrão genérico no seed global
-select portal_slug, unidade_gestora, count(*) as contratos
-from analytics.fct_tcerj_contratos as contrato
-where not exists (
-  select 1
-  from analytics.seed_unidade_gestora_area as mapeamento
-  where contrato.unidade_gestora like mapeamento.padrao_unidade_gestora
-)
-group by portal_slug, unidade_gestora
-order by contratos desc
-limit 50;
-```
+Consulta removida: dependia de `seed_unidade_gestora_area`, que saiu junto com as licitações e a completude do TCE-RJ (a classificação por área não existe mais; os contratos seguem sem ela).
 
 ### F. Série de RCL por cidade e periodicidade, com os períodos marcados (dívida)
 

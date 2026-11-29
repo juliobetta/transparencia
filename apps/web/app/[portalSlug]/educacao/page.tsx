@@ -14,7 +14,6 @@ import {
 import type { Metadata } from "next";
 import { buildFornecedoresLinhas } from "@/app/[portalSlug]/despesas/view-model";
 import { buildEmendasFederaisViewModel } from "@/app/[portalSlug]/emendas/view-model";
-import { linhaLicitacao } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import { respostaDoAnoSemProvedor } from "@/components/ano-da-secao-sem-provedor";
 import { DespesasFornecedoresSection } from "@/components/despesas-fornecedores-section";
 import { EducacaoAprendizadoSection } from "@/components/educacao/educacao-aprendizado-section";
@@ -196,12 +195,6 @@ export default async function EducacaoPage({
         <FiscalizacaoFederalArea
           area="educação"
           selectedYear={selectedYear}
-          licitacoes={(rawData.fiscalizacaoFederal?.licitacoes ?? []).map(
-            linhaLicitacao,
-          )}
-          quantidadeLicitacoes={
-            rawData.fiscalizacaoFederal?.quantidadeLicitacoes ?? 0
-          }
           emendas={emendasFederais}
         />
       ) : (

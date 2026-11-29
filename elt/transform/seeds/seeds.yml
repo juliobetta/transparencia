@@ -161,13 +161,6 @@ seeds:
       - name: modalidade
         tests: [unique, not_null]
 
-  - name: seed_unidade_gestora_area
-    description: "Padrões (LIKE) do nome da unidade gestora do TCE-RJ que indicam a área da licitação, sem cidade no padrão. Unidade sem padrão fica em 'outras'."
-    config:
-      column_types:
-        padrao_unidade_gestora: text
-        area: text
-
   - name: seed_inep_ideb
     description: "Série histórica oficial e recente do IDEB, proficiências Saeb e fluxo escolar por município (INEP/MEC)"
     config:

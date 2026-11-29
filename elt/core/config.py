@@ -54,6 +54,12 @@ class PortalConfig:
     entidades_alternativas: dict[str, list[str]] | None = None
     slugs_legados: list[str] = field(default_factory=list)
     cnpj_prefeitura: str | None = None
+    ente_tcerj: str | None = None
+
+    @property
+    def nome_ente_tcerj(self) -> str:
+        """Grafia do ente na API do TCE-RJ; difere do IBGE em alguns municípios."""
+        return self.ente_tcerj or self.cidade_clean
 
     @property
     def seed_name(self) -> str:

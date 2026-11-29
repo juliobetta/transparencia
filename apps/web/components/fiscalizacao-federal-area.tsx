@@ -1,10 +1,8 @@
 import { fmtCompact, fmtDate } from "@transparencia/ui";
 import type { EmendasFederaisViewModel } from "@/app/[portalSlug]/emendas/view-model";
-import type { LicitacaoTceLinha } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { EmendasFederaisTable } from "./emendas-federais-table";
 import { LeiLink, LinhaLeiEFonte } from "./lei-e-fonte";
-import { LicitacoesTceTable } from "./licitacoes-tce-table";
 import { QuemRecebeuEmendasTable } from "./quem-recebeu-emendas-table";
 import { SectionWithHeader } from "./section-with-header";
 
@@ -12,8 +10,6 @@ export interface FiscalizacaoFederalAreaProps {
   /** Nome da área em minúsculas, como entra nas perguntas: "saúde" ou "educação". */
   area: string;
   selectedYear: number;
-  licitacoes: LicitacaoTceLinha[];
-  quantidadeLicitacoes: number;
   /** Emendas federais da função da área no ano; nulo quando a consulta falhou. */
   emendas: EmendasFederaisViewModel | null;
   /** Mostra "quem recebeu" das emendas da área (só empresas e entidades). */
@@ -23,64 +19,36 @@ export interface FiscalizacaoFederalAreaProps {
 const pluralizar = (quantidade: number, singular: string, plural: string) =>
   `${quantidade} ${quantidade === 1 ? singular : plural}`;
 
-/** Há algo a mostrar: sem licitação nem emenda da área, a seção inteira some (sem texto de lacuna). */
+/** Há algo a mostrar: sem emenda da área, a seção inteira some (sem texto de lacuna). */
 export const temFiscalizacaoFederal = ({
-  quantidadeLicitacoes,
   emendas,
-}: Pick<FiscalizacaoFederalAreaProps, "quantidadeLicitacoes" | "emendas">) =>
-  quantidadeLicitacoes > 0 || (emendas !== null && !emendas.semEmendas);
+}: Pick<FiscalizacaoFederalAreaProps, "emendas">) =>
+  emendas !== null && !emendas.semEmendas;
 
-/** Linha de resumo de "Para fiscalizar" quando só há dados federais e do Tribunal de Contas. */
+/** Linha de resumo de "Para fiscalizar" quando só há dados federais. */
 export const resumirFiscalizacaoFederal = ({
-  quantidadeLicitacoes,
   emendas,
-}: Pick<FiscalizacaoFederalAreaProps, "quantidadeLicitacoes" | "emendas">) =>
+}: Pick<FiscalizacaoFederalAreaProps, "emendas">) =>
   [
-    quantidadeLicitacoes > 0
-      ? `${pluralizar(quantidadeLicitacoes, "licitação declarada", "licitações declaradas")} ao Tribunal de Contas`
-      : null,
     emendas && !emendas.semEmendas
       ? `${pluralizar(emendas.emendas.totais.quantidadeEmendas, "emenda federal", "emendas federais")}`
       : null,
   ].filter((parte): parte is string => parte !== null);
 
-/** "Para fiscalizar" de uma área na cidade sem portal municipal: licitações do Tribunal de Contas e emendas federais da área. */
+/** "Para fiscalizar" de uma área na cidade sem portal municipal: emendas federais da área. */
 export function FiscalizacaoFederalArea({
   area,
   selectedYear,
-  licitacoes,
-  quantidadeLicitacoes,
   emendas,
   mostrarQuemRecebeu = false,
 }: FiscalizacaoFederalAreaProps) {
-  if (!temFiscalizacaoFederal({ quantidadeLicitacoes, emendas })) return null;
+  if (!temFiscalizacaoFederal({ emendas })) return null;
   const emendasDaArea = emendas && !emendas.semEmendas ? emendas : null;
   const quemRecebeu =
     emendasDaArea?.linhas.flatMap((linha) => linha.fornecedores) ?? [];
 
   return (
     <div id="para-fiscalizar" className="scroll-mt-20 space-y-4">
-      {quantidadeLicitacoes > 0 && (
-        <SectionWithHeader
-          id="licitacoes-area"
-          eyebrow="Para fiscalizar"
-          title={`Quais licitações da ${area} a Prefeitura declarou ao Tribunal de Contas do Estado em ${selectedYear}?`}
-          summary={`${pluralizar(quantidadeLicitacoes, "licitação", "licitações")} · declaradas pela Prefeitura, sem conferência deste site`}
-        >
-          <LicitacoesTceTable licitacoes={licitacoes} />
-          <p className="caption">
-            A área é identificada pelo nome do órgão que declarou (por exemplo,
-            o fundo de {area}); licitações de outros órgãos podem não aparecer
-            aqui.
-          </p>
-          {quantidadeLicitacoes > licitacoes.length && (
-            <p className="caption">
-              Lista parcial: mostramos as primeiras licitações.
-            </p>
-          )}
-        </SectionWithHeader>
-      )}
-
       {emendasDaArea && (
         <SectionWithHeader
           id="emendas-federais-area"

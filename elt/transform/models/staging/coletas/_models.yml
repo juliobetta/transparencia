@@ -23,4 +23,4 @@ models:
         tests:
           - accepted_values:
               arguments:
-                values: [fonte_fora_do_ar, formato_mudou, resposta_vazia_suspeita, erro_inesperado]
+                values: [fonte_fora_do_ar, formato_mudou, resposta_vazia_suspeita, erro_inesperado, ente_sem_correspondencia, ente_ambiguo]

@@ -38,11 +38,10 @@ describe("buildContratosTceViewModel", () => {
     expect(viewModel.doisTotais).toBe(true);
   });
 
-  it("sem dado no ano e completude parcial", () => {
+  it("sem contrato no ano", () => {
     const tce = makeTce({
       contratos: [],
       totais: { ...makeTce().totais, quantidadeContratos: 0 },
-      completude: { ...makeTce().completude, parcial: true },
     });
     const viewModel = buildContratosTceViewModel({
       ...base,
@@ -50,8 +49,6 @@ describe("buildContratosTceViewModel", () => {
       pncp: makePncp(),
     });
     expect(viewModel.semContratos).toBe(true);
-    expect(viewModel.semLicitacoes).toBe(true);
-    expect(viewModel.completudeParcial).toBe(true);
   });
 
   it("PNCP: vazio sinaliza sem compras; falha (nulo) não sinaliza vazio", () => {

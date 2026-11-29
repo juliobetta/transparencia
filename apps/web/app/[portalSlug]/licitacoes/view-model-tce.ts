@@ -3,7 +3,6 @@ import type {
   ComprasPncpDTO,
   ContratosLicitacoesTceDTO,
   ContratoTceDTO,
-  LicitacaoTceDTO,
 } from "@transparencia/db";
 import type { ContratoDetalhesData } from "@/components/contrato-detalhes-modal";
 import {
@@ -28,11 +27,6 @@ export interface ContratoTceLinha extends ContratoTceDTO {
   detalhes: ContratoDetalhesData;
 }
 
-export interface LicitacaoTceLinha extends LicitacaoTceDTO {
-  processoExibicao: string;
-  modalidadeRotulo: string;
-}
-
 export interface CompraPncpLinha extends CompraPncpDTO {
   numeroExibicao: string;
   modalidadeRotulo: string;
@@ -52,13 +46,10 @@ export interface ContratosTceViewModel {
   doisTotais: boolean;
   tce: ContratosLicitacoesTceDTO;
   contratos: ContratoTceLinha[];
-  licitacoes: LicitacaoTceLinha[];
   /** Contratos com selo, com valor do contrato e pago lado a lado (só os da lista mostrada). */
   contratosEmConferencia: ContratoTceLinha[];
   /** Sem contratos no ano: a tela mostra "—" com a causa, nunca "R$ 0". */
   semContratos: boolean;
-  semLicitacoes: boolean;
-  completudeParcial: boolean;
   pncp: ComprasPncpDTO | null;
   comprasPncp: CompraPncpLinha[];
   semComprasPncp: boolean;
@@ -114,15 +105,6 @@ const linhaContrato =
     };
   };
 
-export const linhaLicitacao = (
-  licitacao: LicitacaoTceDTO,
-): LicitacaoTceLinha => ({
-  ...licitacao,
-  processoExibicao:
-    licitacao.processoLicitatorio ?? licitacao.numeroEdital ?? SEM_VALOR,
-  modalidadeRotulo: rotuloModalidade(licitacao.modalidade),
-});
-
 const ROTULO_DATA_PRINCIPAL = {
   abertura_propostas: "Abertura das propostas",
   publicacao: "Publicado em",
@@ -165,13 +147,10 @@ export function buildContratosTceViewModel({
     doisTotais: tce.totais.quantidadeValorAConferir > 0,
     tce,
     contratos: tce.contratos.map(linhaContrato(portalSlug)),
-    licitacoes: tce.licitacoes.map(linhaLicitacao),
     contratosEmConferencia: tce.contratosEmConferencia.map(
       linhaContrato(portalSlug),
     ),
     semContratos: tce.totais.quantidadeContratos === 0,
-    semLicitacoes: tce.totais.quantidadeLicitacoes === 0,
-    completudeParcial: tce.completude.parcial,
     pncp,
     comprasPncp: pncp?.compras.map(linhaCompra) ?? [],
     semComprasPncp: pncp !== null && pncp.totais.quantidadeCompras === 0,

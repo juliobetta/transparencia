@@ -1,0 +1,13 @@
+slug: arraial-do-cabo-rj
+display_name: Prefeitura de Arraial do Cabo
+uf: RJ
+cod_ibge: 3300258
+portal_url: ''
+base_host: ''
+cidade_clean: ARRAIAL DO CABO
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/arraial-do-cabo-rj.png
+cnpj_prefeitura: '27792373000107'

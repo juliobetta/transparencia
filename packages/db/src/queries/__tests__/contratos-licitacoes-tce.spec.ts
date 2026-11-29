@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "../../client";
 import {
   getContratosLicitacoesTce,
-  getLicitacoesTcePorArea,
   PADRAO_OBJETO_COM_DADO_PESSOAL,
   TEXTO_OBJETO_NAO_EXIBIDO,
 } from "../contratos-licitacoes-tce";
@@ -47,37 +46,8 @@ function contrato(dados: {
   };
 }
 
-function licitacao(
-  portalSlug: string,
-  id: string,
-  extra: {
-    unidade?: string;
-    objeto?: string | null;
-    sigiloso?: boolean;
-    valor?: number | null;
-  } = {},
-) {
-  return {
-    objeto: extra.objeto ?? "Aquisição de material",
-    portal_slug: portalSlug,
-    ano: 2031,
-    id_registro: id,
-    unidade_gestora: extra.unidade ?? "FUNDO A",
-    modalidade: "pregao_eletronico",
-    tipo_licitacao: "menor_preco_p_item",
-    valor_estimado: extra.valor === undefined ? 1000 : extra.valor,
-    orcamento_sigiloso: extra.sigiloso ?? false,
-    adiada_sem_data: false,
-    quantidade_linhas_repetidas: 1,
-  };
-}
-
 async function limpar() {
-  for (const tabela of [
-    "fct_tcerj_contratos",
-    "fct_tcerj_licitacoes",
-    "fct_tcerj_completude",
-  ] as const) {
+  for (const tabela of ["fct_tcerj_contratos"] as const) {
     await db
       .deleteFrom(tabela)
       .where("portal_slug", "in", [PORTAL_TESTE, OUTRO_PORTAL, PORTAL_OBJETO])
@@ -134,36 +104,6 @@ describe("getContratosLicitacoesTce", () => {
         }),
       ])
       .execute();
-    await db
-      .insertInto("fct_tcerj_licitacoes")
-      .values([
-        licitacao(PORTAL_TESTE, "l1"),
-        licitacao(PORTAL_TESTE, "l2", { unidade: "FUNDO B" }),
-        licitacao(OUTRO_PORTAL, "l9", { unidade: "FUNDO Z" }),
-        licitacao(PORTAL_OBJETO, "ol1", {
-          objeto: "Locação de imóvel para aluguel social",
-          valor: 500,
-        }),
-        licitacao(PORTAL_OBJETO, "ol2", {
-          sigiloso: true,
-          valor: 7777,
-        }),
-        licitacao(PORTAL_OBJETO, "ol3", { valor: 0 }),
-        licitacao(PORTAL_OBJETO, "ol4", { valor: null }),
-      ])
-      .execute();
-    await db
-      .insertInto("fct_tcerj_completude")
-      .values([
-        {
-          portal_slug: PORTAL_TESTE,
-          ano: 2031,
-          unidades_contratos: 1,
-          unidades_licitacoes: 2,
-          completude_parcial: true,
-        },
-      ])
-      .execute();
   });
 
   afterAll(limpar);
@@ -172,7 +112,6 @@ describe("getContratosLicitacoesTce", () => {
     const resultado = await getContratosLicitacoesTce({ portalSlug: "" });
     expect(resultado.contratos).toEqual([]);
     expect(resultado.totais.quantidadeContratos).toBe(0);
-    expect(resultado.completude.parcial).toBe(false);
   });
 
   it("identifica a fonte e que o dado é declarado pelo município", async () => {
@@ -188,15 +127,12 @@ describe("getContratosLicitacoesTce", () => {
       portalSlug: PORTAL_TESTE,
     });
     expect(resultado.contratos).toHaveLength(2);
-    expect(resultado.licitacoes).toHaveLength(2);
     expect(resultado.totais).toMatchObject({
       quantidadeContratos: 2,
       valorContrato: 200,
       pagoContrato: 5050,
       pagoContratoSemConferir: 50,
       quantidadeValorAConferir: 1,
-      quantidadeLicitacoes: 2,
-      valorEstimadoLicitacoes: 2000,
     });
     const marcado = resultado.contratos.find((item) => item.valorAConferir);
     expect(marcado).toMatchObject({
@@ -257,18 +193,6 @@ describe("getContratosLicitacoesTce", () => {
     });
   });
 
-  it("entrega a completude como estimativa derivada, com a explicação do cálculo", async () => {
-    const { completude } = await getContratosLicitacoesTce({
-      portalSlug: PORTAL_TESTE,
-    });
-    expect(completude.estimativa).toBe(true);
-    expect(completude.parcial).toBe(true);
-    expect(completude.anos).toEqual([
-      { ano: 2031, unidadesContratos: 1, unidadesLicitacoes: 2, parcial: true },
-    ]);
-    expect(completude.explicacao).toMatch(/^Estimativa:/);
-  });
-
   it("sinaliza o corte da lista e mantém os totais completos", async () => {
     const resultado = await getContratosLicitacoesTce({
       portalSlug: PORTAL_TESTE,
@@ -276,7 +200,6 @@ describe("getContratosLicitacoesTce", () => {
     });
     expect(resultado.contratos).toHaveLength(1);
     expect(resultado.contratosTruncados).toBe(true);
-    expect(resultado.licitacoesTruncadas).toBe(true);
     expect(resultado.totais.quantidadeContratos).toBe(2);
     expect(resultado.totais.pagoContrato).toBe(5050);
   });
@@ -286,7 +209,6 @@ describe("getContratosLicitacoesTce", () => {
       portalSlug: PORTAL_TESTE,
     });
     expect(resultado.contratosTruncados).toBe(false);
-    expect(resultado.licitacoesTruncadas).toBe(false);
   });
 
   it("põe contrato sem data de assinatura depois dos datados", async () => {
@@ -305,33 +227,20 @@ describe("getContratosLicitacoesTce", () => {
       ano: 2030,
     });
     expect(resultado.contratos).toEqual([]);
-    expect(resultado.completude.anos).toEqual([]);
   });
 
   describe("objeto com dado pessoal (regra provisória de LGPD)", () => {
-    it("contrato: pessoa física e padrão de beneficiário trocam o objeto pelo texto neutro", async () => {
+    it("contrato: pessoa física mantém o objeto; só o padrão de beneficiário troca pelo texto neutro", async () => {
       const { contratos } = await getContratosLicitacoesTce({
         portalSlug: PORTAL_OBJETO,
       });
       const objetos = Object.fromEntries(
         contratos.map((item) => [item.contratoNumero, item.objeto]),
       );
-      expect(objetos.o1).toBe(TEXTO_OBJETO_NAO_EXIBIDO);
+      expect(objetos.o1).toBe("Aquisição de materiais");
       expect(objetos.o2).toBe(TEXTO_OBJETO_NAO_EXIBIDO);
       expect(objetos.o3).toBe(TEXTO_OBJETO_NAO_EXIBIDO);
       expect(objetos.o4).toBe("Serviço de limpeza urbana");
-    });
-
-    it("licitação: mesmo padrão no objeto", async () => {
-      const { licitacoes } = await getContratosLicitacoesTce({
-        portalSlug: PORTAL_OBJETO,
-      });
-      expect(licitacoes.find((item) => item.idRegistro === "ol1")?.objeto).toBe(
-        TEXTO_OBJETO_NAO_EXIBIDO,
-      );
-      expect(licitacoes.find((item) => item.idRegistro === "ol3")?.objeto).toBe(
-        "Aquisição de material",
-      );
     });
 
     const semAcento = (texto: string) =>
@@ -370,65 +279,27 @@ describe("getContratosLicitacoesTce", () => {
       expect(PADRAO_OBJETO_COM_DADO_PESSOAL.test(semAcento(texto))).toBe(false);
     });
   });
-
-  describe("orçamento sigiloso", () => {
-    it("o valor nunca sai do db; fora do total; 0,00 e ausente viram sem valor informado", async () => {
-      const resultado = await getContratosLicitacoesTce({
-        portalSlug: PORTAL_OBJETO,
-      });
-      const porId = Object.fromEntries(
-        resultado.licitacoes.map((item) => [item.idRegistro, item]),
-      );
-      expect(porId.ol2).toMatchObject({
-        orcamentoSigiloso: true,
-        valorEstimado: null,
-      });
-      expect(JSON.stringify(resultado)).not.toContain("7777");
-      expect(porId.ol3?.valorEstimado).toBeNull();
-      expect(porId.ol4?.valorEstimado).toBeNull();
-      expect(porId.ol1?.valorEstimado).toBe(500);
-      expect(resultado.totais.valorEstimadoLicitacoes).toBe(500);
-      expect(resultado.totais.quantidadeLicitacoes).toBe(4);
-      expect(resultado.totais.quantidadeLicitacoesSigilosas).toBe(1);
-    });
-  });
 });
 
-const PORTAL_AREA = "portal_tce_area_teste";
+const PORTAL_PERCENTUAL = "portal_tce_area_teste";
 
-describe("getLicitacoesTcePorArea e percentual pago do contrato", () => {
+describe("percentual pago do contrato", () => {
   beforeAll(async () => {
     await db
-      .deleteFrom("fct_tcerj_licitacoes")
-      .where("portal_slug", "=", PORTAL_AREA)
-      .execute();
-    await db
       .deleteFrom("fct_tcerj_contratos")
-      .where("portal_slug", "=", PORTAL_AREA)
-      .execute();
-    await db
-      .insertInto("fct_tcerj_licitacoes")
-      .values([
-        {
-          ...licitacao(PORTAL_AREA, "a1", { unidade: "FUNDO MUN SAUDE X" }),
-          area_unidade_gestora: "saude",
-        },
-        {
-          ...licitacao(PORTAL_AREA, "a2", { unidade: "FUNDO MUN EDUCACAO X" }),
-          area_unidade_gestora: "educacao",
-        },
-        {
-          ...licitacao(PORTAL_AREA, "a3", { unidade: "PREFEITURA X" }),
-          area_unidade_gestora: "outras",
-        },
-      ])
+      .where("portal_slug", "=", PORTAL_PERCENTUAL)
       .execute();
     await db
       .insertInto("fct_tcerj_contratos")
       .values([
-        contrato({ portalSlug: PORTAL_AREA, id: "p1", valor: 200, pago: 50 }),
         contrato({
-          portalSlug: PORTAL_AREA,
+          portalSlug: PORTAL_PERCENTUAL,
+          id: "p1",
+          valor: 200,
+          pago: 50,
+        }),
+        contrato({
+          portalSlug: PORTAL_PERCENTUAL,
           id: "p2",
           valor: 100,
           pago: 5000,
@@ -440,38 +311,14 @@ describe("getLicitacoesTcePorArea e percentual pago do contrato", () => {
 
   afterAll(async () => {
     await db
-      .deleteFrom("fct_tcerj_licitacoes")
-      .where("portal_slug", "=", PORTAL_AREA)
-      .execute();
-    await db
       .deleteFrom("fct_tcerj_contratos")
-      .where("portal_slug", "=", PORTAL_AREA)
+      .where("portal_slug", "=", PORTAL_PERCENTUAL)
       .execute();
-  });
-
-  it("devolve só as licitações da área pedida, no ano e no portal", async () => {
-    const resultado = await getLicitacoesTcePorArea({
-      portalSlug: PORTAL_AREA,
-      ano: 2031,
-      area: "saude",
-    });
-    expect(resultado.quantidadeLicitacoes).toBe(1);
-    expect(resultado.licitacoes.map((item) => item.idRegistro)).toEqual(["a1"]);
-    expect(resultado.licitacoes[0].areaUnidadeGestora).toBe("saude");
-  });
-
-  it("outro portal ou ano sem licitação da área devolve vazio", async () => {
-    const outroAno = await getLicitacoesTcePorArea({
-      portalSlug: PORTAL_AREA,
-      ano: 2030,
-      area: "saude",
-    });
-    expect(outroAno.licitacoes).toEqual([]);
   });
 
   it("percentual pago do contrato: nulo com o selo de conferência", async () => {
     const dados = await getContratosLicitacoesTce({
-      portalSlug: PORTAL_AREA,
+      portalSlug: PORTAL_PERCENTUAL,
       ano: 2031,
     });
     const porId = new Map(
@@ -483,7 +330,7 @@ describe("getLicitacoesTcePorArea e percentual pago do contrato", () => {
 
   it("lista os contratos em conferência mesmo quando ficam fora da lista cortada", async () => {
     const dados = await getContratosLicitacoesTce({
-      portalSlug: PORTAL_AREA,
+      portalSlug: PORTAL_PERCENTUAL,
       ano: 2031,
       limit: 1,
     });

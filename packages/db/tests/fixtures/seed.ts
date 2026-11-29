@@ -601,6 +601,29 @@ export interface DividaRgfRow {
   statusDivida: string;
 }
 
+/** Ano recente da cidade (`fct_qualidade_por_cidade`): período marcado de ano menor que `anoRecenteInicial` fica oculto. */
+export async function seedAnoRecente(
+  portalSlug: string,
+  anoRecenteInicial: number,
+): Promise<void> {
+  await db
+    .insertInto("fct_qualidade_por_cidade")
+    .values({
+      portal_slug: portalSlug,
+      periodos_pessoal_total: 0,
+      periodos_pessoal_a_conferir: 0,
+      series_pessoal_curtas: 0,
+      periodos_divida_total: 0,
+      periodos_divida_a_conferir: 0,
+      fontes_total: 0,
+      fontes_ausentes_total: 0,
+      fontes_ausentes: [],
+      ano_referencia_rgf: anoRecenteInicial + 1,
+      ano_recente_inicial: anoRecenteInicial,
+    })
+    .execute();
+}
+
 export async function seedDividaRgf(row: DividaRgfRow): Promise<void> {
   await db
     .insertInto("fct_divida_rgf_metricas")
@@ -2030,6 +2053,10 @@ export async function cleanupFixtures(portalSlug: string): Promise<void> {
     .execute();
   await db
     .deleteFrom("fct_pessoal_rgf_metricas")
+    .where("portal_slug", "=", portalSlug)
+    .execute();
+  await db
+    .deleteFrom("fct_qualidade_por_cidade")
     .where("portal_slug", "=", portalSlug)
     .execute();
   await db

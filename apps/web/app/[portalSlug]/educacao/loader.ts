@@ -97,7 +97,7 @@ export interface RawEducacaoData {
   rankingAnosFinais: EducacaoRankingEstadualDTO | null;
   /** Cidade sem os dados do portal municipal: a página omite o que depende deles. */
   semPortalMunicipal: boolean;
-  /** Licitações do Tribunal de Contas e emendas federais da educação; nulo com portal municipal. */
+  /** Emendas federais da educação; nulo com portal municipal. */
   fiscalizacaoFederal: FiscalizacaoFederalDados | null;
 }
 
@@ -166,7 +166,6 @@ export async function fetchRawEducacaoCoreData(
     ? await carregarFiscalizacaoFederal({
         portalSlug: tenantSlug,
         ano: targetAno ?? new Date().getFullYear(),
-        area: "educacao",
         codigoFuncao: CODIGO_FUNCAO_EDUCACAO,
       })
     : null;

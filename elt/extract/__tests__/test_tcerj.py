@@ -86,9 +86,9 @@ def test_a_row_with_a_null_field_is_kept_whole():
 
 
 def test_accepts_the_list_inside_the_dataset_key_too():
-    session = FakeSession({("licitacoes", 2024): {"Licitacoes": [row()], "Count": 1}})
+    session = FakeSession({("contratos_municipio", 2024): {"Contratos": [row()], "Count": 1}})
 
-    assert len(make_extractor(session).fetch_year("tcerj_licitacoes", "ITAPERUNA", 2024)) == 1
+    assert len(make_extractor(session).fetch_year("tcerj_contratos", "ITAPERUNA", 2024)) == 1
 
 
 def test_reads_a_body_with_utf8_bom():
@@ -133,7 +133,7 @@ def test_422_is_a_real_error_and_is_not_retried(body):
 
 def test_sends_browser_user_agent():
     session = FakeSession({})
-    make_extractor(session).fetch_year("tcerj_licitacoes", "ITAPERUNA", 2024)
+    make_extractor(session).fetch_year("tcerj_contratos", "ITAPERUNA", 2024)
     assert session.calls[0][4]["User-Agent"].startswith("Mozilla/5.0")
 
 
@@ -156,7 +156,7 @@ def test_empty_year_is_kept_as_empty_list():
     session = FakeSession({("contratos_municipio", 2024): [row()]})
     result = make_extractor(session).extract("ITAPERUNA", [2024, 2025])
     assert result["tcerj_contratos"] == {2024: [row()], 2025: []}
-    assert result["tcerj_licitacoes"] == {2024: [], 2025: []}
+    assert set(result) == {"tcerj_contratos"}
 
 
 def test_years_before_the_minimum_are_not_requested():
@@ -166,12 +166,12 @@ def test_years_before_the_minimum_are_not_requested():
     assert {call[2] for call in session.calls} == {2021}
 
 
-def test_extract_makes_one_call_per_year_and_dataset():
+def test_extract_makes_one_call_per_year():
     session = FakeSession({("contratos_municipio", 2024): [row()]})
 
     make_extractor(session).extract("ITAPERUNA", [2024, 2025, 2026])
 
-    assert len(session.calls) == 6  # 3 anos x 2 conjuntos
+    assert len(session.calls) == 3  # 3 anos, só contratos
 
 
 def test_entity_without_any_record_is_not_matched():
@@ -216,5 +216,5 @@ def test_missing_list_key_is_a_format_change_not_an_empty_year():
 def test_non_object_rows_are_a_format_change():
     session = FakeSession({}, failures=[FakeResponse(200, ["inesperado"])])
     with pytest.raises(Exception) as caught:
-        make_extractor(session).fetch_year("tcerj_licitacoes", "ITAPERUNA", 2024)
+        make_extractor(session).fetch_year("tcerj_contratos", "ITAPERUNA", 2024)
     assert classify_error(caught.value) == FORMAT_CHANGED

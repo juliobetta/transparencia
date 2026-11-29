@@ -1,0 +1,265 @@
+import json
+from datetime import date
+from pathlib import Path
+
+import pytest
+from sqlalchemy import text
+
+from elt.scripts import relatorio_qualidade_onda as rq
+
+
+def _summary(slug="alfa-zz", **overrides):
+    base = {
+        "portal_slug": slug,
+        "cod_ibge": 9900011,
+        "cod_ibge_orfao_ou_repetido": False,
+        "periodos_pessoal_total": 6,
+        "periodos_divida_total": 6,
+        "periodos_pessoal_a_conferir": 0,
+        "periodos_divida_a_conferir": 0,
+        "series_pessoal_curtas": 0,
+        "fontes_ausentes": [],
+        "rgf_presente": True,
+        "siops_presente": True,
+        "siope_presente": False,
+        "siops_periodos_com_divergencia_entre_vias": 0,
+    }
+    return {**base, **overrides}
+
+
+def _period(slug="alfa-zz", periodo=1):
+    return {
+        "portal_slug": slug,
+        "dominio": "pessoal",
+        "ano": 2024,
+        "periodicidade": "semestre",
+        "periodo": periodo,
+        "motivo": "salto brusco",
+    }
+
+
+def test_serie_curta_e_divergencia_entre_vias_do_siops_entram_na_regua_e_so_a_excecao_libera():
+    resumo = _summary(series_pessoal_curtas=1, siops_periodos_com_divergencia_entre_vias=2)
+
+    bloqueada = rq.evaluate_city(resumo, [], {}, {})
+    liberada = rq.evaluate_city(resumo, [], {}, {"alfa-zz": "nota de divergência exibida na tela"})
+
+    assert bloqueada.verdict == "carregada_nao_publicada"
+    assert any("série curta" in r for r in bloqueada.reasons) and any("vias do SIOPS" in r for r in bloqueada.reasons)
+    assert liberada.verdict == "publica_por_excecao"
+
+
+def test_cidade_com_rgf_siops_e_nada_marcado_publica():
+    verdict = rq.evaluate_city(_summary(), [], {}, {})
+    assert verdict.verdict == "publica" and verdict.reasons == ()
+
+
+@pytest.mark.parametrize(
+    ("campo", "trecho"),
+    [("rgf_presente", "RGF"), ("siops_presente", "SIOPS"), ("cod_ibge_orfao_ou_repetido", "cod_ibge")],
+)
+def test_faltando_piso_ou_cadastro_a_cidade_fica_carregada_e_nao_publicada(campo, trecho):
+    valor = campo == "cod_ibge_orfao_ou_repetido"
+    verdict = rq.evaluate_city(_summary(**{campo: valor if valor else False}), [], {}, {})
+    assert verdict.verdict == "carregada_nao_publicada"
+    assert any(trecho in reason for reason in verdict.reasons)
+
+
+def test_periodo_marcado_sem_classificacao_ou_indeterminado_nao_passa_e_classificado_passa():
+    periodo = _period()
+    chave = rq.period_key(periodo)
+    assert rq.evaluate_city(_summary(), [periodo], {}, {}).verdict == "carregada_nao_publicada"
+    assert rq.evaluate_city(_summary(), [periodo], {chave: "indeterminado"}, {}).verdict == "carregada_nao_publicada"
+    for classificacao in ("erro_da_fonte", "variacao_real"):
+        assert rq.evaluate_city(_summary(), [periodo], {chave: classificacao}, {}).verdict == "publica"
+
+
+def test_classificacao_de_outra_cidade_nao_vale_para_esta():
+    outra = _period(slug="beta-zz")
+    verdict = rq.evaluate_city(_summary("alfa-zz"), [_period("alfa-zz")], {rq.period_key(outra): "erro_da_fonte"}, {})
+    assert verdict.verdict == "carregada_nao_publicada"
+
+
+def test_excecao_registrada_publica_mantendo_os_motivos():
+    verdict = rq.evaluate_city(_summary(siops_presente=False), [], {}, {"alfa-zz": "decisão do Julio"})
+    assert verdict.verdict == "publica_por_excecao" and verdict.reasons
+
+
+def test_le_classificacoes_e_recusa_valor_fora_do_conjunto(tmp_path: Path):
+    cabecalho = "portal_slug,dominio,ano,periodicidade,periodo,classificacao,nota\n"
+    bom = tmp_path / "bom.csv"
+    bom.write_text(cabecalho + "alfa-zz,pessoal,2024,semestre,1,erro_da_fonte,\n", encoding="utf-8")
+    ruim = tmp_path / "ruim.csv"
+    ruim.write_text(cabecalho + "alfa-zz,pessoal,2024,semestre,1,talvez,\n", encoding="utf-8")
+
+    assert rq.read_classifications(bom) == {rq.period_key(_period()): "erro_da_fonte"}
+    with pytest.raises(ValueError, match="talvez"):
+        rq.read_classifications(ruim)
+    assert rq.read_classifications(None) == {}
+
+
+def test_latest_attempts_pega_a_ultima_por_cidade_e_fonte_so_da_onda(tmp_path: Path):
+    log = tmp_path / "rodada.jsonl"
+    linhas = [
+        {"portal_slug": "alfa-zz", "source": "siops", "status": "failed"},
+        {"portal_slug": "alfa-zz", "source": "siops", "status": "ok", "rows": 5, "duration_seconds": 2.4},
+        {"portal_slug": "fora-zz", "source": "siops", "status": "ok"},
+    ]
+    log.write_text("\n".join(json.dumps(linha) for linha in linhas), encoding="utf-8")
+
+    resultado = rq.latest_attempts(log, {"alfa-zz"})
+
+    assert set(resultado) == {("alfa-zz", "siops")} and resultado[("alfa-zz", "siops")]["status"] == "ok"
+    assert rq.latest_attempts(tmp_path / "nao-existe.jsonl", {"alfa-zz"}) == {}
+
+
+def test_latest_attempts_ignora_linha_truncada_do_log(tmp_path: Path):
+    log = tmp_path / "rodada.jsonl"
+    log.write_text(
+        json.dumps({"portal_slug": "alfa-zz", "source": "siops", "status": "ok"})
+        + '\n{"portal_slug": "alfa-zz", "sour',
+        encoding="utf-8",
+    )
+
+    assert set(rq.latest_attempts(log, {"alfa-zz"})) == {("alfa-zz", "siops")}
+
+
+def test_main_sem_database_url_imprime_erro_e_sai_com_1_sem_traceback(monkeypatch, capsys):
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+
+    assert rq.main(["--onda", "x", "--portais", "alfa-zz"]) == 1
+    assert "erro:" in capsys.readouterr().err
+
+
+def test_sql_do_painel_roda_no_banco_de_teste_e_devolve_uma_linha_por_cidade(conn):
+    slugs = [r[0] for r in conn.execute(text("select portal_slug from analytics.dim_portais order by 1 limit 2"))]
+
+    resumo = rq.query_rows(conn, "painel_por_cidade.sql", slugs)
+    periodos = rq.query_rows(conn, "periodos_a_conferir.sql", slugs)
+
+    assert [r["portal_slug"] for r in resumo] == slugs
+    assert all(r["rgf_presente"] is False and r["siops_presente"] is False for r in resumo)
+    assert all(r["siops_periodos_com_divergencia_entre_vias"] == 0 for r in resumo)
+    assert periodos == []
+    assert rq.query_rows(conn, "painel_por_cidade.sql", [])  # vazio = todas as cidades
+
+
+def test_relatorio_traz_tabela_veredito_periodos_rodada_e_limitacoes():
+    periodo = _period()
+    texto = rq.render_report(
+        "onda de teste",
+        [_summary("alfa-zz"), _summary("beta-zz", siops_presente=False, periodos_pessoal_a_conferir=1)],
+        [periodo, _period("beta-zz")],
+        {rq.period_key(periodo): "variacao_real"},
+        {},
+        {("alfa-zz", "siops"): {"status": "ok", "rows": 5, "duration_seconds": 2.4}},
+        date(2026, 1, 2),
+    )
+
+    assert texto.startswith("# Qualidade da onda onda de teste")
+    assert "| alfa-zz | sim | sim | não | 0 | 0 | - | publica |" in texto
+    assert "**beta-zz**: carregada_nao_publicada (SIOPS ausente, vazio ou fora do prazo; 1 período(s)" in texto
+    assert "variacao_real" in texto and "sem_classificacao" in texto
+    assert "ok (5 linhas, 2 s)" in texto
+    assert "Limitações aceitas" in texto and "falso negativo" in texto
+
+
+def test_relatorio_mostra_a_nota_junto_da_classificacao(tmp_path: Path):
+    periodo = _period()
+    arquivo = tmp_path / "c.csv"
+    arquivo.write_text(
+        "portal_slug,dominio,ano,periodicidade,periodo,classificacao,nota\n"
+        "alfa-zz,pessoal,2024,semestre,1,variacao_real,diferença de base de cálculo do limite\n",
+        encoding="utf-8",
+    )
+
+    texto = rq.render_report(
+        "x",
+        [_summary()],
+        [periodo],
+        rq.read_classifications(arquivo),
+        {},
+        {},
+        date(2026, 1, 2),
+        rq.read_classification_notes(arquivo),
+    )
+
+    assert "| variacao_real | salto brusco | diferença de base de cálculo do limite |" in texto
+    assert "nota da classificação" in texto
+
+
+def test_relatorio_sem_periodos_nem_rodada_diz_isso():
+    texto = rq.render_report("x", [_summary()], [], {}, {}, {}, date(2026, 1, 2))
+    assert "Nenhum período marcado." in texto and "Sem registro da rodada" in texto
+
+
+def test_periodo_antigo_nao_bloqueia_e_recente_bloqueia():
+    antigo = {**_period(), "periodo_recente": False}
+    recente = {**_period(periodo=2), "periodo_recente": True}
+
+    assert rq.evaluate_city(_summary(), [antigo], {}, {}).verdict == "publica"
+    assert rq.evaluate_city(_summary(), [antigo, recente], {}, {}).verdict == "carregada_nao_publicada"
+    assert (
+        rq.evaluate_city(_summary(), [antigo, recente], {rq.period_key(recente): "erro_da_fonte"}, {}).verdict
+        == "publica"
+    )
+
+
+def test_indeterminado_em_ano_antigo_nao_bloqueia_e_fica_na_lista_de_ocultos():
+    antigo = {**_period(), "periodo_recente": False}
+    classificacoes = {rq.period_key(antigo): "indeterminado"}
+
+    assert rq.evaluate_city(_summary(), [antigo], classificacoes, {}).verdict == "publica"
+    assert rq.hidden_periods([antigo]) == [antigo]
+    # A tela oculta todo período antigo marcado, qualquer classificação; recente nunca é oculto.
+    assert rq.hidden_periods([antigo]) == [antigo]
+    assert rq.hidden_periods([{**antigo, "periodo": 9}]) == [{**antigo, "periodo": 9}]
+    assert rq.hidden_periods([{**antigo, "periodo_recente": True}]) == []
+
+
+def test_siops_antigo_nao_bloqueia_mas_o_recente_so_passa_com_excecao():
+    so_antigo = _summary(siops_periodos_com_divergencia_entre_vias=0, siops_periodos_antigos_com_divergencia=2)
+    recente = _summary(siops_periodos_com_divergencia_entre_vias=1, siops_periodos_antigos_com_divergencia=2)
+
+    assert rq.evaluate_city(so_antigo, [], {}, {}).verdict == "publica"
+    assert rq.evaluate_city(recente, [], {}, {}).verdict == "carregada_nao_publicada"
+    assert rq.evaluate_city(recente, [], {}, {"alfa-zz": "nota exibida"}).verdict == "publica_por_excecao"
+
+
+def test_rgf_fora_do_prazo_segue_bloqueando_mesmo_sem_periodo_marcado():
+    # Cidade cujo último RGF já saiu do prazo (ex.: sem o ano de referência esperado) continua carregada e não publicada.
+    verdict = rq.evaluate_city(_summary(rgf_presente=False), [], {}, {})
+    assert verdict.verdict == "carregada_nao_publicada" and any("RGF" in r for r in verdict.reasons)
+
+
+def test_relatorio_lista_periodos_ocultos_por_ano_anterior_inclusive_siops():
+    antigo = {**_period(), "periodo_recente": False}
+    siops_antigo = {
+        "portal_slug": "alfa-zz",
+        "ano": 2022,
+        "via_consulta_por_ano": 20,
+        "via_tabnet": 40,
+        "diferenca_pontos": 20,
+        "periodo_recente": False,
+    }
+
+    texto = rq.render_report("onda-teste", [_summary()], [antigo], {}, {}, {}, date(2026, 11, 28), None, [siops_antigo])
+
+    assert "## Períodos ocultos por ano anterior" in texto
+    assert "| alfa-zz | RGF pessoal | 2024 |" in texto
+    assert "| alfa-zz | SIOPS 3.1 | 2022 |" in texto
+    assert "carregada_nao_publicada" not in texto
+
+
+def test_sql_de_divergencia_do_siops_roda_no_banco_de_teste(conn):
+    assert rq.query_rows(conn, "siops_divergencias_por_ano.sql", []) == []
+
+
+def test_relatorio_ordena_ocultos_por_classificacao():
+    a, b, c = ({**_period(periodo=n), "periodo_recente": False} for n in (1, 2, 3))
+    classificacoes = {rq.period_key(a): "variacao_real", rq.period_key(b): "erro_da_fonte"}
+
+    texto = rq.render_report("onda-teste", [_summary()], [a, b, c], classificacoes, {}, {}, date(2026, 11, 28))
+
+    ocultos = texto.split("## Períodos ocultos por ano anterior")[1]
+    assert ocultos.index("semestre 3") < ocultos.index("semestre 2") < ocultos.index("semestre 1")

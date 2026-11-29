@@ -108,6 +108,23 @@ def _registered_ibge_and_cnpj_pattern() -> re.Pattern[str]:
     return re.compile(rf"(?<!\d)(?:{alternatives})(?!\d)")
 
 
+def _city_in_line(city: re.Pattern[str], line: str) -> bool:
+    """Cidade ou slug do cadastro como palavra própria: `dividaReal` não é `Areal`, mas `getPorciunculaData` é Porciúncula.
+
+    O casamento é no texto normalizado (sem acento, minúsculo); a fronteira usa o texto original: início de palavra é
+    início da linha, caractere anterior que não é letra ou dígito, ou letra maiúscula (camelCase); o fim é o fim da
+    linha ou um caractere que não é letra minúscula.
+    """
+    normalized = _normalize(line).replace("_", "-")
+    if len(normalized) != len(line):
+        return bool(city.search(normalized))
+    return any(
+        (match.start() == 0 or not line[match.start() - 1].isalnum() or line[match.start()].isupper())
+        and (match.end() == len(line) or not line[match.end()].islower())
+        for match in city.finditer(normalized)
+    )
+
+
 def _violations_in(path: str, lines: list[str]) -> list[str]:
     """Violações de uma lista de linhas: cidade ou slug do cadastro, UF entre aspas, IBGE ou CNPJ do cadastro."""
     city = re.compile("|".join(re.escape(w) for w in _registered_city_words()))
@@ -116,7 +133,7 @@ def _violations_in(path: str, lines: list[str]) -> list[str]:
     return [
         f"{path}:{number}: {line.strip()[:110]}"
         for number, line in enumerate(lines, start=1)
-        if city.search(_normalize(line).replace("_", "-")) or uf.search(line) or numbers.search(line)
+        if _city_in_line(city, line) or uf.search(line) or numbers.search(line)
     ]
 
 
@@ -192,3 +209,14 @@ def test_the_guard_fails_on_an_injected_literal(line):
 )
 def test_the_guard_ignores_lookalikes_that_are_not_tenant_literals(line):
     assert _violations_in("apps/web/lib/exemplo.ts", [line]) == []
+
+
+def test_cidade_so_conta_como_palavra_propria_e_uf_entre_aspas_continua_proibida():
+    words = re.compile("|".join(re.escape(w) for w in ("areal", "porciuncula")))
+
+    assert not _city_in_line(words, "dividaRealAcumulada: number;")
+    assert not _city_in_line(words, "const arealizado = 1;")
+    assert _city_in_line(words, "const x = 'Areal';")
+    assert _city_in_line(words, "getPorciunculaData()")
+    assert _city_in_line(words, "slug = 'porciuncula-rj'")
+    assert _violations_in("x.ts", ["const uf = 'RJ';"])

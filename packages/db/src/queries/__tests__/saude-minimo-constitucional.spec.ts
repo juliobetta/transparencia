@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   cleanupFixtures,
   createFixturePortalSlug,
+  seedAnoRecente,
   seedSaudeMinimo,
 } from "../../../tests/fixtures/seed";
 import { getSaudeMinimoConstitucional } from "../saude-minimo-constitucional";
@@ -258,5 +259,30 @@ describe("getSaudeMinimoConstitucional", () => {
 
     expect(resultado.serie.map((item) => item.ano)).toEqual([2020, 2021, 2022]);
     expect([resultado.anoInicial, resultado.anoFinal]).toEqual([2020, 2022]);
+  });
+
+  it("oculta o 3.1 divergente acima do limiar em ano anterior ao recente e mantém o do ano recente", async () => {
+    await seedAnoRecente(PORTAL_A, 2025);
+    const divergente = (ano: number) =>
+      seedSaudeMinimo({
+        portalSlug: PORTAL_A,
+        ano,
+        percentualAplicadoSaude: 20,
+        percentualTransferenciasSaude: 18,
+        percentualTransferenciasSaudeTabnet: 40,
+        divergenciaEntreVias: true,
+        divergenciaTransferenciasAcimaDoLimiar: true,
+      });
+    await divergente(2024);
+    await divergente(2025);
+
+    const anoDe = async (ano: number) =>
+      (await getSaudeMinimoConstitucional({ portalSlug: PORTAL_A, ano })).atual;
+
+    expect(await anoDe(2024)).toMatchObject({
+      ocultoPorAnoAnterior: true,
+      motivoOcultacao: "valores_inconsistentes_entre_si",
+    });
+    expect((await anoDe(2025))?.ocultoPorAnoAnterior).toBe(false);
   });
 });

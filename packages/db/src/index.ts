@@ -2,6 +2,7 @@ export { closeDb, db, dbWrite } from "./client";
 export * from "./constants";
 export * from "./migrator";
 export * from "./queries/analise-despesas-metrics";
+export * from "./queries/ano-recente";
 export * from "./queries/anos-com-caixa-siconfi";
 export * from "./queries/anos-com-indicadores-nacionais";
 export * from "./queries/city-interest";

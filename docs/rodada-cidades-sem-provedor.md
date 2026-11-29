@@ -40,7 +40,7 @@ O cadastro mexe em `elt/transform/seeds/seed_portais.csv`, `elt/portals/<slug>.y
 
 ## 2. Rodada das fontes nacionais
 
-Uma chamada por cidade e fonte, retomável. Fontes, na ordem: `obrasgov`, `emendas_federais`, `siops`, `siope`, `siconfi_rgf` (anexos 01, 02 e 06), `tce_estadual` (contratos e licitações), `farmacia_sus`, `siconfi_msc` (a maior), `saude_datasus` (CNES, produção, população; roda **por UF**, depois de todas as fontes por cidade).
+Uma chamada por cidade e fonte, retomável. Fontes, na ordem: `obrasgov`, `emendas_federais`, `siope`, `siconfi_rgf` (anexos 01, 02 e 06), `tce_estadual` (contratos e licitações), `farmacia_sus`, `siconfi_msc` (a maior), `saude_datasus` (CNES, produção, população) e `siops` rodam **por UF**, depois de todas as fontes por cidade. O `siops` baixa o TABNET uma vez por ano para todas as cidades pendentes da UF e grava só as cidades completas ("tudo ou nada" por cidade): cidade com lacuna fica `failed` no log, com o motivo em `error`, e as demais seguem. Fora do ar o TABNET, todas as cidades do lote ficam `failed`.
 
 Cada tentativa vira uma linha em `data/rodadas/fontes-nacionais.jsonl` (`LOG=` troca o arquivo): `portal_slug`, `source`, `status`, `started_at`, `finished_at`, `duration_seconds`, `rows`, `rows_by_table`, `error`. Linha truncada no log (queda no meio da gravação) é ignorada com aviso e a retomada segue.
 
@@ -143,6 +143,82 @@ Resumo rápido do log (precisa de `jq`):
 ```bash
 jq -r '[.portal_slug, .source, .status, (.rows // "n/d"), .duration_seconds, (.error // "")] | @tsv' data/rodadas/fontes-nacionais.jsonl
 ```
+
+## 5. Ondas por mesorregião (todas as cidades do estado)
+
+As 79 cidades que faltam entram por mesorregião, das menores às maiores, com as cidades acima do corte de população **fora das ondas** e por último. A lista de cidades, o corte e a mesorregião são sempre argumento (nada fixo no código); a ordem e os números esperados estão na spec da story, seção "Ondas". Cada onda repete os passos abaixo. **Passos humanos em negrito.**
+
+```bash
+export DATABASE_URL=postgresql://postgres:postgres@localhost:5544/postgres   # só localhost
+make db/backup
+# 1. Cadastro: o corte de 200 mil é o POPULACAO_MAXIMA (parâmetro de volume do portal, sem base legal)
+make elt/registrar-municipios MESORREGIAO=<id> POPULACAO_MAXIMA=200000 DRY_RUN=1
+```
+
+**1. Conferir a tabela.** Esperado: as cidades abaixo do corte como `a_criar`; as acima como `adiada_grande` (não são gravadas; entram na onda das grandes). `POPULACAO_MINIMA` serve à onda das grandes (use corte + 1, por exemplo 200001, porque os dois limites são inclusivos). Piso maior que o corte é recusado. Com corte e população indisponível a cidade vira `erro` e nada é gravado dela.
+
+```bash
+make elt/registrar-municipios MESORREGIAO=<id> POPULACAO_MAXIMA=200000         # grava
+PYTHONPATH=. uv run --project elt python elt/scripts/propose_cnpj_prefeitura.py            # proposta (só leitura)
+PYTHONPATH=. uv run --project elt python elt/scripts/propose_cnpj_prefeitura.py --apply    # grava só as linhas "novo"
+git status && git diff --stat                                                              # revisar e commitar o cadastro
+```
+
+**Brasão e Wikidata:** as consultas ao Wikidata e ao Commons são seriais (intervalo mínimo de 2 s), com User-Agent descritivo e retry que respeita o `Retry-After` (até 4 tentativas). Se o Wikidata seguir recusando (HTTP 429), a cidade **não vira erro**: é cadastrada com o selo neutro e a coluna `detalhe` avisa. Para buscar só o brasão depois, com alguns minutos de espera: `make elt/registrar-municipios MESORREGIAO=<id> POPULACAO_MAXIMA=200000 COMPLETAR_BRASOES=1` (cidade já cadastrada **sem brasão** busca só o brasão; o resto não é regravado). Cuidado: a opção vale para toda cidade sem brasão da mesorregião, inclusive as antigas; confira o `--dry-run` antes.
+
+**2. Conferir a proposta de CNPJ** antes do `--apply`: cidade sem `cnpj_prefeitura` fica com o PNCP `no_data` e vira linha do relatório.
+
+```bash
+make elt/national-sources PORTAIS="<slugs da onda>" DRY_RUN=1   # plano
+make elt/national-sources PORTAIS="<slugs da onda>"             # retomável; repetir o comando retoma só o pendente
+```
+
+- `WORKERS` (até 8) só acelera as fontes por cidade que permitem; **MSC e PNCP nunca em paralelo**. A MSC leva cerca de 95 s por cidade (estimativa; o limite de taxa do Tesouro não foi verificado); depois da carga anual use só `MONTHS`.
+- Se a rodada pausar por HTTP 429, esperar o tempo indicado e repetir o mesmo comando.
+- O ObrasGov por UF só entra se a onda 1 mostrar o ObrasGov como gargalo (medir pelo `duration_seconds` do log antes de mudar o código).
+
+```bash
+make dbt/seed && make dbt/run && make dbt/test     # banco local
+make elt/relatorio-qualidade ONDA="<nome>" PORTAIS="<slugs da onda>" \
+  CLASSIFICACOES=<onda>-classificacoes.csv SAIDA=_bmad-output/implementation-artifacts/viabilidade-28-12-<onda>.md
+```
+
+### Ano recente e período oculto por ano anterior
+
+Só o **ano recente** bloqueia a cidade. O ano de referência é o último com RGF da própria cidade (`ano_referencia_rgf` em `fct_qualidade_por_cidade`, calculado dos dados) e o ano recente vai dele até `anos_recentes_que_bloqueiam - 1` anos antes. `anos_recentes_que_bloqueiam` está no `seed_constantes_fiscais` (domínio `qualidade_dado`, hoje 2; é parâmetro do portal, sem base legal). Com `ano_referencia_rgf = 2026` e `2`, são recentes 2025 e 2026; nenhum ano é escrito no código.
+
+- **Bloqueia:** `dado_a_conferir` sem classificação que resolva, e divergência do indicador 3.1 do SIOPS acima do limiar sem exceção, **em ano recente**; RGF ou SIOPS ausente, vazio ou fora do prazo (ex.: o RGF do último ano da cidade não saiu); série curta no RGF de pessoal; `cod_ibge` ausente ou repetido.
+- **Não bloqueia, mas fica oculto na tela:** período marcado (`dado_a_conferir` em dívida ou pessoal, ou 3.1 divergente acima do limiar) de ano anterior ao recente, qualquer que seja a classificação (inclusive `erro_da_fonte` e `variacao_real`: a tela já não diferenciava as classificações). A tela não mostra o número (célula, card ou percentual), mostra o motivo no lugar e, em pessoal, o resumo "Não mostramos N períodos de anos anteriores" uma vez na página. No SIOPS só o 3.1 do ano some; os outros indicadores seguem. Em ano recente nada muda.
+- **Relatório:** a seção "Períodos ocultos por ano anterior" lista cidade, fonte, ano, período, classificação e motivo, na ordem sem classificação ou `indeterminado`, `erro_da_fonte`, `variacao_real` (consulta `siops_divergencias_por_ano.sql` e `periodos_a_conferir.sql`, flag `periodo_recente`).
+- **Risco aceito:** ocultar não corrige o dado nem afirma erro da Prefeitura; só informa que o portal não o mostra. A régua segue critério de publicação do portal, não certificação contábil (contador-publico e jurista-fiscal).
+
+### Régua "fica no ar" e classificação dos períodos marcados
+
+Piso por cidade: **RGF e SIOPS presentes**, **nenhum período recente `dado_a_conferir` sem classificação**, cadastro íntegro (`cod_ibge` presente e único), **sem série curta no RGF de pessoal** (a regra dos vizinhos não se aplica; cidade recém-criada com série legítima só publica por exceção registrada) e **sem divergência, em ano recente, entre as vias do indicador 3.1 do SIOPS** (só passa com a nota de divergência já exibida na tela, registrada como exceção). "Presente" é a série esperada para a periodicidade da cidade (RGF semestral não é ausência) com o período mais recente dentro do prazo. A janela de prazo é uma aproximação: o próximo período (fim + 2, 4 ou 6 meses, conforme bimestre, quadrimestre ou semestre) só vence depois da defasagem de publicação da fonte (`seed_fontes_coleta`; a tolerância de coleta só entra quando o catálogo não informa a defasagem, hoje o SIOPS); **revisada pelo contador-publico, e o prazo legal de transmissão ao SIOPS segue não verificado (jurista-fiscal)** (fica em `elt/analysis/qualidade_onda/painel_por_cidade.sql`).
+
+
+Decisão do Julio: a fonte com período que termina no **ano corrente** também conta como presente, mesmo fora da janela de prazo. A janela continua valendo para o período do ano anterior. Regra ainda não revisada pelo contador-publico.
+Cada período marcado recebe uma classificação em snake_case num CSV (`portal_slug,dominio,ano,periodicidade,periodo,classificacao,nota`):
+
+| classificação | uso | passa na régua |
+|---|---|---|
+| `erro_da_fonte` | a evidência (valor, série da própria cidade e das vizinhas, comparação entre as duas vias) aponta lançamento errado na fonte | sim |
+| `variacao_real` | a evidência mostra que o salto é real | sim |
+| `indeterminado` | a evidência não decide | **não** |
+
+A classificação é **proposta com evidência** e revista pelo contador-publico; o Julio só aprova ou ajusta a lista. O arquivo nasce do proponente, que lê o banco local e escreve a evidência (valor, mediana da série não marcada da própria cidade, gasto, percentuais) na `nota`:
+
+```bash
+PYTHONPATH=. uv run --project elt python elt/scripts/propor_classificacoes.py --portais <slugs da onda> --saida <onda>-classificacoes.csv
+```
+
+**Aprovar o CSV é decidir o que vai ao ar:** `erro_da_fonte` e `variacao_real` passam na régua, e só `indeterminado` de ano recente bloqueia (em ano anterior nada bloqueia: a tela oculta o período). Os limiares do proponente são heurísticas do portal, sem conferência na fonte. Antes de aprovar, leia a `nota` de cada linha `erro_da_fonte` e troque para `indeterminado` as que a evidência não sustentar.
+
+`variacao_real` é rótulo fixo: a `nota` diz se é falso positivo da marca dos vizinhos ou diferença de base de cálculo do limite do Siconfi. `indeterminado` é o que a evidência não decide e não passa; o Julio pode trocar a linha (e o motivo fica na nota). Para as 13 cidades do noroeste a proposta está em `_bmad-output/implementation-artifacts/classificacoes-propostas-28-12-noroeste.csv`. Período marcado sem linha no CSV conta como sem classificação (não passa). Exceções de publicação, caso a caso, vão em `EXCECOES=` (CSV `portal_slug,nota`) e aparecem no relatório como `publica_por_excecao`. Quem não passar fica **carregada e não publicada**.
+
+O relatório mostra os vereditos `publica`, `publica_por_excecao` e `carregada_nao_publicada`, a rodada cidade × fonte, as limitações aceitas (risco de falso negativo, SIOPE só desejável, corte sem base legal) e a seção da RCL. **3. Reconferir a regra de sanidade da RCL** entre as ondas (falso positivo vira achado; reabrir o 30% só pela regra da 28.7). Esta régua é critério de publicação do portal, não certificação contábil.
+
+Publicação das cidades grandes: cidade acima do corte é carregada em qualquer cenário e publicada só se a página disser com clareza o que tem e o que não tem.
 
 ## O que a rodada não faz
 

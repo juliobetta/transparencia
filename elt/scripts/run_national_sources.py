@@ -46,6 +46,7 @@ STATUS_FAILED = "failed"
 # Carga concluída, mas o extrator registrou requests que falharam (o motivo fica em `error`).
 STATUS_PARTIAL = "partial"
 COMPLETED_STATUSES = {STATUS_OK, STATUS_NO_DATA, STATUS_PARTIAL}
+KNOWN_STATUSES = COMPLETED_STATUSES | {STATUS_FAILED}
 # O libpq dá prioridade a estes parâmetros da URL sobre o host do endereço.
 DATABASE_URL_HOST_OVERRIDES = {"host", "hostaddr", "service"}
 
@@ -80,6 +81,9 @@ class Source:
     # Quantas cidades dessa fonte podem rodar ao mesmo tempo. `None`: sem limite próprio. Todas ficam em 1 (o PNCP
     # recusou 4 requisições em voo no spike) e `--workers` não se aplica a elas.
     max_concurrency: int | None = 1
+    # O script de escopo UF imprime, na última linha, o resultado de cada cidade (`siops_por_cidade`): a falha de uma
+    # não derruba as demais e cada uma ganha o seu status no log.
+    reports_per_city: bool = False
 
 
 # Teto de cidades em paralelo: cada worker abre conexões com o Postgres local (limite padrão de 100 conexões).
@@ -93,7 +97,8 @@ SCOPE_STATE = "state"
 SOURCES = [
     Source("obrasgov", extract_key="obrasgov"),
     Source("emendas_federais", extract_key="emendas_federais"),
-    Source("siops", extract_key="siops"),
+    # Um TABNET por ano para todas as cidades da UF (por cidade seriam ~3 min cada); falha e "tudo ou nada" por cidade.
+    Source("siops", script="elt/extract/siops_lote.py", scope=SCOPE_STATE, reports_per_city=True),
     Source("siope", extract_key="siope"),
     Source("siconfi_rgf", extract_key="siconfi_rgf"),
     Source("tce_estadual", extract_key="tce_estadual"),
@@ -159,7 +164,10 @@ PNCP_REASON_MESSAGES = {
     "sem_cod_ibge": NO_IBGE_CODE_REASON,
     "sem_cnpj": NO_CNPJ_REASON,
     "cnpj_cadastro_nao_confere": (
-        "CNPJ do cadastro não confere: há compras de outros órgãos no município e nenhuma com o CNPJ da Prefeitura"
+        "CNPJ do cadastro não confere: não consta no cadastro de órgãos do PNCP e há compras de outros órgãos no município"
+    ),
+    "cnpj_nao_verificado": (
+        "sem compra da Prefeitura e há compras de outros órgãos; não deu para conferir o CNPJ no cadastro de órgãos do PNCP"
     ),
 }
 PNCP_REQUESTS_FILE = Path("pncp") / "requests.json"
@@ -503,24 +511,53 @@ def run_state_source(
     try:
         result = runner(python_command(str(source.script), "--portais", *portal_slugs, *year_args))
         status, error = (STATUS_OK, None) if result.returncode == 0 else (STATUS_FAILED, _tail(result))
+        por_cidade = _read_per_city_report(result.stdout) if source.reports_per_city and status == STATUS_OK else {}
     except Exception as err:  # a rodada segue para as outras UFs
-        status, error = STATUS_FAILED, f"{type(err).__name__}: {err}"
+        status, error, por_cidade = STATUS_FAILED, f"{type(err).__name__}: {err}", {}
     finished = datetime.now(timezone.utc)
-    return [
-        Attempt(
+
+    def attempt_of(slug: str) -> Attempt:
+        # Cidade ausente do relatório não pode valer como carregada: falha e repete na retomada.
+        report = por_cidade.get(slug) if source.reports_per_city and status == STATUS_OK else None
+        cidade_status, cidade_error, cidade_rows = (
+            (
+                report["status"] if report.get("status") in KNOWN_STATUSES else STATUS_FAILED,
+                report.get("error")
+                if report.get("status") in KNOWN_STATUSES
+                else f"status desconhecido no relatório do lote: {report.get('status')!r}",
+                report.get("rows"),
+            )
+            if report is not None
+            else (STATUS_FAILED, "cidade sem resultado no relatório do lote", None)
+            if source.reports_per_city and status == STATUS_OK
+            else (status, error, None)
+        )
+        return Attempt(
             portal_slug=slug,
             source=source.key,
-            status=status,
+            status=cidade_status,
             started_at=started.isoformat(),
             finished_at=finished.isoformat(),
             duration_seconds=round((finished - started).total_seconds(), 3),
-            rows=None,
+            rows=cidade_rows,
             rows_by_table={},
-            error=error,
+            error=cidade_error,
             shared_run=True,
         )
-        for slug in portal_slugs
-    ]
+
+    return [attempt_of(slug) for slug in portal_slugs]
+
+
+def _read_per_city_report(stdout: str | None) -> dict[str, dict]:
+    """Lê `{"siops_por_cidade": {...}}` da última linha JSON da saída do script de lote."""
+    for line in reversed((stdout or "").strip().splitlines()):
+        try:
+            report = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(report, dict) and isinstance(report.get("siops_por_cidade"), dict):
+            return report["siops_por_cidade"]
+    return {}
 
 
 def append_attempt(log_path: Path, attempt: Attempt) -> None:
@@ -676,7 +713,7 @@ def format_summary(attempts: list[Attempt]) -> str:
         )
         for a in attempts
     ]
-    widths = [max(len(h), *(len(row[i]) for row in rows)) for i, h in enumerate(headers)] if rows else []
+    widths = [max([len(h), *(len(row[i]) for row in rows)]) for i, h in enumerate(headers)]
     return "\n".join(
         "  ".join(cell.ljust(widths[i]) for i, cell in enumerate(line)).rstrip() for line in [headers, *rows]
     )

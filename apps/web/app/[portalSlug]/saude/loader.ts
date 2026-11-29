@@ -130,14 +130,13 @@ async function fetchRawSaudeData(
     ),
   ]);
 
-  // Sem dados do portal municipal, "Para fiscalizar" vem só das fontes federais e do Tribunal de Contas.
+  // Sem dados do portal municipal, "Para fiscalizar" vem só das fontes federais.
   const semPortalMunicipal =
     portalConfig !== null && portalSemProvedorMunicipal(portalConfig);
   const fiscalizacaoFederal = semPortalMunicipal
     ? await carregarFiscalizacaoFederal({
         portalSlug: tenantSlug,
         ano: context.selectedYear,
-        area: "saude",
         codigoFuncao: CODIGO_FUNCAO_SAUDE,
       })
     : null;

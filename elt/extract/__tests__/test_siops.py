@@ -5,6 +5,7 @@ import pytest
 from elt.core.config import PortalConfig
 from elt.extract.siops import (
     INDICADORES_SEM_TETO_PERCENTUAL,
+    INDICADORES_TABNET,
     INDICADORES_TELA,
     VIA_CONSULTA_ANO,
     VIA_TABNET,
@@ -13,6 +14,7 @@ from elt.extract.siops import (
     codigo_siops,
     divergencias_entre_vias,
     extrair_siops,
+    extrair_siops_por_cidade,
     parse_consulta_ano,
     parse_tabnet,
     validar_faixa,
@@ -341,3 +343,101 @@ def test_extrair_divergencia_do_minimo_entre_vias_falha_e_a_dos_demais_so_avisa(
         with patch.object(SiopsExtractor, "consultar_ano", side_effect=consulta("22.00", "10")):
             with pytest.raises(SiopsError, match="mínimo de saúde"):
                 SiopsExtractor(min_interval_seconds=0).extrair([portal], [2024])
+
+
+def _portal_sintetico(slug: str, cod_ibge: int) -> PortalConfig:
+    return PortalConfig(
+        slug=slug,
+        display_name=slug,
+        uf="ZZ",
+        portal_url="",
+        base_host="",
+        cidade_clean=slug,
+        ano_inicial=2024,
+        empresa_padrao="",
+        assets={},
+        cod_ibge=cod_ibge,
+    )
+
+
+PORTAL_ALFA = _portal_sintetico("alfa-zz", 9900011)
+PORTAL_BETA = _portal_sintetico("beta-zz", 9900029)
+PORTAL_GAMA = _portal_sintetico("gama-zz", 9900037)
+
+
+def _valores(percentual: str = "20.18"):
+    return {"2.1": Decimal("1"), "3.1": Decimal("2"), "3.2": Decimal(percentual)}
+
+
+def test_por_cidade_baixa_o_tabnet_uma_vez_por_ano_e_grava_so_cidades_completas_com_portal_slug():
+    tabnet = MagicMock(
+        return_value={"990001": Decimal("20.18"), "990002": Decimal("20.18"), "990003": Decimal("20.18")}
+    )
+    with (
+        patch.object(SiopsExtractor, "baixar_tabnet", tabnet),
+        patch.object(SiopsExtractor, "consultar_ano", return_value=_valores()),
+    ):
+        resultado = SiopsExtractor(min_interval_seconds=0).extrair_por_cidade([PORTAL_ALFA, PORTAL_BETA], [2024])
+
+    # Um download por indicador do TABNET e por ano, não por cidade.
+    assert tabnet.call_count == len(INDICADORES_TABNET)
+    assert resultado.erros == {}
+    assert set(resultado.linhas) == {"alfa-zz", "beta-zz"}
+    assert all(item["portal_slug"] == slug for slug, linhas in resultado.linhas.items() for item in linhas)
+
+
+def test_por_cidade_cidade_fora_do_tabnet_falha_sozinha_e_as_demais_seguem():
+    # O TABNET só tem a alfa e a gama: a beta (código de 6 dígitos ausente) não grava nada.
+    with (
+        patch.object(
+            SiopsExtractor, "baixar_tabnet", return_value={"990001": Decimal("20.18"), "990003": Decimal("20.18")}
+        ),
+        patch.object(SiopsExtractor, "consultar_ano", return_value=_valores()),
+    ):
+        resultado = SiopsExtractor(min_interval_seconds=0).extrair_por_cidade(
+            [PORTAL_ALFA, PORTAL_BETA, PORTAL_GAMA], [2024]
+        )
+
+    assert set(resultado.linhas) == {"alfa-zz", "gama-zz"}
+    assert set(resultado.erros) == {"beta-zz"}
+    assert "beta-zz" in resultado.erros["beta-zz"]
+
+
+def test_por_cidade_divergencia_critica_do_minimo_derruba_so_a_cidade():
+    def consulta(cod_ibge, ano, periodo):
+        return _valores("30.00" if cod_ibge == PORTAL_BETA.cod_ibge else "20.18")
+
+    with (
+        patch.object(
+            SiopsExtractor, "baixar_tabnet", return_value={"990001": Decimal("20.18"), "990002": Decimal("20.18")}
+        ),
+        patch.object(SiopsExtractor, "consultar_ano", side_effect=consulta),
+    ):
+        resultado = SiopsExtractor(min_interval_seconds=0).extrair_por_cidade([PORTAL_ALFA, PORTAL_BETA], [2024])
+
+    assert set(resultado.linhas) == {"alfa-zz"}
+    assert "mínimo de saúde" in resultado.erros["beta-zz"]
+
+
+def test_por_cidade_tabnet_fora_do_ar_aborta_o_lote_inteiro():
+    with (
+        patch.object(SiopsExtractor, "baixar_tabnet", side_effect=SiopsError("fora do ar")),
+        pytest.raises(SiopsError, match="TABNET"),
+    ):
+        SiopsExtractor(min_interval_seconds=0).extrair_por_cidade([PORTAL_ALFA], [2024])
+
+
+def test_extrair_estrito_continua_levantando_na_primeira_cidade_com_lacuna():
+    with (
+        patch.object(SiopsExtractor, "baixar_tabnet", return_value={"990001": Decimal("20.18")}),
+        patch.object(SiopsExtractor, "consultar_ano", return_value=_valores()),
+        pytest.raises(SiopsError, match="beta-zz"),
+    ):
+        SiopsExtractor(min_interval_seconds=0).extrair([PORTAL_ALFA, PORTAL_BETA], [2024])
+
+
+def test_extrair_siops_por_cidade_delega_ao_extrator():
+    extrator = MagicMock()
+    assert (
+        extrair_siops_por_cidade([PORTAL_ALFA], [2024], extractor=extrator) is extrator.extrair_por_cidade.return_value
+    )
