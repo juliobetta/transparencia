@@ -261,6 +261,7 @@ function buildLrfPessoalDaHome(
     statusLrf: lrf.rgf.statusLrf,
     limites: lrf.limitesLrf,
     dadoAConferir: lrf.rgf.dadoAConferir,
+    ocultoPorAnoAnterior: lrf.rgf.ocultoPorAnoAnterior,
   };
 }
 

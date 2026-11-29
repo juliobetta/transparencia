@@ -660,6 +660,33 @@ describe("buildSituacaoCidadeCards - dívida da Prefeitura", () => {
     expect(JSON.stringify(lrf)).not.toMatch(/150,89|Acima do limite/);
   });
 
+  it("gasto com pessoal de ano anterior oculto: manchete e nota do período oculto, sem valores nem percentual", () => {
+    const lrf = card(
+      base({
+        lrfPessoal: {
+          ...lrfPessoal,
+          percentualDespesaPessoal: 150.89,
+          despesaPessoal12Meses: 34_000_000,
+          receitaCorrenteLiquidaAjustada: 33_000_000,
+          statusLrf: null,
+          dadoAConferir: true,
+          ocultoPorAnoAnterior: true,
+        },
+        lrfDetailUrl: "/p/pessoal",
+      }),
+      "lrf",
+    );
+    expect(lrf?.manchete).toBe("Período não mostrado");
+    expect(lrf?.complemento).toBeNull();
+    expect(lrf?.medidorLimite).toBeNull();
+    expect(lrf?.linhaComplementar).toBeNull();
+    expect(lrf?.notaOrigem).toBeNull();
+    expect(lrf?.notaPeriodo).toMatch(/^Não mostramos este período/);
+    expect(JSON.stringify(lrf)).not.toMatch(
+      /150,89|34,0 mi|33,0 mi|Gasto com pessoal de/,
+    );
+  });
+
   it("gasto com pessoal consistente continua com o percentual como manchete", () => {
     const lrf = card(base({ lrfPessoal, lrfDetailUrl: "/p/pessoal" }), "lrf");
     expect(lrf?.manchete).toMatch(/%$/);
