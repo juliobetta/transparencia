@@ -70,7 +70,7 @@ def fetch_entes(session: requests.Session | None = None, estado_prefix: str | No
     http = session or requests.Session()
     items: list[dict] = []
     offset = 0
-    estado_filter = (
+    estado_filter: dict[str, str] = (
         {
             "q": json.dumps(
                 {"cod_ibge": {"$between": [int(estado_prefix) * 100000, int(estado_prefix) * 100000 + 99999]}}
@@ -80,9 +80,10 @@ def fetch_entes(session: requests.Session | None = None, estado_prefix: str | No
         else {}
     )
     while True:
+        params: dict[str, str | int] = {"offset": offset, "limit": PAGE_SIZE, **estado_filter}
         response = http.get(
             ENTES_URL,
-            params={"offset": offset, "limit": PAGE_SIZE, **estado_filter},
+            params=params,
             headers={"User-Agent": USER_AGENT},
             timeout=TIMEOUT_SECONDS,
         )

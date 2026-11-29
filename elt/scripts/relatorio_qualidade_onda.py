@@ -113,7 +113,7 @@ def hidden_periods(periods: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
 def hidden_order(period: dict[str, Any], classifications: dict[PeriodKey, str]) -> int:
     """Sem classificação ou `indeterminado` primeiro, depois `erro_da_fonte`, depois `variacao_real`."""
     return {CLASSIFICATION_ERROR_IN_SOURCE: 1, CLASSIFICATION_REAL_VARIATION: 2}.get(
-        classifications.get(period_key(period)), 0
+        classifications.get(period_key(period), ""), 0
     )
 
 
