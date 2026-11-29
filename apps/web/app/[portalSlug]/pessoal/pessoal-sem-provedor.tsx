@@ -14,7 +14,10 @@ import {
 } from "@/lib/ano-padrao-secao";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
-import { TEXTOS_DADO_A_CONFERIR } from "@/lib/dado-a-conferir";
+import {
+  TEXTOS_DADO_A_CONFERIR,
+  TEXTOS_PERIODO_OCULTO,
+} from "@/lib/dado-a-conferir";
 
 export interface PessoalSemProvedorProps {
   portalSlug: string;
@@ -97,9 +100,12 @@ export async function PessoalSemProvedor({
             <p
               className={`stat-value-lg ${rgf.dadoAConferir ? "" : "text-brand-text"}`}
             >
-              {rgf.dadoAConferir
-                ? TEXTOS_DADO_A_CONFERIR.manchete
-                : fmtPercent(rgf.percentualDespesaPessoal)}
+              {(() => {
+                if (rgf.ocultoPorAnoAnterior)
+                  return TEXTOS_PERIODO_OCULTO.manchete;
+                if (rgf.dadoAConferir) return TEXTOS_DADO_A_CONFERIR.manchete;
+                return fmtPercent(rgf.percentualDespesaPessoal);
+              })()}
             </p>
             {limites && !rgf.dadoAConferir ? (
               <p className="caption">
@@ -109,16 +115,18 @@ export async function PessoalSemProvedor({
               </p>
             ) : null}
           </div>
-          <div className="space-y-1">
-            <p className="eyebrow">Gasto com pessoal em 12 meses</p>
-            <p className="stat-value-lg">
-              {fmtCompact(rgf.despesaPessoal12Meses)}
-            </p>
-            <p className="caption">
-              Receita-base do limite (receita corrente líquida ajustada):{" "}
-              {fmtCompact(rgf.receitaCorrenteLiquidaAjustada)}.
-            </p>
-          </div>
+          {rgf.ocultoPorAnoAnterior ? null : (
+            <div className="space-y-1">
+              <p className="eyebrow">Gasto com pessoal em 12 meses</p>
+              <p className="stat-value-lg">
+                {fmtCompact(rgf.despesaPessoal12Meses)}
+              </p>
+              <p className="caption">
+                Receita-base do limite (receita corrente líquida ajustada):{" "}
+                {fmtCompact(rgf.receitaCorrenteLiquidaAjustada)}.
+              </p>
+            </div>
+          )}
         </div>
         {limites && !rgf.dadoAConferir ? (
           <ThresholdMeter
@@ -133,7 +141,10 @@ export async function PessoalSemProvedor({
             valueText={`${fmtPercent(rgf.percentualDespesaPessoal)} da receita; teto de ${fmtPercent(limites.maximo)}`}
           />
         ) : null}
-        {rgf.dadoAConferir ? (
+        {rgf.ocultoPorAnoAnterior ? (
+          <p className="caption">{TEXTOS_PERIODO_OCULTO.motivo}</p>
+        ) : null}
+        {rgf.dadoAConferir && !rgf.ocultoPorAnoAnterior ? (
           <>
             <p>
               {TEXTOS_DADO_A_CONFERIR.valoresEnviados(
@@ -146,8 +157,10 @@ export async function PessoalSemProvedor({
           </>
         ) : null}
         <p className="caption">
-          Este é o número oficial do RGF ({periodo}) enviado pela Prefeitura ao
-          Tesouro; não é calculado por nós. Fonte:{" "}
+          {rgf.ocultoPorAnoAnterior
+            ? null
+            : `Este é o número oficial do RGF (${periodo}) enviado pela Prefeitura ao Tesouro; não é calculado por nós. `}
+          Fonte:{" "}
           <a
             href={FONTES_OFICIAIS.siconfi.url}
             target="_blank"

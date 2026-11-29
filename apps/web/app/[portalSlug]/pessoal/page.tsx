@@ -15,7 +15,10 @@ import { ProventosDistributionChart } from "@/components/proventos-distribution-
 import { cidadeSemProvedorMunicipal } from "@/components/secao-indisponivel";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
-import { TEXTOS_DADO_A_CONFERIR } from "@/lib/dado-a-conferir";
+import {
+  TEXTOS_DADO_A_CONFERIR,
+  TEXTOS_PERIODO_OCULTO,
+} from "@/lib/dado-a-conferir";
 import { createSecaoMunicipalMetadata } from "@/lib/metadata";
 import { loadPessoalData } from "./loader";
 import { PessoalSemProvedor } from "./pessoal-sem-provedor";
@@ -83,6 +86,8 @@ export default async function PessoalPage({
     notaFonteLrf,
     percentualExibido,
     dadoAConferirLrf,
+    periodoOcultoLrf,
+    periodosOcultos,
     rgf,
     periodoRgfRotulo,
     chefiasTrend,
@@ -121,6 +126,11 @@ export default async function PessoalPage({
             </>
           ) : null}
         </p>
+        {periodosOcultos > 0 && (
+          <p className="caption" data-testid="resumo-periodos-ocultos">
+            {TEXTOS_PERIODO_OCULTO.resumo(periodosOcultos)}
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
@@ -130,11 +140,13 @@ export default async function PessoalPage({
         >
           <p className="eyebrow">{folhaKpi.title}</p>
           <p className={`stat-value-lg ${corDaManchete}`}>
-            {dadoAConferirLrf
-              ? TEXTOS_DADO_A_CONFERIR.manchete
-              : fmtPercent(percentualExibido)}
+            {(() => {
+              if (periodoOcultoLrf) return TEXTOS_PERIODO_OCULTO.manchete;
+              if (dadoAConferirLrf) return TEXTOS_DADO_A_CONFERIR.manchete;
+              return fmtPercent(percentualExibido);
+            })()}
           </p>
-          {dadoAConferirLrf && rgf && periodoRgfRotulo && (
+          {dadoAConferirLrf && !periodoOcultoLrf && rgf && periodoRgfRotulo && (
             <p>
               {TEXTOS_DADO_A_CONFERIR.valoresEnviados(
                 fmtCompact(rgf.despesaPessoal12Meses),

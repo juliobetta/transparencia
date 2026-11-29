@@ -25,3 +25,10 @@ export const TEXTOS_PERIODO_OCULTO = {
   indicadorSaude:
     "Não mostramos este indicador neste ano: duas consultas ao governo federal deram números diferentes. Os outros indicadores do ano continuam disponíveis.",
 } as const;
+
+/** Quantos dos períodos que a página usaria ficaram ocultos por ano anterior (o resumo da página usa este número). */
+export const contarPeriodosOcultos = (
+  periodos: ReadonlyArray<
+    { ocultoPorAnoAnterior?: boolean } | null | undefined
+  >,
+): number => periodos.filter((periodo) => periodo?.ocultoPorAnoAnterior).length;

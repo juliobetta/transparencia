@@ -1,6 +1,10 @@
 import { getPartialYearPeriod } from "@transparencia/ui";
 import { CATEGORIA_REGIME_LABELS } from "@/lib/constants/pessoal";
-import { TEXTOS_DADO_A_CONFERIR } from "@/lib/dado-a-conferir";
+import {
+  contarPeriodosOcultos,
+  TEXTOS_DADO_A_CONFERIR,
+  TEXTOS_PERIODO_OCULTO,
+} from "@/lib/dado-a-conferir";
 import type { loadPessoalData } from "./loader";
 
 type PessoalRawData = Awaited<ReturnType<typeof loadPessoalData>>;
@@ -82,7 +86,9 @@ export function buildPessoalViewModel(raw: PessoalRawData) {
     if (rgf.dadoAConferir) {
       return {
         title: "Gasto com Pessoal (LRF)",
-        subtext: TEXTOS_DADO_A_CONFERIR.nota,
+        subtext: rgf.ocultoPorAnoAnterior
+          ? TEXTOS_PERIODO_OCULTO.motivo
+          : TEXTOS_DADO_A_CONFERIR.nota,
         alert: false,
       };
     }
@@ -268,6 +274,8 @@ export function buildPessoalViewModel(raw: PessoalRawData) {
     origemPercentual,
     percentualExibido,
     dadoAConferirLrf: rgf?.dadoAConferir ?? false,
+    periodoOcultoLrf: rgf?.ocultoPorAnoAnterior ?? false,
+    periodosOcultos: contarPeriodosOcultos([rgf, rgfAnterior]),
     periodoRgfRotulo,
     rgf,
     notaFonteLrf: rgf
