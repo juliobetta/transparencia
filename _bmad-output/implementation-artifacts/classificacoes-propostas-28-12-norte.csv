@@ -1,0 +1,23 @@
+portal_slug,dominio,ano,periodicidade,periodo,classificacao,nota
+carapebus-rj,divida,2024,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+conceicao-de-macabu-rj,divida,2022,quadrimestral,2,erro_da_fonte,limite em reais do Siconfi destoa 64.1% do limite legal sobre a mesma receita
+conceicao-de-macabu-rj,divida,2022,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 60.1% do limite legal sobre a mesma receita
+conceicao-de-macabu-rj,divida,2023,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 63.9% do limite legal sobre a mesma receita
+conceicao-de-macabu-rj,divida,2023,quadrimestral,2,erro_da_fonte,limite em reais do Siconfi destoa 54.8% do limite legal sobre a mesma receita
+conceicao-de-macabu-rj,divida,2023,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 59.0% do limite legal sobre a mesma receita
+quissama-rj,divida,2023,semestral,1,indeterminado,"receita 301,4 mi vs mediana 462,9 mi da série não marcada (65%): a evidência não decide"
+quissama-rj,pessoal,2023,semestral,1,indeterminado,"receita 301,4 mi vs mediana 462,9 mi da série não marcada (65%); gasto 110,8 mi (67% da mediana): a evidência não decide"
+sao-fidelis-rj,divida,2021,quadrimestral,2,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+sao-fidelis-rj,divida,2021,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+sao-fidelis-rj,divida,2022,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+sao-fidelis-rj,divida,2023,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+sao-fidelis-rj,divida,2023,quadrimestral,2,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+sao-fidelis-rj,divida,2023,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+sao-fidelis-rj,divida,2024,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+sao-fidelis-rj,divida,2024,quadrimestral,2,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+sao-fidelis-rj,divida,2024,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+sao-fidelis-rj,divida,2025,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+sao-francisco-de-itabapoana-rj,divida,2025,quadrimestral,1,erro_da_fonte,"receita 49,6 mi vs mediana 302,3 mi da série não marcada (16%): receita lançada parcial; percentual distorcido pelo denominador"
+sao-francisco-de-itabapoana-rj,pessoal,2025,quadrimestral,1,erro_da_fonte,"receita 45,3 mi vs mediana 302,3 mi da série não marcada (15%); gasto 170,6 mi (104% da mediana): receita lançada parcial; gasto estável"
+sao-joao-da-barra-rj,divida,2024,quadrimestral,1,erro_da_fonte,"receita 140,3 mi vs mediana 845,3 mi da série não marcada (17%): receita lançada parcial; percentual distorcido pelo denominador"
+sao-joao-da-barra-rj,pessoal,2024,quadrimestral,1,erro_da_fonte,"receita 138,4 mi vs mediana 839,4 mi da série não marcada (16%); gasto 359,1 mi (102% da mediana): receita lançada parcial; gasto estável"
