@@ -13,6 +13,7 @@ import { useState } from "react";
 import { VerDetalhesLink } from "@/components/educacao/ver-detalhes-link";
 import { LeiLink, LinhaLeiEFonte } from "@/components/lei-e-fonte";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
+import { TEXTOS_PERIODO_OCULTO } from "@/lib/dado-a-conferir";
 
 export interface SaudeMinimoDestaqueProps {
   minimoSaude: SaudeMinimoConstitucionalDTO;
@@ -185,10 +186,14 @@ export function SaudeMinimoDestaque({
               />
               <LinhaDetalhe
                 rotulo="Parte da despesa com saúde paga com transferências de outros governos"
-                valor={valorOuTraco(
-                  atual.percentualTransferenciasSaude,
-                  fmtPercent,
-                )}
+                valor={
+                  atual.ocultoPorAnoAnterior
+                    ? TEXTOS_PERIODO_OCULTO.celula
+                    : valorOuTraco(
+                        atual.percentualTransferenciasSaude,
+                        fmtPercent,
+                      )
+                }
               />
               <LinhaDetalhe
                 rotulo="Despesa com saúde por habitante"
@@ -198,15 +203,22 @@ export function SaudeMinimoDestaque({
                 )}
               />
             </dl>
-            {atual.transferenciasSaudeAcimaDaDespesaTotal && (
-              <p className="caption" data-testid="nota-transferencias-acima">
-                Este percentual passa de 100% porque a Prefeitura recebeu do SUS
-                mais do que gastou em saúde no período.
-                {atual.situacao === "parcial" &&
-                  " O ano ainda está em andamento."}
+            {atual.ocultoPorAnoAnterior && (
+              <p className="caption" data-testid="nota-indicador-oculto">
+                {TEXTOS_PERIODO_OCULTO.indicadorSaude}
               </p>
             )}
+            {atual.transferenciasSaudeAcimaDaDespesaTotal &&
+              !atual.ocultoPorAnoAnterior && (
+                <p className="caption" data-testid="nota-transferencias-acima">
+                  Este percentual passa de 100% porque a Prefeitura recebeu do
+                  SUS mais do que gastou em saúde no período.
+                  {atual.situacao === "parcial" &&
+                    " O ano ainda está em andamento."}
+                </p>
+              )}
             {atual.divergenciaTransferenciasAcimaDoLimiar &&
+              !atual.ocultoPorAnoAnterior &&
               atual.percentualTransferenciasSaude !== null &&
               atual.percentualTransferenciasSaudeTabnet !== null && (
                 <p className="caption" data-testid="nota-divergencia-siops">

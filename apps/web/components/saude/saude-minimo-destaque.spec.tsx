@@ -221,6 +221,32 @@ describe("SaudeMinimoDestaque", () => {
     expect(screen.queryByTestId("nota-divergencia-siops")).toBeNull();
   });
 
+  it("indicador 3.1 de ano anterior ao recente some, com o motivo, e os outros indicadores ficam", () => {
+    const oculto = {
+      ...base,
+      atual: {
+        ...anoBase,
+        percentualTransferenciasSaude: 211.27,
+        percentualTransferenciasSaudeTabnet: 18.44,
+        divergenciaTransferenciasAcimaDoLimiar: true,
+        transferenciasSaudeAcimaDaDespesaTotal: true,
+        ocultoPorAnoAnterior: true,
+        motivoOcultacao: "valores_inconsistentes_entre_si" as const,
+      },
+    };
+    const { container } = render(<SaudeMinimoDestaque minimoSaude={oculto} />);
+    fireEvent.click(screen.getByTestId("saude-minimo-ver-detalhes"));
+
+    expect(screen.getByTestId("nota-indicador-oculto").textContent).toMatch(
+      /^Não mostramos este indicador neste ano/,
+    );
+    expect(screen.getByText("não mostrado")).toBeTruthy();
+    expect(container.textContent).not.toMatch(/211,27|18,44/);
+    expect(screen.queryByTestId("nota-divergencia-siops")).toBeNull();
+    expect(screen.queryByTestId("nota-transferencias-acima")).toBeNull();
+    expect(screen.getByText(/Despesa total com saúde/)).toBeTruthy();
+  });
+
   it("detalhes mostram a memória de cálculo e o intervalo dos anos fechados", () => {
     render(<SaudeMinimoDestaque minimoSaude={base} />);
 
