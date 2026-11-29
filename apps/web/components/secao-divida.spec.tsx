@@ -92,7 +92,7 @@ describe("SecaoDivida", () => {
         })}
       />,
     );
-    expect(screen.getByText(/parecem inconsistentes/)).toBeInTheDocument();
+    expect(screen.getByText(/inconsistentes entre si/)).toBeInTheDocument();
     expect(screen.queryByRole("meter")).not.toBeInTheDocument();
     expect(screen.queryByText(/Cálculo nosso/)).not.toBeInTheDocument();
   });
