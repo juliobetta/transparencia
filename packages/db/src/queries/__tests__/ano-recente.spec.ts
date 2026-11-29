@@ -1,14 +1,16 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   cleanupFixtures,
   createFixturePortalSlug,
   seedAnoRecente,
 } from "../../../tests/fixtures/seed";
+import { db } from "../../client";
 import { getAnoRecenteInicial, ocultacaoPorAnoAnterior } from "../ano-recente";
 
 const PORTAL = createFixturePortalSlug();
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await cleanupFixtures(PORTAL);
 });
 
@@ -46,5 +48,13 @@ describe("ano-recente", () => {
     await seedAnoRecente(PORTAL, 2025);
 
     expect(await getAnoRecenteInicial(PORTAL)).toBe(2025);
+  });
+
+  it("falha aberta: erro na leitura devolve null e não derruba a seção", async () => {
+    vi.spyOn(db, "selectFrom").mockImplementation(() => {
+      throw new Error("tabela ausente");
+    });
+
+    await expect(getAnoRecenteInicial(PORTAL)).resolves.toBeNull();
   });
 });

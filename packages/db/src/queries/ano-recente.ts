@@ -12,20 +12,25 @@ export interface OcultacaoPorAnoAnteriorDTO {
 /**
  * Primeiro exercício considerado recente da cidade: o último ano com RGF dela e os anteriores até
  * `anos_recentes_que_bloqueiam` (seed de constantes), calculado em `fct_qualidade_por_cidade`.
- * `null` quando a cidade não tem RGF: nada é anterior ao recente.
+ * `null` quando a cidade não tem RGF: nada é anterior ao recente. Falha aberta: se a leitura falhar, devolve `null`
+ * (nada fica oculto e a tela segue com "dado a conferir") em vez de derrubar a seção que só pede o ocultamento.
  */
 export async function getAnoRecenteInicial(
   portalSlug: string,
 ): Promise<number | null> {
-  const linha = await db
-    .selectFrom("fct_qualidade_por_cidade")
-    .select("ano_recente_inicial")
-    .where("portal_slug", "=", portalSlug)
-    .executeTakeFirst();
-  const anoRecenteInicial = linha?.ano_recente_inicial;
-  return anoRecenteInicial === null || anoRecenteInicial === undefined
-    ? null
-    : Number(anoRecenteInicial);
+  try {
+    const linha = await db
+      .selectFrom("fct_qualidade_por_cidade")
+      .select("ano_recente_inicial")
+      .where("portal_slug", "=", portalSlug)
+      .executeTakeFirst();
+    const anoRecenteInicial = linha?.ano_recente_inicial;
+    return anoRecenteInicial === null || anoRecenteInicial === undefined
+      ? null
+      : Number(anoRecenteInicial);
+  } catch {
+    return null;
+  }
 }
 
 /** Só período marcado (dado a conferir ou divergência acima do limiar) de ano anterior ao recente fica oculto. */
