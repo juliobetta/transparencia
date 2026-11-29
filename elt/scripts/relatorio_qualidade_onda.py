@@ -87,15 +87,30 @@ def read_exceptions(path: Path | None) -> dict[str, str]:
         return {row["portal_slug"]: row["nota"] for row in csv.DictReader(handle)}
 
 
+def is_recent(row: dict[str, Any]) -> bool:
+    """Ano recente da cidade (ano de referência do RGF e os anteriores até `anos_recentes_que_bloqueiam`); sem a marca, conta como recente."""
+    return bool(row.get("periodo_recente", True))
+
+
 def unclassified_periods(
     portal_slug: str, periods: Iterable[dict[str, Any]], classifications: dict[PeriodKey, str]
 ) -> list[dict[str, Any]]:
-    """Períodos marcados da cidade sem classificação que resolva (ausente ou `indeterminado`)."""
+    """Períodos marcados e RECENTES da cidade sem classificação que resolva (ausente ou `indeterminado`)."""
     return [
         period
         for period in periods
         if period["portal_slug"] == portal_slug
+        and is_recent(period)
         and classifications.get(period_key(period)) not in RESOLVING_CLASSIFICATIONS
+    ]
+
+
+def hidden_periods(periods: Iterable[dict[str, Any]], classifications: dict[PeriodKey, str]) -> list[dict[str, Any]]:
+    """Períodos de ano anterior sem classificação que resolva: não bloqueiam a cidade, a tela os oculta com o motivo."""
+    return [
+        period
+        for period in periods
+        if not is_recent(period) and classifications.get(period_key(period)) not in RESOLVING_CLASSIFICATIONS
     ]
 
 
@@ -117,11 +132,11 @@ def evaluate_city(
             f"série curta no RGF de pessoal ({summary['series_pessoal_curtas']}): a regra dos vizinhos não se aplica"
             if summary["series_pessoal_curtas"]
             else None,
-            f"vias do SIOPS divergem em {summary['siops_periodos_com_divergencia_entre_vias']} ano(s): "
+            f"vias do SIOPS divergem em {summary['siops_periodos_com_divergencia_entre_vias']} ano(s) recente(s): "
             "só passa com a nota de divergência exibida (exceção registrada)"
             if summary["siops_periodos_com_divergencia_entre_vias"]
             else None,
-            f"{len(pending)} período(s) dado_a_conferir sem classificação que resolva" if pending else None,
+            f"{len(pending)} período(s) recente(s) dado_a_conferir sem classificação que resolva" if pending else None,
         )
         if reason is not None
     )
@@ -157,6 +172,7 @@ def render_report(
     attempts: dict[tuple[str, str], dict[str, Any]],
     generated_on: date,
     notes: dict[PeriodKey, str] | None = None,
+    siops_divergences: list[dict[str, Any]] | None = None,
 ) -> str:
     verdicts = {s["portal_slug"]: evaluate_city(s, periods, classifications, exceptions) for s in summaries}
     sources = sorted({source for _, source in attempts})
@@ -180,6 +196,20 @@ def render_report(
         f"{(notes or {}).get(period_key(p)) or '-'} |"
         for p in periods
     ]
+    hidden = hidden_periods(periods, classifications)
+    old_siops = [d for d in (siops_divergences or []) if not is_recent(d)]
+    hidden_rows = [
+        *(
+            f"| {p['portal_slug']} | RGF {p['dominio']} | {p['ano']} | {p['periodicidade']} {p['periodo']} | "
+            f"{classifications.get(period_key(p), 'sem_classificacao')} | {p['motivo'] or '-'} |"
+            for p in hidden
+        ),
+        *(
+            f"| {d['portal_slug']} | SIOPS 3.1 | {d['ano']} | anual | - | vias divergem em "
+            f"{float(d['diferenca_pontos']):.2f} pontos percentuais |"
+            for d in old_siops
+        ),
+    ]
     attempt_rows = [
         f"| {s['portal_slug']} | "
         + " | ".join(
@@ -199,8 +229,10 @@ def render_report(
         "",
         f"Gerado em {generated_on.isoformat()} a partir do banco local. Régua de publicação do portal, não certificação "
         "contábil: RGF e SIOPS presentes (série esperada para a periodicidade e período mais recente dentro do prazo) e "
-        "nenhum período `dado_a_conferir` sem classificação. `indeterminado` não passa; `erro_da_fonte` e `variacao_real` "
-        "passam, então aprovar as classificações é decidir o que vai ao ar.",
+        "nenhum período recente `dado_a_conferir` sem classificação. Só o ano recente (o último com RGF da cidade e os "
+        "anteriores até o parâmetro `anos_recentes_que_bloqueiam`) bloqueia; período de ano anterior não bloqueia e fica "
+        "oculto na tela com o motivo. `indeterminado` recente não passa; `erro_da_fonte` e `variacao_real` passam, então "
+        "aprovar as classificações é decidir o que vai ao ar.",
         "",
         "## Cidades",
         "",
@@ -225,6 +257,20 @@ def render_report(
             else ["Nenhum período marcado."]
         ),
         "",
+        "## Períodos ocultos por ano anterior",
+        "",
+        *(
+            [
+                "Não bloqueiam a cidade. A tela não mostra o número deste período e explica o motivo.",
+                "",
+                "| cidade | fonte | ano | período | classificação | motivo |",
+                "|---|---|---|---|---|---|",
+                *hidden_rows,
+            ]
+            if hidden_rows
+            else ["Nenhum período oculto."]
+        ),
+        "",
         "## Rodada por cidade e fonte",
         "",
         *(
@@ -245,8 +291,8 @@ def render_report(
         "## Limitações aceitas",
         "",
         "- A régua pode ter falso negativo (ex.: pessoal a 88,5% em um período que a regra de vizinhos não marca).",
-        "- Quando as duas vias do SIOPS divergem acima do limiar, a cidade só passa com a nota de divergência já "
-        "exibida na tela.",
+        "- Quando as duas vias do SIOPS divergem acima do limiar em ano recente, a cidade só passa com a nota de "
+        "divergência já exibida na tela; em ano anterior, a tela oculta o indicador do ano e a cidade não é bloqueada.",
         "- O SIOPE entra como indicador desejável, não como piso.",
         "- O corte de população é parâmetro de volume do portal, sem base legal; a população do Censo não é a do "
         "art. 63 da LRF.",
@@ -279,6 +325,7 @@ def main(argv: list[str] | None = None) -> int:
     with get_engine().connect() as connection:
         summaries = query_rows(connection, "painel_por_cidade.sql", args.portais)
         periods = query_rows(connection, "periodos_a_conferir.sql", args.portais)
+        siops_divergences = query_rows(connection, "siops_divergencias_por_ano.sql", args.portais)
     missing = sorted(set(args.portais) - {s["portal_slug"] for s in summaries})
     if missing:
         print(f"erro: cidade(s) sem cadastro no banco: {', '.join(missing)}", file=sys.stderr)
@@ -292,6 +339,7 @@ def main(argv: list[str] | None = None) -> int:
         latest_attempts(args.log, set(args.portais)),
         date.today(),
         read_classification_notes(args.classificacoes),
+        siops_divergences,
     )
     if args.saida:
         args.saida.write_text(report, encoding="utf-8")

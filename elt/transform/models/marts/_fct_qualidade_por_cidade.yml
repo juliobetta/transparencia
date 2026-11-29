@@ -54,6 +54,12 @@ models:
         constraints:
           - type: not_null
         description: "Códigos das fontes aplicáveis sem nenhuma coleta registrada."
+      - name: ano_referencia_rgf
+        data_type: integer
+        description: "Último exercício com RGF (pessoal ou dívida) da própria cidade; nulo se a cidade não tem RGF."
+      - name: ano_recente_inicial
+        data_type: integer
+        description: "Primeiro exercício considerado recente: ano de referência menos os anos de anos_recentes_que_bloqueiam (seed de constantes) mais um. Período de ano menor não bloqueia a cidade; a tela o oculta com o motivo."
 
 unit_tests:
   - name: test_qualidade_por_cidade_conta_por_portal
@@ -67,6 +73,7 @@ unit_tests:
       - input: ref('seed_constantes_fiscais')
         rows:
           - { dominio: qualidade_dado, chave: periodos_minimos_serie_vizinhos, ano_inicio: null, ano_fim: 2099, valor_num: 3 }
+          - { dominio: qualidade_dado, chave: anos_recentes_que_bloqueiam, ano_inicio: null, ano_fim: 2099, valor_num: 2 }
       - input: ref('fct_pessoal_rgf_metricas')
         rows:
           - { portal_slug: portal_a, periodicidade: quadrimestral, ano: 2024, periodo: 1, qualidade_dado: dado_a_conferir }
@@ -87,6 +94,6 @@ unit_tests:
     expect:
       format: sql
       rows: |
-        select 'portal_a'::text as portal_slug, 4 as periodos_pessoal_total, 1 as periodos_pessoal_a_conferir, 1 as series_pessoal_curtas, 2 as periodos_divida_total, 1 as periodos_divida_a_conferir, 3 as fontes_total, 2 as fontes_ausentes_total, array['obrasgov', 'pncp']::text[] as fontes_ausentes
+        select 'portal_a'::text as portal_slug, 4 as periodos_pessoal_total, 1 as periodos_pessoal_a_conferir, 1 as series_pessoal_curtas, 2 as periodos_divida_total, 1 as periodos_divida_a_conferir, 3 as fontes_total, 2 as fontes_ausentes_total, array['obrasgov', 'pncp']::text[] as fontes_ausentes, 2024 as ano_referencia_rgf, 2023 as ano_recente_inicial
         union all
-        select 'portal_b'::text, 0, 0, 0, 0, 0, 1, 0, array[]::text[]
+        select 'portal_b'::text, 0, 0, 0, 0, 0, 1, 0, array[]::text[], null::integer, null::integer

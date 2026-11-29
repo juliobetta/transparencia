@@ -73,7 +73,8 @@ def _linha(conn, slug):
         conn.execute(
             text(
                 "SELECT periodos_pessoal_total, periodos_pessoal_a_conferir, series_pessoal_curtas, "
-                "periodos_divida_total, fontes_total, fontes_ausentes_total, cardinality(fontes_ausentes) AS tamanho_lista "
+                "periodos_divida_total, fontes_total, fontes_ausentes_total, cardinality(fontes_ausentes) AS tamanho_lista, "
+                "ano_referencia_rgf, ano_recente_inicial "
                 "FROM analytics.fct_qualidade_por_cidade WHERE portal_slug = :slug"
             ),
             {"slug": slug},
@@ -146,3 +147,20 @@ def test_fontes_ausentes_batem_com_o_total_de_ausentes(conn, portais):
 
 def test_testes_unitarios_do_painel_passam_no_banco_efemero(pg):
     _run_dbt(pg.url(), "test", "--select", "test_type:unit,fct_qualidade_por_cidade")
+
+
+def test_ano_recente_parte_do_ultimo_ano_com_rgf_da_cidade_e_segue_o_seed(conn, portais):
+    # Ano de referência = maior ano do RGF da própria cidade (nunca o calendário); N vem do seed.
+    for ano in (2022, 2024):
+        for periodo in (1, 2, 3):
+            _pessoal(conn, portais[0], ano, periodo, 100.0)
+    linha = _linha(conn, portais[0][0])
+    assert (linha["ano_referencia_rgf"], linha["ano_recente_inicial"]) == (2024, 2023)
+
+    conn.execute(
+        text("UPDATE analytics.seed_constantes_fiscais SET valor_num = 1 WHERE chave = 'anos_recentes_que_bloqueiam'")
+    )
+
+    assert _linha(conn, portais[0][0])["ano_recente_inicial"] == 2024
+    sem_rgf = _linha(conn, portais[1][0])
+    assert (sem_rgf["ano_referencia_rgf"], sem_rgf["ano_recente_inicial"]) == (None, None)

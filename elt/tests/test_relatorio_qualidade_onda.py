@@ -191,3 +191,62 @@ def test_relatorio_mostra_a_nota_junto_da_classificacao(tmp_path: Path):
 def test_relatorio_sem_periodos_nem_rodada_diz_isso():
     texto = rq.render_report("x", [_summary()], [], {}, {}, {}, date(2026, 1, 2))
     assert "Nenhum período marcado." in texto and "Sem registro da rodada" in texto
+
+
+def test_periodo_antigo_nao_bloqueia_e_recente_bloqueia():
+    antigo = {**_period(), "periodo_recente": False}
+    recente = {**_period(periodo=2), "periodo_recente": True}
+
+    assert rq.evaluate_city(_summary(), [antigo], {}, {}).verdict == "publica"
+    assert rq.evaluate_city(_summary(), [antigo, recente], {}, {}).verdict == "carregada_nao_publicada"
+    assert (
+        rq.evaluate_city(_summary(), [antigo, recente], {rq.period_key(recente): "erro_da_fonte"}, {}).verdict
+        == "publica"
+    )
+
+
+def test_indeterminado_em_ano_antigo_nao_bloqueia_e_fica_na_lista_de_ocultos():
+    antigo = {**_period(), "periodo_recente": False}
+    classificacoes = {rq.period_key(antigo): "indeterminado"}
+
+    assert rq.evaluate_city(_summary(), [antigo], classificacoes, {}).verdict == "publica"
+    assert rq.hidden_periods([antigo], classificacoes) == [antigo]
+    assert rq.hidden_periods([antigo], {rq.period_key(antigo): "erro_da_fonte"}) == []
+
+
+def test_siops_antigo_nao_bloqueia_mas_o_recente_so_passa_com_excecao():
+    so_antigo = _summary(siops_periodos_com_divergencia_entre_vias=0, siops_periodos_antigos_com_divergencia=2)
+    recente = _summary(siops_periodos_com_divergencia_entre_vias=1, siops_periodos_antigos_com_divergencia=2)
+
+    assert rq.evaluate_city(so_antigo, [], {}, {}).verdict == "publica"
+    assert rq.evaluate_city(recente, [], {}, {}).verdict == "carregada_nao_publicada"
+    assert rq.evaluate_city(recente, [], {}, {"alfa-zz": "nota exibida"}).verdict == "publica_por_excecao"
+
+
+def test_rgf_fora_do_prazo_segue_bloqueando_mesmo_sem_periodo_marcado():
+    # Cidade cujo último RGF já saiu do prazo (ex.: sem o ano de referência esperado) continua carregada e não publicada.
+    verdict = rq.evaluate_city(_summary(rgf_presente=False), [], {}, {})
+    assert verdict.verdict == "carregada_nao_publicada" and any("RGF" in r for r in verdict.reasons)
+
+
+def test_relatorio_lista_periodos_ocultos_por_ano_anterior_inclusive_siops():
+    antigo = {**_period(), "periodo_recente": False}
+    siops_antigo = {
+        "portal_slug": "alfa-zz",
+        "ano": 2022,
+        "via_consulta_por_ano": 20,
+        "via_tabnet": 40,
+        "diferenca_pontos": 20,
+        "periodo_recente": False,
+    }
+
+    texto = rq.render_report("onda-teste", [_summary()], [antigo], {}, {}, {}, date(2026, 11, 28), None, [siops_antigo])
+
+    assert "## Períodos ocultos por ano anterior" in texto
+    assert "| alfa-zz | RGF pessoal | 2024 |" in texto
+    assert "| alfa-zz | SIOPS 3.1 | 2022 |" in texto
+    assert "carregada_nao_publicada" not in texto
+
+
+def test_sql_de_divergencia_do_siops_roda_no_banco_de_teste(conn):
+    assert rq.query_rows(conn, "siops_divergencias_por_ano.sql", []) == []

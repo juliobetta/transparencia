@@ -65,6 +65,25 @@ divida as (
     group by portal_slug
 ),
 
+-- Ano de referência da cidade: o último exercício com RGF (pessoal ou dívida) da própria cidade, nunca o calendário.
+-- Ano recente = ano de referência e os anteriores até completar `anos_recentes_que_bloqueiam` exercícios; só ele bloqueia a cidade.
+referencia as (
+    select portal_slug, max(ano) as ano_referencia_rgf
+    from (
+        select portal_slug, ano from periodos_pessoal
+        union all
+        select portal_slug, ano from periodos_divida
+    ) anos_rgf
+    group by portal_slug
+),
+
+anos_recentes as (
+    select valor_num::integer as anos_recentes_que_bloqueiam
+    from {{ ref('seed_constantes_fiscais') }}
+    where dominio = 'qualidade_dado'
+        and chave = 'anos_recentes_que_bloqueiam'
+),
+
 fontes as (
     select
         portal_slug,
@@ -83,7 +102,9 @@ select
     coalesce(d.periodos_divida_a_conferir, 0)::integer as periodos_divida_a_conferir,
     coalesce(f.fontes_total, 0)::integer as fontes_total,
     coalesce(cardinality(f.fontes_ausentes), 0)::integer as fontes_ausentes_total,
-    coalesce(f.fontes_ausentes, array[]::text[]) as fontes_ausentes
+    coalesce(f.fontes_ausentes, array[]::text[]) as fontes_ausentes,
+    r.ano_referencia_rgf::integer as ano_referencia_rgf,
+    (r.ano_referencia_rgf - ar.anos_recentes_que_bloqueiam + 1)::integer as ano_recente_inicial
 from portais p
 left join pessoal pe
     on pe.portal_slug = p.portal_slug
@@ -93,3 +114,7 @@ left join divida d
     on d.portal_slug = p.portal_slug
 left join fontes f
     on f.portal_slug = p.portal_slug
+left join referencia r
+    on r.portal_slug = p.portal_slug
+left join anos_recentes ar
+    on true

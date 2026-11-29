@@ -8,8 +8,9 @@
 -- Decisao do Julio: fonte com periodo que termina no ano corrente tambem conta como presente, mesmo fora da janela
 -- (a janela continua valendo para o periodo do ano anterior). Ainda nao revisada pelo contador-publico.
 -- Granularidade desconhecida nunca esta no prazo (salvo o periodo do ano corrente). O prazo legal de transmissao ao SIOPS nao foi verificado.
--- siops_periodos_com_divergencia_entre_vias: anos em que as duas vias do indicador 3.1 (transferencias do SUS)
--- divergem acima do limiar da tela (fct_saude_minimo_constitucional); a regua exige nota exibida nesses casos.
+-- siops_periodos_com_divergencia_entre_vias: anos RECENTES (a partir de ano_recente_inicial da cidade) em que as duas vias
+-- do indicador 3.1 (transferencias do SUS) divergem acima do limiar da tela (fct_saude_minimo_constitucional); a regua
+-- exige excecao nesses casos. siops_periodos_antigos_com_divergencia: os anteriores, que nao bloqueiam (a tela os oculta).
 with portais as (
     select portal_slug, cod_ibge
     from analytics.dim_portais
@@ -47,9 +48,18 @@ fontes as (
     from fontes_base
 ),
 divergencia_siops as (
-    select portal_slug, count(*) filter (where divergencia_transferencias_acima_do_limiar) as periodos_divergentes
-    from analytics.fct_saude_minimo_constitucional
-    group by portal_slug
+    select
+        s.portal_slug,
+        count(*) filter (
+            where s.divergencia_transferencias_acima_do_limiar and coalesce(s.ano >= q.ano_recente_inicial, true)
+        ) as periodos_divergentes,
+        count(*) filter (
+            where s.divergencia_transferencias_acima_do_limiar and coalesce(s.ano < q.ano_recente_inicial, false)
+        ) as periodos_antigos_divergentes
+    from analytics.fct_saude_minimo_constitucional s
+    left join analytics.fct_qualidade_por_cidade q
+        on q.portal_slug = s.portal_slug
+    group by s.portal_slug
 ),
 codigos as (
     select portal_slug, cod_ibge, count(*) over (partition by cod_ibge) as portais_com_o_mesmo_codigo
@@ -76,6 +86,9 @@ select
         and coalesce(siops.periodo_no_prazo, false) as siops_presente,
     siops.periodo_mais_recente_fim as siops_periodo_mais_recente_fim,
     coalesce(d.periodos_divergentes, 0) as siops_periodos_com_divergencia_entre_vias,
+    coalesce(d.periodos_antigos_divergentes, 0) as siops_periodos_antigos_com_divergencia,
+    q.ano_referencia_rgf,
+    q.ano_recente_inicial,
     coalesce(siope.situacao_monitoramento, 'sem_registro') <> 'sem_registro'
         and coalesce(siope.ultima_coleta_total_linhas, 0) > 0 as siope_presente
 from portais p
