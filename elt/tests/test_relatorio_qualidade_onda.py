@@ -20,6 +20,7 @@ def _summary(slug="alfa-zz", **overrides):
         "series_pessoal_curtas": 0,
         "fontes_ausentes": [],
         "rgf_presente": True,
+        "rgf_carregado_e_vencido": False,
         "siops_presente": True,
         "siope_presente": False,
         "siops_periodos_com_divergencia_entre_vias": 0,
@@ -279,7 +280,7 @@ def test_excecao_do_siops_nao_libera_periodo_marcado_sem_classificacao():
 
 
 def test_rgf_fora_do_prazo_com_outras_fontes_fiscais_no_prazo_publica_por_lacuna_de_fonte():
-    resumo = _summary(rgf_presente=False, outras_fontes_fiscais_no_prazo=2)
+    resumo = _summary(rgf_presente=False, rgf_carregado_e_vencido=True, outras_fontes_fiscais_no_prazo=2)
 
     verdict = rq.evaluate_city(resumo, [], {}, {})
 
@@ -288,6 +289,98 @@ def test_rgf_fora_do_prazo_com_outras_fontes_fiscais_no_prazo_publica_por_lacuna
 
 
 def test_rgf_fora_do_prazo_sem_siops_no_prazo_segue_bloqueando():
-    resumo = _summary(rgf_presente=False, siops_presente=False, outras_fontes_fiscais_no_prazo=2)
+    resumo = _summary(
+        rgf_presente=False, rgf_carregado_e_vencido=True, siops_presente=False, outras_fontes_fiscais_no_prazo=2
+    )
 
     assert rq.evaluate_city(resumo, [], {}, {}).verdict == "carregada_nao_publicada"
+
+
+def test_cidade_sem_rgf_algum_nao_publica_por_lacuna_de_fonte_mesmo_com_outras_fontes():
+    # Sem RGF carregado não nasce o aviso rgf_ausente: publicar deixaria a tela vazia e sem explicação.
+    resumo = _summary(
+        rgf_presente=False,
+        rgf_carregado_e_vencido=False,
+        periodos_pessoal_total=0,
+        periodos_divida_total=0,
+        outras_fontes_fiscais_no_prazo=2,
+    )
+
+    verdict = rq.evaluate_city(resumo, [], {}, {})
+
+    assert verdict.verdict == "carregada_nao_publicada" and any("RGF" in r for r in verdict.reasons)
+
+
+def test_rgf_em_dia_mas_vazio_continua_bloqueada():
+    # RGF no prazo, mas sem períodos de dívida: rgf_presente é falso e não há RGF vencido para explicar.
+    resumo = _summary(
+        rgf_presente=False, rgf_carregado_e_vencido=False, periodos_divida_total=0, outras_fontes_fiscais_no_prazo=2
+    )
+
+    assert rq.evaluate_city(resumo, [], {}, {}).verdict == "carregada_nao_publicada"
+
+
+def test_rgf_vencido_sem_outra_fonte_fiscal_no_prazo_segue_bloqueando():
+    resumo = _summary(rgf_presente=False, rgf_carregado_e_vencido=True, outras_fontes_fiscais_no_prazo=0)
+
+    assert rq.evaluate_city(resumo, [], {}, {}).verdict == "carregada_nao_publicada"
+
+
+def test_lacuna_de_fonte_com_excecao_do_siops_publica_por_excecao_e_mantem_os_dois_motivos():
+    resumo = _summary(
+        rgf_presente=False,
+        rgf_carregado_e_vencido=True,
+        outras_fontes_fiscais_no_prazo=1,
+        siops_periodos_com_divergencia_entre_vias=1,
+    )
+
+    verdict = rq.evaluate_city(resumo, [], {}, {"alfa-zz": "nota exibida"})
+
+    assert verdict.verdict == "publica_por_excecao"
+    assert any("RGF fora do prazo na fonte" in r for r in verdict.reasons)
+    assert any("vias do SIOPS" in r for r in verdict.reasons)
+
+
+def test_excecao_do_siops_nao_cobre_o_rgf_ausente_sem_explicacao():
+    resumo = _summary(rgf_presente=False, siops_periodos_com_divergencia_entre_vias=1)
+
+    assert rq.evaluate_city(resumo, [], {}, {"alfa-zz": "nota exibida"}).verdict == "carregada_nao_publicada"
+
+
+def test_painel_conta_so_msc_e_siope_no_prazo_com_linhas_como_outras_fontes_fiscais(conn):
+    # A view real continua sob outro nome (as views que dependem dela seguem apontando para ela); o painel enxerga a fixture.
+    conn.execute(text("alter view analytics.fct_coletas_por_fonte rename to fct_coletas_por_fonte_real"))
+    slugs = [r[0] for r in conn.execute(text("select portal_slug from analytics.dim_portais order by 1 limit 4"))]
+    assert len(slugs) == 4
+    msc_ok, so_tce, siope_e_msc, msc_sem_linhas = slugs
+    fixture = [
+        (msc_ok, "siconfi_msc", 10, True),
+        (so_tce, "tce_estadual", 10, True),
+        (siope_e_msc, "siope", 10, True),
+        (siope_e_msc, "siconfi_msc", 10, True),
+        (siope_e_msc, "siops", 10, True),
+        (msc_sem_linhas, "siconfi_msc", 0, True),
+        (msc_sem_linhas, "siope", 10, False),
+    ]
+    valores = ", ".join(
+        f"('{slug}', '{fonte}', 'monitorado', {linhas}, date '2026-10-31', 'mes', {str(no_prazo).lower()})"
+        for slug, fonte, linhas, no_prazo in fixture
+    )
+    conn.execute(
+        text(
+            "create view analytics.fct_coletas_por_fonte as select * from (values "
+            + valores
+            + ") as t(portal_slug, fonte, situacao_monitoramento, ultima_coleta_total_linhas, "
+            "periodo_mais_recente_fim, granularidade_periodo, periodo_no_prazo)"
+        )
+    )
+
+    resumo = {r["portal_slug"]: r for r in rq.query_rows(conn, "painel_por_cidade.sql", slugs)}
+    conn.rollback()
+
+    assert {slug: resumo[slug]["outras_fontes_fiscais_no_prazo"] for slug in slugs} == {
+        msc_ok: 1,
+        so_tce: 0,
+        siope_e_msc: 2,
+        msc_sem_linhas: 0,
+    }

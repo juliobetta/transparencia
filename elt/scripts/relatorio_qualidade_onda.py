@@ -127,13 +127,15 @@ def evaluate_city(
     """Régua "fica no ar": RGF e SIOPS presentes, cadastro íntegro e todo período marcado classificado.
 
     A exceção cobre só a divergência entre as vias do SIOPS; qualquer outro motivo segue bloqueando. RGF fora do prazo
-    não bloqueia quando o SIOPS está no prazo e há outra fonte fiscal (MSC ou SIOPE) no prazo: a lacuna é da
-    fonte, a tela explica o motivo (`rgf_ausente` em `fct_lacunas_conhecidas`) e o veredito é `publica_por_lacuna_de_fonte`.
+    não bloqueia quando o RGF está carregado e vencido (`rgf_carregado_e_vencido`, a mesma decisão da lacuna
+    `rgf_ausente` em `fct_lacunas_conhecidas`, que a tela exibe), o SIOPS está no prazo e há outra fonte fiscal (MSC ou
+    SIOPE) no prazo: a lacuna é da fonte e o veredito é `publica_por_lacuna_de_fonte`. Cidade sem RGF algum, ou com
+    RGF em dia mas vazio, segue bloqueada.
     """
     slug = summary["portal_slug"]
     pending = unclassified_periods(slug, periods, classifications)
     source_gap_explained = (
-        not summary["rgf_presente"]
+        summary["rgf_carregado_e_vencido"]
         and summary["siops_presente"]
         and summary.get("outras_fontes_fiscais_no_prazo", 0) > 0
     )
@@ -255,7 +257,9 @@ def render_report(
     lines = [
         f"# Qualidade da onda {wave}",
         "",
-        f"Gerado em {generated_on.isoformat()} a partir do banco local. Régua de publicação do portal, não certificação "
+        f"Gerado em {generated_on.isoformat()} a partir do banco local. Data de referência do prazo das fontes: "
+        f"{generated_on.isoformat()} (`periodo_no_prazo` é calculado quando o dbt constrói `fct_coletas_por_fonte`; "
+        "reconstrua o mart no mesmo dia). Régua de publicação do portal, não certificação "
         "contábil: RGF e SIOPS presentes (série esperada para a periodicidade e período mais recente dentro do prazo) e "
         "nenhum período recente `dado_a_conferir` sem classificação. Só o ano recente (o último com RGF da cidade e os "
         "anteriores até o parâmetro `anos_recentes_que_bloqueiam`) bloqueia; período de ano anterior não bloqueia e fica "

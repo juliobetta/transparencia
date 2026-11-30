@@ -64,6 +64,14 @@ models:
       - name: ano_recente_inicial
         data_type: integer
         description: "Primeiro exercício considerado recente: ano de referência menos os anos de anos_recentes_que_bloqueiam (seed de constantes) mais um. Período de ano menor não bloqueia a cidade; a tela o oculta com o motivo."
+      - name: rgf_periodo_mais_recente_fim
+        data_type: date
+        description: "Fim do período mais recente do RGF publicado pela fonte (siconfi_rgf); nulo sem RGF."
+      - name: rgf_carregado_e_vencido
+        data_type: boolean
+        constraints:
+          - type: not_null
+        description: "Verdadeiro quando a cidade tem RGF de pessoal e de dívida e o período mais recente já saiu do prazo (periodo_no_prazo falso). Falso sem RGF algum, com pessoal ou dívida vazios, ou com o RGF em dia. Decide o aviso rgf_ausente e a publicação por lacuna de fonte."
 
 unit_tests:
   - name: test_qualidade_por_cidade_conta_por_portal
@@ -98,9 +106,9 @@ unit_tests:
     expect:
       format: sql
       rows: |
-        select 'portal_a'::text as portal_slug, 4 as periodos_pessoal_total, 1 as periodos_pessoal_a_conferir, 1 as series_pessoal_curtas, 2 as periodos_divida_total, 1 as periodos_divida_a_conferir, 3 as fontes_total, 2 as fontes_ausentes_total, array['obrasgov', 'pncp']::text[] as fontes_ausentes, 2024 as ano_referencia_rgf, 2023 as ano_recente_inicial
+        select 'portal_a'::text as portal_slug, 4 as periodos_pessoal_total, 1 as periodos_pessoal_a_conferir, 1 as series_pessoal_curtas, 2 as periodos_divida_total, 1 as periodos_divida_a_conferir, 3 as fontes_total, 2 as fontes_ausentes_total, array['obrasgov', 'pncp']::text[] as fontes_ausentes, 2024 as ano_referencia_rgf, 2023 as ano_recente_inicial, null::date as rgf_periodo_mais_recente_fim, false as rgf_carregado_e_vencido
         union all
-        select 'portal_b'::text, 0, 0, 0, 0, 0, 1, 0, array[]::text[], null::integer, null::integer
+        select 'portal_b'::text, 0, 0, 0, 0, 0, 1, 0, array[]::text[], null::integer, null::integer, null::date, false
 
   - name: test_qualidade_ano_recente_segue_referencia_e_parametro
     description: O ano recente parte do último ano com RGF da própria cidade (aqui 2025, como Carmo, Laje do Muriaé e Miracema) e recua o número de anos do seed; cidade sem RGF fica sem ano de referência.
@@ -127,6 +135,46 @@ unit_tests:
     expect:
       format: sql
       rows: |
-        select 'portal_a'::text as portal_slug, 2 as periodos_pessoal_total, 0 as periodos_pessoal_a_conferir, 1 as series_pessoal_curtas, 1 as periodos_divida_total, 0 as periodos_divida_a_conferir, 1 as fontes_total, 0 as fontes_ausentes_total, array[]::text[] as fontes_ausentes, 2025 as ano_referencia_rgf, 2023 as ano_recente_inicial
+        select 'portal_a'::text as portal_slug, 2 as periodos_pessoal_total, 0 as periodos_pessoal_a_conferir, 1 as series_pessoal_curtas, 1 as periodos_divida_total, 0 as periodos_divida_a_conferir, 1 as fontes_total, 0 as fontes_ausentes_total, array[]::text[] as fontes_ausentes, 2025 as ano_referencia_rgf, 2023 as ano_recente_inicial, null::date as rgf_periodo_mais_recente_fim, false as rgf_carregado_e_vencido
         union all
-        select 'portal_b'::text, 0, 0, 0, 0, 0, 0, 0, array[]::text[], null::integer, null::integer
+        select 'portal_b'::text, 0, 0, 0, 0, 0, 0, 0, array[]::text[], null::integer, null::integer, null::date, false
+
+  - name: test_qualidade_rgf_carregado_e_vencido
+    description: Só a cidade com RGF de pessoal e de dívida e último período fora do prazo é "carregado e vencido"; cidade sem RGF, com RGF em dia, ou com pessoal ou dívida vazios não entra.
+    model: fct_qualidade_por_cidade
+    given:
+      - input: ref('dim_portais')
+        rows:
+          - { portal_slug: vencido }
+          - { portal_slug: em_dia }
+          - { portal_slug: sem_rgf }
+          - { portal_slug: so_pessoal_vencido }
+          - { portal_slug: so_divida_vencida }
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: qualidade_dado, chave: periodos_minimos_serie_vizinhos, ano_inicio: null, ano_fim: 2099, valor_num: 3 }
+          - { dominio: qualidade_dado, chave: anos_recentes_que_bloqueiam, ano_inicio: null, ano_fim: 2099, valor_num: 2 }
+      - input: ref('fct_pessoal_rgf_metricas')
+        rows:
+          - { portal_slug: vencido, periodicidade: quadrimestral, ano: 2025, periodo: 1, qualidade_dado: consistente }
+          - { portal_slug: em_dia, periodicidade: quadrimestral, ano: 2026, periodo: 2, qualidade_dado: consistente }
+          - { portal_slug: so_pessoal_vencido, periodicidade: quadrimestral, ano: 2025, periodo: 1, qualidade_dado: consistente }
+      - input: ref('fct_divida_rgf_metricas')
+        rows:
+          - { portal_slug: vencido, periodicidade: quadrimestral, ano: 2025, periodo: 1, motivo_dado_a_conferir: null }
+          - { portal_slug: em_dia, periodicidade: quadrimestral, ano: 2026, periodo: 2, motivo_dado_a_conferir: null }
+          - { portal_slug: so_divida_vencida, periodicidade: quadrimestral, ano: 2025, periodo: 1, motivo_dado_a_conferir: null }
+      - input: ref('fct_coletas_por_fonte')
+        rows:
+          - { portal_slug: vencido, fonte: siconfi_rgf, situacao_monitoramento: monitorado, periodo_mais_recente_fim: 2025-04-30, periodo_no_prazo: false }
+          - { portal_slug: em_dia, fonte: siconfi_rgf, situacao_monitoramento: monitorado, periodo_mais_recente_fim: 2026-08-31, periodo_no_prazo: true }
+          - { portal_slug: sem_rgf, fonte: siconfi_rgf, situacao_monitoramento: sem_registro, periodo_mais_recente_fim: null, periodo_no_prazo: false }
+          - { portal_slug: so_pessoal_vencido, fonte: siconfi_rgf, situacao_monitoramento: monitorado, periodo_mais_recente_fim: 2025-04-30, periodo_no_prazo: false }
+          - { portal_slug: so_divida_vencida, fonte: siconfi_rgf, situacao_monitoramento: monitorado, periodo_mais_recente_fim: 2025-04-30, periodo_no_prazo: false }
+    expect:
+      rows:
+        - { portal_slug: vencido, rgf_carregado_e_vencido: true, rgf_periodo_mais_recente_fim: 2025-04-30 }
+        - { portal_slug: em_dia, rgf_carregado_e_vencido: false, rgf_periodo_mais_recente_fim: 2026-08-31 }
+        - { portal_slug: sem_rgf, rgf_carregado_e_vencido: false, rgf_periodo_mais_recente_fim: null }
+        - { portal_slug: so_pessoal_vencido, rgf_carregado_e_vencido: false, rgf_periodo_mais_recente_fim: 2025-04-30 }
+        - { portal_slug: so_divida_vencida, rgf_carregado_e_vencido: false, rgf_periodo_mais_recente_fim: 2025-04-30 }

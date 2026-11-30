@@ -1,11 +1,10 @@
 -- Painel de qualidade por cidade (somente leitura): insumo da decisao "fica no ar" de cada onda.
 -- Parametro :portais = slugs separados por virgula; vazio = todas as cidades. Rode por `relatorio_qualidade_onda.py`
 -- (ele recusa banco fora do localhost). "Periodo no prazo": o periodo mais recente publicado ainda e o esperado hoje, ou
--- seja, o proximo periodo (fim + duracao em meses de calendario: dia 0, mes 1, bimestre 2, quadrimestre 4, semestre 6) so vence apos a
--- defasagem de publicacao da fonte (defasagem_publicacao_dias de seed_fontes_coleta). So quando o catalogo nao informa
--- a defasagem (hoje o SIOPS) a tolerancia da fonte faz o papel de folga; com defasagem, a tolerancia (frescor de coleta,
--- nao prazo de publicacao) fica fora da regra (revisao do contador-publico).
--- Granularidade desconhecida nunca esta no prazo. outras_fontes_fiscais_no_prazo conta MSC e SIOPE no prazo (o TCE-RJ e de contratos, nao entra). O prazo legal de transmissao ao SIOPS nao foi verificado.
+-- seja, o proximo periodo (fim + duracao do periodo, ver o macro periodo_no_prazo) so vence apos o
+-- prazo da regua de seed_fontes_coleta: prazo_regua_dias (SIOPS e SIOPE, parametro metodologico NAO VERIFICADO), senao
+-- defasagem_publicacao_dias, senao tolerancia_dias.
+-- Granularidade desconhecida nunca esta no prazo. outras_fontes_fiscais_no_prazo conta MSC e SIOPE no prazo (o TCE estadual e de contratos, nao entra). O prazo legal de transmissao ao SIOPS nao foi verificado.
 -- siops_periodos_com_divergencia_entre_vias: anos RECENTES (a partir de ano_recente_inicial da cidade) em que as duas vias
 -- do indicador 3.1 (transferencias do SUS) divergem acima do limiar da tela (fct_saude_minimo_constitucional); a regua
 -- exige excecao nesses casos. siops_periodos_antigos_com_divergencia: os anteriores, que nao bloqueiam (a tela os oculta).
@@ -65,6 +64,7 @@ select
         and coalesce(q.periodos_divida_total, 0) > 0
         and coalesce(rgf.periodo_no_prazo, false) as rgf_presente,
     coalesce(ofi.total_no_prazo, 0) as outras_fontes_fiscais_no_prazo,
+    coalesce(q.rgf_carregado_e_vencido, false) as rgf_carregado_e_vencido,
     rgf.periodo_mais_recente_fim as rgf_periodo_mais_recente_fim,
     rgf.granularidade_periodo as rgf_granularidade_periodo,
     coalesce(siops.situacao_monitoramento, 'sem_registro') <> 'sem_registro'

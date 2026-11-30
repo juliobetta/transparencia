@@ -90,6 +90,15 @@ series_curtas as (
     group by sp.portal_slug
 ),
 
+-- RGF carregado e vencido: a cidade tem pessoal e dívida e o último período publicado já saiu do prazo. É a decisão única
+-- do aviso rgf_ausente (fct_lacunas_conhecidas) e da publicação por lacuna de fonte; cidade sem RGF, ou com RGF em dia
+-- mas vazio, não entra.
+rgf_da_fonte as (
+    select portal_slug, periodo_mais_recente_fim, periodo_no_prazo
+    from {{ ref('fct_coletas_por_fonte') }}
+    where fonte = 'siconfi_rgf'
+),
+
 fontes as (
     select
         portal_slug,
@@ -110,7 +119,14 @@ select
     coalesce(cardinality(f.fontes_ausentes), 0)::integer as fontes_ausentes_total,
     coalesce(f.fontes_ausentes, array[]::text[]) as fontes_ausentes,
     r.ano_referencia_rgf::integer as ano_referencia_rgf,
-    (r.ano_referencia_rgf - ar.anos_recentes_que_bloqueiam + 1)::integer as ano_recente_inicial
+    (r.ano_referencia_rgf - ar.anos_recentes_que_bloqueiam + 1)::integer as ano_recente_inicial,
+    rg.periodo_mais_recente_fim as rgf_periodo_mais_recente_fim,
+    (
+        coalesce(pe.periodos_pessoal_total, 0) > 0
+        and coalesce(d.periodos_divida_total, 0) > 0
+        and rg.periodo_mais_recente_fim is not null
+        and not coalesce(rg.periodo_no_prazo, true)
+    ) as rgf_carregado_e_vencido
 from portais p
 left join pessoal pe
     on pe.portal_slug = p.portal_slug
@@ -122,5 +138,7 @@ left join fontes f
     on f.portal_slug = p.portal_slug
 left join referencia r
     on r.portal_slug = p.portal_slug
+left join rgf_da_fonte rg
+    on rg.portal_slug = p.portal_slug
 left join anos_recentes ar
     on true

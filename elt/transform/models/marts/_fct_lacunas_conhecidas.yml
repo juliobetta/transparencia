@@ -2,7 +2,7 @@ version: 2
 
 models:
   - name: fct_lacunas_conhecidas
-    description: "Lacunas e divergências conhecidas do portal, do catálogo seed_lacunas_conhecidas, repetidas por portal. `tipo`: `lacuna` (o portal não traz ou não confere o dado) ou `divergencia` (o número do portal pode diferir de outra publicação oficial). Vigente quando a data de referência está entre `vigencia_inicio` e `vigencia_fim` (nulo = ainda vigente)."
+    description: "Lacunas e divergências conhecidas do portal, do catálogo seed_lacunas_conhecidas, repetidas por portal (`condicao_de_aplicacao = sempre`); a lacuna `rgf_ausente` (`rgf_carregado_e_vencido`) nasce só para a cidade com RGF carregado e vencido, com a data do último período no texto. `tipo`: `lacuna` (o portal não traz ou não confere o dado) ou `divergencia` (o número do portal pode diferir de outra publicação oficial). Vigente quando a data de referência está entre `vigencia_inicio` e `vigencia_fim` (nulo = ainda vigente)."
     config:
       contract:
         enforced: true
