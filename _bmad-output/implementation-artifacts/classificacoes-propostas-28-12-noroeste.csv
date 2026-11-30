@@ -31,16 +31,11 @@ laje-do-muriae-rj,divida,2022,quadrimestral,3,erro_da_fonte,limite em reais do S
 laje-do-muriae-rj,divida,2023,quadrimestral,1,erro_da_fonte,"receita 10,6 mi vs mediana 68,3 mi da série não marcada (16%): receita lançada parcial; percentual distorcido pelo denominador"
 laje-do-muriae-rj,divida,2023,quadrimestral,2,indeterminado,série de referência insuficiente ou instável (2 períodos não marcados na janela)
 laje-do-muriae-rj,divida,2023,quadrimestral,3,indeterminado,série de referência insuficiente ou instável (1 períodos não marcados na janela)
-laje-do-muriae-rj,divida,2024,quadrimestral,1,indeterminado,série de referência insuficiente ou instável (1 períodos não marcados na janela)
-laje-do-muriae-rj,divida,2024,quadrimestral,2,indeterminado,série de referência insuficiente ou instável (2 períodos não marcados na janela)
-laje-do-muriae-rj,divida,2024,quadrimestral,3,indeterminado,série de referência insuficiente ou instável (2 períodos não marcados na janela)
-laje-do-muriae-rj,divida,2025,quadrimestral,1,indeterminado,série de referência insuficiente ou instável (2 períodos não marcados na janela)
 laje-do-muriae-rj,pessoal,2023,quadrimestral,1,erro_da_fonte,"receita 10,6 mi vs mediana 70,7 mi da série não marcada (15%); gasto 33,5 mi (103% da mediana): receita lançada parcial; gasto estável"
 laje-do-muriae-rj,pessoal,2023,quadrimestral,2,variacao_real,"receita 63,4 mi vs mediana 70,8 mi da série não marcada (90%); gasto 34,9 mi (106% da mediana): falso positivo da marca dos vizinhos, valor coerente com a série própria"
 laje-do-muriae-rj,pessoal,2023,quadrimestral,3,erro_da_fonte,"receita 14,8 mi vs mediana 70,8 mi da série não marcada (21%); gasto 37,4 mi (114% da mediana): receita lançada parcial; gasto estável"
 laje-do-muriae-rj,pessoal,2025,quadrimestral,1,erro_da_fonte,"receita 12,3 mi vs mediana 70,8 mi da série não marcada (17%); gasto 37,2 mi (108% da mediana): receita lançada parcial; gasto estável"
 laje-do-muriae-rj,pessoal,2025,quadrimestral,2,erro_da_fonte,"receita 13,1 mi vs mediana 70,8 mi da série não marcada (19%); gasto 40,9 mi (118% da mediana): receita lançada parcial; gasto estável"
-laje-do-muriae-rj,pessoal,2025,quadrimestral,3,indeterminado,série de referência insuficiente ou instável (2 períodos não marcados na janela)
 miracema-rj,divida,2021,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
 miracema-rj,divida,2021,quadrimestral,2,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
 miracema-rj,divida,2021,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
@@ -50,21 +45,10 @@ miracema-rj,divida,2022,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi
 miracema-rj,divida,2023,quadrimestral,1,indeterminado,série de referência insuficiente ou instável (1 períodos não marcados na janela)
 miracema-rj,divida,2023,quadrimestral,2,indeterminado,série de referência insuficiente ou instável (1 períodos não marcados na janela)
 miracema-rj,divida,2023,quadrimestral,3,indeterminado,série de referência insuficiente ou instável (1 períodos não marcados na janela)
-miracema-rj,divida,2024,quadrimestral,1,indeterminado,série de referência insuficiente ou instável (1 períodos não marcados na janela)
-miracema-rj,divida,2024,quadrimestral,3,indeterminado,série de referência insuficiente ou instável (1 períodos não marcados na janela)
-miracema-rj,divida,2025,quadrimestral,1,indeterminado,série de referência insuficiente ou instável (1 períodos não marcados na janela)
-miracema-rj,divida,2025,quadrimestral,2,indeterminado,série de referência insuficiente ou instável (1 períodos não marcados na janela)
 miracema-rj,pessoal,2023,quadrimestral,1,erro_da_fonte,"receita 20,5 mi vs mediana 144,8 mi da série não marcada (14%); gasto 71,8 mi (105% da mediana): receita lançada parcial; gasto estável"
 miracema-rj,pessoal,2023,quadrimestral,2,variacao_real,"receita 148,2 mi vs mediana 154,2 mi da série não marcada (96%); gasto 79,6 mi (114% da mediana): falso positivo da marca dos vizinhos, valor coerente com a série própria"
 miracema-rj,pessoal,2023,quadrimestral,3,indeterminado,série de referência insuficiente ou instável (2 períodos não marcados na janela)
-miracema-rj,pessoal,2024,quadrimestral,1,indeterminado,série de referência insuficiente ou instável (1 períodos não marcados na janela)
-miracema-rj,pessoal,2024,quadrimestral,2,indeterminado,valor isolado entre dois períodos marcados: sem referência própria
-miracema-rj,pessoal,2024,quadrimestral,3,indeterminado,série de referência insuficiente ou instável (0 períodos não marcados na janela)
-miracema-rj,pessoal,2025,quadrimestral,1,indeterminado,série de referência insuficiente ou instável (0 períodos não marcados na janela)
-miracema-rj,pessoal,2025,quadrimestral,2,indeterminado,série de referência insuficiente ou instável (0 períodos não marcados na janela)
 santo-antonio-de-padua-rj,divida,2021,quadrimestral,1,indeterminado,"receita 147,6 mi vs mediana 215,8 mi da série não marcada (68%): a evidência não decide"
 santo-antonio-de-padua-rj,divida,2021,quadrimestral,2,erro_da_fonte,"receita 84,0 mi vs mediana 221,2 mi da série não marcada (38%): receita lançada parcial; percentual distorcido pelo denominador"
 santo-antonio-de-padua-rj,pessoal,2021,quadrimestral,1,indeterminado,"receita 147,6 mi vs mediana 208,5 mi da série não marcada (71%); gasto 57,5 mi (85% da mediana): a evidência não decide"
 santo-antonio-de-padua-rj,pessoal,2021,quadrimestral,2,erro_da_fonte,"receita 82,2 mi vs mediana 213,4 mi da série não marcada (39%); gasto 57,0 mi (81% da mediana): receita lançada parcial; gasto estável"
-sao-jose-de-uba-rj,divida,2025,quadrimestral,2,indeterminado,"receita 53,3 mi vs mediana 80,1 mi da série não marcada (67%): a evidência não decide"
-sao-jose-de-uba-rj,pessoal,2025,quadrimestral,2,indeterminado,"receita 53,3 mi vs mediana 80,1 mi da série não marcada (67%); gasto 38,2 mi (100% da mediana): a evidência não decide"
