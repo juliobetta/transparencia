@@ -384,3 +384,35 @@ def test_painel_conta_so_msc_e_siope_no_prazo_com_linhas_como_outras_fontes_fisc
         siope_e_msc: 2,
         msc_sem_linhas: 0,
     }
+
+
+def _csv_de_classificacao(caminho: Path, linhas: list[str]) -> Path:
+    caminho.write_text(
+        "portal_slug,dominio,ano,periodicidade,periodo,classificacao,nota\n" + "\n".join(linhas) + "\n",
+        encoding="utf-8",
+    )
+    return caminho
+
+
+def test_classificacoes_de_varios_csvs_sao_unidas_com_as_notas(tmp_path: Path):
+    onda = _csv_de_classificacao(
+        tmp_path / "onda.csv", ["alfa-zz,pessoal,2024,quadrimestral,1,erro_da_fonte,nota da onda"]
+    )
+    pendentes = _csv_de_classificacao(
+        tmp_path / "pendentes.csv", ["beta-zz,divida,2025,quadrimestral,2,variacao_real,nota dos pendentes"]
+    )
+
+    unidas = rq.read_classifications_from_files([onda, pendentes])
+    notas = rq.read_classification_notes_from_files([onda, pendentes])
+
+    assert sorted(unidas.values()) == ["erro_da_fonte", "variacao_real"]
+    assert sorted(notas.values()) == ["nota da onda", "nota dos pendentes"]
+    assert rq.read_classifications_from_files(None) == {}
+
+
+def test_o_mesmo_periodo_com_classificacoes_diferentes_entre_csvs_e_recusado(tmp_path: Path):
+    primeiro = _csv_de_classificacao(tmp_path / "a.csv", ["alfa-zz,pessoal,2024,quadrimestral,1,erro_da_fonte,x"])
+    segundo = _csv_de_classificacao(tmp_path / "b.csv", ["alfa-zz,pessoal,2024,quadrimestral,1,variacao_real,y"])
+
+    with pytest.raises(ValueError, match="classificações diferentes"):
+        rq.read_classifications_from_files([primeiro, segundo])

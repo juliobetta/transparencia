@@ -80,6 +80,26 @@ def read_classification_notes(path: Path | None) -> dict[PeriodKey, str]:
         return {period_key(row): row.get("nota") or "" for row in csv.DictReader(handle)}
 
 
+def read_classifications_from_files(paths: list[Path] | None) -> dict[PeriodKey, str]:
+    """Une os CSVs de classificação (um por onda mais o dos pendentes); o mesmo período com classes diferentes é recusado."""
+    merged: dict[PeriodKey, str] = {}
+    for path in paths or []:
+        for key, classification in read_classifications(path).items():
+            if merged.setdefault(key, classification) != classification:
+                raise ValueError(f"período {key} com classificações diferentes entre os CSVs (último: {path})")
+    return merged
+
+
+def read_classification_notes_from_files(paths: list[Path] | None) -> dict[PeriodKey, str]:
+    """Notas de todos os CSVs de classificação; vale a primeira nota não vazia do período."""
+    merged: dict[PeriodKey, str] = {}
+    for path in paths or []:
+        for key, note in read_classification_notes(path).items():
+            if not merged.get(key):
+                merged[key] = note
+    return merged
+
+
 def read_exceptions(path: Path | None) -> dict[str, str]:
     """CSV `portal_slug,nota`: cidades que o Julio decidiu publicar mesmo sem passar na régua."""
     if path is None:
@@ -343,7 +363,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--onda", required=True, help="nome da onda (título do relatório)")
     parser.add_argument("--portais", nargs="+", required=True, help="slugs das cidades da onda")
-    parser.add_argument("--classificacoes", type=Path, help="CSV com a classificação de cada período marcado")
+    parser.add_argument(
+        "--classificacoes", type=Path, nargs="+", help="CSVs com a classificação de cada período marcado (um ou vários)"
+    )
     parser.add_argument("--excecoes", type=Path, help="CSV portal_slug,nota das exceções de publicação")
     parser.add_argument("--log", type=Path, default=DEFAULT_LOG_PATH, help="JSONL da rodada por cidade e fonte")
     parser.add_argument("--saida", type=Path, help="arquivo Markdown (default: saída padrão)")
@@ -367,11 +389,11 @@ def main(argv: list[str] | None = None) -> int:
         args.onda,
         summaries,
         periods,
-        read_classifications(args.classificacoes),
+        read_classifications_from_files(args.classificacoes),
         read_exceptions(args.excecoes),
         latest_attempts(args.log, set(args.portais)),
         date.today(),
-        read_classification_notes(args.classificacoes),
+        read_classification_notes_from_files(args.classificacoes),
         siops_divergences,
     )
     if args.saida:
