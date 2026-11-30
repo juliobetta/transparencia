@@ -58,6 +58,9 @@ EXCEPTIONS: tuple[tuple[str, str], ...] = (
         "elt/transform/models/staging/fiorilli",
         "união de fontes municipais: tag de tenant na consolidação inicial (Regra 23)",
     ),
+    ("apps/web/app/termos/page.tsx", "cita o nome do Estado na descrição do TCE-RJ, não uma cidade"),
+    ("elt/fontes/emendas_estaduais.yml", "nome oficial do órgão publicador estadual, não uma cidade"),
+    ("elt/scripts/sync_inep_ideb_seed.py", "docstring que cita o Estado do Rio de Janeiro, não uma cidade"),
     ("elt/transform/seeds/", "dado"),
     ("elt/tests/", "testes"),
 )

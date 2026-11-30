@@ -1,0 +1,13 @@
+slug: macae-rj
+display_name: Prefeitura de Macaé
+uf: RJ
+cod_ibge: 3302403
+portal_url: ''
+base_host: ''
+cidade_clean: MACAE
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/macae-rj.jpg
+cnpj_prefeitura: '29115474000160'

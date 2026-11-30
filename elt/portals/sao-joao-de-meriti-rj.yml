@@ -1,0 +1,13 @@
+slug: sao-joao-de-meriti-rj
+display_name: Prefeitura de São João de Meriti
+uf: RJ
+cod_ibge: 3305109
+portal_url: ''
+base_host: ''
+cidade_clean: SAO JOAO DE MERITI
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/sao-joao-de-meriti-rj.jpg
+cnpj_prefeitura: '29138336000105'
