@@ -21,6 +21,7 @@ def _summary(slug="alfa-zz", **overrides):
         "fontes_ausentes": [],
         "rgf_presente": True,
         "rgf_carregado_e_vencido": False,
+        "tce_estadual_sem_registros": False,
         "siops_presente": True,
         "siope_presente": False,
         "siops_periodos_com_divergencia_entre_vias": 0,
@@ -416,3 +417,22 @@ def test_o_mesmo_periodo_com_classificacoes_diferentes_entre_csvs_e_recusado(tmp
 
     with pytest.raises(ValueError, match="classificações diferentes"):
         rq.read_classifications_from_files([primeiro, segundo])
+
+
+def test_tce_estadual_sem_registros_vira_observacao_aprovada_e_nao_bloqueia():
+    sem_contratos = _summary("alfa-zz", tce_estadual_sem_registros=True, fontes_ausentes=["tce_estadual"])
+    com_contratos = _summary("beta-zz")
+
+    assert rq.evaluate_city(sem_contratos, [], {}, {}).verdict == "publica"
+
+    texto = rq.render_report("x", [sem_contratos, com_contratos], [], {}, {}, {}, date(2026, 1, 2))
+
+    assert "## Observações aprovadas (não bloqueiam)" in texto
+    assert "**alfa-zz**: `tce_estadual`" in texto
+    assert "**beta-zz**: `tce_estadual`" not in texto
+
+
+def test_sem_cidade_sem_contratos_no_tce_o_relatorio_nao_traz_a_secao_de_observacoes():
+    texto = rq.render_report("x", [_summary()], [], {}, {}, {}, date(2026, 1, 2))
+
+    assert "Observações aprovadas" not in texto

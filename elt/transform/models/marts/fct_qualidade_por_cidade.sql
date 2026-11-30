@@ -6,7 +6,7 @@
 ) }}
 
 with portais as (
-    select portal_slug from {{ ref('dim_portais') }}
+    select portal_slug, portal_url from {{ ref('dim_portais') }}
 ),
 
 periodos_pessoal as (
@@ -99,6 +99,13 @@ rgf_da_fonte as (
     where fonte = 'siconfi_rgf'
 ),
 
+-- Cidade com contratos no TCE estadual em algum ano. Cidade sem provedor municipal e fora desta lista nao tem contrato na
+-- fonte estadual: ou a base do tribunal nao a traz, ou a extracao falhou (o texto da lacuna vale nos dois casos).
+cidades_com_contratos_tce as (
+    select distinct portal_slug
+    from {{ ref('fct_tcerj_contratos') }}
+),
+
 fontes as (
     select
         portal_slug,
@@ -126,7 +133,8 @@ select
         and coalesce(d.periodos_divida_total, 0) > 0
         and rg.periodo_mais_recente_fim is not null
         and not coalesce(rg.periodo_no_prazo, true)
-    ) as rgf_carregado_e_vencido
+    ) as rgf_carregado_e_vencido,
+    (coalesce(p.portal_url, '') = '' and ct.portal_slug is null) as tce_estadual_sem_registros
 from portais p
 left join pessoal pe
     on pe.portal_slug = p.portal_slug
@@ -142,3 +150,5 @@ left join rgf_da_fonte rg
     on rg.portal_slug = p.portal_slug
 left join anos_recentes ar
     on true
+left join cidades_com_contratos_tce ct
+    on ct.portal_slug = p.portal_slug

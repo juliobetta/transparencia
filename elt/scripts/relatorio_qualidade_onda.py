@@ -240,6 +240,13 @@ def render_report(
         + (f". Exceção registrada: {exceptions[v.portal_slug]}" if v.portal_slug in exceptions else "")
         for v in verdicts.values()
     ]
+    tce_observations = [
+        f"- **{s['portal_slug']}**: `tce_estadual` sem nenhum contrato no TCE estadual (a base não traz a cidade, ou a "
+        "extração falhou). A tela mostra a lacuna `tce_estadual_sem_registros`. Observação aprovada, não bloqueia: a fonte "
+        "não entra na régua."
+        for s in summaries
+        if s.get("tce_estadual_sem_registros")
+    ]
     period_rows = [
         f"| {p['portal_slug']} | {p['dominio']} | {p['ano']} | {p['periodicidade']} {p['periodo']} | "
         f"{classifications.get(period_key(p), 'sem_classificacao')} | {p['motivo'] or '-'} | "
@@ -297,6 +304,7 @@ def render_report(
         "",
         *verdict_rows,
         "",
+        *(["## Observações aprovadas (não bloqueiam)", "", *tce_observations, ""] if tce_observations else []),
         "## Períodos marcados dado_a_conferir",
         "",
         *(

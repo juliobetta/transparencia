@@ -122,3 +122,25 @@ def test_rgf_ausente_nao_nasce_quando_o_periodo_vencido_ainda_esta_dentro_do_pra
     conn.execute(text("UPDATE seed_fontes_coleta SET defasagem_publicacao_dias = 100000 WHERE fonte = 'siconfi_rgf'"))
 
     assert _lacunas_rgf(conn, tres_portais) == {}
+
+
+def test_tce_estadual_sem_registros_nasce_so_para_cidade_sem_provedor_e_sem_contratos_no_tce(conn):
+    esperadas = {
+        row[0]
+        for row in conn.execute(
+            text(
+                "SELECT portal_slug FROM analytics.dim_portais "
+                "WHERE coalesce(portal_url, '') = '' "
+                "AND portal_slug NOT IN (SELECT DISTINCT portal_slug FROM analytics.fct_tcerj_contratos)"
+            )
+        )
+    }
+    nascidas = conn.execute(
+        text(
+            "SELECT portal_slug, fonte, tipo, vigencia_fim, texto_cidadao "
+            "FROM analytics.fct_lacunas_conhecidas WHERE codigo = 'tce_estadual_sem_registros'"
+        )
+    ).fetchall()
+
+    assert {row[0] for row in nascidas} == esperadas
+    assert all(row[1:4] == ("tce_estadual", "lacuna", None) and "{" not in row[4] for row in nascidas)

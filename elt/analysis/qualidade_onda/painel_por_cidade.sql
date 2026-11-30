@@ -65,6 +65,7 @@ select
         and coalesce(rgf.periodo_no_prazo, false) as rgf_presente,
     coalesce(ofi.total_no_prazo, 0) as outras_fontes_fiscais_no_prazo,
     coalesce(q.rgf_carregado_e_vencido, false) as rgf_carregado_e_vencido,
+    coalesce(q.tce_estadual_sem_registros, false) as tce_estadual_sem_registros,
     rgf.periodo_mais_recente_fim as rgf_periodo_mais_recente_fim,
     rgf.granularidade_periodo as rgf_granularidade_periodo,
     coalesce(siops.situacao_monitoramento, 'sem_registro') <> 'sem_registro'

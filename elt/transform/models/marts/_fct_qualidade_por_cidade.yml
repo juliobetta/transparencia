@@ -72,6 +72,11 @@ models:
         constraints:
           - type: not_null
         description: "Verdadeiro quando a cidade tem RGF de pessoal e de dívida e o período mais recente já saiu do prazo (periodo_no_prazo falso). Falso sem RGF algum, com pessoal ou dívida vazios, ou com o RGF em dia. Decide o aviso rgf_ausente e a publicação por lacuna de fonte."
+      - name: tce_estadual_sem_registros
+        data_type: boolean
+        constraints:
+          - type: not_null
+        description: "Verdadeiro quando a cidade não tem portal municipal (portal_url vazio) e não tem nenhuma linha em fct_tcerj_contratos em nenhum ano. Decide a lacuna tce_estadual_sem_registros. Também acende se a extração do TCE falhou; o texto da lacuna vale nos dois casos. Não entra na régua de publicação."
 
 unit_tests:
   - name: test_qualidade_por_cidade_conta_por_portal
@@ -103,12 +108,15 @@ unit_tests:
           - { portal_slug: portal_a, fonte: siops, situacao_monitoramento: monitorado }
           - { portal_slug: portal_a, fonte: obrasgov, situacao_monitoramento: sem_registro }
           - { portal_slug: portal_b, fonte: pncp, situacao_monitoramento: monitorado }
+      - input: ref('fct_tcerj_contratos')
+        rows:
+          - { portal_slug: portal_a }
     expect:
       format: sql
       rows: |
-        select 'portal_a'::text as portal_slug, 4 as periodos_pessoal_total, 1 as periodos_pessoal_a_conferir, 1 as series_pessoal_curtas, 2 as periodos_divida_total, 1 as periodos_divida_a_conferir, 3 as fontes_total, 2 as fontes_ausentes_total, array['obrasgov', 'pncp']::text[] as fontes_ausentes, 2024 as ano_referencia_rgf, 2023 as ano_recente_inicial, null::date as rgf_periodo_mais_recente_fim, false as rgf_carregado_e_vencido
+        select 'portal_a'::text as portal_slug, 4 as periodos_pessoal_total, 1 as periodos_pessoal_a_conferir, 1 as series_pessoal_curtas, 2 as periodos_divida_total, 1 as periodos_divida_a_conferir, 3 as fontes_total, 2 as fontes_ausentes_total, array['obrasgov', 'pncp']::text[] as fontes_ausentes, 2024 as ano_referencia_rgf, 2023 as ano_recente_inicial, null::date as rgf_periodo_mais_recente_fim, false as rgf_carregado_e_vencido, false as tce_estadual_sem_registros
         union all
-        select 'portal_b'::text, 0, 0, 0, 0, 0, 1, 0, array[]::text[], null::integer, null::integer, null::date, false
+        select 'portal_b'::text, 0, 0, 0, 0, 0, 1, 0, array[]::text[], null::integer, null::integer, null::date, false, true
 
   - name: test_qualidade_ano_recente_segue_referencia_e_parametro
     description: O ano recente parte do último ano com RGF da própria cidade (aqui 2025, como Carmo, Laje do Muriaé e Miracema) e recua o número de anos do seed; cidade sem RGF fica sem ano de referência.
@@ -132,12 +140,15 @@ unit_tests:
       - input: ref('fct_coletas_por_fonte')
         rows:
           - { portal_slug: portal_a, fonte: pncp, situacao_monitoramento: monitorado }
+      - input: ref('fct_tcerj_contratos')
+        rows:
+          - { portal_slug: portal_a }
     expect:
       format: sql
       rows: |
-        select 'portal_a'::text as portal_slug, 2 as periodos_pessoal_total, 0 as periodos_pessoal_a_conferir, 1 as series_pessoal_curtas, 1 as periodos_divida_total, 0 as periodos_divida_a_conferir, 1 as fontes_total, 0 as fontes_ausentes_total, array[]::text[] as fontes_ausentes, 2025 as ano_referencia_rgf, 2023 as ano_recente_inicial, null::date as rgf_periodo_mais_recente_fim, false as rgf_carregado_e_vencido
+        select 'portal_a'::text as portal_slug, 2 as periodos_pessoal_total, 0 as periodos_pessoal_a_conferir, 1 as series_pessoal_curtas, 1 as periodos_divida_total, 0 as periodos_divida_a_conferir, 1 as fontes_total, 0 as fontes_ausentes_total, array[]::text[] as fontes_ausentes, 2025 as ano_referencia_rgf, 2023 as ano_recente_inicial, null::date as rgf_periodo_mais_recente_fim, false as rgf_carregado_e_vencido, false as tce_estadual_sem_registros
         union all
-        select 'portal_b'::text, 0, 0, 0, 0, 0, 0, 0, array[]::text[], null::integer, null::integer, null::date, false
+        select 'portal_b'::text, 0, 0, 0, 0, 0, 0, 0, array[]::text[], null::integer, null::integer, null::date, false, true
 
   - name: test_qualidade_rgf_carregado_e_vencido
     description: Só a cidade com RGF de pessoal e de dívida e último período fora do prazo é "carregado e vencido"; cidade sem RGF, com RGF em dia, ou com pessoal ou dívida vazios não entra.
@@ -171,6 +182,9 @@ unit_tests:
           - { portal_slug: sem_rgf, fonte: siconfi_rgf, situacao_monitoramento: sem_registro, periodo_mais_recente_fim: null, periodo_no_prazo: false }
           - { portal_slug: so_pessoal_vencido, fonte: siconfi_rgf, situacao_monitoramento: monitorado, periodo_mais_recente_fim: 2025-04-30, periodo_no_prazo: false }
           - { portal_slug: so_divida_vencida, fonte: siconfi_rgf, situacao_monitoramento: monitorado, periodo_mais_recente_fim: 2025-04-30, periodo_no_prazo: false }
+      - input: ref('fct_tcerj_contratos')
+        rows:
+          - { portal_slug: vencido }
     expect:
       rows:
         - { portal_slug: vencido, rgf_carregado_e_vencido: true, rgf_periodo_mais_recente_fim: 2025-04-30 }
@@ -178,3 +192,38 @@ unit_tests:
         - { portal_slug: sem_rgf, rgf_carregado_e_vencido: false, rgf_periodo_mais_recente_fim: null }
         - { portal_slug: so_pessoal_vencido, rgf_carregado_e_vencido: false, rgf_periodo_mais_recente_fim: 2025-04-30 }
         - { portal_slug: so_divida_vencida, rgf_carregado_e_vencido: false, rgf_periodo_mais_recente_fim: 2025-04-30 }
+
+  - name: test_qualidade_tce_estadual_sem_registros
+    description: Só a cidade sem provedor municipal e sem nenhuma linha em fct_tcerj_contratos acende; cidade com contratos, mesmo em um único ano, não acende, e cidade com portal municipal não acende mesmo sem contratos no TCE.
+    model: fct_qualidade_por_cidade
+    given:
+      - input: ref('dim_portais')
+        rows:
+          - { portal_slug: sem_contratos, portal_url: '' }
+          - { portal_slug: com_contratos, portal_url: '' }
+          - { portal_slug: com_contratos_so_outro_ano, portal_url: null }
+          - { portal_slug: com_portal_proprio, portal_url: 'https://portal.exemplo.gov.br' }
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: qualidade_dado, chave: periodos_minimos_serie_vizinhos, ano_inicio: null, ano_fim: 2099, valor_num: 3 }
+          - { dominio: qualidade_dado, chave: anos_recentes_que_bloqueiam, ano_inicio: null, ano_fim: 2099, valor_num: 2 }
+      - input: ref('fct_pessoal_rgf_metricas')
+        rows:
+          - { portal_slug: sem_contratos, periodicidade: quadrimestral, ano: 2025, periodo: 1, qualidade_dado: consistente }
+      - input: ref('fct_divida_rgf_metricas')
+        rows:
+          - { portal_slug: sem_contratos, periodicidade: quadrimestral, ano: 2025, periodo: 1, motivo_dado_a_conferir: null }
+      - input: ref('fct_coletas_por_fonte')
+        rows:
+          - { portal_slug: sem_contratos, fonte: pncp, situacao_monitoramento: monitorado }
+      - input: ref('fct_tcerj_contratos')
+        rows:
+          - { portal_slug: com_contratos, ano: 2025 }
+          - { portal_slug: com_contratos, ano: 2024 }
+          - { portal_slug: com_contratos_so_outro_ano, ano: 2021 }
+    expect:
+      rows:
+        - { portal_slug: sem_contratos, tce_estadual_sem_registros: true }
+        - { portal_slug: com_contratos, tce_estadual_sem_registros: false }
+        - { portal_slug: com_contratos_so_outro_ano, tce_estadual_sem_registros: false }
+        - { portal_slug: com_portal_proprio, tce_estadual_sem_registros: false }
