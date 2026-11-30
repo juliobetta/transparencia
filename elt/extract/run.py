@@ -61,6 +61,11 @@ def main() -> None:
         action="store_true",
         help="PNCP: não consulta de novo as compras já carregadas e encerradas (sem --incremental, carga completa)",
     )
+    parser.add_argument(
+        "--run-dir",
+        type=Path,
+        help="Pasta da rodada (default: data/raw_runs/<portal>/<timestamp>); o orquestrador passa uma própria por fonte",
+    )
     args = parser.parse_args()
 
     msc_only_keys = {"siconfi_msc", "siconfi_msc_patrimonial"}
@@ -115,7 +120,7 @@ def main() -> None:
             endpoints = [e for e in endpoints if e.listagem in only]
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    run_dir = Path(f"data/raw_runs/{portal.slug}/{timestamp}")
+    run_dir = args.run_dir or Path(f"data/raw_runs/{portal.slug}/{timestamp}")
     run_dir.mkdir(parents=True, exist_ok=True)
     logger.info("Saving raw data to %s", run_dir)
 

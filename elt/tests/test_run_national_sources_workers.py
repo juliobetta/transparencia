@@ -45,7 +45,7 @@ class ConcurrentRunner:
             if slug in self.failing:
                 return subprocess.CompletedProcess(args=[], returncode=1, stdout="", stderr="fonte fora do ar")
             source = command[command.index("--only") + 1]
-            run_dir = self.raw_runs_dir / slug / f"20260101_{source}"
+            run_dir = Path(command[command.index("--run-dir") + 1])
             (run_dir / f"tabela_{source}").mkdir(parents=True)
             (run_dir / f"tabela_{source}" / "rows.json").write_text(json.dumps([{"n": 1}, {"n": 2}]), encoding="utf-8")
             return _ok()
@@ -172,8 +172,7 @@ def test_incremental_sem_novidade_fica_no_data_com_motivo_proprio(raw_runs_dir, 
         def __call__(self, command):
             script = command[command.index("python") + 1]
             if script.endswith("extract/run.py"):
-                slug = command[command.index("--portal") + 1]
-                (self.raw_runs_dir / slug / "20260101_vazio").mkdir(parents=True)
+                Path(command[command.index("--run-dir") + 1]).mkdir(parents=True)
                 return _ok()
             return _ok()
 

@@ -331,16 +331,6 @@ def python_command(script: str, *args: str) -> list[str]:
     return ["uv", "run", "--project", "elt", "python", script, *args]
 
 
-def _new_run_dir(portal_slug: str, before: set[Path], raw_runs_dir: Path) -> Path | None:
-    after = (
-        {d for d in (raw_runs_dir / portal_slug).glob("*") if d.is_dir()}
-        if (raw_runs_dir / portal_slug).exists()
-        else set()
-    )
-    created = sorted(after - before)
-    return created[-1] if created else None
-
-
 def window_of(months: list[int] | None) -> str:
     """Identifica a janela mensal no log: as competências AAAAMM, ordenadas e sem repetição."""
     return " ".join(str(month) for month in sorted(set(months or [])))
@@ -404,25 +394,23 @@ def run_source(
                 finish(STATUS_OK, error=None) if result.returncode == 0 else finish(STATUS_FAILED, error=_tail(result))
             )
 
-        before = (
-            {d for d in (raw_runs_dir / portal_slug).glob("*") if d.is_dir()}
-            if (raw_runs_dir / portal_slug).exists()
-            else set()
-        )
+        # Pasta própria por (cidade, fonte): achar "a pasta mais nova" erra quando fontes da mesma cidade rodam juntas.
+        run_dir = raw_runs_dir / portal_slug / f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{source.key}"
         incremental_args = ["--incremental"] if incremental and source.supports_incremental else []
         extract = runner(
             python_command(
                 "elt/extract/run.py",
                 "--portal",
                 portal_slug,
+                "--run-dir",
+                str(run_dir),
                 "--only",
                 str(source.extract_key),
                 *year_args,
                 *incremental_args,
             )
         )
-        run_dir = _new_run_dir(portal_slug, before, raw_runs_dir)
-        if extract.returncode != 0 or run_dir is None:
+        if extract.returncode != 0 or not run_dir.is_dir():
             return finish(STATUS_FAILED, error=_tail(extract) if extract.returncode != 0 else "extração sem diretório")
         rows_by_table = count_rows_by_table(run_dir, source.row_files)
         extractor_error = first_extractor_error(run_dir)
