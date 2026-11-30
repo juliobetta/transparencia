@@ -164,6 +164,7 @@ def test_testes_unitarios_da_divida_passam_no_banco_efemero(pg):
     _run_dbt(pg.url(), "test", "--select", "test_type:unit,fct_divida_rgf_metricas")
 
 
+@pytest.mark.usefixtures("engine")
 def test_parametros_da_divida_e_da_qualidade_do_dado_estao_no_seed(pg):
     _run_dbt(pg.url(), "test", "--select", "assert_parametros_da_divida_e_qualidade_do_dado_no_seed")
 
