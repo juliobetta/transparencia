@@ -16,20 +16,6 @@ with portais as (
     from analytics.dim_portais
     where :portais = '' or portal_slug = any(string_to_array(:portais, ','))
 ),
-fontes_base as (
-    select
-        portal_slug,
-        fonte,
-        situacao_monitoramento,
-        ultima_coleta_total_linhas,
-        periodo_mais_recente_fim,
-        granularidade_periodo,
-        case granularidade_periodo when 'bimestre' then 2 when 'quadrimestre' then 4 when 'semestre' then 6 end
-            as duracao_periodo_meses,
-        coalesce(defasagem_publicacao_dias, tolerancia_dias) as defasagem_dias
-    from analytics.fct_coletas_por_fonte
-    where fonte in ('siconfi_rgf', 'siops', 'siope')
-),
 fontes as (
     select
         portal_slug,
@@ -38,14 +24,15 @@ fontes as (
         ultima_coleta_total_linhas,
         periodo_mais_recente_fim,
         granularidade_periodo,
-        coalesce(
-            current_date
-            <= (periodo_mais_recente_fim + make_interval(months => duracao_periodo_meses))::date + defasagem_dias
-            or extract(year from periodo_mais_recente_fim) = extract(year from current_date),
-            false
-        )
-            as periodo_no_prazo
-    from fontes_base
+        periodo_no_prazo
+    from analytics.fct_coletas_por_fonte
+    where fonte in ('siconfi_rgf', 'siops', 'siope', 'siconfi_msc', 'tce_estadual')
+),
+outras_fontes_fiscais as (
+    select portal_slug, count(*) filter (where periodo_no_prazo) as total_no_prazo
+    from fontes
+    where fonte in ('siconfi_msc', 'siope', 'tce_estadual') and coalesce(ultima_coleta_total_linhas, 0) > 0
+    group by portal_slug
 ),
 divergencia_siops as (
     select
@@ -79,6 +66,7 @@ select
         and coalesce(q.periodos_pessoal_total, 0) > 0
         and coalesce(q.periodos_divida_total, 0) > 0
         and coalesce(rgf.periodo_no_prazo, false) as rgf_presente,
+    coalesce(ofi.total_no_prazo, 0) as outras_fontes_fiscais_no_prazo,
     rgf.periodo_mais_recente_fim as rgf_periodo_mais_recente_fim,
     rgf.granularidade_periodo as rgf_granularidade_periodo,
     coalesce(siops.situacao_monitoramento, 'sem_registro') <> 'sem_registro'
@@ -98,6 +86,8 @@ left join analytics.fct_qualidade_por_cidade q
     on q.portal_slug = p.portal_slug
 left join fontes rgf
     on rgf.portal_slug = p.portal_slug and rgf.fonte = 'siconfi_rgf'
+left join outras_fontes_fiscais ofi
+    on ofi.portal_slug = p.portal_slug
 left join fontes siops
     on siops.portal_slug = p.portal_slug and siops.fonte = 'siops'
 left join fontes siope

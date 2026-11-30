@@ -38,15 +38,17 @@ def _period(slug="alfa-zz", periodo=1):
     }
 
 
-def test_serie_curta_e_divergencia_entre_vias_do_siops_entram_na_regua_e_so_a_excecao_libera():
+def test_serie_curta_e_divergencia_entre_vias_do_siops_entram_na_regua_e_a_excecao_libera_so_o_siops():
     resumo = _summary(series_pessoal_curtas=1, siops_periodos_com_divergencia_entre_vias=2)
+    so_divergencia = _summary(siops_periodos_com_divergencia_entre_vias=2)
+    excecao = {"alfa-zz": "nota de divergência exibida na tela"}
 
     bloqueada = rq.evaluate_city(resumo, [], {}, {})
-    liberada = rq.evaluate_city(resumo, [], {}, {"alfa-zz": "nota de divergência exibida na tela"})
 
     assert bloqueada.verdict == "carregada_nao_publicada"
     assert any("série curta" in r for r in bloqueada.reasons) and any("vias do SIOPS" in r for r in bloqueada.reasons)
-    assert liberada.verdict == "publica_por_excecao"
+    assert rq.evaluate_city(resumo, [], {}, excecao).verdict == "carregada_nao_publicada"
+    assert rq.evaluate_city(so_divergencia, [], {}, excecao).verdict == "publica_por_excecao"
 
 
 def test_cidade_com_rgf_siops_e_nada_marcado_publica():
@@ -81,7 +83,9 @@ def test_classificacao_de_outra_cidade_nao_vale_para_esta():
 
 
 def test_excecao_registrada_publica_mantendo_os_motivos():
-    verdict = rq.evaluate_city(_summary(siops_presente=False), [], {}, {"alfa-zz": "decisão do Julio"})
+    verdict = rq.evaluate_city(
+        _summary(siops_periodos_com_divergencia_entre_vias=1), [], {}, {"alfa-zz": "decisão do Julio"}
+    )
     assert verdict.verdict == "publica_por_excecao" and verdict.reasons
 
 
@@ -263,3 +267,27 @@ def test_relatorio_ordena_ocultos_por_classificacao():
 
     ocultos = texto.split("## Períodos ocultos por ano anterior")[1]
     assert ocultos.index("semestre 3") < ocultos.index("semestre 2") < ocultos.index("semestre 1")
+
+
+def test_excecao_do_siops_nao_libera_periodo_marcado_sem_classificacao():
+    divergente = _summary(siops_periodos_com_divergencia_entre_vias=1, periodos_pessoal_a_conferir=1)
+    pendente = {**_period(), "periodo_recente": True}
+
+    verdict = rq.evaluate_city(divergente, [pendente], {}, {"alfa-zz": "nota exibida"})
+
+    assert verdict.verdict == "carregada_nao_publicada"
+
+
+def test_rgf_fora_do_prazo_com_outras_fontes_fiscais_no_prazo_publica_por_lacuna_de_fonte():
+    resumo = _summary(rgf_presente=False, outras_fontes_fiscais_no_prazo=2)
+
+    verdict = rq.evaluate_city(resumo, [], {}, {})
+
+    assert verdict.verdict == "publica_por_lacuna_de_fonte"
+    assert any("RGF fora do prazo na fonte" in reason for reason in verdict.reasons)
+
+
+def test_rgf_fora_do_prazo_sem_siops_no_prazo_segue_bloqueando():
+    resumo = _summary(rgf_presente=False, siops_presente=False, outras_fontes_fiscais_no_prazo=2)
+
+    assert rq.evaluate_city(resumo, [], {}, {}).verdict == "carregada_nao_publicada"

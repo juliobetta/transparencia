@@ -37,6 +37,7 @@ RESOLVING_CLASSIFICATIONS = {CLASSIFICATION_ERROR_IN_SOURCE, CLASSIFICATION_REAL
 
 VERDICT_PUBLISH = "publica"
 VERDICT_PUBLISH_BY_EXCEPTION = "publica_por_excecao"
+VERDICT_PUBLISH_BY_SOURCE_GAP = "publica_por_lacuna_de_fonte"
 VERDICT_LOADED_NOT_PUBLISHED = "carregada_nao_publicada"
 
 PeriodKey = tuple[str, str, int, str, int]  # portal_slug, domínio, ano, periodicidade, período
@@ -123,32 +124,56 @@ def evaluate_city(
     classifications: dict[PeriodKey, str],
     exceptions: dict[str, str],
 ) -> CityVerdict:
-    """Régua "fica no ar": RGF e SIOPS presentes, cadastro íntegro e todo período marcado classificado."""
+    """Régua "fica no ar": RGF e SIOPS presentes, cadastro íntegro e todo período marcado classificado.
+
+    A exceção cobre só a divergência entre as vias do SIOPS; qualquer outro motivo segue bloqueando. RGF fora do prazo
+    não bloqueia quando o SIOPS está no prazo e há outra fonte fiscal (MSC, SIOPE, TCE-RJ) no prazo: a lacuna é da
+    fonte, a tela explica o motivo (`rgf_ausente` em `fct_lacunas_conhecidas`) e o veredito é `publica_por_lacuna_de_fonte`.
+    """
     slug = summary["portal_slug"]
     pending = unclassified_periods(slug, periods, classifications)
-    reasons = tuple(
+    source_gap_explained = (
+        not summary["rgf_presente"]
+        and summary["siops_presente"]
+        and summary.get("outras_fontes_fiscais_no_prazo", 0) > 0
+    )
+    siops_divergence_covered = bool(summary["siops_periodos_com_divergencia_entre_vias"]) and slug in exceptions
+    blocking = tuple(
         reason
         for reason in (
-            None if summary["rgf_presente"] else "RGF ausente, incompleto ou fora do prazo",
+            None if summary["rgf_presente"] or source_gap_explained else "RGF ausente, incompleto ou fora do prazo",
             None if summary["siops_presente"] else "SIOPS ausente, vazio ou fora do prazo",
             "cod_ibge ausente ou repetido entre cidades" if summary["cod_ibge_orfao_ou_repetido"] else None,
             f"série curta no RGF de pessoal ({summary['series_pessoal_curtas']}): a regra dos vizinhos não se aplica"
             if summary["series_pessoal_curtas"]
             else None,
-            f"vias do SIOPS divergem em {summary['siops_periodos_com_divergencia_entre_vias']} ano(s) recente(s): "
-            "só passa com a nota de divergência exibida (exceção registrada)"
-            if summary["siops_periodos_com_divergencia_entre_vias"]
-            else None,
             f"{len(pending)} período(s) recente(s) dado_a_conferir sem classificação que resolva" if pending else None,
         )
         if reason is not None
     )
+    siops_reason = (
+        f"vias do SIOPS divergem em {summary['siops_periodos_com_divergencia_entre_vias']} ano(s) recente(s): "
+        "só passa com a nota de divergência exibida (exceção registrada)"
+        if summary["siops_periodos_com_divergencia_entre_vias"]
+        else None
+    )
+    gap_reason = (
+        "RGF fora do prazo na fonte: a tela explica o motivo e a cidade segue com as outras fontes fiscais no prazo"
+        if source_gap_explained
+        else None
+    )
+    reasons = tuple(
+        reason for reason in (*blocking, *((siops_reason,) if siops_reason else ()), gap_reason) if reason is not None
+    )
+    blocked = blocking or (siops_reason and not siops_divergence_covered)
     verdict = (
-        VERDICT_PUBLISH
-        if not reasons
+        VERDICT_LOADED_NOT_PUBLISHED
+        if blocked
         else VERDICT_PUBLISH_BY_EXCEPTION
-        if slug in exceptions
-        else VERDICT_LOADED_NOT_PUBLISHED
+        if siops_divergence_covered
+        else VERDICT_PUBLISH_BY_SOURCE_GAP
+        if source_gap_explained
+        else VERDICT_PUBLISH
     )
     return CityVerdict(slug, verdict, reasons)
 
