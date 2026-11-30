@@ -74,7 +74,7 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: [fundo_publico_da_administracao_direta_municipal, municipio, sociedade_empresaria_limitada, sociedade_anonima_aberta, associacao_privada, empresario_individual, entidade_sindical, cooperativa, organizacao_religiosa, fundacao_privada, fundacao_publica_de_direito_publico_municipal, sociedade_anonima_fechada, nao_informada]
+              values: [fundo_publico_da_administracao_direta_municipal, municipio, sociedade_empresaria_limitada, sociedade_anonima_aberta, associacao_privada, empresario_individual, entidade_sindical, cooperativa, organizacao_religiosa, fundacao_privada, fundacao_publica_de_direito_publico_municipal, sociedade_anonima_fechada, sociedade_simples_limitada, nao_informada]
 
   - name: fct_emendas_federais_instrumento
     description: "Convênios e parcerias ligados a emendas federais do município (objeto do repasse), uma linha por instrumento. O valor é o pactuado, nunca o recebido, e não se soma a ele nem ao pago."
