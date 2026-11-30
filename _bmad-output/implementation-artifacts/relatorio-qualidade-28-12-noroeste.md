@@ -17,7 +17,7 @@ Gerado em 2026-11-30 a partir do banco local. Data de referência do prazo das f
 | natividade-rj | sim | sim | sim | 0 | 0 | emendas_federais, tce_estadual | publica |
 | porciuncula-rj | sim | sim | sim | 0 | 0 | emendas_federais, tce_estadual | publica |
 | santo-antonio-de-padua-rj | sim | sim | sim | 4 | 0 | - | publica_por_excecao |
-| sao-jose-de-uba-rj | sim | sim | sim | 2 | 0 | - | carregada_nao_publicada |
+| sao-jose-de-uba-rj | sim | sim | sim | 2 | 0 | - | publica |
 | varre-sai-rj | sim | sim | sim | 0 | 0 | - | publica |
 
 ## Veredito e motivos
@@ -28,12 +28,12 @@ Gerado em 2026-11-30 a partir do banco local. Data de referência do prazo das f
 - **italva-rj**: publica
 - **itaocara-rj**: publica
 - **itaperuna-rj**: publica
-- **laje-do-muriae-rj**: carregada_nao_publicada (RGF ausente, incompleto ou fora do prazo; SIOPS ausente, vazio ou fora do prazo; 5 período(s) recente(s) dado_a_conferir sem classificação que resolva; vias do SIOPS divergem em 2 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada))
-- **miracema-rj**: carregada_nao_publicada (RGF ausente, incompleto ou fora do prazo; SIOPS ausente, vazio ou fora do prazo; 9 período(s) recente(s) dado_a_conferir sem classificação que resolva; vias do SIOPS divergem em 2 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada))
+- **laje-do-muriae-rj**: carregada_nao_publicada (RGF ausente, incompleto ou fora do prazo; SIOPS ausente, vazio ou fora do prazo; vias do SIOPS divergem em 2 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada)). Exceção registrada: SIOPS 3.1 de 2024 e 2025 diverge entre as vias (consulta por ano 34,90% e TABNET 47,30%, 12,40 pp; 40,10% e 51,19%, 11,09 pp, limiar de 10 pp: 2025 passa só 1,09 pp, caso de borda); as duas vias dobram em 2024 em relação a 2023 (17,32%) e sobem juntas em 2025, sem via mais coerente, e não há bimestral de 2026; mínimo de 15% em saúde cumprido (23,31% em 2024 e 27,61% em 2025) e nota de divergência exibida na tela. Aprovada pelo Julio
+- **miracema-rj**: carregada_nao_publicada (RGF ausente, incompleto ou fora do prazo; SIOPS ausente, vazio ou fora do prazo; vias do SIOPS divergem em 2 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada)). Exceção registrada: SIOPS 3.1 de 2024 e 2025 diverge entre as vias (consulta por ano 53,40% e TABNET 92,61%, 39,21 pp; 60,65% e 102,93%, 42,28 pp, limiar de 10 pp); a consulta é coerente com a série (48,56% em 2023) e com o bimestral de 2026 (53,07%), enquanto o TABNET destoa e passa de 100% em 2025, o que é suspeito; mínimo de 15% em saúde cumprido (31,24% em 2024 e 28,89% em 2025) e nota de divergência exibida na tela. Aprovada pelo Julio
 - **natividade-rj**: publica
 - **porciuncula-rj**: publica
 - **santo-antonio-de-padua-rj**: publica_por_excecao (vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada)). Exceção registrada: SIOPS 3.1 de 2025 diverge entre as vias (consulta por ano 75,15% e TABNET 102,49%, 27,34 pp, limiar de 10 pp; o TABNET acima de 100% é suspeito); 2024 (23,14 pp) fica oculto pela régua por ano recente; mínimo de 15% em saúde cumprido (20,39% em 2025) e nota de divergência exibida na tela. Aprovada pelo Julio
-- **sao-jose-de-uba-rj**: carregada_nao_publicada (2 período(s) recente(s) dado_a_conferir sem classificação que resolva)
+- **sao-jose-de-uba-rj**: publica
 - **varre-sai-rj**: publica
 
 ## Períodos marcados dado_a_conferir
@@ -72,16 +72,16 @@ Gerado em 2026-11-30 a partir do banco local. Data de referência do prazo das f
 | laje-do-muriae-rj | divida | 2023 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos | receita 10,6 mi vs mediana 68,3 mi da série não marcada (16%): receita lançada parcial; percentual distorcido pelo denominador |
 | laje-do-muriae-rj | divida | 2023 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos | série de referência insuficiente ou instável (2 períodos não marcados na janela) |
 | laje-do-muriae-rj | divida | 2023 | quadrimestral 3 | indeterminado | despesa_pessoal_acima_do_plausivel | série de referência insuficiente ou instável (1 períodos não marcados na janela) |
-| laje-do-muriae-rj | divida | 2024 | quadrimestral 1 | indeterminado | despesa_pessoal_acima_do_plausivel | série de referência insuficiente ou instável (1 períodos não marcados na janela) |
-| laje-do-muriae-rj | divida | 2024 | quadrimestral 2 | indeterminado | despesa_pessoal_acima_do_plausivel | série de referência insuficiente ou instável (2 períodos não marcados na janela) |
-| laje-do-muriae-rj | divida | 2024 | quadrimestral 3 | indeterminado | despesa_pessoal_acima_do_plausivel | série de referência insuficiente ou instável (2 períodos não marcados na janela) |
-| laje-do-muriae-rj | divida | 2025 | quadrimestral 1 | indeterminado | despesa_pessoal_acima_do_plausivel | série de referência insuficiente ou instável (2 períodos não marcados na janela) |
+| laje-do-muriae-rj | divida | 2024 | quadrimestral 1 | erro_da_fonte | despesa_pessoal_acima_do_plausivel | RCL do demonstrativo de dívida (11,7 mi) incompatível com a do RGF de pessoal no mesmo período (70,6 mi); receita lançada parcial só no demonstrativo da dívida |
+| laje-do-muriae-rj | divida | 2024 | quadrimestral 2 | erro_da_fonte | despesa_pessoal_acima_do_plausivel | RCL do demonstrativo de dívida (16,8 mi) incompatível com a do RGF de pessoal no mesmo período (79,1 mi); receita lançada parcial só no demonstrativo da dívida |
+| laje-do-muriae-rj | divida | 2024 | quadrimestral 3 | erro_da_fonte | despesa_pessoal_acima_do_plausivel | RCL do demonstrativo de dívida (14,5 mi) incompatível com a do RGF de pessoal no mesmo período (70,8 mi); receita lançada parcial só no demonstrativo da dívida |
+| laje-do-muriae-rj | divida | 2025 | quadrimestral 1 | erro_da_fonte | despesa_pessoal_acima_do_plausivel | RCL de 12,3 mi, a mesma receita parcial do RGF de pessoal do período (303% de pessoal), contra 70,6 a 79,8 mi nos períodos íntegros; receita lançada parcial |
 | laje-do-muriae-rj | pessoal | 2023 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos | receita 10,6 mi vs mediana 70,7 mi da série não marcada (15%); gasto 33,5 mi (103% da mediana): receita lançada parcial; gasto estável |
 | laje-do-muriae-rj | pessoal | 2023 | quadrimestral 2 | variacao_real | receita_destoa_dos_vizinhos | receita 63,4 mi vs mediana 70,8 mi da série não marcada (90%); gasto 34,9 mi (106% da mediana): falso positivo da marca dos vizinhos, valor coerente com a série própria |
 | laje-do-muriae-rj | pessoal | 2023 | quadrimestral 3 | erro_da_fonte | receita_destoa_dos_vizinhos | receita 14,8 mi vs mediana 70,8 mi da série não marcada (21%); gasto 37,4 mi (114% da mediana): receita lançada parcial; gasto estável |
 | laje-do-muriae-rj | pessoal | 2025 | quadrimestral 1 | erro_da_fonte | despesa_pessoal_acima_do_plausivel | receita 12,3 mi vs mediana 70,8 mi da série não marcada (17%); gasto 37,2 mi (108% da mediana): receita lançada parcial; gasto estável |
 | laje-do-muriae-rj | pessoal | 2025 | quadrimestral 2 | erro_da_fonte | despesa_pessoal_acima_do_plausivel | receita 13,1 mi vs mediana 70,8 mi da série não marcada (19%); gasto 40,9 mi (118% da mediana): receita lançada parcial; gasto estável |
-| laje-do-muriae-rj | pessoal | 2025 | quadrimestral 3 | indeterminado | receita_destoa_dos_vizinhos | série de referência insuficiente ou instável (2 períodos não marcados na janela) |
+| laje-do-muriae-rj | pessoal | 2025 | quadrimestral 3 | variacao_real | receita_destoa_dos_vizinhos | falso positivo da marca dos vizinhos: receita de 79,8 mi coerente com a série de 2024 (70,6 a 79,1 mi) e pessoal a 49,1%; os vizinhos marcados eram os parciais de 12,3 e 13,1 mi |
 | miracema-rj | divida | 2021 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa | limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita |
 | miracema-rj | divida | 2021 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa | limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita |
 | miracema-rj | divida | 2021 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa | limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita |
@@ -91,24 +91,24 @@ Gerado em 2026-11-30 a partir do banco local. Data de referência do prazo das f
 | miracema-rj | divida | 2023 | quadrimestral 1 | indeterminado | receita_destoa_dos_vizinhos | série de referência insuficiente ou instável (1 períodos não marcados na janela) |
 | miracema-rj | divida | 2023 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos | série de referência insuficiente ou instável (1 períodos não marcados na janela) |
 | miracema-rj | divida | 2023 | quadrimestral 3 | indeterminado | receita_destoa_dos_vizinhos | série de referência insuficiente ou instável (1 períodos não marcados na janela) |
-| miracema-rj | divida | 2024 | quadrimestral 1 | indeterminado | despesa_pessoal_acima_do_plausivel | série de referência insuficiente ou instável (1 períodos não marcados na janela) |
-| miracema-rj | divida | 2024 | quadrimestral 3 | indeterminado | despesa_pessoal_acima_do_plausivel | série de referência insuficiente ou instável (1 períodos não marcados na janela) |
-| miracema-rj | divida | 2025 | quadrimestral 1 | indeterminado | despesa_pessoal_acima_do_plausivel | série de referência insuficiente ou instável (1 períodos não marcados na janela) |
-| miracema-rj | divida | 2025 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos | série de referência insuficiente ou instável (1 períodos não marcados na janela) |
+| miracema-rj | divida | 2024 | quadrimestral 1 | erro_da_fonte | despesa_pessoal_acima_do_plausivel | valores declarados incoerentes entre períodos (RCL de 12 meses de 20 a 148 mi, despesa de pessoal de 86,6 mi para 27,2 mi), indício de lançamento parcial; não dá para dizer qual valor é o correto, confiança baixa |
+| miracema-rj | divida | 2024 | quadrimestral 3 | erro_da_fonte | despesa_pessoal_acima_do_plausivel | valores declarados incoerentes entre períodos (RCL de 12 meses de 20 a 148 mi, despesa de pessoal de 86,6 mi para 27,2 mi), indício de lançamento parcial; não dá para dizer qual valor é o correto, confiança baixa |
+| miracema-rj | divida | 2025 | quadrimestral 1 | erro_da_fonte | despesa_pessoal_acima_do_plausivel | valores declarados incoerentes entre períodos (RCL de 12 meses de 20 a 148 mi, despesa de pessoal de 86,6 mi para 27,2 mi), indício de lançamento parcial; não dá para dizer qual valor é o correto, confiança baixa |
+| miracema-rj | divida | 2025 | quadrimestral 2 | erro_da_fonte | receita_destoa_dos_vizinhos | valores declarados incoerentes entre períodos (RCL de 12 meses de 20 a 148 mi, despesa de pessoal de 86,6 mi para 27,2 mi), indício de lançamento parcial; não dá para dizer qual valor é o correto, confiança baixa |
 | miracema-rj | pessoal | 2023 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos | receita 20,5 mi vs mediana 144,8 mi da série não marcada (14%); gasto 71,8 mi (105% da mediana): receita lançada parcial; gasto estável |
 | miracema-rj | pessoal | 2023 | quadrimestral 2 | variacao_real | receita_destoa_dos_vizinhos | receita 148,2 mi vs mediana 154,2 mi da série não marcada (96%); gasto 79,6 mi (114% da mediana): falso positivo da marca dos vizinhos, valor coerente com a série própria |
 | miracema-rj | pessoal | 2023 | quadrimestral 3 | indeterminado | receita_destoa_dos_vizinhos | série de referência insuficiente ou instável (2 períodos não marcados na janela) |
-| miracema-rj | pessoal | 2024 | quadrimestral 1 | indeterminado | despesa_pessoal_acima_do_plausivel | série de referência insuficiente ou instável (1 períodos não marcados na janela) |
-| miracema-rj | pessoal | 2024 | quadrimestral 2 | indeterminado | vizinhos_a_conferir | valor isolado entre dois períodos marcados: sem referência própria |
-| miracema-rj | pessoal | 2024 | quadrimestral 3 | indeterminado | despesa_pessoal_acima_do_plausivel | série de referência insuficiente ou instável (0 períodos não marcados na janela) |
-| miracema-rj | pessoal | 2025 | quadrimestral 1 | indeterminado | despesa_pessoal_acima_do_plausivel | série de referência insuficiente ou instável (0 períodos não marcados na janela) |
-| miracema-rj | pessoal | 2025 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos | série de referência insuficiente ou instável (0 períodos não marcados na janela) |
+| miracema-rj | pessoal | 2024 | quadrimestral 1 | erro_da_fonte | despesa_pessoal_acima_do_plausivel | valores declarados incoerentes entre períodos (RCL de 12 meses de 20 a 148 mi, despesa de pessoal de 86,6 mi para 27,2 mi), indício de lançamento parcial; não dá para dizer qual valor é o correto, confiança baixa |
+| miracema-rj | pessoal | 2024 | quadrimestral 2 | erro_da_fonte | vizinhos_a_conferir | valores declarados incoerentes entre períodos (RCL de 12 meses de 20 a 148 mi, despesa de pessoal de 86,6 mi para 27,2 mi), indício de lançamento parcial; não dá para dizer qual valor é o correto, confiança baixa |
+| miracema-rj | pessoal | 2024 | quadrimestral 3 | erro_da_fonte | despesa_pessoal_acima_do_plausivel | valores declarados incoerentes entre períodos (RCL de 12 meses de 20 a 148 mi, despesa de pessoal de 86,6 mi para 27,2 mi), indício de lançamento parcial; não dá para dizer qual valor é o correto, confiança baixa |
+| miracema-rj | pessoal | 2025 | quadrimestral 1 | erro_da_fonte | despesa_pessoal_acima_do_plausivel | valores declarados incoerentes entre períodos (RCL de 12 meses de 20 a 148 mi, despesa de pessoal de 86,6 mi para 27,2 mi), indício de lançamento parcial; não dá para dizer qual valor é o correto, confiança baixa |
+| miracema-rj | pessoal | 2025 | quadrimestral 2 | erro_da_fonte | receita_destoa_dos_vizinhos | valores declarados incoerentes entre períodos (RCL de 12 meses de 20 a 148 mi, despesa de pessoal de 86,6 mi para 27,2 mi), indício de lançamento parcial; não dá para dizer qual valor é o correto, confiança baixa |
 | santo-antonio-de-padua-rj | divida | 2021 | quadrimestral 1 | indeterminado | receita_destoa_dos_vizinhos | receita 147,6 mi vs mediana 215,8 mi da série não marcada (68%): a evidência não decide |
 | santo-antonio-de-padua-rj | divida | 2021 | quadrimestral 2 | erro_da_fonte | receita_destoa_dos_vizinhos | receita 84,0 mi vs mediana 221,2 mi da série não marcada (38%): receita lançada parcial; percentual distorcido pelo denominador |
 | santo-antonio-de-padua-rj | pessoal | 2021 | quadrimestral 1 | indeterminado | receita_destoa_dos_vizinhos | receita 147,6 mi vs mediana 208,5 mi da série não marcada (71%); gasto 57,5 mi (85% da mediana): a evidência não decide |
 | santo-antonio-de-padua-rj | pessoal | 2021 | quadrimestral 2 | erro_da_fonte | receita_destoa_dos_vizinhos | receita 82,2 mi vs mediana 213,4 mi da série não marcada (39%); gasto 57,0 mi (81% da mediana): receita lançada parcial; gasto estável |
-| sao-jose-de-uba-rj | divida | 2025 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos | receita 53,3 mi vs mediana 80,1 mi da série não marcada (67%): a evidência não decide |
-| sao-jose-de-uba-rj | pessoal | 2025 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos | receita 53,3 mi vs mediana 80,1 mi da série não marcada (67%); gasto 38,2 mi (100% da mediana): a evidência não decide |
+| sao-jose-de-uba-rj | divida | 2025 | quadrimestral 2 | erro_da_fonte | receita_destoa_dos_vizinhos | queda isolada da receita (53,3 mi contra 80,1 mi da mediana, 67%) recuperada no período seguinte (81,2 mi), com gasto estável; receita lançada parcial |
+| sao-jose-de-uba-rj | pessoal | 2025 | quadrimestral 2 | erro_da_fonte | receita_destoa_dos_vizinhos | queda isolada da receita (53,3 mi contra 80,1 mi da mediana, 67%) recuperada no período seguinte (81,2 mi), com gasto estável; receita lançada parcial |
 
 ## Períodos ocultos por ano anterior
 
@@ -176,8 +176,8 @@ Não bloqueiam a cidade. A tela não mostra o número destes períodos, qualquer
 | italva-rj | ok (124 linhas, 4 s) | ok (38 linhas, 2 s) | ok (360 linhas, 103 s) | no_data (0 linhas, 232 s) | ok (- linhas, 1139 s) | ok (9583 linhas, 93 s) | ok (2387 linhas, 181 s) | ok (36 linhas, 6 s) | ok (48 linhas, 36 s) | ok (2318 linhas, 9 s) |
 | itaocara-rj | ok (139 linhas, 3 s) | ok (384 linhas, 4 s) | ok (279 linhas, 72 s) | ok (8684 linhas, 4006 s) | ok (- linhas, 1448 s) | ok (13081 linhas, 104 s) | ok (4222 linhas, 24 s) | ok (36 linhas, 6 s) | ok (48 linhas, 58 s) | ok (2684 linhas, 9 s) |
 | itaperuna-rj | - | - | - | ok (5479 linhas, 3388 s) | - | - | - | - | - | ok (2294 linhas, 9 s) |
-| laje-do-muriae-rj | ok (76 linhas, 3 s) | ok (82 linhas, 3 s) | ok (218 linhas, 48 s) | no_data (0 linhas, 250 s) | ok (- linhas, 1448 s) | ok (10542 linhas, 109 s) | ok (3310 linhas, 22 s) | ok (36 linhas, 6 s) | ok (45 linhas, 41 s) | ok (33 linhas, 8 s) |
-| miracema-rj | ok (163 linhas, 3 s) | ok (824 linhas, 4 s) | ok (395 linhas, 133 s) | ok (4811 linhas, 2820 s) | ok (- linhas, 1448 s) | ok (11773 linhas, 98 s) | ok (2882 linhas, 21 s) | ok (36 linhas, 6 s) | ok (48 linhas, 43 s) | ok (196 linhas, 9 s) |
+| laje-do-muriae-rj | ok (76 linhas, 3 s) | ok (82 linhas, 3 s) | ok (218 linhas, 48 s) | no_data (0 linhas, 250 s) | ok (- linhas, 1448 s) | ok (10542 linhas, 106 s) | ok (3310 linhas, 22 s) | ok (36 linhas, 6 s) | ok (45 linhas, 669 s) | ok (33 linhas, 8 s) |
+| miracema-rj | ok (163 linhas, 3 s) | ok (824 linhas, 4 s) | ok (395 linhas, 133 s) | ok (4811 linhas, 2820 s) | ok (- linhas, 1448 s) | ok (11773 linhas, 99 s) | ok (2882 linhas, 22 s) | ok (36 linhas, 6 s) | ok (48 linhas, 669 s) | ok (196 linhas, 9 s) |
 | natividade-rj | - | - | - | - | - | - | - | - | - | - |
 | porciuncula-rj | - | - | - | - | - | - | - | - | - | - |
 | santo-antonio-de-padua-rj | ok (170 linhas, 3 s) | ok (117 linhas, 4 s) | ok (288 linhas, 98 s) | ok (3198 linhas, 2278 s) | ok (- linhas, 1192 s) | ok (11915 linhas, 95 s) | ok (3560 linhas, 182 s) | ok (36 linhas, 6 s) | ok (48 linhas, 37 s) | ok (1768 linhas, 9 s) |

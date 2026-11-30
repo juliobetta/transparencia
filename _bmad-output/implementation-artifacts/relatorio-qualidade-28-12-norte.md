@@ -82,7 +82,7 @@ Não bloqueiam a cidade. A tela não mostra o número destes períodos, qualquer
 
 | cidade | emendas_federais | farmacia_sus | obrasgov | pncp | saude_datasus | siconfi_msc | siconfi_rgf | siope | siops | tce_estadual |
 |---|---|---|---|---|---|---|---|---|---|---|
-| carapebus-rj | ok (42 linhas, 3 s) | no_data (0 linhas, 3 s) | ok (229 linhas, 38 s) | ok (25 linhas, 57 s) | failed (- linhas, 1490 s) | ok (9769 linhas, 98 s) | ok (3201 linhas, 23 s) | ok (36 linhas, 6 s) | ok (48 linhas, 492 s) | ok (718 linhas, 7 s) |
+| carapebus-rj | ok (42 linhas, 3 s) | no_data (0 linhas, 3 s) | ok (229 linhas, 38 s) | ok (25 linhas, 57 s) | failed (- linhas, 1490 s) | ok (9769 linhas, 101 s) | ok (3201 linhas, 23 s) | ok (36 linhas, 6 s) | ok (48 linhas, 669 s) | ok (718 linhas, 7 s) |
 | cardoso-moreira-rj | ok (117 linhas, 3 s) | ok (310 linhas, 3 s) | ok (273 linhas, 54 s) | ok (2 linhas, 46 s) | failed (- linhas, 1490 s) | ok (11455 linhas, 92 s) | ok (3676 linhas, 25 s) | ok (36 linhas, 6 s) | ok (48 linhas, 492 s) | ok (2370 linhas, 8 s) |
 | conceicao-de-macabu-rj | ok (69 linhas, 3 s) | ok (372 linhas, 4 s) | ok (274 linhas, 44 s) | ok (164 linhas, 26 s) | failed (- linhas, 1490 s) | ok (10537 linhas, 90 s) | ok (4046 linhas, 24 s) | ok (36 linhas, 6 s) | ok (48 linhas, 492 s) | ok (2190 linhas, 10 s) |
 | quissama-rj | ok (106 linhas, 3 s) | ok (405 linhas, 3 s) | ok (245 linhas, 50 s) | ok (154 linhas, 40 s) | failed (- linhas, 1490 s) | ok (118413 linhas, 159 s) | ok (2437 linhas, 18 s) | ok (36 linhas, 6 s) | ok (48 linhas, 492 s) | ok (3146 linhas, 9 s) |

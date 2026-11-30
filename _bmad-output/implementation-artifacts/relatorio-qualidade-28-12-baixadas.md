@@ -14,7 +14,7 @@ Gerado em 2026-11-30 a partir do banco local. Data de referência do prazo das f
 | rio-das-ostras-rj | sim | sim | sim | 0 | 0 | - | publica |
 | sao-pedro-da-aldeia-rj | sim | sim | sim | 1 | 0 | - | publica |
 | saquarema-rj | sim | sim | sim | 0 | 0 | - | publica |
-| silva-jardim-rj | sim | sim | sim | 4 | 0 | - | carregada_nao_publicada |
+| silva-jardim-rj | sim | sim | sim | 4 | 0 | - | publica_por_excecao |
 
 ## Veredito e motivos
 
@@ -26,7 +26,7 @@ Gerado em 2026-11-30 a partir do banco local. Data de referência do prazo das f
 - **rio-das-ostras-rj**: publica
 - **sao-pedro-da-aldeia-rj**: publica
 - **saquarema-rj**: publica
-- **silva-jardim-rj**: carregada_nao_publicada (2 período(s) recente(s) dado_a_conferir sem classificação que resolva; vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada))
+- **silva-jardim-rj**: publica_por_excecao (vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada)). Exceção registrada: SIOPS 3.1 de 2025 diverge entre as vias (consulta por ano 34,99% e TABNET 52,62%, 17,63 pp, limiar de 10 pp); evidência fraca: a mesma diferença de 17,63 pp aparece em 2024, as duas vias sobem exatamente 2,00 pp e o percentual aplicado se repete (30,16%), indício de lançamento repetido; o bimestral de 2026 traz 7.673,15% de transferências (valor atípico, a conferir); mínimo de 15% em saúde cumprido (30,16% em 2025) e nota de divergência exibida na tela. Aprovada pelo Julio
 
 ## Períodos marcados dado_a_conferir
 
@@ -36,9 +36,9 @@ Gerado em 2026-11-30 a partir do banco local. Data de referência do prazo das f
 | iguaba-grande-rj | divida | 2023 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa | limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita |
 | sao-pedro-da-aldeia-rj | divida | 2021 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa | limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita |
 | silva-jardim-rj | divida | 2023 | quadrimestral 1 | indeterminado | receita_destoa_dos_vizinhos | série de referência insuficiente ou instável (8 períodos não marcados na janela) |
-| silva-jardim-rj | divida | 2025 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos | receita 226,6 mi vs mediana 334,2 mi da série não marcada (68%): a evidência não decide |
+| silva-jardim-rj | divida | 2025 | quadrimestral 2 | erro_da_fonte | receita_destoa_dos_vizinhos | receita 12 meses a 68% da mediana (225,1 mi contra 333,5 mi), recuperada no período seguinte (342,0 mi), com gasto estável; receita lançada parcial |
 | silva-jardim-rj | pessoal | 2023 | quadrimestral 1 | indeterminado | receita_destoa_dos_vizinhos | série de referência insuficiente ou instável (8 períodos não marcados na janela) |
-| silva-jardim-rj | pessoal | 2025 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos | receita 225,1 mi vs mediana 333,5 mi da série não marcada (68%); gasto 136,0 mi (102% da mediana): a evidência não decide |
+| silva-jardim-rj | pessoal | 2025 | quadrimestral 2 | erro_da_fonte | receita_destoa_dos_vizinhos | receita 12 meses a 68% da mediana (225,1 mi contra 333,5 mi), recuperada no período seguinte (342,0 mi), com gasto estável; receita lançada parcial |
 
 ## Períodos ocultos por ano anterior
 
