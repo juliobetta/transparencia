@@ -620,6 +620,7 @@ export async function seedAnoRecente(
       fontes_ausentes: [],
       ano_referencia_rgf: anoRecenteInicial + 1,
       ano_recente_inicial: anoRecenteInicial,
+      rgf_carregado_e_vencido: false,
     })
     .execute();
 }
@@ -1672,6 +1673,7 @@ export interface SaudeMinimoRow {
   ano: number;
   periodo?: number;
   situacao?: "encerrado" | "parcial" | "sem_dado";
+  transmissaoIncompleta?: boolean;
   percentualAplicadoSaude?: number | null;
   minimoAplicacaoSaudePercentual?: number | null;
   cumpreMinimo?: boolean | null;
@@ -1698,6 +1700,7 @@ export async function seedSaudeMinimo(
         ano: r.ano,
         periodo: r.periodo ?? 6,
         situacao: r.situacao ?? "encerrado",
+        transmissao_incompleta: r.transmissaoIncompleta ?? false,
         percentual_aplicado_saude: r.percentualAplicadoSaude ?? null,
         minimo_aplicacao_saude_percentual:
           r.minimoAplicacaoSaudePercentual ?? null,

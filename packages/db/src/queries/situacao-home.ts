@@ -6,6 +6,7 @@ import type { ResultadoSaudeMinimo } from "./saude-minimo-constitucional";
 export const ESTADOS_SITUACAO_AREA = [
   "normal",
   "parcial",
+  "dados_incompletos",
   "abaixo",
   "sem_dado",
   "indisponivel",
@@ -54,6 +55,7 @@ const ESTADO_POR_RESULTADO: Record<
   cumpriu: "normal",
   abaixo: "abaixo",
   parcial: "parcial",
+  dados_incompletos: "dados_incompletos",
   indeterminado: "sem_dado",
   dado_a_conferir: "sem_dado",
   sem_dado: "sem_dado",
