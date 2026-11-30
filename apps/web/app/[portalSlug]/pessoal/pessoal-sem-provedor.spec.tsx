@@ -196,6 +196,11 @@ describe("PessoalSemProvedor: aviso de RGF ausente", () => {
       screen.getByText("RGF mais recente ainda não publicado"),
     ).toBeTruthy();
     expect(screen.getByText(/encerrado em 30\/04\/2025/)).toBeTruthy();
+    expect(avisoRgfAusenteMock).toHaveBeenCalledWith(
+      "alfa-zz",
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      anoCorrente,
+    );
   });
 
   it("não mostra aviso quando o RGF está em dia", async () => {

@@ -3,14 +3,10 @@ import {
   getAvisoRgfAusente,
   getRgfPessoalPorAno,
 } from "@transparencia/db";
-import {
-  AlertBox,
-  fmtCompact,
-  fmtPercent,
-  ThresholdMeter,
-} from "@transparencia/ui";
+import { fmtCompact, fmtPercent, ThresholdMeter } from "@transparencia/ui";
 import { ExternalLink } from "lucide-react";
 import { redirect } from "next/navigation";
+import { AvisoRgfAusente } from "@/components/aviso-rgf-ausente";
 import { PageEyebrow } from "@/components/page-eyebrow";
 import {
   SecaoIndisponivel,
@@ -74,7 +70,9 @@ export async function PessoalSemProvedor({
     getRgfPessoalPorAno({ years: [selectedYear], portalSlug }).catch(
       () => null,
     ),
-    getAvisoRgfAusente(portalSlug, utcReferenceDate()).catch(() => null),
+    getAvisoRgfAusente(portalSlug, utcReferenceDate(), selectedYear).catch(
+      () => null,
+    ),
   ]);
   const dadosAno = rgfPorAno?.get(selectedYear);
   const rgf = dadosAno?.rgf ?? null;
@@ -105,11 +103,7 @@ export async function PessoalSemProvedor({
         </p>
       </div>
 
-      {avisoRgfAusente ? (
-        <AlertBox type="info" title="RGF mais recente ainda não publicado">
-          {avisoRgfAusente}
-        </AlertBox>
-      ) : null}
+      <AvisoRgfAusente texto={avisoRgfAusente} />
 
       <section className="space-y-3" data-testid="pessoal-lrf-destaque">
         <div className="grid gap-6 sm:grid-cols-2">

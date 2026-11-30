@@ -5,8 +5,8 @@ import {
   getSiconfiEvolucaoMensal,
   getSiconfiPosicaoFinanceira,
 } from "@transparencia/db";
-import { AlertBox } from "@transparencia/ui";
 import { redirect } from "next/navigation";
+import { AvisoRgfAusente } from "@/components/aviso-rgf-ausente";
 import { PageEyebrow } from "@/components/page-eyebrow";
 import { SaldoCaixaEntidadesSection } from "@/components/saldo-caixa-entidades-section";
 import { SecaoDivida } from "@/components/secao-divida";
@@ -70,7 +70,9 @@ export async function OrcamentoSemProvedor({
       getRgfDividaPorAno({ years: [selectedYear], portalSlug }).catch(
         () => null,
       ),
-      getAvisoRgfAusente(portalSlug, utcReferenceDate()).catch(() => null),
+      getAvisoRgfAusente(portalSlug, utcReferenceDate(), selectedYear).catch(
+        () => null,
+      ),
     ]);
   const divida = lrfDividaEntrada(dividaPorAno?.get(selectedYear));
 
@@ -93,11 +95,7 @@ export async function OrcamentoSemProvedor({
       </div>
       {divida && (
         <div id="divida" className="space-y-4">
-          {avisoRgfAusente ? (
-            <AlertBox type="info" title="RGF mais recente ainda não publicado">
-              {avisoRgfAusente}
-            </AlertBox>
-          ) : null}
+          <AvisoRgfAusente texto={avisoRgfAusente} />
           <SecaoDivida divida={divida} />
         </div>
       )}
