@@ -11,9 +11,9 @@ Gerado em 2026-11-29 a partir do banco local. Régua de publicação do portal, 
 | guapimirim-rj | sim | sim | sim | 0 | 0 | saude_producao, saude_rede | publica_por_excecao |
 | itaguai-rj | sim | sim | sim | 6 | 0 | saude_producao, saude_rede | publica |
 | japeri-rj | sim | sim | sim | 0 | 0 | saude_producao, saude_rede | publica |
-| mangaratiba-rj | sim | sim | sim | 2 | 0 | saude_producao, saude_rede | publica_por_excecao |
+| mangaratiba-rj | sim | sim | sim | 2 | 0 | saude_producao, saude_rede | carregada_nao_publicada |
 | marica-rj | sim | sim | sim | 0 | 0 | saude_producao, saude_rede | publica_por_excecao |
-| mendes-rj | não | sim | sim | 5 | 0 | saude_producao, saude_rede | carregada_nao_publicada |
+| mendes-rj | não | sim | sim | 5 | 0 | saude_producao, saude_rede | publica_por_lacuna_de_fonte |
 | mesquita-rj | sim | sim | sim | 0 | 0 | saude_producao, saude_rede | publica |
 | miguel-pereira-rj | sim | sim | sim | 0 | 0 | saude_producao, saude_rede | publica |
 | nilopolis-rj | sim | sim | sim | 2 | 0 | saude_producao, saude_rede | publica |
@@ -34,9 +34,9 @@ Gerado em 2026-11-29 a partir do banco local. Régua de publicação do portal, 
 - **guapimirim-rj**: publica_por_excecao (vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada)). Exceção registrada: SIOPS 3.1 de 2025 diverge entre as vias (consulta por ano 28,56% e TABNET 41,30%, 12,74 pp, limiar de 10 pp); evidência fraca: a série é volátil (23,37% em 2023, 45,18% em 2024) e os dois valores são plausíveis; mínimo de 15% em saúde cumprido (31,62% em 2025) e nota de divergência exibida na tela. Aprovada pelo Julio
 - **itaguai-rj**: publica
 - **japeri-rj**: publica
-- **mangaratiba-rj**: publica_por_excecao (vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada); 1 período(s) recente(s) dado_a_conferir sem classificação que resolva). Exceção registrada: SIOPS 3.1 de 2025 diverge entre as vias (consulta por ano 27,98% e TABNET 55,41%, 27,43 pp, limiar de 10 pp); evidência mista: o TABNET é estável (54,88% em 2024) e a consulta caiu pela metade, e o bimestral de 2026 (85,50%) é parcial e não decide; mínimo de 15% em saúde cumprido (22,45% em 2025) e nota de divergência exibida na tela. Aprovada pelo Julio
+- **mangaratiba-rj**: carregada_nao_publicada (1 período(s) recente(s) dado_a_conferir sem classificação que resolva; vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada)). Exceção registrada: SIOPS 3.1 de 2025 diverge entre as vias (consulta por ano 27,98% e TABNET 55,41%, 27,43 pp, limiar de 10 pp); evidência mista: o TABNET é estável (54,88% em 2024) e a consulta caiu pela metade, e o bimestral de 2026 (85,50%) é parcial e não decide; mínimo de 15% em saúde cumprido (22,45% em 2025) e nota de divergência exibida na tela. Aprovada pelo Julio
 - **marica-rj**: publica_por_excecao (vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada)). Exceção registrada: SIOPS 3.1 de 2025 diverge entre as vias (consulta por ano 10,26% e TABNET 39,95%, 29,69 pp, limiar de 10 pp); a consulta é coerente com a série (6,61% em 2023, 7,26% em 2024) e com o bimestral de 2026 (8,57%), enquanto o TABNET destoa; mínimo de 15% em saúde cumprido (30,99% em 2025) e nota de divergência exibida na tela; 2024 (9,08 pp) abaixo do limiar. Aprovada pelo Julio
-- **mendes-rj**: carregada_nao_publicada (RGF ausente, incompleto ou fora do prazo)
+- **mendes-rj**: publica_por_lacuna_de_fonte (RGF fora do prazo na fonte: a tela explica o motivo e a cidade segue com as outras fontes fiscais no prazo)
 - **mesquita-rj**: publica
 - **miguel-pereira-rj**: publica
 - **nilopolis-rj**: publica
@@ -127,7 +127,7 @@ Não bloqueiam a cidade. A tela não mostra o número destes períodos, qualquer
 | japeri-rj | ok (165 linhas, 3 s) | ok (609 linhas, 4 s) | ok (228 linhas, 82 s) | ok (71 linhas, 49 s) | ok (10117 linhas, 91 s) | ok (3932 linhas, 24 s) | ok (36 linhas, 6 s) | ok (48 linhas, 705 s) | ok (721 linhas, 7 s) |
 | mangaratiba-rj | ok (130 linhas, 3 s) | no_data (0 linhas, 5 s) | ok (235 linhas, 72 s) | ok (299 linhas, 79 s) | ok (7780 linhas, 90 s) | ok (4048 linhas, 24 s) | ok (36 linhas, 6 s) | ok (48 linhas, 938 s) | ok (1370 linhas, 8 s) |
 | marica-rj | ok (134 linhas, 3 s) | ok (2575 linhas, 11 s) | ok (236 linhas, 62 s) | ok (548 linhas, 123 s) | ok (21873 linhas, 107 s) | ok (4434 linhas, 25 s) | ok (36 linhas, 6 s) | ok (48 linhas, 705 s) | ok (15922 linhas, 11 s) |
-| mendes-rj | ok (124 linhas, 3 s) | ok (647 linhas, 4 s) | ok (277 linhas, 59 s) | ok (8 linhas, 43 s) | ok (24876 linhas, 112 s) | ok (3065 linhas, 22 s) | ok (36 linhas, 6 s) | ok (48 linhas, 938 s) | ok (3278 linhas, 8 s) |
+| mendes-rj | ok (124 linhas, 3 s) | ok (647 linhas, 4 s) | ok (277 linhas, 59 s) | ok (8 linhas, 43 s) | ok (24876 linhas, 112 s) | ok (3065 linhas, 21 s) | ok (36 linhas, 6 s) | ok (48 linhas, 938 s) | ok (3278 linhas, 8 s) |
 | mesquita-rj | ok (153 linhas, 3 s) | ok (286 linhas, 6 s) | ok (253 linhas, 86 s) | ok (28 linhas, 43 s) | ok (17418 linhas, 99 s) | ok (3949 linhas, 25 s) | ok (36 linhas, 6 s) | ok (48 linhas, 705 s) | ok (819 linhas, 7 s) |
 | miguel-pereira-rj | ok (155 linhas, 3 s) | ok (1295 linhas, 6 s) | ok (274 linhas, 87 s) | ok (99 linhas, 43 s) | ok (13899 linhas, 96 s) | ok (4343 linhas, 24 s) | ok (36 linhas, 6 s) | ok (48 linhas, 938 s) | ok (1120 linhas, 8 s) |
 | nilopolis-rj | ok (194 linhas, 4 s) | no_data (0 linhas, 11 s) | ok (248 linhas, 76 s) | ok (100 linhas, 44 s) | ok (13604 linhas, 97 s) | ok (4518 linhas, 25 s) | ok (36 linhas, 6 s) | ok (48 linhas, 705 s) | ok (1228 linhas, 7 s) |
