@@ -10,6 +10,7 @@ const anoBase: SaudeMinimoAnoDTO = {
   ano: 2024,
   periodo: 6,
   situacao: "encerrado",
+  anoEmTransmissaoIncompleta: false,
   percentualAplicadoSaude: 21.4,
   despesaSaudePorHabitante: 1500,
   percentualTransferenciasSaude: 40,
@@ -192,6 +193,52 @@ describe("SaudeMinimoDestaque", () => {
     parcial.unmount();
 
     render(<SaudeMinimoDestaque minimoSaude={base} />);
+    fireEvent.click(screen.getByTestId("saude-minimo-ver-detalhes"));
+    expect(screen.queryByTestId("nota-transferencias-acima")).toBeNull();
+  });
+
+  it("dados do ano incompletos: aviso neutro, sem percentual, sem barra e sem a nota de mais de 100%", () => {
+    render(
+      <SaudeMinimoDestaque
+        minimoSaude={{
+          ...base,
+          ano: 2026,
+          atual: {
+            ...anoBase,
+            ano: 2026,
+            periodo: 4,
+            situacao: "parcial",
+            anoEmTransmissaoIncompleta: true,
+            percentualAplicadoSaude: null,
+            despesaSaudePorHabitante: null,
+            percentualTransferenciasSaude: null,
+            transferenciasSaudeAcimaDaDespesaTotal: false,
+          },
+          minimo: {
+            ...base.minimo,
+            percentualAplicado: null,
+            resultado: "dados_incompletos",
+            comparavel: false,
+            mesesCobertos: null,
+          },
+          serie: [],
+        }}
+        isCurrentYear
+      />,
+    );
+
+    expect(screen.getByText("Dados de 2026 ainda incompletos")).toBeTruthy();
+    const aviso = screen.getByText(/ainda não tem os dados completos de 2026/);
+    expect(aviso.textContent).toMatch(
+      /Isso não quer dizer que a Prefeitura deixou de gastar com saúde/,
+    );
+    expect(aviso.textContent).not.toMatch(
+      /Aguardando envio|ainda está enviando/,
+    );
+    expect(screen.queryByRole("meter", { hidden: true })).toBeNull();
+    expect(screen.queryByText(/Exigido por lei/)).toBeNull();
+    expect(screen.queryByText(/Valor parcial de 2026/)).toBeNull();
+    expect(screen.queryByText(/%/, { selector: ".stat-value-lg" })).toBeNull();
     fireEvent.click(screen.getByTestId("saude-minimo-ver-detalhes"));
     expect(screen.queryByTestId("nota-transferencias-acima")).toBeNull();
   });

@@ -31,6 +31,8 @@ function descreverResultado(minimoSaude: SaudeMinimoConstitucionalDTO): string {
   const { atual, minimo, ano } = minimoSaude;
   const aplicado = valorOuTraco(minimo.percentualAplicado, fmtPercent);
   switch (minimo.resultado) {
+    case "dados_incompletos":
+      return `O SIOPS, sistema do governo federal em que a Prefeitura informa quanto aplica em saúde, ainda não tem os dados completos de ${ano}, por isso não mostramos os percentuais deste ano. Isso não quer dizer que a Prefeitura deixou de gastar com saúde; eles aparecem quando o SIOPS tiver os dados completos.`;
     case "parcial":
       return `Valor parcial de ${ano}${atual && minimo.mesesCobertos ? `, até o ${atual.periodo}º bimestre (${minimo.mesesCobertos} primeiros meses)` : ""}. O mínimo vale para o ano inteiro; só dá para conferir quando o ano fecha.`;
     case "abaixo":
@@ -52,9 +54,29 @@ const ALERTAS: Partial<
   >
 > = {
   parcial: { tipo: "info", titulo: "Ano em andamento" },
+  dados_incompletos: { tipo: "info", titulo: "Dados do ano ainda incompletos" },
   abaixo: { tipo: "warning", titulo: "Abaixo do exigido" },
   indeterminado: { tipo: "info", titulo: "Valor em conferência" },
 };
+
+function tituloDoAlerta({
+  resultado,
+  ano,
+  limite,
+  tituloPadrao,
+}: {
+  resultado: SaudeMinimoConstitucionalDTO["minimo"]["resultado"];
+  ano: number;
+  limite: number | null;
+  tituloPadrao: string;
+}): string {
+  if (resultado === "dados_incompletos")
+    return `Dados de ${ano} ainda incompletos`;
+  if (resultado === "abaixo" && limite !== null) {
+    return `Abaixo dos ${formatarLimite(limite)} exigidos`;
+  }
+  return tituloPadrao;
+}
 
 /** Topo de /saude: o percentual do SIOPS frente ao mínimo, com lei, fonte e data em que o portal consultou o SIOPS. */
 export function SaudeMinimoDestaque({
@@ -130,11 +152,12 @@ export function SaudeMinimoDestaque({
       {mensagem && alerta && resultado !== "parcial" && (
         <AlertBox
           type={alerta.tipo}
-          title={
-            resultado === "abaixo" && limite !== null
-              ? `Abaixo dos ${formatarLimite(limite)} exigidos`
-              : alerta.titulo
-          }
+          title={tituloDoAlerta({
+            resultado,
+            ano,
+            limite,
+            tituloPadrao: alerta.titulo,
+          })}
         >
           {mensagem}
         </AlertBox>

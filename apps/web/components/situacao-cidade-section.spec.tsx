@@ -223,6 +223,36 @@ describe("SituacaoCidadeSection educação e saúde", () => {
     expect(screen.queryByText("BNAFAR")).toBeNull();
     expect(screen.getAllByText("SIOPS").length).toBeGreaterThan(0);
   });
+
+  it("saúde com dados do ano incompletos: texto neutro, sem barra, sem 'Aplicado' e sem duplicar a manchete", () => {
+    render(
+      <SituacaoCidadeSection
+        {...propsBase}
+        ano={2026}
+        farmaciaStatus="indisponivel"
+        situacao={{
+          ...propsBase.situacao,
+          saude: { estado: "dados_incompletos", ...semAtencao },
+        }}
+        minimoSaude={{
+          limite: 15,
+          percentualAplicado: 0,
+          baseLegal: "LC 141/2012",
+          urlBaseLegal: "https://www.planalto.gov.br/x",
+        }}
+      />,
+    );
+
+    expect(
+      screen.getAllByText(
+        /Em andamento: ainda não há dados completos de saúde de 2026/,
+      ),
+    ).toHaveLength(1);
+    expect(screen.queryByText(/Aplicado:/)).toBeNull();
+    expect(screen.queryByText(/Exigido por lei/)).toBeNull();
+    expect(screen.queryByRole("meter", { hidden: true })).toBeNull();
+    expect(screen.queryByText(/0,0%/)).toBeNull();
+  });
 });
 
 describe("SituacaoCidadeSection limite de gasto com pessoal e coluna única", () => {

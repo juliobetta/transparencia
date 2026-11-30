@@ -102,6 +102,46 @@ describe("buildSituacaoCidadeCards", () => {
     expect(estourado?.apoio?.barraPercentual).toBe(100);
   });
 
+  it("dados incompletos: texto sem número, sem barra e sem etiqueta, mesmo com o mínimo informado", () => {
+    const saude = card(
+      base({
+        ano: 2026,
+        situacao: situacao({
+          saude: { estado: "dados_incompletos", ...SEM_ATENCAO },
+        }),
+        minimoSaude: minimo(0),
+      }),
+      "saude",
+    );
+
+    expect(saude?.apoio?.estado).toBe("incompleto");
+    expect(saude?.apoio?.texto).toBe(
+      "Em andamento: ainda não há dados completos de saúde de 2026; o percentual aparece quando forem publicados.",
+    );
+    expect(saude?.apoio?.texto).not.toMatch(/\d+,\d+%/);
+    expect(saude?.apoio?.aplicadoTexto).toBe("");
+    expect(saude?.motivoAtencao).toBeNull();
+    expect(saude?.tom).toBe("neutro");
+  });
+
+  it("dados incompletos sem farmácia: o texto vira a manchete do card, sem número", () => {
+    const saude = card(
+      base({
+        ano: 2026,
+        farmaciaStatus: "indisponivel",
+        situacao: situacao({
+          saude: { estado: "dados_incompletos", ...SEM_ATENCAO },
+        }),
+        minimoSaude: null,
+      }),
+      "saude",
+    );
+
+    expect(saude?.manchete).toMatch(
+      /^Em andamento: ainda não há dados completos/,
+    );
+  });
+
   it("parcial: 'Em andamento' sem veredito", () => {
     const saude = card(
       base({
