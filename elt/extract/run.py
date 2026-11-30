@@ -384,13 +384,17 @@ def main() -> None:
             )
 
     if only & siope_keys:
-        from elt.extract.siope import extrair_siope
+        from elt.extract.siope import SiopeSemDadosError, extrair_siope
 
         logger.info("Extracting SIOPE indicators for %s...", portal.slug)
         try:
             siope_rows = extrair_siope(portal, args.years)
             _write_json(run_dir / "siope_indicadores" / "indicadores.json", siope_rows)
             logger.info("Extracted siope_indicadores / %s → %d rows", portal.slug, len(siope_rows))
+        except SiopeSemDadosError as exc:
+            # A fonte não tem o município: coleta vazia (no_data), sem registrar falha.
+            logger.warning("SIOPE sem dados / %s: %s", portal.slug, exc)
+            _write_json(run_dir / "siope_indicadores" / "indicadores.json", [])
         except Exception as exc:
             logger.warning("Failed: siope / %s: %s", portal.slug, exc)
             _log_failed(run_dir, "siope", portal.slug, years[-1] if years else 0, exc, fonte="siope")
