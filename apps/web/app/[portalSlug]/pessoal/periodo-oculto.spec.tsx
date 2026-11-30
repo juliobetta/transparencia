@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@transparencia/db", () => ({
+  getAvisoRgfAusente: vi.fn().mockResolvedValue(null),
   getAnosComRgfPessoal: vi.fn().mockResolvedValue([2030]),
   getRgfPessoalPorAno: vi.fn().mockResolvedValue(
     new Map([

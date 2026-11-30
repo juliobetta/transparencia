@@ -1,5 +1,14 @@
-import { getAnosComRgfPessoal, getRgfPessoalPorAno } from "@transparencia/db";
-import { fmtCompact, fmtPercent, ThresholdMeter } from "@transparencia/ui";
+import {
+  getAnosComRgfPessoal,
+  getAvisoRgfAusente,
+  getRgfPessoalPorAno,
+} from "@transparencia/db";
+import {
+  AlertBox,
+  fmtCompact,
+  fmtPercent,
+  ThresholdMeter,
+} from "@transparencia/ui";
 import { ExternalLink } from "lucide-react";
 import { redirect } from "next/navigation";
 import { PageEyebrow } from "@/components/page-eyebrow";
@@ -18,6 +27,7 @@ import {
   TEXTOS_DADO_A_CONFERIR,
   TEXTOS_PERIODO_OCULTO,
 } from "@/lib/dado-a-conferir";
+import { utcReferenceDate } from "@/lib/frescor-fontes";
 
 export interface PessoalSemProvedorProps {
   portalSlug: string;
@@ -60,10 +70,12 @@ export async function PessoalSemProvedor({
     );
   }
   const selectedYear = escolha.ano;
-  const rgfPorAno = await getRgfPessoalPorAno({
-    years: [selectedYear],
-    portalSlug,
-  }).catch(() => null);
+  const [rgfPorAno, avisoRgfAusente] = await Promise.all([
+    getRgfPessoalPorAno({ years: [selectedYear], portalSlug }).catch(
+      () => null,
+    ),
+    getAvisoRgfAusente(portalSlug, utcReferenceDate()).catch(() => null),
+  ]);
   const dadosAno = rgfPorAno?.get(selectedYear);
   const rgf = dadosAno?.rgf ?? null;
   const limites = dadosAno?.limitesLrf ?? null;
@@ -92,6 +104,12 @@ export async function PessoalSemProvedor({
           quanto da receita a Prefeitura pode gastar com pessoal.
         </p>
       </div>
+
+      {avisoRgfAusente ? (
+        <AlertBox type="info" title="RGF mais recente ainda não publicado">
+          {avisoRgfAusente}
+        </AlertBox>
+      ) : null}
 
       <section className="space-y-3" data-testid="pessoal-lrf-destaque">
         <div className="grid gap-6 sm:grid-cols-2">

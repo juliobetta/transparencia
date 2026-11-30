@@ -1,9 +1,11 @@
 import {
   getAnosComCaixaSiconfi,
+  getAvisoRgfAusente,
   getRgfDividaPorAno,
   getSiconfiEvolucaoMensal,
   getSiconfiPosicaoFinanceira,
 } from "@transparencia/db";
+import { AlertBox } from "@transparencia/ui";
 import { redirect } from "next/navigation";
 import { PageEyebrow } from "@/components/page-eyebrow";
 import { SaldoCaixaEntidadesSection } from "@/components/saldo-caixa-entidades-section";
@@ -18,6 +20,7 @@ import {
   urlDaSecaoNoAno,
 } from "@/lib/ano-padrao-secao";
 import { lrfDividaEntrada } from "@/lib/divida-lrf";
+import { utcReferenceDate } from "@/lib/frescor-fontes";
 
 export interface OrcamentoSemProvedorProps {
   portalSlug: string;
@@ -60,11 +63,15 @@ export async function OrcamentoSemProvedor({
     );
   }
   const selectedYear = escolha.ano;
-  const [posicaoFinanceira, evolucaoMensal, dividaPorAno] = await Promise.all([
-    getSiconfiPosicaoFinanceira(portalSlug, selectedYear).catch(() => null),
-    getSiconfiEvolucaoMensal(portalSlug, selectedYear).catch(() => null),
-    getRgfDividaPorAno({ years: [selectedYear], portalSlug }).catch(() => null),
-  ]);
+  const [posicaoFinanceira, evolucaoMensal, dividaPorAno, avisoRgfAusente] =
+    await Promise.all([
+      getSiconfiPosicaoFinanceira(portalSlug, selectedYear).catch(() => null),
+      getSiconfiEvolucaoMensal(portalSlug, selectedYear).catch(() => null),
+      getRgfDividaPorAno({ years: [selectedYear], portalSlug }).catch(
+        () => null,
+      ),
+      getAvisoRgfAusente(portalSlug, utcReferenceDate()).catch(() => null),
+    ]);
   const divida = lrfDividaEntrada(dividaPorAno?.get(selectedYear));
 
   if (!posicaoFinanceira || posicaoFinanceira.entidades.length === 0) {
@@ -85,7 +92,12 @@ export async function OrcamentoSemProvedor({
         />
       </div>
       {divida && (
-        <div id="divida">
+        <div id="divida" className="space-y-4">
+          {avisoRgfAusente ? (
+            <AlertBox type="info" title="RGF mais recente ainda não publicado">
+              {avisoRgfAusente}
+            </AlertBox>
+          ) : null}
           <SecaoDivida divida={divida} />
         </div>
       )}

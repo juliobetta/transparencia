@@ -52,3 +52,18 @@ export async function getLacunasConhecidas(
     textoCidadao: linha.texto_cidadao,
   }));
 }
+
+/**
+ * Texto ao cidadão quando o Siconfi não traz o RGF do período que já deveria existir
+ * (lacuna `rgf_ausente` de `fct_lacunas_conhecidas`), ou `null` quando o RGF está em dia.
+ */
+export async function getAvisoRgfAusente(
+  portalSlug: string,
+  dataReferencia: string,
+): Promise<string | null> {
+  const lacunas = await getLacunasConhecidas(portalSlug, dataReferencia);
+  return (
+    lacunas.find((lacuna) => lacuna.codigo === "rgf_ausente")?.textoCidadao ??
+    null
+  );
+}
