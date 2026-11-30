@@ -1,12 +1,12 @@
-# Qualidade da onda 28-12-norte
+# Qualidade da onda norte
 
-Gerado em 2026-11-29 a partir do banco local. Régua de publicação do portal, não certificação contábil: RGF e SIOPS presentes (série esperada para a periodicidade e período mais recente dentro do prazo) e nenhum período recente `dado_a_conferir` sem classificação. Só o ano recente (o último com RGF da cidade e os anteriores até o parâmetro `anos_recentes_que_bloqueiam`) bloqueia; período de ano anterior não bloqueia e fica oculto na tela com o motivo. `indeterminado` recente não passa; `erro_da_fonte` e `variacao_real` passam, então aprovar as classificações é decidir o que vai ao ar.
+Gerado em 2026-11-30 a partir do banco local. Data de referência do prazo das fontes: 2026-11-30 (`periodo_no_prazo` é calculado quando o dbt constrói `fct_coletas_por_fonte`; reconstrua o mart no mesmo dia). Régua de publicação do portal, não certificação contábil: RGF e SIOPS presentes (série esperada para a periodicidade e período mais recente dentro do prazo) e nenhum período recente `dado_a_conferir` sem classificação. Só o ano recente (o último com RGF da cidade e os anteriores até o parâmetro `anos_recentes_que_bloqueiam`) bloqueia; período de ano anterior não bloqueia e fica oculto na tela com o motivo. `indeterminado` recente não passa; `erro_da_fonte` e `variacao_real` passam, então aprovar as classificações é decidir o que vai ao ar.
 
 ## Cidades
 
 | cidade | RGF | SIOPS | SIOPE (desejável) | períodos a conferir | séries curtas | fontes ausentes | veredito |
 |---|---|---|---|---|---|---|---|
-| carapebus-rj | sim | sim | sim | 1 | 0 | saude_producao, saude_rede | publica |
+| carapebus-rj | não | não | sim | 1 | 0 | saude_producao, saude_rede | carregada_nao_publicada |
 | cardoso-moreira-rj | sim | sim | sim | 0 | 0 | saude_producao, saude_rede | publica |
 | conceicao-de-macabu-rj | sim | sim | sim | 5 | 0 | saude_producao, saude_rede | publica |
 | quissama-rj | sim | sim | sim | 2 | 0 | saude_producao, saude_rede | publica_por_excecao |
@@ -16,7 +16,7 @@ Gerado em 2026-11-29 a partir do banco local. Régua de publicação do portal, 
 
 ## Veredito e motivos
 
-- **carapebus-rj**: publica
+- **carapebus-rj**: carregada_nao_publicada (RGF ausente, incompleto ou fora do prazo; SIOPS ausente, vazio ou fora do prazo)
 - **cardoso-moreira-rj**: publica
 - **conceicao-de-macabu-rj**: publica
 - **quissama-rj**: publica_por_excecao (vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada)). Exceção registrada: SIOPS 3.1 de 2025 diverge entre as vias (consulta por ano 32,49% e TABNET 44,82%, 12,33 pp, limiar de 10 pp); mínimo de 15% em saúde cumprido (19,61% em 2025) e nota de divergência exibida na tela; o TABNET de 2024 (165,39% contra 33,95% da consulta) é atípico e sem apoio na série (as duas vias davam 13,77% em 2023), embora o 3.1 possa passar de 100%; 2024 fica oculto pela régua por ano recente. Aprovada pelo Julio

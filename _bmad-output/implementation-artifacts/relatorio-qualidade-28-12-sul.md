@@ -1,6 +1,6 @@
-# Qualidade da onda sul-fluminense
+# Qualidade da onda sul
 
-Gerado em 2026-11-29 a partir do banco local. Régua de publicação do portal, não certificação contábil: RGF e SIOPS presentes (série esperada para a periodicidade e período mais recente dentro do prazo) e nenhum período recente `dado_a_conferir` sem classificação. Só o ano recente (o último com RGF da cidade e os anteriores até o parâmetro `anos_recentes_que_bloqueiam`) bloqueia; período de ano anterior não bloqueia e fica oculto na tela com o motivo. `indeterminado` recente não passa; `erro_da_fonte` e `variacao_real` passam, então aprovar as classificações é decidir o que vai ao ar.
+Gerado em 2026-11-30 a partir do banco local. Data de referência do prazo das fontes: 2026-11-30 (`periodo_no_prazo` é calculado quando o dbt constrói `fct_coletas_por_fonte`; reconstrua o mart no mesmo dia). Régua de publicação do portal, não certificação contábil: RGF e SIOPS presentes (série esperada para a periodicidade e período mais recente dentro do prazo) e nenhum período recente `dado_a_conferir` sem classificação. Só o ano recente (o último com RGF da cidade e os anteriores até o parâmetro `anos_recentes_que_bloqueiam`) bloqueia; período de ano anterior não bloqueia e fica oculto na tela com o motivo. `indeterminado` recente não passa; `erro_da_fonte` e `variacao_real` passam, então aprovar as classificações é decidir o que vai ao ar.
 
 ## Cidades
 
@@ -14,7 +14,7 @@ Gerado em 2026-11-29 a partir do banco local. Régua de publicação do portal, 
 | pinheiral-rj | sim | sim | sim | 0 | 0 | - | publica |
 | pirai-rj | sim | sim | sim | 0 | 0 | - | publica |
 | porto-real-rj | sim | sim | sim | 5 | 0 | - | publica |
-| quatis-rj | sim | sim | sim | 0 | 0 | - | publica |
+| quatis-rj | sim | não | sim | 0 | 0 | - | carregada_nao_publicada |
 | resende-rj | sim | sim | sim | 0 | 0 | - | publica |
 | rio-claro-rj | sim | sim | sim | 5 | 0 | - | publica |
 | rio-das-flores-rj | sim | sim | sim | 0 | 0 | - | publica |
@@ -30,7 +30,7 @@ Gerado em 2026-11-29 a partir do banco local. Régua de publicação do portal, 
 - **pinheiral-rj**: publica
 - **pirai-rj**: publica
 - **porto-real-rj**: publica
-- **quatis-rj**: publica
+- **quatis-rj**: carregada_nao_publicada (SIOPS ausente, vazio ou fora do prazo)
 - **resende-rj**: publica
 - **rio-claro-rj**: publica
 - **rio-das-flores-rj**: publica

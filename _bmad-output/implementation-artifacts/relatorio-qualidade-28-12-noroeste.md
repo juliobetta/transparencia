@@ -1,6 +1,6 @@
-# Qualidade da onda noroeste-fluminense
+# Qualidade da onda noroeste
 
-Gerado em 2026-11-29 a partir do banco local. Régua de publicação do portal, não certificação contábil: RGF e SIOPS presentes (série esperada para a periodicidade e período mais recente dentro do prazo) e nenhum período recente `dado_a_conferir` sem classificação. Só o ano recente (o último com RGF da cidade e os anteriores até o parâmetro `anos_recentes_que_bloqueiam`) bloqueia; período de ano anterior não bloqueia e fica oculto na tela com o motivo. `indeterminado` recente não passa; `erro_da_fonte` e `variacao_real` passam, então aprovar as classificações é decidir o que vai ao ar.
+Gerado em 2026-11-30 a partir do banco local. Data de referência do prazo das fontes: 2026-11-30 (`periodo_no_prazo` é calculado quando o dbt constrói `fct_coletas_por_fonte`; reconstrua o mart no mesmo dia). Régua de publicação do portal, não certificação contábil: RGF e SIOPS presentes (série esperada para a periodicidade e período mais recente dentro do prazo) e nenhum período recente `dado_a_conferir` sem classificação. Só o ano recente (o último com RGF da cidade e os anteriores até o parâmetro `anos_recentes_que_bloqueiam`) bloqueia; período de ano anterior não bloqueia e fica oculto na tela com o motivo. `indeterminado` recente não passa; `erro_da_fonte` e `variacao_real` passam, então aprovar as classificações é decidir o que vai ao ar.
 
 ## Cidades
 
@@ -13,7 +13,7 @@ Gerado em 2026-11-29 a partir do banco local. Régua de publicação do portal, 
 | itaocara-rj | sim | sim | sim | 0 | 0 | - | publica |
 | itaperuna-rj | sim | sim | sim | 6 | 0 | - | publica |
 | laje-do-muriae-rj | não | não | sim | 14 | 0 | - | carregada_nao_publicada |
-| miracema-rj | não | sim | sim | 21 | 0 | - | carregada_nao_publicada |
+| miracema-rj | não | não | sim | 21 | 0 | - | carregada_nao_publicada |
 | natividade-rj | sim | sim | sim | 0 | 0 | emendas_federais, tce_estadual | publica |
 | porciuncula-rj | sim | sim | sim | 0 | 0 | emendas_federais, tce_estadual | publica |
 | santo-antonio-de-padua-rj | sim | sim | sim | 4 | 0 | - | publica_por_excecao |
@@ -28,8 +28,8 @@ Gerado em 2026-11-29 a partir do banco local. Régua de publicação do portal, 
 - **italva-rj**: publica
 - **itaocara-rj**: publica
 - **itaperuna-rj**: publica
-- **laje-do-muriae-rj**: carregada_nao_publicada (RGF ausente, incompleto ou fora do prazo; SIOPS ausente, vazio ou fora do prazo; vias do SIOPS divergem em 2 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada); 5 período(s) recente(s) dado_a_conferir sem classificação que resolva)
-- **miracema-rj**: carregada_nao_publicada (RGF ausente, incompleto ou fora do prazo; vias do SIOPS divergem em 2 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada); 9 período(s) recente(s) dado_a_conferir sem classificação que resolva)
+- **laje-do-muriae-rj**: carregada_nao_publicada (RGF ausente, incompleto ou fora do prazo; SIOPS ausente, vazio ou fora do prazo; 5 período(s) recente(s) dado_a_conferir sem classificação que resolva; vias do SIOPS divergem em 2 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada))
+- **miracema-rj**: carregada_nao_publicada (RGF ausente, incompleto ou fora do prazo; SIOPS ausente, vazio ou fora do prazo; 9 período(s) recente(s) dado_a_conferir sem classificação que resolva; vias do SIOPS divergem em 2 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada))
 - **natividade-rj**: publica
 - **porciuncula-rj**: publica
 - **santo-antonio-de-padua-rj**: publica_por_excecao (vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada)). Exceção registrada: SIOPS 3.1 de 2025 diverge entre as vias (consulta por ano 75,15% e TABNET 102,49%, 27,34 pp, limiar de 10 pp; o TABNET acima de 100% é suspeito); 2024 (23,14 pp) fica oculto pela régua por ano recente; mínimo de 15% em saúde cumprido (20,39% em 2025) e nota de divergência exibida na tela. Aprovada pelo Julio

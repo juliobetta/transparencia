@@ -1,6 +1,6 @@
-# Qualidade da onda centro-fluminense
+# Qualidade da onda centro
 
-Gerado em 2026-11-29 a partir do banco local. Régua de publicação do portal, não certificação contábil: RGF e SIOPS presentes (série esperada para a periodicidade e período mais recente dentro do prazo) e nenhum período recente `dado_a_conferir` sem classificação. Só o ano recente (o último com RGF da cidade e os anteriores até o parâmetro `anos_recentes_que_bloqueiam`) bloqueia; período de ano anterior não bloqueia e fica oculto na tela com o motivo. `indeterminado` recente não passa; `erro_da_fonte` e `variacao_real` passam, então aprovar as classificações é decidir o que vai ao ar.
+Gerado em 2026-11-30 a partir do banco local. Data de referência do prazo das fontes: 2026-11-30 (`periodo_no_prazo` é calculado quando o dbt constrói `fct_coletas_por_fonte`; reconstrua o mart no mesmo dia). Régua de publicação do portal, não certificação contábil: RGF e SIOPS presentes (série esperada para a periodicidade e período mais recente dentro do prazo) e nenhum período recente `dado_a_conferir` sem classificação. Só o ano recente (o último com RGF da cidade e os anteriores até o parâmetro `anos_recentes_que_bloqueiam`) bloqueia; período de ano anterior não bloqueia e fica oculto na tela com o motivo. `indeterminado` recente não passa; `erro_da_fonte` e `variacao_real` passam, então aprovar as classificações é decidir o que vai ao ar.
 
 ## Cidades
 
@@ -9,11 +9,11 @@ Gerado em 2026-11-29 a partir do banco local. Régua de publicação do portal, 
 | areal-rj | sim | sim | sim | 12 | 0 | - | publica |
 | bom-jardim-rj | sim | sim | sim | 16 | 0 | - | publica |
 | cantagalo-rj | sim | sim | sim | 0 | 0 | - | publica |
-| carmo-rj | não | sim | sim | 0 | 0 | - | carregada_nao_publicada |
+| carmo-rj | não | não | sim | 0 | 0 | - | carregada_nao_publicada |
 | comendador-levy-gasparian-rj | sim | sim | sim | 11 | 0 | - | publica |
 | cordeiro-rj | sim | sim | sim | 7 | 0 | - | publica |
 | duas-barras-rj | sim | sim | sim | 8 | 0 | - | publica |
-| macuco-rj | sim | sim | sim | 7 | 0 | - | publica |
+| macuco-rj | sim | não | sim | 7 | 0 | - | carregada_nao_publicada |
 | nova-friburgo-rj | sim | sim | sim | 6 | 0 | - | carregada_nao_publicada |
 | paraiba-do-sul-rj | sim | sim | sim | 1 | 0 | - | publica |
 | santa-maria-madalena-rj | sim | sim | sim | 2 | 0 | - | publica |
@@ -28,11 +28,11 @@ Gerado em 2026-11-29 a partir do banco local. Régua de publicação do portal, 
 - **areal-rj**: publica
 - **bom-jardim-rj**: publica
 - **cantagalo-rj**: publica
-- **carmo-rj**: carregada_nao_publicada (RGF ausente, incompleto ou fora do prazo)
+- **carmo-rj**: carregada_nao_publicada (RGF ausente, incompleto ou fora do prazo; SIOPS ausente, vazio ou fora do prazo)
 - **comendador-levy-gasparian-rj**: publica
 - **cordeiro-rj**: publica
 - **duas-barras-rj**: publica
-- **macuco-rj**: publica
+- **macuco-rj**: carregada_nao_publicada (SIOPS ausente, vazio ou fora do prazo)
 - **nova-friburgo-rj**: carregada_nao_publicada (2 período(s) recente(s) dado_a_conferir sem classificação que resolva)
 - **paraiba-do-sul-rj**: publica
 - **santa-maria-madalena-rj**: publica
