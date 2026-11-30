@@ -24,7 +24,7 @@ pessoal as (
 ),
 
 series_pessoal as (
-    select portal_slug, periodicidade, count(*) as periodos_na_serie
+    select portal_slug, periodicidade, count(*) as periodos_na_serie, max(ano) as ultimo_ano_na_serie
     from periodos_pessoal
     group by portal_slug, periodicidade
 ),
@@ -35,14 +35,6 @@ minimo_serie as (
     from {{ ref('seed_constantes_fiscais') }}
     where dominio = 'qualidade_dado'
         and chave = 'periodos_minimos_serie_vizinhos'
-),
-
-series_curtas as (
-    select sp.portal_slug, count(*) as series_pessoal_curtas
-    from series_pessoal sp
-    cross join minimo_serie m
-    where sp.periodos_na_serie < m.periodos_minimos_na_serie
-    group by sp.portal_slug
 ),
 
 periodos_divida as (
@@ -82,6 +74,20 @@ anos_recentes as (
     from {{ ref('seed_constantes_fiscais') }}
     where dominio = 'qualidade_dado'
         and chave = 'anos_recentes_que_bloqueiam'
+),
+
+-- Série curta só bloqueia quando alcança o ano recente: série curta que termina em ano anterior (a tela já o oculta)
+-- não impede a cidade de ir ao ar.
+series_curtas as (
+    select sp.portal_slug, count(*) as series_pessoal_curtas
+    from series_pessoal sp
+    cross join minimo_serie m
+    inner join referencia r
+        on r.portal_slug = sp.portal_slug
+    cross join anos_recentes ar
+    where sp.periodos_na_serie < m.periodos_minimos_na_serie
+        and sp.ultimo_ano_na_serie >= r.ano_referencia_rgf - ar.anos_recentes_que_bloqueiam + 1
+    group by sp.portal_slug
 ),
 
 fontes as (
