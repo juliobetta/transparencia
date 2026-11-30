@@ -10,10 +10,10 @@ Gerado em 2026-11-30 a partir do banco local. Régua de publicação do portal, 
 | engenheiro-paulo-de-frontin-rj | sim | sim | sim | 6 | 0 | saude_producao, saude_rede | publica |
 | guapimirim-rj | sim | sim | sim | 0 | 0 | saude_producao, saude_rede | publica_por_excecao |
 | itaguai-rj | sim | sim | sim | 6 | 0 | saude_producao, saude_rede | publica |
-| japeri-rj | sim | sim | sim | 0 | 0 | saude_producao, saude_rede | publica |
+| japeri-rj | não | sim | sim | 0 | 0 | saude_producao, saude_rede | publica_por_lacuna_de_fonte |
 | mangaratiba-rj | sim | sim | sim | 2 | 0 | saude_producao, saude_rede | publica_por_excecao |
 | marica-rj | sim | sim | sim | 0 | 0 | saude_producao, saude_rede | publica_por_excecao |
-| mendes-rj | não | sim | sim | 5 | 0 | saude_producao, saude_rede | publica_por_lacuna_de_fonte |
+| mendes-rj | não | não | sim | 5 | 0 | saude_producao, saude_rede | carregada_nao_publicada |
 | mesquita-rj | sim | sim | sim | 0 | 0 | saude_producao, saude_rede | publica |
 | miguel-pereira-rj | sim | sim | sim | 0 | 0 | saude_producao, saude_rede | publica |
 | nilopolis-rj | sim | sim | sim | 2 | 0 | saude_producao, saude_rede | publica |
@@ -33,10 +33,10 @@ Gerado em 2026-11-30 a partir do banco local. Régua de publicação do portal, 
 - **engenheiro-paulo-de-frontin-rj**: publica
 - **guapimirim-rj**: publica_por_excecao (vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada)). Exceção registrada: SIOPS 3.1 de 2025 diverge entre as vias (consulta por ano 28,56% e TABNET 41,30%, 12,74 pp, limiar de 10 pp); evidência fraca: a série é volátil (23,37% em 2023, 45,18% em 2024) e os dois valores são plausíveis; mínimo de 15% em saúde cumprido (31,62% em 2025) e nota de divergência exibida na tela. Aprovada pelo Julio
 - **itaguai-rj**: publica
-- **japeri-rj**: publica
+- **japeri-rj**: publica_por_lacuna_de_fonte (RGF fora do prazo na fonte: a tela explica o motivo e a cidade segue com as outras fontes fiscais no prazo)
 - **mangaratiba-rj**: publica_por_excecao (vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada)). Exceção registrada: SIOPS 3.1 de 2025 diverge entre as vias (consulta por ano 27,98% e TABNET 55,41%, 27,43 pp, limiar de 10 pp); evidência mista: o TABNET é estável (54,88% em 2024) e a consulta caiu pela metade, e o bimestral de 2026 (85,50%) é parcial e não decide; mínimo de 15% em saúde cumprido (22,45% em 2025) e nota de divergência exibida na tela. Aprovada pelo Julio
 - **marica-rj**: publica_por_excecao (vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada)). Exceção registrada: SIOPS 3.1 de 2025 diverge entre as vias (consulta por ano 10,26% e TABNET 39,95%, 29,69 pp, limiar de 10 pp); a consulta é coerente com a série (6,61% em 2023, 7,26% em 2024) e com o bimestral de 2026 (8,57%), enquanto o TABNET destoa; mínimo de 15% em saúde cumprido (30,99% em 2025) e nota de divergência exibida na tela; 2024 (9,08 pp) abaixo do limiar. Aprovada pelo Julio
-- **mendes-rj**: publica_por_lacuna_de_fonte (RGF fora do prazo na fonte: a tela explica o motivo e a cidade segue com as outras fontes fiscais no prazo)
+- **mendes-rj**: carregada_nao_publicada (RGF ausente, incompleto ou fora do prazo; SIOPS ausente, vazio ou fora do prazo)
 - **mesquita-rj**: publica
 - **miguel-pereira-rj**: publica
 - **nilopolis-rj**: publica
