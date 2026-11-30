@@ -1,17 +1,17 @@
 # Qualidade da onda metropolitana
 
-Gerado em 2026-11-29 a partir do banco local. Régua de publicação do portal, não certificação contábil: RGF e SIOPS presentes (série esperada para a periodicidade e período mais recente dentro do prazo) e nenhum período recente `dado_a_conferir` sem classificação. Só o ano recente (o último com RGF da cidade e os anteriores até o parâmetro `anos_recentes_que_bloqueiam`) bloqueia; período de ano anterior não bloqueia e fica oculto na tela com o motivo. `indeterminado` recente não passa; `erro_da_fonte` e `variacao_real` passam, então aprovar as classificações é decidir o que vai ao ar.
+Gerado em 2026-11-30 a partir do banco local. Régua de publicação do portal, não certificação contábil: RGF e SIOPS presentes (série esperada para a periodicidade e período mais recente dentro do prazo) e nenhum período recente `dado_a_conferir` sem classificação. Só o ano recente (o último com RGF da cidade e os anteriores até o parâmetro `anos_recentes_que_bloqueiam`) bloqueia; período de ano anterior não bloqueia e fica oculto na tela com o motivo. `indeterminado` recente não passa; `erro_da_fonte` e `variacao_real` passam, então aprovar as classificações é decidir o que vai ao ar.
 
 ## Cidades
 
 | cidade | RGF | SIOPS | SIOPE (desejável) | períodos a conferir | séries curtas | fontes ausentes | veredito |
 |---|---|---|---|---|---|---|---|
 | cachoeiras-de-macacu-rj | sim | sim | sim | 1 | 0 | saude_producao, saude_rede | publica_por_excecao |
-| engenheiro-paulo-de-frontin-rj | sim | sim | sim | 6 | 1 | saude_producao, saude_rede | carregada_nao_publicada |
+| engenheiro-paulo-de-frontin-rj | sim | sim | sim | 6 | 0 | saude_producao, saude_rede | publica |
 | guapimirim-rj | sim | sim | sim | 0 | 0 | saude_producao, saude_rede | publica_por_excecao |
 | itaguai-rj | sim | sim | sim | 6 | 0 | saude_producao, saude_rede | publica |
 | japeri-rj | sim | sim | sim | 0 | 0 | saude_producao, saude_rede | publica |
-| mangaratiba-rj | sim | sim | sim | 2 | 0 | saude_producao, saude_rede | carregada_nao_publicada |
+| mangaratiba-rj | sim | sim | sim | 2 | 0 | saude_producao, saude_rede | publica_por_excecao |
 | marica-rj | sim | sim | sim | 0 | 0 | saude_producao, saude_rede | publica_por_excecao |
 | mendes-rj | não | sim | sim | 5 | 0 | saude_producao, saude_rede | publica_por_lacuna_de_fonte |
 | mesquita-rj | sim | sim | sim | 0 | 0 | saude_producao, saude_rede | publica |
@@ -30,11 +30,11 @@ Gerado em 2026-11-29 a partir do banco local. Régua de publicação do portal, 
 ## Veredito e motivos
 
 - **cachoeiras-de-macacu-rj**: publica_por_excecao (vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada)). Exceção registrada: SIOPS 3.1 de 2025 diverge entre as vias (consulta por ano 22,88% e TABNET 34,05%, 11,17 pp, limiar de 10 pp: passa só 1,17 pp, caso de borda); a consulta acompanha a série (20,06% em 2023, 21,28% em 2024); mínimo de 15% em saúde cumprido (16,62% em 2025, próximo do mínimo) e nota de divergência exibida na tela. Aprovada pelo Julio
-- **engenheiro-paulo-de-frontin-rj**: carregada_nao_publicada (série curta no RGF de pessoal (1): a regra dos vizinhos não se aplica; 2 período(s) recente(s) dado_a_conferir sem classificação que resolva)
+- **engenheiro-paulo-de-frontin-rj**: publica
 - **guapimirim-rj**: publica_por_excecao (vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada)). Exceção registrada: SIOPS 3.1 de 2025 diverge entre as vias (consulta por ano 28,56% e TABNET 41,30%, 12,74 pp, limiar de 10 pp); evidência fraca: a série é volátil (23,37% em 2023, 45,18% em 2024) e os dois valores são plausíveis; mínimo de 15% em saúde cumprido (31,62% em 2025) e nota de divergência exibida na tela. Aprovada pelo Julio
 - **itaguai-rj**: publica
 - **japeri-rj**: publica
-- **mangaratiba-rj**: carregada_nao_publicada (1 período(s) recente(s) dado_a_conferir sem classificação que resolva; vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada)). Exceção registrada: SIOPS 3.1 de 2025 diverge entre as vias (consulta por ano 27,98% e TABNET 55,41%, 27,43 pp, limiar de 10 pp); evidência mista: o TABNET é estável (54,88% em 2024) e a consulta caiu pela metade, e o bimestral de 2026 (85,50%) é parcial e não decide; mínimo de 15% em saúde cumprido (22,45% em 2025) e nota de divergência exibida na tela. Aprovada pelo Julio
+- **mangaratiba-rj**: publica_por_excecao (vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada)). Exceção registrada: SIOPS 3.1 de 2025 diverge entre as vias (consulta por ano 27,98% e TABNET 55,41%, 27,43 pp, limiar de 10 pp); evidência mista: o TABNET é estável (54,88% em 2024) e a consulta caiu pela metade, e o bimestral de 2026 (85,50%) é parcial e não decide; mínimo de 15% em saúde cumprido (22,45% em 2025) e nota de divergência exibida na tela. Aprovada pelo Julio
 - **marica-rj**: publica_por_excecao (vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada)). Exceção registrada: SIOPS 3.1 de 2025 diverge entre as vias (consulta por ano 10,26% e TABNET 39,95%, 29,69 pp, limiar de 10 pp); a consulta é coerente com a série (6,61% em 2023, 7,26% em 2024) e com o bimestral de 2026 (8,57%), enquanto o TABNET destoa; mínimo de 15% em saúde cumprido (30,99% em 2025) e nota de divergência exibida na tela; 2024 (9,08 pp) abaixo do limiar. Aprovada pelo Julio
 - **mendes-rj**: publica_por_lacuna_de_fonte (RGF fora do prazo na fonte: a tela explica o motivo e a cidade segue com as outras fontes fiscais no prazo)
 - **mesquita-rj**: publica
@@ -56,10 +56,10 @@ Gerado em 2026-11-29 a partir do banco local. Régua de publicação do portal, 
 |---|---|---|---|---|---|---|
 | cachoeiras-de-macacu-rj | divida | 2021 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa | limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita |
 | engenheiro-paulo-de-frontin-rj | divida | 2022 | quadrimestral 3 | erro_da_fonte | receita_destoa_dos_vizinhos | receita 33,7 mi vs mediana 100,1 mi da série não marcada (34%): receita lançada parcial; percentual distorcido pelo denominador |
-| engenheiro-paulo-de-frontin-rj | divida | 2026 | quadrimestral 1 | indeterminado | receita_destoa_dos_vizinhos | receita 68,3 mi vs mediana 112,5 mi da série não marcada (61%): a evidência não decide |
+| engenheiro-paulo-de-frontin-rj | divida | 2026 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos | receita 68,3 mi vs mediana 112,5 mi da série não marcada (61%) com o gasto estável e a receita recuperada no q2 (117,9 mi): receita lançada parcial; aprovada pelo Julio |
 | engenheiro-paulo-de-frontin-rj | divida | 2026 | quadrimestral 2 | variacao_real | receita_destoa_dos_vizinhos | receita 117,9 mi vs mediana 115,0 mi da série não marcada (103%): falso positivo da marca dos vizinhos, valor coerente com a série própria |
 | engenheiro-paulo-de-frontin-rj | pessoal | 2022 | quadrimestral 3 | erro_da_fonte | receita_destoa_dos_vizinhos | receita 33,7 mi vs mediana 100,1 mi da série não marcada (34%); gasto 56,6 mi (100% da mediana): receita lançada parcial; gasto estável |
-| engenheiro-paulo-de-frontin-rj | pessoal | 2026 | quadrimestral 1 | indeterminado | receita_destoa_dos_vizinhos | receita 68,3 mi vs mediana 112,5 mi da série não marcada (61%); gasto 69,2 mi (104% da mediana): a evidência não decide |
+| engenheiro-paulo-de-frontin-rj | pessoal | 2026 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos | receita 68,3 mi vs mediana 112,5 mi da série não marcada (61%); gasto 69,2 mi (104% da mediana) e receita recuperada no q2 (117,9 mi): receita lançada parcial, o percentual de 101,19% é distorcido pelo denominador; aprovada pelo Julio |
 | engenheiro-paulo-de-frontin-rj | pessoal | 2026 | quadrimestral 2 | variacao_real | receita_destoa_dos_vizinhos | receita 117,9 mi vs mediana 115,0 mi da série não marcada (103%); gasto 73,1 mi (108% da mediana): falso positivo da marca dos vizinhos, valor coerente com a série própria |
 | itaguai-rj | divida | 2021 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa | limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita |
 | itaguai-rj | divida | 2023 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos | receita 317,8 mi vs mediana 923,9 mi da série não marcada (34%): receita lançada parcial; percentual distorcido pelo denominador |
@@ -67,7 +67,7 @@ Gerado em 2026-11-29 a partir do banco local. Régua de publicação do portal, 
 | itaguai-rj | divida | 2023 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa | limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita |
 | itaguai-rj | pessoal | 2023 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos | receita 316,6 mi vs mediana 916,6 mi da série não marcada (35%); gasto 499,8 mi (105% da mediana): receita lançada parcial; gasto estável |
 | itaguai-rj | pessoal | 2023 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos | receita 578,7 mi vs mediana 922,6 mi da série não marcada (63%); gasto 550,4 mi (99% da mediana): a evidência não decide |
-| mangaratiba-rj | divida | 2025 | quadrimestral 2 | indeterminado | receita_ausente | série de referência insuficiente ou instável (6 períodos não marcados na janela) |
+| mangaratiba-rj | divida | 2025 | quadrimestral 2 | erro_da_fonte | receita_ausente | receita ausente no demonstrativo de dívida; a RCL do mesmo período no RGF de pessoal (537,9 mi) dá cerca de 29,5%, coerente com a série; aprovada pelo Julio |
 | mangaratiba-rj | divida | 2025 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa | limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita |
 | mendes-rj | divida | 2021 | quadrimestral 2 | indeterminado | receita_destoa_dos_vizinhos | receita 96,3 mi vs mediana 132,8 mi da série não marcada (73%): a evidência não decide |
 | mendes-rj | divida | 2021 | quadrimestral 3 | erro_da_fonte | receita_destoa_dos_vizinhos | receita 24,1 mi vs mediana 126,9 mi da série não marcada (19%): receita lançada parcial; percentual distorcido pelo denominador |
