@@ -11,269 +11,549 @@ O MaisTransparencia é o portal de transparência e prestação de contas públi
 
 ### Municípios Cadastrados, Slugs Canônicos e Aliases
 
-1. **Prefeitura de Aperibé (RJ)**
+1. **Prefeitura de Angra dos Reis (RJ)**
+   - **Slug Canônico:** `angra-dos-reis-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3300100`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+2. **Prefeitura de Aperibé (RJ)**
    - **Slug Canônico:** `aperibe-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3300159`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-2. **Prefeitura de Araruama (RJ)**
+3. **Prefeitura de Araruama (RJ)**
    - **Slug Canônico:** `araruama-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3300209`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-3. **Prefeitura de Areal (RJ)**
+4. **Prefeitura de Areal (RJ)**
    - **Slug Canônico:** `areal-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3300225`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-4. **Prefeitura de Armação dos Búzios (RJ)**
+5. **Prefeitura de Armação dos Búzios (RJ)**
    - **Slug Canônico:** `armacao-dos-buzios-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3300233`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-5. **Prefeitura de Arraial do Cabo (RJ)**
+6. **Prefeitura de Arraial do Cabo (RJ)**
    - **Slug Canônico:** `arraial-do-cabo-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3300258`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-6. **Prefeitura de Bom Jardim (RJ)**
+7. **Prefeitura de Barra do Piraí (RJ)**
+   - **Slug Canônico:** `barra-do-pirai-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3300308`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+8. **Prefeitura de Barra Mansa (RJ)**
+   - **Slug Canônico:** `barra-mansa-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3300407`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+9. **Prefeitura de Bom Jardim (RJ)**
    - **Slug Canônico:** `bom-jardim-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3300506`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-7. **Prefeitura de Bom Jesus do Itabapoana (RJ)**
+10. **Prefeitura de Bom Jesus do Itabapoana (RJ)**
    - **Slug Canônico:** `bom-jesus-do-itabapoana-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3300605`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-8. **Prefeitura de Cambuci (RJ)**
+11. **Prefeitura de Cachoeiras de Macacu (RJ)**
+   - **Slug Canônico:** `cachoeiras-de-macacu-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3300803`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+12. **Prefeitura de Cambuci (RJ)**
    - **Slug Canônico:** `cambuci-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3300902`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-9. **Prefeitura de Cantagalo (RJ)**
+13. **Prefeitura de Cantagalo (RJ)**
    - **Slug Canônico:** `cantagalo-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3301108`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-10. **Prefeitura de Carmo (RJ)**
+14. **Prefeitura de Carapebus (RJ)**
+   - **Slug Canônico:** `carapebus-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3300936`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+15. **Prefeitura de Cardoso Moreira (RJ)**
+   - **Slug Canônico:** `cardoso-moreira-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3301157`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+16. **Prefeitura de Carmo (RJ)**
    - **Slug Canônico:** `carmo-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3301207`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-11. **Prefeitura de Casimiro de Abreu (RJ)**
+17. **Prefeitura de Casimiro de Abreu (RJ)**
    - **Slug Canônico:** `casimiro-de-abreu-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3301306`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-12. **Prefeitura de Comendador Levy Gasparian (RJ)**
+18. **Prefeitura de Comendador Levy Gasparian (RJ)**
    - **Slug Canônico:** `comendador-levy-gasparian-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3300951`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-13. **Prefeitura de Cordeiro (RJ)**
+19. **Prefeitura de Conceição de Macabu (RJ)**
+   - **Slug Canônico:** `conceicao-de-macabu-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3301405`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+20. **Prefeitura de Cordeiro (RJ)**
    - **Slug Canônico:** `cordeiro-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3301504`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-14. **Prefeitura de Duas Barras (RJ)**
+21. **Prefeitura de Duas Barras (RJ)**
    - **Slug Canônico:** `duas-barras-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3301603`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-15. **Prefeitura de Iguaba Grande (RJ)**
+22. **Prefeitura de Engenheiro Paulo de Frontin (RJ)**
+   - **Slug Canônico:** `engenheiro-paulo-de-frontin-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3301801`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+23. **Prefeitura de Guapimirim (RJ)**
+   - **Slug Canônico:** `guapimirim-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3301850`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+24. **Prefeitura de Iguaba Grande (RJ)**
    - **Slug Canônico:** `iguaba-grande-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3301876`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-16. **Prefeitura de Italva (RJ)**
+25. **Prefeitura de Itaguaí (RJ)**
+   - **Slug Canônico:** `itaguai-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3302007`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+26. **Prefeitura de Italva (RJ)**
    - **Slug Canônico:** `italva-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3302056`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-17. **Prefeitura de Itaocara (RJ)**
+27. **Prefeitura de Itaocara (RJ)**
    - **Slug Canônico:** `itaocara-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3302106`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-18. **Prefeitura de Itaperuna (RJ)**
+28. **Prefeitura de Itaperuna (RJ)**
    - **Slug Canônico:** `itaperuna-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3302205`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-19. **Prefeitura de Laje do Muriaé (RJ)**
+29. **Prefeitura de Itatiaia (RJ)**
+   - **Slug Canônico:** `itatiaia-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3302254`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+30. **Prefeitura de Japeri (RJ)**
+   - **Slug Canônico:** `japeri-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3302270`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+31. **Prefeitura de Laje do Muriaé (RJ)**
    - **Slug Canônico:** `laje-do-muriae-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3302304`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-20. **Prefeitura de Macuco (RJ)**
+32. **Prefeitura de Macuco (RJ)**
    - **Slug Canônico:** `macuco-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3302452`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-21. **Prefeitura de Miracema (RJ)**
+33. **Prefeitura de Mangaratiba (RJ)**
+   - **Slug Canônico:** `mangaratiba-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3302601`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+34. **Prefeitura de Maricá (RJ)**
+   - **Slug Canônico:** `marica-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3302700`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+35. **Prefeitura de Mendes (RJ)**
+   - **Slug Canônico:** `mendes-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3302809`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+36. **Prefeitura de Mesquita (RJ)**
+   - **Slug Canônico:** `mesquita-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3302858`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+37. **Prefeitura de Miguel Pereira (RJ)**
+   - **Slug Canônico:** `miguel-pereira-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3302908`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+38. **Prefeitura de Miracema (RJ)**
    - **Slug Canônico:** `miracema-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3303005`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-22. **Prefeitura de Natividade (RJ)**
+39. **Prefeitura de Natividade (RJ)**
    - **Slug Canônico:** `natividade-rj`
    - **Aliases com Redirecionamento 308:** `/natividade`, `/natividade-prefeitura`, `/natividade_prefeitura`
    - **Código IBGE:** `3303104`
    - **Cobertura:** com portal municipal integrado
    - **RPPS:** NATPREVI (Instituto de Previdência dos Servidores Públicos do Município de Natividade - NATPREVI)
 
-23. **Prefeitura de Nova Friburgo (RJ)**
+40. **Prefeitura de Nilópolis (RJ)**
+   - **Slug Canônico:** `nilopolis-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3303203`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+41. **Prefeitura de Nova Friburgo (RJ)**
    - **Slug Canônico:** `nova-friburgo-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3303401`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-24. **Prefeitura de Paraíba do Sul (RJ)**
+42. **Prefeitura de Paracambi (RJ)**
+   - **Slug Canônico:** `paracambi-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3303609`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+43. **Prefeitura de Paraíba do Sul (RJ)**
    - **Slug Canônico:** `paraiba-do-sul-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3303708`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-25. **Prefeitura de Porciúncula (RJ)**
+44. **Prefeitura de Paraty (RJ)**
+   - **Slug Canônico:** `paraty-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3303807`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+45. **Prefeitura de Paty do Alferes (RJ)**
+   - **Slug Canônico:** `paty-do-alferes-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3303856`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+46. **Prefeitura de Pinheiral (RJ)**
+   - **Slug Canônico:** `pinheiral-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3303955`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+47. **Prefeitura de Piraí (RJ)**
+   - **Slug Canônico:** `pirai-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3304003`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+48. **Prefeitura de Porciúncula (RJ)**
    - **Slug Canônico:** `porciuncula-rj`
    - **Aliases com Redirecionamento 308:** `/porciuncula`, `/porciuncula-prefeitura`, `/porciuncula_prefeitura`
    - **Código IBGE:** `3304102`
    - **Cobertura:** com portal municipal integrado
    - **RPPS:** CAPREM (Caixa de Aposentadoria e Pensões dos Servidores Públicos de Porciúncula)
 
-26. **Prefeitura de Rio das Ostras (RJ)**
+49. **Prefeitura de Porto Real (RJ)**
+   - **Slug Canônico:** `porto-real-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3304110`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+50. **Prefeitura de Quatis (RJ)**
+   - **Slug Canônico:** `quatis-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3304128`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+51. **Prefeitura de Queimados (RJ)**
+   - **Slug Canônico:** `queimados-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3304144`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+52. **Prefeitura de Quissamã (RJ)**
+   - **Slug Canônico:** `quissama-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3304151`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+53. **Prefeitura de Resende (RJ)**
+   - **Slug Canônico:** `resende-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3304201`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+54. **Prefeitura de Rio Bonito (RJ)**
+   - **Slug Canônico:** `rio-bonito-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3304300`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+55. **Prefeitura de Rio Claro (RJ)**
+   - **Slug Canônico:** `rio-claro-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3304409`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+56. **Prefeitura de Rio das Flores (RJ)**
+   - **Slug Canônico:** `rio-das-flores-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3304508`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+57. **Prefeitura de Rio das Ostras (RJ)**
    - **Slug Canônico:** `rio-das-ostras-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3304524`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-27. **Prefeitura de Santa Maria Madalena (RJ)**
+58. **Prefeitura de Santa Maria Madalena (RJ)**
    - **Slug Canônico:** `santa-maria-madalena-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3304607`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-28. **Prefeitura de Santo Antônio de Pádua (RJ)**
+59. **Prefeitura de Santo Antônio de Pádua (RJ)**
    - **Slug Canônico:** `santo-antonio-de-padua-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3304706`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-29. **Prefeitura de São José de Ubá (RJ)**
+60. **Prefeitura de São Fidélis (RJ)**
+   - **Slug Canônico:** `sao-fidelis-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3304805`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+61. **Prefeitura de São Francisco de Itabapoana (RJ)**
+   - **Slug Canônico:** `sao-francisco-de-itabapoana-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3304755`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+62. **Prefeitura de São João da Barra (RJ)**
+   - **Slug Canônico:** `sao-joao-da-barra-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3305000`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+63. **Prefeitura de São José de Ubá (RJ)**
    - **Slug Canônico:** `sao-jose-de-uba-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3305133`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-30. **Prefeitura de São Pedro da Aldeia (RJ)**
+64. **Prefeitura de São José do Vale do Rio Preto (RJ)**
+   - **Slug Canônico:** `sao-jose-do-vale-do-rio-preto-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3305158`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+65. **Prefeitura de São Pedro da Aldeia (RJ)**
    - **Slug Canônico:** `sao-pedro-da-aldeia-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3305208`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-31. **Prefeitura de São Sebastião do Alto (RJ)**
+66. **Prefeitura de São Sebastião do Alto (RJ)**
    - **Slug Canônico:** `sao-sebastiao-do-alto-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3305307`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-32. **Prefeitura de Sapucaia (RJ)**
+67. **Prefeitura de Sapucaia (RJ)**
    - **Slug Canônico:** `sapucaia-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3305406`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-33. **Prefeitura de Saquarema (RJ)**
+68. **Prefeitura de Saquarema (RJ)**
    - **Slug Canônico:** `saquarema-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3305505`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-34. **Prefeitura de Silva Jardim (RJ)**
+69. **Prefeitura de Seropédica (RJ)**
+   - **Slug Canônico:** `seropedica-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3305554`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+70. **Prefeitura de Silva Jardim (RJ)**
    - **Slug Canônico:** `silva-jardim-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3305604`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-35. **Prefeitura de Sumidouro (RJ)**
+71. **Prefeitura de Sumidouro (RJ)**
    - **Slug Canônico:** `sumidouro-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3305703`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-36. **Prefeitura de Trajano de Moraes (RJ)**
+72. **Prefeitura de Tanguá (RJ)**
+   - **Slug Canônico:** `tangua-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3305752`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+73. **Prefeitura de Teresópolis (RJ)**
+   - **Slug Canônico:** `teresopolis-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3305802`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+74. **Prefeitura de Trajano de Moraes (RJ)**
    - **Slug Canônico:** `trajano-de-moraes-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3305901`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-37. **Prefeitura de Três Rios (RJ)**
+75. **Prefeitura de Três Rios (RJ)**
    - **Slug Canônico:** `tres-rios-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3306008`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
-38. **Prefeitura de Varre-Sai (RJ)**
+76. **Prefeitura de Valença (RJ)**
+   - **Slug Canônico:** `valenca-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3306107`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+77. **Prefeitura de Varre-Sai (RJ)**
    - **Slug Canônico:** `varre-sai-rj`
    - **Aliases com Redirecionamento 308:** nenhum
    - **Código IBGE:** `3306156`
+   - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
+   - **RPPS:** não cadastrado
+
+78. **Prefeitura de Vassouras (RJ)**
+   - **Slug Canônico:** `vassouras-rj`
+   - **Aliases com Redirecionamento 308:** nenhum
+   - **Código IBGE:** `3306206`
    - **Cobertura:** sem portal municipal integrado (dados federais e estaduais)
    - **RPPS:** não cadastrado
 
