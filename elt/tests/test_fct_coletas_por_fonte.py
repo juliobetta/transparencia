@@ -287,3 +287,62 @@ def test_periodo_no_prazo_por_granularidade_sem_folga_do_ano_corrente(pg):
     obtido = {nome: valor == "True" for nome, valor in linhas if nome in {caso[0] for caso in _PRAZO_CASOS}}
     esperado = {nome: no_prazo for nome, _, _, _, no_prazo in _PRAZO_CASOS}
     assert obtido == esperado
+
+
+@pytest.mark.usefixtures("engine")
+def test_siops_e_siope_tem_prazo_da_regua_no_catalogo(pg):
+    from elt.conftest import _run_dbt
+
+    _run_dbt(pg.url(), "test", "--select", "seed_fontes_coleta")
+
+
+def test_prazo_da_regua_vale_so_para_as_fontes_que_dependem_dele(conn):
+    prazos = dict(conn.execute(text("SELECT fonte, prazo_regua_dias FROM seed_fontes_coleta")).fetchall())
+
+    assert prazos["siops"] == 60 and prazos["siope"] == 60
+    assert {fonte for fonte, prazo in prazos.items() if prazo is not None} == {"siops", "siope"}
+
+
+def _siops_no_prazo(conn, portal):
+    return conn.execute(
+        text("SELECT periodo_no_prazo FROM analytics.fct_coletas_por_fonte WHERE portal_slug = :p AND fonte = 'siops'"),
+        {"p": portal},
+    ).scalar()
+
+
+def _prazos_do_siops(conn, regua, defasagem, tolerancia):
+    conn.execute(
+        text(
+            "UPDATE seed_fontes_coleta SET prazo_regua_dias = :r, defasagem_publicacao_dias = :d, tolerancia_dias = :t "
+            "WHERE fonte = 'siops'"
+        ),
+        {"r": regua, "d": defasagem, "t": tolerancia},
+    )
+
+
+def test_periodo_no_prazo_usa_prazo_regua_depois_defasagem_e_por_fim_a_tolerancia(conn, portais):
+    portal = portais[0]
+    # Último período do SIOPS em 2022-02-28: vencido com qualquer prazo realista; só um prazo enorme o mantém no prazo.
+    conn.execute(
+        text(
+            "INSERT INTO raw_siops.siops_indicadores "
+            "(portal_slug, ano, periodo, tipo_periodo, via, codigo_indicador, unidade, valor, coletado_em) "
+            "VALUES (:p, 2022, 1, 'bimestral', 'consulta_ano', '3.1', 'percentual', 20.0, now())"
+        ),
+        {"p": portal},
+    )
+    muito = 100000
+
+    _prazos_do_siops(conn, regua=60, defasagem=None, tolerancia=40)
+    assert _siops_no_prazo(conn, portal) is False
+    _prazos_do_siops(conn, regua=muito, defasagem=0, tolerancia=0)
+    assert _siops_no_prazo(conn, portal) is True, "prazo_regua_dias vence a defasagem e a tolerância"
+    _prazos_do_siops(conn, regua=0, defasagem=muito, tolerancia=muito)
+    assert _siops_no_prazo(conn, portal) is False, "prazo_regua_dias preenchido não cai na defasagem"
+    _prazos_do_siops(conn, regua=None, defasagem=muito, tolerancia=0)
+    assert _siops_no_prazo(conn, portal) is True, "sem prazo_regua_dias vale a defasagem"
+    _prazos_do_siops(conn, regua=None, defasagem=None, tolerancia=muito)
+    assert _siops_no_prazo(conn, portal) is True, "sem os dois vale a tolerância"
+    _prazos_do_siops(conn, regua=None, defasagem=None, tolerancia=0)
+    assert _siops_no_prazo(conn, portal) is False
+    conn.rollback()

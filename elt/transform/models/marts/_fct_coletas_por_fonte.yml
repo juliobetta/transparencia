@@ -92,4 +92,4 @@ models:
         data_type: boolean
         constraints:
           - type: not_null
-        description: "O período mais recente publicado ainda é o esperado hoje: fim do período + duração do período (dia 0, mês 1, bimestre 2, quadrimestre 4, semestre 6 meses) + defasagem de publicação do catálogo (ou tolerância). Sem folga para o ano corrente. Falso quando a fonte não publicou o período que já deveria existir."
+        description: "O período mais recente publicado ainda é o esperado hoje (regra no macro `periodo_no_prazo`). Falso quando a fonte não publicou o período que já deveria existir."

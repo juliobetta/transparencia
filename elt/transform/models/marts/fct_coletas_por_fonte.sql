@@ -205,8 +205,8 @@ select
     d.periodo_mais_recente_fim,
     d.granularidade_periodo,
     f.defasagem_publicacao_dias,
-    -- Regra no macro periodo_no_prazo: fim do periodo + duracao + defasagem de publicacao (ou tolerancia), sem folga do ano corrente.
-    {{ periodo_no_prazo('d.periodo_mais_recente_fim', 'd.granularidade_periodo', 'coalesce(f.defasagem_publicacao_dias, f.tolerancia_dias)') }} as periodo_no_prazo
+    -- Regra e ordem dos prazos no macro periodo_no_prazo; aqui entram prazo_regua_dias, defasagem_publicacao_dias e tolerancia_dias.
+    {{ periodo_no_prazo('d.periodo_mais_recente_fim', 'd.granularidade_periodo', 'coalesce(f.prazo_regua_dias, f.defasagem_publicacao_dias, f.tolerancia_dias)') }} as periodo_no_prazo
 from {{ ref('dim_portais') }} p
 cross join {{ ref('seed_fontes_coleta') }} f
 left join ultimas_coletas c
