@@ -127,7 +127,7 @@ def evaluate_city(
     """Régua "fica no ar": RGF e SIOPS presentes, cadastro íntegro e todo período marcado classificado.
 
     A exceção cobre só a divergência entre as vias do SIOPS; qualquer outro motivo segue bloqueando. RGF fora do prazo
-    não bloqueia quando o SIOPS está no prazo e há outra fonte fiscal (MSC, SIOPE, TCE-RJ) no prazo: a lacuna é da
+    não bloqueia quando o SIOPS está no prazo e há outra fonte fiscal (MSC ou SIOPE) no prazo: a lacuna é da
     fonte, a tela explica o motivo (`rgf_ausente` em `fct_lacunas_conhecidas`) e o veredito é `publica_por_lacuna_de_fonte`.
     """
     slug = summary["portal_slug"]

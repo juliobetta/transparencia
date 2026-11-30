@@ -1,13 +1,11 @@
 -- Painel de qualidade por cidade (somente leitura): insumo da decisao "fica no ar" de cada onda.
 -- Parametro :portais = slugs separados por virgula; vazio = todas as cidades. Rode por `relatorio_qualidade_onda.py`
 -- (ele recusa banco fora do localhost). "Periodo no prazo": o periodo mais recente publicado ainda e o esperado hoje, ou
--- seja, o proximo periodo (fim + duracao em meses de calendario: bimestre 2, quadrimestre 4, semestre 6) so vence apos a
+-- seja, o proximo periodo (fim + duracao em meses de calendario: dia 0, mes 1, bimestre 2, quadrimestre 4, semestre 6) so vence apos a
 -- defasagem de publicacao da fonte (defasagem_publicacao_dias de seed_fontes_coleta). So quando o catalogo nao informa
 -- a defasagem (hoje o SIOPS) a tolerancia da fonte faz o papel de folga; com defasagem, a tolerancia (frescor de coleta,
 -- nao prazo de publicacao) fica fora da regra (revisao do contador-publico).
--- Decisao do Julio: fonte com periodo que termina no ano corrente tambem conta como presente, mesmo fora da janela
--- (a janela continua valendo para o periodo do ano anterior). Ainda nao revisada pelo contador-publico.
--- Granularidade desconhecida nunca esta no prazo (salvo o periodo do ano corrente). O prazo legal de transmissao ao SIOPS nao foi verificado.
+-- Granularidade desconhecida nunca esta no prazo. outras_fontes_fiscais_no_prazo conta MSC e SIOPE no prazo (o TCE-RJ e de contratos, nao entra). O prazo legal de transmissao ao SIOPS nao foi verificado.
 -- siops_periodos_com_divergencia_entre_vias: anos RECENTES (a partir de ano_recente_inicial da cidade) em que as duas vias
 -- do indicador 3.1 (transferencias do SUS) divergem acima do limiar da tela (fct_saude_minimo_constitucional); a regua
 -- exige excecao nesses casos. siops_periodos_antigos_com_divergencia: os anteriores, que nao bloqueiam (a tela os oculta).
@@ -26,12 +24,12 @@ fontes as (
         granularidade_periodo,
         periodo_no_prazo
     from analytics.fct_coletas_por_fonte
-    where fonte in ('siconfi_rgf', 'siops', 'siope', 'siconfi_msc', 'tce_estadual')
+    where fonte in ('siconfi_rgf', 'siops', 'siope', 'siconfi_msc')
 ),
 outras_fontes_fiscais as (
     select portal_slug, count(*) filter (where periodo_no_prazo) as total_no_prazo
     from fontes
-    where fonte in ('siconfi_msc', 'siope', 'tce_estadual') and coalesce(ultima_coleta_total_linhas, 0) > 0
+    where fonte in ('siconfi_msc', 'siope') and coalesce(ultima_coleta_total_linhas, 0) > 0
     group by portal_slug
 ),
 divergencia_siops as (

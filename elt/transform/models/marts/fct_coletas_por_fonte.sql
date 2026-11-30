@@ -205,17 +205,8 @@ select
     d.periodo_mais_recente_fim,
     d.granularidade_periodo,
     f.defasagem_publicacao_dias,
-    -- O periodo mais recente ainda e o esperado hoje: o proximo periodo (fim + duracao em meses) so vence apos a
-    -- defasagem de publicacao (ou a tolerancia, quando o catalogo nao informa a defasagem). Periodo que termina no ano
-    -- corrente tambem conta como no prazo. Granularidade sem duracao (dia, mes) so passa pela regra do ano corrente.
-    coalesce(
-        current_date <= (
-            d.periodo_mais_recente_fim
-            + make_interval(months => case d.granularidade_periodo when 'bimestre' then 2 when 'quadrimestre' then 4 when 'semestre' then 6 end)
-        )::date + coalesce(f.defasagem_publicacao_dias, f.tolerancia_dias)
-        or extract(year from d.periodo_mais_recente_fim) = extract(year from current_date),
-        false
-    ) as periodo_no_prazo
+    -- Regra no macro periodo_no_prazo: fim do periodo + duracao + defasagem de publicacao (ou tolerancia), sem folga do ano corrente.
+    {{ periodo_no_prazo('d.periodo_mais_recente_fim', 'd.granularidade_periodo', 'coalesce(f.defasagem_publicacao_dias, f.tolerancia_dias)') }} as periodo_no_prazo
 from {{ ref('dim_portais') }} p
 cross join {{ ref('seed_fontes_coleta') }} f
 left join ultimas_coletas c
