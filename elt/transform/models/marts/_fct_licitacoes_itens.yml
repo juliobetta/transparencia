@@ -76,6 +76,10 @@ models:
         data_type: numeric(15, 2)
       - name: percentual_desconto
         data_type: numeric(5, 2)
+        description: Desconto do preço unitário homologado sobre o estimado. Nulo quando o cálculo passa de 1000% (numeric(5, 2) não comporta), sinal de unidade ou valor trocado na origem.
+      - name: preco_inconsistente
+        data_type: boolean
+        description: Verdadeiro quando o desconto calculado passa de 1000% em módulo. Os valores do item são preservados; quem agrega por compra deve tratar como preço não confiável.
       - name: fornecedor_nome
         data_type: text
       - name: fornecedor_cpf_cnpj

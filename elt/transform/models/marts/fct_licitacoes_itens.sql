@@ -85,11 +85,10 @@ select
     coalesce(i.valor_total_estimado, (i.quantidade * i.valor_unitario_estimado), i.valor_unitario_estimado)::numeric(15, 2) as valor_total_estimado,
     r.valor_unitario_homologado::numeric(15, 4) as valor_unitario_homologado,
     coalesce(r.valor_total_homologado, (i.quantidade * r.valor_unitario_homologado), r.valor_unitario_homologado)::numeric(15, 2) as valor_total_homologado,
-    case
-        when i.valor_unitario_estimado > 0 and r.valor_unitario_homologado is not null
-        then round(((i.valor_unitario_estimado - r.valor_unitario_homologado) / i.valor_unitario_estimado * 100.0)::numeric, 2)
-        else r.percentual_desconto::numeric(5, 2)
-    end as percentual_desconto,
+    -- desconto fora do que numeric(5, 2) comporta (|x| >= 1000%) e dado de origem com unidade ou valor trocado:
+    -- fica nulo e o item segue com os valores originais; preco_inconsistente avisa quem agrega
+    case when abs(d.percentual_desconto_calculado) < 1000 then d.percentual_desconto_calculado end::numeric(5, 2) as percentual_desconto,
+    coalesce(abs(d.percentual_desconto_calculado) >= 1000, false) as preco_inconsistente,
     r.fornecedor_nome,
     r.fornecedor_cnpj_cpf as fornecedor_cpf_cnpj,
     lower(replace(trim(coalesce(r.situacao_resultado, i.situacao_item)), ' ', '_')) as situacao_item
@@ -105,3 +104,10 @@ left join resultados r
     on r.portal_slug = i.portal_slug
    and r.numero_controle_pncp = i.numero_controle_pncp
    and r.numero_item = i.numero_item
+cross join lateral (
+    select case
+        when i.valor_unitario_estimado > 0 and r.valor_unitario_homologado is not null
+        then round(((i.valor_unitario_estimado - r.valor_unitario_homologado) / i.valor_unitario_estimado * 100.0)::numeric, 2)
+        else r.percentual_desconto
+    end as percentual_desconto_calculado
+) d
