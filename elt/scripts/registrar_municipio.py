@@ -89,6 +89,7 @@ SEED_COLUMNS = [
     "brasao_fonte_url",
     "slugs_legados",
     "cnpj_prefeitura",
+    "regiao",
 ]
 
 
@@ -105,6 +106,7 @@ class Municipio:
     cod_ibge: int
     nome: str
     uf: str
+    regiao: str = ""  # nome da mesorregião do IBGE; vazio quando a API não a traz
 
     @property
     def slug(self) -> str:
@@ -143,10 +145,25 @@ def _find_uf(node) -> str | None:
     return None
 
 
+def _find_mesorregiao(node) -> str:
+    """Nome da mesorregião (`microrregiao.mesorregiao.nome`), sem espaços sobrando; vazio quando a API não a traz."""
+    if isinstance(node, dict):
+        mesorregiao = node.get("mesorregiao")
+        if isinstance(mesorregiao, dict) and isinstance(mesorregiao.get("nome"), str):
+            return mesorregiao["nome"].strip()
+        return next((found for value in node.values() if (found := _find_mesorregiao(value))), "")
+    return ""
+
+
 def _parse_municipio(item, cod_ibge: int) -> Municipio | None:
     nome = item.get("nome") if isinstance(item, dict) else None
     uf = _find_uf(item)
-    return Municipio(cod_ibge=cod_ibge, nome=nome, uf=uf) if nome and uf else None
+    if not (nome and uf):
+        return None
+    regiao = _find_mesorregiao(item)
+    if not regiao:
+        logger.warning("IBGE não trouxe a mesorregião de %s (%s): região fica vazia", nome, cod_ibge)
+    return Municipio(cod_ibge=cod_ibge, nome=nome, uf=uf, regiao=regiao)
 
 
 def _get_ibge_json(url: str, params: dict[str, str] | None = None, timeout: int = TIMEOUT_SECONDS):
@@ -310,6 +327,7 @@ def build_seed_row(municipio: Municipio, ano_inicial: str, brasao_asset: str, br
         "previdencia_habilitado": "false",
         "highlights_json": "[]",
         "cod_ibge": str(municipio.cod_ibge),
+        "regiao": municipio.regiao,
         "plano_saude_habilitado": "false",
         "brasao_fonte_url": brasao_fonte_url,
     }

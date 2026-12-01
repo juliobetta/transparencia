@@ -35,6 +35,9 @@ models:
       - name: cnpj_prefeitura
         data_type: text
         description: "CNPJ da Prefeitura (só dígitos), usado para achar as compras do município no PNCP; vazio = cidade sem compras do PNCP"
+      - name: regiao
+        data_type: text
+        description: "Mesorregião do IBGE da cidade (agrupa o seletor de cidades); vazio = cidade sem região"
       - name: slugs_legados
         data_type: text
         description: "Slugs antigos do município separados por ponto e vírgula; a camada de dados os resolve para o slug atual"

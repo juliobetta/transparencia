@@ -32,6 +32,7 @@ select
     p.plano_saude_cnpj,
     p.highlights_json,
     p.cod_ibge,
+    p.regiao,
     coalesce(m.value, current_date) as data_extracao
 from portais p
 left join max_extracao m on p.portal_slug = m.portal_slug

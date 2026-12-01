@@ -65,6 +65,7 @@ seeds:
         brasao_fonte_url: text
         slugs_legados: text
         cnpj_prefeitura: text
+        regiao: text
 
   - name: seed_elemento_despesa
     description: "Catálogo exaustivo oficial de 99 elementos de despesa (STN/MCASP)"
