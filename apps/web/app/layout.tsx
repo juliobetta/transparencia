@@ -175,6 +175,7 @@ export default async function RootLayout({
     displayName: p.displayName,
     slugsLegados: p.slugsLegados,
     uf: p.uf,
+    regiao: p.regiao,
     portalUrl: p.portalUrl,
     anoInicial: p.anoInicial,
     dataExtracao: p.dataExtracao,

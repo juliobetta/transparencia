@@ -210,16 +210,16 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
 
     render(<MunicipalLandingClient portais={cincoCidades} />);
 
-    // Campo de busca DEVE estar presente
-    const searchInput = screen.getByPlaceholderText("Buscar município");
+    // Campo de busca DEVE estar presente (seletor agrupado por região)
+    const searchInput = screen.getByLabelText("Buscar cidade");
     expect(searchInput).toBeInTheDocument();
-    expect(screen.getByText("5 de 5")).toBeInTheDocument();
 
-    // Filtra pelo nome de Natividade
     fireEvent.change(searchInput, { target: { value: "Natividade" } });
-    expect(screen.getByText("Natividade")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Natividade/ }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Porciúncula")).not.toBeInTheDocument();
-    expect(screen.getByText("1 de 5")).toBeInTheDocument();
+    expect(screen.getByText("1 cidade encontrada")).toBeInTheDocument();
   });
 
   it("deve redirecionar no servidor quando cookie preferred_portal estiver definido", async () => {

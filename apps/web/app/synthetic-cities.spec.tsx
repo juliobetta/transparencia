@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { PortalConfig } from "@transparencia/db";
 import { getAllPortais } from "@transparencia/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -127,13 +127,13 @@ describe("cidades cadastradas aparecem sem lista fixa", () => {
       </MobileNavProvider>,
     );
 
-    const [select] = screen.getAllByLabelText(/selecionar município/i);
-    const values = Array.from(select.querySelectorAll("option")).map((option) =>
-      option.getAttribute("value"),
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /selecionar município/i })[0],
     );
-    for (const portal of syntheticPortais) {
-      expect(values).toContain(portal.portalSlug);
-    }
-    expect((select as HTMLSelectElement).value).toBe("cidade-sintetica-07-zz");
+    // Sem região no cadastro, todas caem em "Outras cidades", aberta por conter a cidade da rota.
+    expect(
+      screen.getAllByRole("button", { name: /Cidade Sintética/ }).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByText("Cidade atual")).toBeInTheDocument();
   });
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { BProgress } from "@bprogress/core";
+import { cityGrouper } from "@transparencia/db/src/portais-agrupamento";
 import {
   findPortalBySegment,
   type MultiSelectOption,
@@ -235,6 +236,7 @@ export function SidebarWrapper({
       entidades={effectiveEntidades}
       portalSlug={activePortalSlug}
       portais={portais}
+      cityGrouper={cityGrouper}
       onPortalChange={handlePortalChange}
       selectedExercice={ano}
       onExerciceChange={handleExerciceChange}

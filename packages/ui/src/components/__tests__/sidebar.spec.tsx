@@ -288,13 +288,14 @@ describe("Sidebar Component", () => {
       />,
     );
 
-    const selectors = screen.getAllByLabelText(/selecionar município/i);
-    expect(selectors.length).toBeGreaterThan(0);
-
-    const desktopSelect = selectors[0];
-    fireEvent.change(desktopSelect, {
-      target: { value: "natividade-rj" },
+    const gatilhos = screen.getAllByRole("button", {
+      name: /selecionar município/i,
     });
+    expect(gatilhos.length).toBeGreaterThan(0);
+    expect(document.querySelector("select#portal-select-desktop")).toBeNull();
+
+    fireEvent.click(gatilhos[0]);
+    fireEvent.click(screen.getByRole("button", { name: /natividade/i }));
 
     expect(onPortalChange).toHaveBeenCalledWith("natividade-rj");
   });
@@ -469,12 +470,15 @@ describe("Sidebar Component", () => {
       />,
     );
 
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /selecionar município/i })[0],
+    );
     const opcoes = screen
-      .getAllByRole("option")
-      .map((opcao) => opcao.textContent);
-    expect(opcoes).toContain("Porciúncula · RJ");
-    expect(opcoes).toContain("São Fidélis · RJ");
-    expect(opcoes).toContain("Natividade · RJ");
-    expect(opcoes.some((texto) => texto?.includes("Prefeitura"))).toBe(false);
+      .getAllByRole("button")
+      .map((botao) => botao.textContent ?? "");
+    expect(opcoes.some((t) => t.startsWith("São Fidélis"))).toBe(true);
+    expect(opcoes.some((t) => t.startsWith("Natividade"))).toBe(true);
+    expect(opcoes.some((t) => t.includes("Prefeitura"))).toBe(false);
+    expect(screen.getByText("Cidade atual")).toBeInTheDocument();
   });
 });

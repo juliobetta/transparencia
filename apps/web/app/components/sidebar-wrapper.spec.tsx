@@ -239,12 +239,13 @@ describe("SidebarWrapper Component", () => {
       </MobileNavProvider>,
     );
 
-    const selectElements = screen.getAllByLabelText(/selecionar município/i);
-    expect(selectElements.length).toBeGreaterThan(0);
-
-    fireEvent.change(selectElements[0], {
-      target: { value: "natividade-rj" },
+    const gatilhos = screen.getAllByRole("button", {
+      name: /selecionar município/i,
     });
+    expect(gatilhos.length).toBeGreaterThan(0);
+
+    fireEvent.click(gatilhos[0]);
+    fireEvent.click(screen.getByRole("button", { name: /^Natividade/ }));
 
     expect(mockPush).toHaveBeenCalledWith("/natividade-rj/receitas?ano=2024");
     expect(window.localStorage.getItem("preferred_portal")).toBe(
@@ -284,10 +285,10 @@ describe("SidebarWrapper Component", () => {
       </MobileNavProvider>,
     );
 
-    const selectElements = screen.getAllByLabelText(/selecionar município/i);
-    fireEvent.change(selectElements[0], {
-      target: { value: "porciuncula-rj" },
-    });
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /selecionar município/i })[0],
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Porciúncula/ }));
 
     expect(mockPush).toHaveBeenCalledWith(
       "/porciuncula-rj/licitacoes?ano=2025",
@@ -328,10 +329,10 @@ describe("SidebarWrapper Component", () => {
       </MobileNavProvider>,
     );
 
-    const selectElements = screen.getAllByLabelText(/selecionar município/i);
-    fireEvent.change(selectElements[0], {
-      target: { value: "porciuncula-rj" },
-    });
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /selecionar município/i })[0],
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Porciúncula/ }));
 
     expect(mockPush).not.toHaveBeenCalled();
     expect(mockBProgressStart).not.toHaveBeenCalled();
@@ -365,10 +366,10 @@ describe("SidebarWrapper Component", () => {
       </MobileNavProvider>,
     );
 
-    const selectElements = screen.getAllByLabelText(/selecionar município/i);
-    fireEvent.change(selectElements[0], {
-      target: { value: "natividade-rj" },
-    });
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /selecionar município/i })[0],
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Natividade/ }));
 
     expect(mockPush).toHaveBeenCalledWith("/natividade-rj");
   });
@@ -398,10 +399,10 @@ describe("SidebarWrapper Component", () => {
       </MobileNavProvider>,
     );
 
-    const selectElements = screen.getAllByLabelText(/selecionar município/i);
-    fireEvent.change(selectElements[0], {
-      target: { value: "porciuncula-rj" },
-    });
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /selecionar município/i })[0],
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Porciúncula/ }));
 
     expect(mockPush).not.toHaveBeenCalled();
   });

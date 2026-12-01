@@ -28,6 +28,7 @@ import { createPortal } from "react-dom";
 import { cn } from "../utils/cn";
 import { buildNavUrl, buildTemasNavItems } from "../utils/nav";
 import { BrandLogo } from "./brand-logo";
+import { CitySelector, type CitySelectorGrouper } from "./city-selector";
 import { MultiSelect, type MultiSelectOption } from "./multi-select";
 import { ShareButton } from "./share-button";
 import { ThemeToggle } from "./theme-toggle";
@@ -58,6 +59,7 @@ export interface PortalOption {
   /** Apelidos antigos da URL, do cadastro; resolvem para `portalSlug`. */
   slugsLegados?: string[];
   uf?: string;
+  regiao?: string;
   portalUrl?: string;
   anoInicial?: number;
   dataExtracao?: string;
@@ -111,6 +113,8 @@ export interface SidebarProps {
   onEntidadesChange?: (selectedIds: string[]) => void;
   portalSlug?: string;
   portais?: PortalOption[];
+  /** Agrupamento por estado e região vindo de `@transparencia/db`; sem ele, lista simples. */
+  cityGrouper?: CitySelectorGrouper<PortalOption>;
   onPortalChange?: (portalSlug: string) => void;
   onOpenNewsletter?: () => void;
   brandName?: string;
@@ -128,11 +132,6 @@ export interface SidebarProps {
 }
 
 const cityNamePrefix = /^Prefeitura( Municipal)? (de|do|da|dos|das)\s+/i;
-
-function toCityLabel({ displayName, uf }: PortalOption) {
-  const cityName = displayName.replace(cityNamePrefix, "");
-  return uf ? `${cityName} · ${uf}` : cityName;
-}
 
 function YearSelect({
   years,
@@ -199,73 +198,62 @@ function YearSelect({
   );
 }
 
+/** Sem agrupador do app: uma lista única, sem estado nem região. */
+const flatGrouper: CitySelectorGrouper<PortalOption> = {
+  group: (portais) => [
+    {
+      uf: "",
+      totalCities: portais.length,
+      regions: [
+        {
+          key: "todas",
+          nome: "",
+          withoutRegion: true,
+          withoutHeader: true,
+          cidades: portais.map((portal) => ({
+            portal,
+            nome: portal.displayName.replace(cityNamePrefix, ""),
+            uf: portal.uf ?? "",
+            searchText: portal.displayName
+              .replace(cityNamePrefix, "")
+              .normalize("NFD")
+              .replace(/\p{M}/gu, "")
+              .toLowerCase(),
+          })),
+        },
+      ],
+    },
+  ],
+  normalizeSearch: (text) =>
+    text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim(),
+};
+
 export function PortalSelect({
   portais,
   selectedSlug,
   onChange,
   variant = "default",
+  grouper = flatGrouper,
+  requestCityHref,
 }: {
   portais: PortalOption[];
   selectedSlug: string;
   onChange: (slug: string) => void;
   variant?: "default" | "compact";
+  grouper?: CitySelectorGrouper<PortalOption>;
+  requestCityHref?: string;
 }) {
-  // O nome truncado some na linha; o completo fica em title e aria-label.
-  const selecionado = portais.find((p) => p.portalSlug === selectedSlug);
-  const nomeSelecionado = selecionado ? toCityLabel(selecionado) : "";
-  if (variant === "compact") {
-    return (
-      <div className="border-line focus-within:border-ink hover:border-mute3 relative w-fit max-w-[200px] border-b transition-colors">
-        <select
-          id="portal-select-mobile"
-          aria-label={`Selecionar Município: ${nomeSelecionado}`}
-          title={nomeSelecionado}
-          value={selectedSlug}
-          onChange={(e) => onChange(e.target.value)}
-          className="text-ink min-h-[24px] w-full cursor-pointer appearance-none truncate pr-5 pl-0 font-serif text-xs font-bold shadow-xs transition-colors focus:outline-none sm:min-h-0 sm:py-0.5"
-        >
-          {portais.map((p) => (
-            <option
-              key={p.portalSlug}
-              value={p.portalSlug}
-              className="bg-page text-ink py-2 font-sans text-base font-medium sm:text-sm"
-            >
-              {toCityLabel(p)}
-            </option>
-          ))}
-        </select>
-        <ChevronDown
-          strokeWidth={1.6}
-          className="text-mute2 pointer-events-none absolute top-1/2 right-0.5 h-4 w-4 -translate-y-1/2"
-        />
-      </div>
-    );
-  }
-
   return (
-    <div className="relative w-full">
-      <select
-        id="portal-select-desktop"
-        aria-label="Selecionar Município"
-        value={selectedSlug}
-        onChange={(e) => onChange(e.target.value)}
-        className="border-line bg-page text-ink hover:border-mute3 focus:border-ink min-h-[44px] w-full cursor-pointer appearance-none rounded-md border py-1.5 pr-8 pl-2.5 font-serif text-sm font-bold shadow-xs transition-colors focus:outline-none"
-      >
-        {portais.map((p) => (
-          <option
-            key={p.portalSlug}
-            value={p.portalSlug}
-            className="bg-page text-ink py-2 font-sans text-base font-medium sm:text-sm"
-          >
-            {toCityLabel(p)}
-          </option>
-        ))}
-      </select>
-      <ChevronDown
-        strokeWidth={1.6}
-        className="text-mute2 pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2"
-      />
-    </div>
+    <CitySelector
+      variant={variant === "compact" ? "sheet" : "popover"}
+      compactTrigger={variant === "compact"}
+      triggerLabel="Selecionar município"
+      portais={portais}
+      grouper={grouper}
+      selectedSlug={selectedSlug}
+      onSelect={onChange}
+      requestCityHref={requestCityHref}
+    />
   );
 }
 
@@ -280,6 +268,7 @@ export function Sidebar({
   onEntidadesChange,
   portalSlug,
   portais,
+  cityGrouper,
   onPortalChange,
   brandName,
   mobileHeaderRightSlot,
@@ -509,6 +498,7 @@ export function Sidebar({
                 selectedSlug={portalSlug || (portais[0]?.portalSlug ?? "")}
                 onChange={onPortalChange}
                 variant="compact"
+                grouper={cityGrouper}
               />
             ) : (
               <span className="text-ink truncate font-serif text-sm leading-none font-bold">
@@ -618,6 +608,7 @@ export function Sidebar({
                   portais={portais}
                   selectedSlug={portalSlug || (portais[0]?.portalSlug ?? "")}
                   onChange={onPortalChange}
+                  grouper={cityGrouper}
                 />
               </>
             ) : (

@@ -82,4 +82,24 @@ describe("MunicipalLandingClient", () => {
     expect(mockBProgressStart).not.toHaveBeenCalled();
     expect(mockPush).not.toHaveBeenCalled();
   });
+
+  it("a partir de 5 cidades pergunta a cidade, agrupa por região e navega pelo link", () => {
+    const muitas = Array.from({ length: 6 }, (_, n) => ({
+      portalSlug: `cidade-${n}-zz`,
+      displayName: `Prefeitura de Cidade ${n}`,
+      uf: "ZZ",
+      regiao: n < 4 ? "Região A" : "Região B",
+    })) as unknown as PortalConfig[];
+    render(<MunicipalLandingClient portais={muitas} />);
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Qual é a sua cidade?" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Estado" })).toBeNull();
+    expect(screen.getByText(/Região A/)).toBeInTheDocument();
+    expect(screen.getByText(/Região B/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: "Cidade 5" }));
+    expect(mockPush).toHaveBeenCalledWith("/cidade-5-zz");
+  });
 });
