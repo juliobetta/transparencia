@@ -253,21 +253,17 @@ def load_month(
 
     items: dict[tuple[str | None, str | None], dict[str, str | None]] = {}
     for row in iter_zip_csv(paths["compra_item"]) if "compra_item" in paths else ():
-        if _clean(row, "numero_controle_PNCP_compra") in kept:
-            mapped = {
-                **map_item(row, extracted_at),
-                "cod_ibge": kept[_clean(row, "numero_controle_PNCP_compra")]["cod_ibge"],
-            }
+        parent = kept.get(_clean(row, "numero_controle_PNCP_compra") or "")
+        if parent is not None:
+            mapped = {**map_item(row, extracted_at), "cod_ibge": parent["cod_ibge"]}
             items[(mapped["numero_controle_pncp"], mapped["numero_item"])] = mapped
 
     results: dict[tuple[str | None, str | None, str | None], dict[str, str | None]] = {}
     for row in iter_zip_csv(paths["item_resultado"]) if "item_resultado" in paths else ():
         # resultado cancelado não conta como fornecedor vencedor
-        if _clean(row, "numero_controle_PNCP_compra") in kept and not _clean(row, "data_cancelamento_pncp"):
-            mapped = {
-                **map_resultado(row, extracted_at),
-                "cod_ibge": kept[_clean(row, "numero_controle_PNCP_compra")]["cod_ibge"],
-            }
+        parent = kept.get(_clean(row, "numero_controle_PNCP_compra") or "")
+        if parent is not None and not _clean(row, "data_cancelamento_pncp"):
+            mapped = {**map_resultado(row, extracted_at), "cod_ibge": parent["cod_ibge"]}
             results[(mapped["numero_controle_pncp"], mapped["numero_item"], mapped["sequencial_resultado"])] = mapped
 
     counts = {

@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 from elt.extract import comprasgov as cg
+from elt.load.comprasgov import ensure_comprasgov_tables
 from sqlalchemy import text
 
 CNPJ_PREFEITURA = "11222333000181"
@@ -75,8 +76,14 @@ def compra(key: str, ibge: str = IBGE_A, excluida: str = "False", atual: str = "
 
 @pytest.fixture(autouse=True)
 def clean_schema(engine):
+    # trunca em vez de derrubar o schema: as views de staging do dbt dependem das tabelas
+    ensure_comprasgov_tables(engine)
     with engine.begin() as conn:
-        conn.execute(text("drop schema if exists raw_comprasgov cascade"))
+        conn.execute(
+            text(
+                "truncate raw_comprasgov.compras, raw_comprasgov.itens, raw_comprasgov.itens_resultados, raw_comprasgov.arquivos"
+            )
+        )
 
 
 class FakeRepository:
