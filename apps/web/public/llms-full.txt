@@ -20,10 +20,13 @@ O MaisTransparencia disponibiliza a fiscalização e auditoria cívica de múlti
 | **Prefeitura de Arraial do Cabo** | RJ | `3300258` | `arraial-do-cabo-rj` | nenhum | não cadastrado |
 | **Prefeitura de Barra do Piraí** | RJ | `3300308` | `barra-do-pirai-rj` | nenhum | não cadastrado |
 | **Prefeitura de Barra Mansa** | RJ | `3300407` | `barra-mansa-rj` | nenhum | não cadastrado |
+| **Prefeitura de Belford Roxo** | RJ | `3300456` | `belford-roxo-rj` | nenhum | não cadastrado |
 | **Prefeitura de Bom Jardim** | RJ | `3300506` | `bom-jardim-rj` | nenhum | não cadastrado |
 | **Prefeitura de Bom Jesus do Itabapoana** | RJ | `3300605` | `bom-jesus-do-itabapoana-rj` | nenhum | não cadastrado |
+| **Prefeitura de Cabo Frio** | RJ | `3300704` | `cabo-frio-rj` | nenhum | não cadastrado |
 | **Prefeitura de Cachoeiras de Macacu** | RJ | `3300803` | `cachoeiras-de-macacu-rj` | nenhum | não cadastrado |
 | **Prefeitura de Cambuci** | RJ | `3300902` | `cambuci-rj` | nenhum | não cadastrado |
+| **Prefeitura de Campos dos Goytacazes** | RJ | `3301009` | `campos-dos-goytacazes-rj` | nenhum | não cadastrado |
 | **Prefeitura de Cantagalo** | RJ | `3301108` | `cantagalo-rj` | nenhum | não cadastrado |
 | **Prefeitura de Carapebus** | RJ | `3300936` | `carapebus-rj` | nenhum | não cadastrado |
 | **Prefeitura de Cardoso Moreira** | RJ | `3301157` | `cardoso-moreira-rj` | nenhum | não cadastrado |
@@ -33,9 +36,11 @@ O MaisTransparencia disponibiliza a fiscalização e auditoria cívica de múlti
 | **Prefeitura de Conceição de Macabu** | RJ | `3301405` | `conceicao-de-macabu-rj` | nenhum | não cadastrado |
 | **Prefeitura de Cordeiro** | RJ | `3301504` | `cordeiro-rj` | nenhum | não cadastrado |
 | **Prefeitura de Duas Barras** | RJ | `3301603` | `duas-barras-rj` | nenhum | não cadastrado |
+| **Prefeitura de Duque de Caxias** | RJ | `3301702` | `duque-de-caxias-rj` | nenhum | não cadastrado |
 | **Prefeitura de Engenheiro Paulo de Frontin** | RJ | `3301801` | `engenheiro-paulo-de-frontin-rj` | nenhum | não cadastrado |
 | **Prefeitura de Guapimirim** | RJ | `3301850` | `guapimirim-rj` | nenhum | não cadastrado |
 | **Prefeitura de Iguaba Grande** | RJ | `3301876` | `iguaba-grande-rj` | nenhum | não cadastrado |
+| **Prefeitura de Itaboraí** | RJ | `3301900` | `itaborai-rj` | nenhum | não cadastrado |
 | **Prefeitura de Itaguaí** | RJ | `3302007` | `itaguai-rj` | nenhum | não cadastrado |
 | **Prefeitura de Italva** | RJ | `3302056` | `italva-rj` | nenhum | não cadastrado |
 | **Prefeitura de Itaocara** | RJ | `3302106` | `itaocara-rj` | nenhum | não cadastrado |
@@ -43,7 +48,9 @@ O MaisTransparencia disponibiliza a fiscalização e auditoria cívica de múlti
 | **Prefeitura de Itatiaia** | RJ | `3302254` | `itatiaia-rj` | nenhum | não cadastrado |
 | **Prefeitura de Japeri** | RJ | `3302270` | `japeri-rj` | nenhum | não cadastrado |
 | **Prefeitura de Laje do Muriaé** | RJ | `3302304` | `laje-do-muriae-rj` | nenhum | não cadastrado |
+| **Prefeitura de Macaé** | RJ | `3302403` | `macae-rj` | nenhum | não cadastrado |
 | **Prefeitura de Macuco** | RJ | `3302452` | `macuco-rj` | nenhum | não cadastrado |
+| **Prefeitura de Magé** | RJ | `3302502` | `mage-rj` | nenhum | não cadastrado |
 | **Prefeitura de Mangaratiba** | RJ | `3302601` | `mangaratiba-rj` | nenhum | não cadastrado |
 | **Prefeitura de Maricá** | RJ | `3302700` | `marica-rj` | nenhum | não cadastrado |
 | **Prefeitura de Mendes** | RJ | `3302809` | `mendes-rj` | nenhum | não cadastrado |
@@ -52,11 +59,14 @@ O MaisTransparencia disponibiliza a fiscalização e auditoria cívica de múlti
 | **Prefeitura de Miracema** | RJ | `3303005` | `miracema-rj` | nenhum | não cadastrado |
 | **Prefeitura de Natividade** | RJ | `3303104` | `natividade-rj` | `/natividade`, `/natividade-prefeitura`, `/natividade_prefeitura` | NATPREVI (Instituto de Previdência dos Servidores Públicos do Município de Natividade - NATPREVI) |
 | **Prefeitura de Nilópolis** | RJ | `3303203` | `nilopolis-rj` | nenhum | não cadastrado |
+| **Prefeitura de Niterói** | RJ | `3303302` | `niteroi-rj` | nenhum | não cadastrado |
 | **Prefeitura de Nova Friburgo** | RJ | `3303401` | `nova-friburgo-rj` | nenhum | não cadastrado |
+| **Prefeitura de Nova Iguaçu** | RJ | `3303500` | `nova-iguacu-rj` | nenhum | não cadastrado |
 | **Prefeitura de Paracambi** | RJ | `3303609` | `paracambi-rj` | nenhum | não cadastrado |
 | **Prefeitura de Paraíba do Sul** | RJ | `3303708` | `paraiba-do-sul-rj` | nenhum | não cadastrado |
 | **Prefeitura de Paraty** | RJ | `3303807` | `paraty-rj` | nenhum | não cadastrado |
 | **Prefeitura de Paty do Alferes** | RJ | `3303856` | `paty-do-alferes-rj` | nenhum | não cadastrado |
+| **Prefeitura de Petrópolis** | RJ | `3303906` | `petropolis-rj` | nenhum | não cadastrado |
 | **Prefeitura de Pinheiral** | RJ | `3303955` | `pinheiral-rj` | nenhum | não cadastrado |
 | **Prefeitura de Piraí** | RJ | `3304003` | `pirai-rj` | nenhum | não cadastrado |
 | **Prefeitura de Porciúncula** | RJ | `3304102` | `porciuncula-rj` | `/porciuncula`, `/porciuncula-prefeitura`, `/porciuncula_prefeitura` | CAPREM (Caixa de Aposentadoria e Pensões dos Servidores Públicos de Porciúncula) |
@@ -69,11 +79,14 @@ O MaisTransparencia disponibiliza a fiscalização e auditoria cívica de múlti
 | **Prefeitura de Rio Claro** | RJ | `3304409` | `rio-claro-rj` | nenhum | não cadastrado |
 | **Prefeitura de Rio das Flores** | RJ | `3304508` | `rio-das-flores-rj` | nenhum | não cadastrado |
 | **Prefeitura de Rio das Ostras** | RJ | `3304524` | `rio-das-ostras-rj` | nenhum | não cadastrado |
+| **Prefeitura de Rio de Janeiro** | RJ | `3304557` | `rio-de-janeiro-rj` | nenhum | não cadastrado |
 | **Prefeitura de Santa Maria Madalena** | RJ | `3304607` | `santa-maria-madalena-rj` | nenhum | não cadastrado |
 | **Prefeitura de Santo Antônio de Pádua** | RJ | `3304706` | `santo-antonio-de-padua-rj` | nenhum | não cadastrado |
 | **Prefeitura de São Fidélis** | RJ | `3304805` | `sao-fidelis-rj` | nenhum | não cadastrado |
 | **Prefeitura de São Francisco de Itabapoana** | RJ | `3304755` | `sao-francisco-de-itabapoana-rj` | nenhum | não cadastrado |
+| **Prefeitura de São Gonçalo** | RJ | `3304904` | `sao-goncalo-rj` | nenhum | não cadastrado |
 | **Prefeitura de São João da Barra** | RJ | `3305000` | `sao-joao-da-barra-rj` | nenhum | não cadastrado |
+| **Prefeitura de São João de Meriti** | RJ | `3305109` | `sao-joao-de-meriti-rj` | nenhum | não cadastrado |
 | **Prefeitura de São José de Ubá** | RJ | `3305133` | `sao-jose-de-uba-rj` | nenhum | não cadastrado |
 | **Prefeitura de São José do Vale do Rio Preto** | RJ | `3305158` | `sao-jose-do-vale-do-rio-preto-rj` | nenhum | não cadastrado |
 | **Prefeitura de São Pedro da Aldeia** | RJ | `3305208` | `sao-pedro-da-aldeia-rj` | nenhum | não cadastrado |
@@ -90,6 +103,7 @@ O MaisTransparencia disponibiliza a fiscalização e auditoria cívica de múlti
 | **Prefeitura de Valença** | RJ | `3306107` | `valenca-rj` | nenhum | não cadastrado |
 | **Prefeitura de Varre-Sai** | RJ | `3306156` | `varre-sai-rj` | nenhum | não cadastrado |
 | **Prefeitura de Vassouras** | RJ | `3306206` | `vassouras-rj` | nenhum | não cadastrado |
+| **Prefeitura de Volta Redonda** | RJ | `3306305` | `volta-redonda-rj` | nenhum | não cadastrado |
 
 A tabela acima traz **todos os municípios cadastrados** no portal, inclusive os que ainda não têm portal municipal integrado. Os municípios cadastrados depois dela usam o slug canônico `nome-uf` (minúsculas, sem acento, hífen no lugar de espaços); a lista atual está na página inicial (`/`) e em `/sitemap.xml`. Nos municípios sem portal municipal integrado, as seções que dependem do portal municipal aparecem como "não cobre"; as demais usam Siconfi, SIOPS, SIOPE, CNES, ObrasGov, emendas parlamentares, TCE-RJ e estoque da farmácia do SUS. Seção sem dado na fonte aparece como lacuna, nunca como "dentro do limite".
 
