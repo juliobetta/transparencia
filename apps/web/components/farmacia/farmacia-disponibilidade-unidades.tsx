@@ -25,11 +25,11 @@ export function FarmaciaDisponibilidadeUnidades({
       {totalUnidadesAtivas > LIMITE_QUADRADINHOS_UNIDADES ? (
         <span
           data-testid="disponibilidade-barra"
-          className="bg-line block h-2 w-20 max-w-full overflow-hidden rounded-sm"
+          className="bg-line block h-2 w-20 max-w-full"
           aria-hidden="true"
         >
           <span
-            className="bg-brand-fill block h-full"
+            className={`bg-brand-fill block h-full ${unidadesComRegistro > 0 ? "min-w-1" : ""}`}
             style={{ width: `${proporcaoPreenchida}%` }}
           />
         </span>
