@@ -267,7 +267,8 @@ def main() -> None:
         raise ValueError(f"Directory {run_dir_path} does not exist.")
 
     try:
-        extraction_dt = datetime.strptime(run_dir.name, "%Y%m%d_%H%M%S")
+        # O orquestrador nomeia a pasta `AAAAMMDD_HHMMSS_<microssegundos>_<fonte>`: a data é o prefixo.
+        extraction_dt = datetime.strptime(run_dir.name[:15], "%Y%m%d_%H%M%S")
         extraction_date = extraction_dt.isoformat(sep=" ")
     except ValueError:
         extraction_dt = None
