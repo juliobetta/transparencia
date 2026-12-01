@@ -220,7 +220,7 @@ def load_month(
     schema: str = SCHEMA,
     now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
 ) -> dict[str, int]:
-    """Baixa os três arquivos do mês, filtra por CNPJ cedo e troca o mês em uma transação."""
+    """Baixa os três arquivos do mês, filtra cedo por cod_ibge do município e esfera municipal (`M`) e troca o mês em uma transação."""
     arquivo_origem = f"{year}_{month:02d}"
     extracted_at = now().isoformat()
     paths: dict[str, Path] = {}

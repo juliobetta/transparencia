@@ -125,7 +125,7 @@ Tradução de termos da administração pública para o texto exibido no portal.
 | Abertura das propostas / Publicado em | Abertura das propostas é quando começa a disputa. Dispensas e inexigibilidades não têm disputa, então mostramos a data em que a compra foi publicada | Uma data de publicação sob o rótulo "Abertura" |
 | Valor estimado somado | Soma do valor estimado das compras que aparecem com os filtros escolhidos. Não é o que a Prefeitura gastou | "Total gasto" |
 | Modalidade não informada | Compra cuja modalidade a Prefeitura não registrou no PNCP. Não é irregularidade, é campo em branco na fonte | "Compra sem licitação", "irregular" |
-| ComprasGov | Sistema de compras do governo federal. Parte das Prefeituras publica as suas compras por ele, e elas chegam ao PNCP. O portal só mostra as compras publicadas por esse sistema nas cidades que não têm portal próprio, então a lista pode estar incompleta | "Todas as compras da Prefeitura", "a Prefeitura não comprou" |
+| ComprasGov | Sistema de compras do governo federal, onde parte das Prefeituras publica as suas compras (que chegam ao PNCP). Nas cidades sem portal próprio, o portal mostra só as compras publicadas por ele, então a lista pode estar incompleta | "Todas as compras da Prefeitura", "a Prefeitura não comprou" |
 
 ## Como acrescentar um termo
 1. Definir o texto ao cidadão em até uma frase, sem sigla não explicada.
