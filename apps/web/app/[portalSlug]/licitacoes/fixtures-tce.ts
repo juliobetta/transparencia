@@ -73,6 +73,8 @@ export function makePncp(
     comprasTruncadas: false,
     totais: { quantidadeCompras: 0, valorEstimado: 0, valorHomologado: 0 },
     ultimoAnoComCompras: null,
+    coberturaCompras: "pncp_completo",
+    avisoSomenteComprasgov: null,
     ...overrides,
   };
 }
@@ -82,6 +84,7 @@ export function makeCompra(
 ): CompraPncpDTO {
   return {
     numeroControlePncp: "p1",
+    origemDado: "api_pncp",
     ano: 2031,
     numeroCompra: "10/2031",
     processo: null,

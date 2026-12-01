@@ -1,4 +1,4 @@
-import { fmtNumber } from "@transparencia/ui";
+import { AlertBox, fmtNumber } from "@transparencia/ui";
 import Link from "next/link";
 import type { ContratosTceViewModel } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import { TEXTOS_SEM_DADO_NO_ANO } from "@/lib/ano-padrao-secao";
@@ -28,6 +28,12 @@ function LinkPncp({ children }: { children: string }) {
   );
 }
 
+const TEXTO_SEM_COMPRAS_COMPRASGOV =
+  "Não encontramos compras da Prefeitura nem de órgãos municipais publicadas pelo ComprasGov neste período.";
+
+const TEXTO_COMPRAS_PNCP_E_COMPRASGOV =
+  "Aqui aparecem as compras da Prefeitura publicadas no Portal Nacional de Contratações Públicas (PNCP). Dos demais órgãos municipais (fundos, autarquias e Câmara), aparecem só as publicadas pelo ComprasGov, o sistema de compras do governo federal.";
+
 /** Compras do PNCP: fonte própria, em lista separada do Tribunal de Contas, sem total conjunto. */
 export function LicitacoesPncpSection({
   pncp,
@@ -43,6 +49,8 @@ export function LicitacoesPncpSection({
   const semComprasNoAno = semCompras;
   const outroAnoComCompras = semComprasNoAno && ultimoAnoComCompras !== null;
   const nenhumaCompra = semComprasNoAno && ultimoAnoComCompras === null;
+  const somenteComprasgov = pncp?.coberturaCompras === "somente_comprasgov";
+  const avisoSomenteComprasgov = pncp?.avisoSomenteComprasgov ?? null;
   return (
     <SectionWithHeader
       id="compras-pncp"
@@ -50,7 +58,12 @@ export function LicitacoesPncpSection({
       description={`Fonte própria, separada do Tribunal de Contas: as duas listas não são somadas nem comparadas. Dados declarados pela Prefeitura em ${selectedYear}.`}
     >
       {pncp === null && <ComprasPncpErro />}
-      {primeiroAno !== null && (
+      {somenteComprasgov && avisoSomenteComprasgov !== null && (
+        <AlertBox type="info" title="Esta lista pode estar incompleta">
+          <p data-testid="aviso-somente-comprasgov">{avisoSomenteComprasgov}</p>
+        </AlertBox>
+      )}
+      {primeiroAno !== null && !somenteComprasgov && (
         <p className="caption" data-testid="aviso-cobertura-pncp">
           Esta lista começa em {primeiroAno}, o primeiro ano em que encontramos
           compras desta Prefeitura no PNCP. Compras de anos anteriores não
@@ -74,9 +87,10 @@ export function LicitacoesPncpSection({
       )}
       {nenhumaCompra && (
         <div className="space-y-1">
-          <p>
-            Não encontramos compras desta Prefeitura no Portal Nacional de
-            Contratações Públicas (PNCP).
+          <p data-testid="sem-compras-nenhum-ano">
+            {somenteComprasgov
+              ? TEXTO_SEM_COMPRAS_COMPRASGOV
+              : "Não encontramos compras desta Prefeitura no Portal Nacional de Contratações Públicas (PNCP)."}
           </p>
           <p>
             <LinkPncp>Consultar no PNCP</LinkPncp>
@@ -107,6 +121,14 @@ export function LicitacoesPncpSection({
             inexigibilidades não têm disputa, e por isso mostramos a data em que
             a compra foi publicada.
           </p>
+          {pncp.coberturaCompras === "pncp_completo" && (
+            <p
+              className="caption"
+              data-testid="aviso-compras-pncp-e-comprasgov"
+            >
+              {TEXTO_COMPRAS_PNCP_E_COMPRASGOV}
+            </p>
+          )}
           <p className="caption">
             Dados declarados pela Prefeitura no Portal Nacional de Contratações
             Públicas (PNCP); este site não os confere.{" "}
