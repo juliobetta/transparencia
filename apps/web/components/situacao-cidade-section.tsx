@@ -66,6 +66,16 @@ function LinhaApoioMinimo({
   /** A manchete do card já diz a resposta: aqui só a barra, no mesmo par Aplicado / Exigido de /saude. */
   somenteBarra?: boolean;
 }) {
+  // Dados do ano ainda incompletos: sem barra nem percentuais; a manchete do card, quando é o mesmo texto, já basta.
+  if (apoio.estado === "incompleto") {
+    if (somenteBarra) return null;
+    return (
+      <div className="border-line space-y-1.5 border-t pt-3 md:first:border-t-0 md:first:pt-0">
+        <p className="eyebrow">{apoio.pergunta}</p>
+        <p className="text-ink text-sm">{apoio.texto}</p>
+      </div>
+    );
+  }
   const tom = apoio.estado === "abaixo" ? "warn" : "brand";
   const classeTexto = apoio.estado === "abaixo" ? "text-warn-text" : "text-ink";
   return (

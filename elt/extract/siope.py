@@ -60,6 +60,10 @@ class SiopeError(RuntimeError):
     """Resposta inesperada, incompleta ou indisponível: a coleta termina sem gerar nenhum arquivo."""
 
 
+class SiopeSemDadosError(SiopeError):
+    """A API respondeu no formato esperado, mas sem nenhum dado do município: falta na fonte, não falha de coleta."""
+
+
 def codigo_siope(cod_ibge: int) -> str:
     """Código SIOPE do município: o IBGE sem o dígito verificador (6 dígitos)."""
     codigo = str(cod_ibge)[:TAMANHO_CODIGO_SIOPE]
@@ -267,7 +271,7 @@ class SiopeExtractor:
         if sem_dado:
             logger.warning("SIOPE sem dados para %s nos anos %s; nada gravado para eles", portal.slug, sem_dado)
         if not anuais and not parciais:
-            raise SiopeError(f"SIOPE sem nenhum dado para {portal.slug} nos anos {anos}")
+            raise SiopeSemDadosError(f"SIOPE sem nenhum dado para {portal.slug} nos anos {anos}")
 
         coletado_em = datetime.now(timezone.utc).isoformat()
         return [

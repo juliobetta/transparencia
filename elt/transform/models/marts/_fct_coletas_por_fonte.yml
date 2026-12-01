@@ -88,3 +88,8 @@ models:
       - name: defasagem_publicacao_dias
         data_type: integer
         description: "Dias entre o fim do período e a publicação que o portal considera normais. Estimativa do catálogo (NÃO VERIFICADO); nulo nas fontes sem período."
+      - name: periodo_no_prazo
+        data_type: boolean
+        constraints:
+          - type: not_null
+        description: "O período mais recente publicado ainda é o esperado hoje (regra no macro `periodo_no_prazo`). Falso quando a fonte não publicou o período que já deveria existir."

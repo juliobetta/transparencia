@@ -1,0 +1,13 @@
+slug: japeri-rj
+display_name: Prefeitura de Japeri
+uf: RJ
+cod_ibge: 3302270
+portal_url: ''
+base_host: ''
+cidade_clean: JAPERI
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/japeri-rj.svg
+cnpj_prefeitura: '39485396000140'

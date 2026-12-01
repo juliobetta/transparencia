@@ -1,0 +1,13 @@
+slug: paracambi-rj
+display_name: Prefeitura de Paracambi
+uf: RJ
+cod_ibge: 3303609
+portal_url: ''
+base_host: ''
+cidade_clean: PARACAMBI
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/paracambi-rj.svg
+cnpj_prefeitura: '29138294000102'

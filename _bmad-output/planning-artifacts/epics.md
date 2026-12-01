@@ -4977,6 +4977,27 @@ So that I can reach my city quickly even when the portal covers every city of th
 
 **Dependências:** 28.12 (as 92 cidades cadastradas); herda o item "UI com 92 cidades" da 28.12, que fica só para a carga de dados.
 
+### Story 28.19: Compras do ComprasGov nas Cidades Sem Portal Próprio
+
+As a citizen of a city without its own transparency portal,
+I want to see the purchases the Prefeitura made through the federal ComprasGov system,
+So that I can follow public procurement even where no municipal provider exists.
+
+**Origem:** decisão do Julio (2026-12-01), ao fechar a 28.12. A API do PNCP é inviável em escala (30 a 45 s por chamada, `tamanhoPagina` máx. 50, filtro por CNPJ dá 504; o PNCP do Rio levou 2h13 e falhou). Memória do projeto: `pncp-comprasgov-fonte-principal-sem-portal`.
+
+**Fonte:** repositório https://repositorio.dados.gov.br/seges/comprasgov/pncp/ (CSV mensal: compra, compra_item, item_resultado). Chave de junção `numero_controle_PNCP`; filtro por `orgao_entidade_cnpj`; atualiza aos domingos e meses antigos podem ser reescritos.
+
+**Limitação aceita pelo Julio:** o repositório só traz compras publicadas pelo ComprasGov. Medido em set e out/2026: Itaboraí e São Gonçalo 100%, Macaé 96%, Belford Roxo 67%, Petrópolis 12%, São João de Meriti, Magé e Cabo Frio 0% (usam Licitanet, BLL, Portal de Compras Públicas, Imaq). A tela deve avisar isso de forma explícita. Cidades com portal municipal continuam com as licitações do portal.
+
+**Escopo inicial (a detalhar no planning):**
+- Carga idempotente dos CSVs mensais, com reescrita de meses antigos, por CNPJ das prefeituras cadastradas.
+- Destino do `raw_pncp.compras` já carregado por API em 13 cidades: ele inclui outros sistemas, então o texto "só ComprasGov" ficaria errado para elas (decidir: manter, substituir ou separar por origem).
+- Aviso ao cidadão e lacuna conhecida (Regra 27, editor-cidadão): o que aparece e o que não aparece, sem sugerir irregularidade.
+- PNCP do Rio e das cidades grandes fica fora da 28.12 e é reavaliado aqui.
+- Multi-tenant (Regra 23): sem CNPJ, slug ou ano fixos.
+
+**Dependências:** 28.12 (cidades cadastradas), 28.14 e 28.17 (visual de licitações).
+
 ---
 
 ## Backlog de Dívida Técnica

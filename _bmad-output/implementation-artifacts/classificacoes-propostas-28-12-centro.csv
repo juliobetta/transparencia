@@ -62,10 +62,8 @@ macuco-rj,pessoal,2023,quadrimestral,2,indeterminado,série de referência insuf
 macuco-rj,pessoal,2023,quadrimestral,3,indeterminado,série de referência insuficiente ou instável (0 períodos não marcados na janela)
 nova-friburgo-rj,divida,2022,quadrimestral,1,erro_da_fonte,"receita 131,4 mi vs mediana 730,6 mi da série não marcada (18%): receita lançada parcial; percentual distorcido pelo denominador"
 nova-friburgo-rj,divida,2025,quadrimestral,1,erro_da_fonte,"receita 309,9 mi vs mediana 808,2 mi da série não marcada (38%): receita lançada parcial; percentual distorcido pelo denominador"
-nova-friburgo-rj,divida,2025,quadrimestral,2,indeterminado,"receita 568,5 mi vs mediana 829,9 mi da série não marcada (69%): a evidência não decide"
 nova-friburgo-rj,pessoal,2022,quadrimestral,1,erro_da_fonte,"receita 131,4 mi vs mediana 730,6 mi da série não marcada (18%); gasto 306,9 mi (94% da mediana): receita lançada parcial; gasto estável"
 nova-friburgo-rj,pessoal,2025,quadrimestral,1,erro_da_fonte,"receita 308,0 mi vs mediana 804,2 mi da série não marcada (38%); gasto 444,5 mi (106% da mediana): receita lançada parcial; gasto estável"
-nova-friburgo-rj,pessoal,2025,quadrimestral,2,indeterminado,"receita 564,6 mi vs mediana 824,6 mi da série não marcada (68%); gasto 456,6 mi (105% da mediana): a evidência não decide"
 paraiba-do-sul-rj,divida,2022,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
 santa-maria-madalena-rj,divida,2021,quadrimestral,1,erro_da_fonte,"receita 12,1 mi vs mediana 88,0 mi da série não marcada (14%): receita lançada parcial; percentual distorcido pelo denominador"
 santa-maria-madalena-rj,pessoal,2021,quadrimestral,1,erro_da_fonte,"receita 12,1 mi vs mediana 88,0 mi da série não marcada (14%); gasto 33,3 mi (93% da mediana): receita lançada parcial; gasto estável"

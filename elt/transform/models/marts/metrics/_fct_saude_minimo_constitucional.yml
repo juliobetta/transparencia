@@ -51,6 +51,11 @@ models:
           - accepted_values:
               arguments:
                 values: [encerrado, parcial, sem_dado]
+      - name: transmissao_incompleta
+        data_type: boolean
+        constraints:
+          - type: not_null
+        description: "Verdadeiro no ano em andamento (situacao parcial) com percentual aplicado exatamente zero: o SIOPS ainda não tem os dados completos do ano. A UI não mostra os percentuais do ano. Transferências acima de 100% com aplicado normal não marcam."
       - name: percentual_aplicado_saude
         data_type: numeric
         description: "Indicador 3.2 do SIOPS: percentual da receita própria aplicada em saúde (EC 29/2000). Parcial quando situacao = parcial. Nulo quando sem transmissão"
@@ -92,3 +97,29 @@ models:
       - name: coletado_em
         data_type: timestamp with time zone
         description: "Quando o extrator leu a fonte. O SIOPS não informa a data da última transmissão"
+
+unit_tests:
+  - name: test_saude_transmissao_incompleta
+    description: Só o ano em andamento com percentual aplicado exatamente zero é transmissão incompleta; transferências acima de 100% com aplicado normal, ano fechado e ano parcial com aplicado positivo não marcam.
+    model: fct_saude_minimo_constitucional
+    given:
+      - input: ref('stg_siops__indicadores')
+        rows:
+          - { portal_slug: zero_absurdo, ano: 2026, periodo: 4, tipo_periodo: bimestral, via: consulta_ano, codigo_indicador: "3.2", valor: 0 }
+          - { portal_slug: zero_absurdo, ano: 2026, periodo: 4, tipo_periodo: bimestral, via: consulta_ano, codigo_indicador: "3.1", valor: 7673.15 }
+          - { portal_slug: zero_plausivel, ano: 2026, periodo: 5, tipo_periodo: bimestral, via: consulta_ano, codigo_indicador: "3.2", valor: 0 }
+          - { portal_slug: zero_plausivel, ano: 2026, periodo: 5, tipo_periodo: bimestral, via: consulta_ano, codigo_indicador: "3.1", valor: 59.29 }
+          - { portal_slug: acima_de_100, ano: 2026, periodo: 4, tipo_periodo: bimestral, via: consulta_ano, codigo_indicador: "3.2", valor: 21.36 }
+          - { portal_slug: acima_de_100, ano: 2026, periodo: 4, tipo_periodo: bimestral, via: consulta_ano, codigo_indicador: "3.1", valor: 108.56 }
+          - { portal_slug: ano_fechado, ano: 2024, periodo: 6, tipo_periodo: anual, via: tabnet, codigo_indicador: "3.2", valor: 0 }
+          - { portal_slug: ano_fechado, ano: 2024, periodo: 6, tipo_periodo: anual, via: consulta_ano, codigo_indicador: "3.2", valor: 0 }
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: saude, chave: minimo_aplicacao_saude_percentual, ano_inicio: 2000, ano_fim: 2099, valor_num: 15 }
+          - { dominio: qualidade_dado, chave: limiar_divergencia_siops_transferencias_pontos, ano_inicio: null, ano_fim: 2099, valor_num: 10 }
+    expect:
+      rows:
+        - { portal_slug: zero_absurdo, situacao: parcial, transmissao_incompleta: true }
+        - { portal_slug: zero_plausivel, situacao: parcial, transmissao_incompleta: true }
+        - { portal_slug: acima_de_100, situacao: parcial, transmissao_incompleta: false }
+        - { portal_slug: ano_fechado, situacao: encerrado, transmissao_incompleta: false }

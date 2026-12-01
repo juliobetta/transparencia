@@ -286,6 +286,7 @@ seeds:
         esfera_fonte: text
         resposta_vazia_e_suspeita: boolean
         defasagem_publicacao_dias: integer
+        prazo_regua_dias: integer
         aplica_a: text
     columns:
       - name: fonte
@@ -301,6 +302,16 @@ seeds:
                 values: [todos, portal_com_provedor_municipal]
       - name: defasagem_publicacao_dias
         description: "Dias entre o fim do período e a publicação da fonte considerados normais. ESTIMATIVA, NÃO VERIFICADO com as fontes; vazio nas fontes que não trazem período."
+      - name: prazo_regua_dias
+        description: "Dias de prazo da régua de publicação (`periodo_no_prazo`) para a fonte. PARÂMETRO METODOLÓGICO DO PORTAL, NÃO VERIFICADO: o prazo oficial do Ministério da Saúde (SIOPS) e do FNDE (SIOPE) está pendente; a base empírica está em docs/rodada-cidades-sem-provedor.md. Vazio nas fontes que têm `defasagem_publicacao_dias` ou usam a tolerância. Não altera a defasagem exibida nas telas."
+        tests:
+          - not_null:
+              config:
+                where: "fonte in ('siops', 'siope')"
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                inclusive: true
       - name: resposta_vazia_e_suspeita
         description: "`true` quando uma resposta sem linhas, vinda de uma fonte que antes trouxe dados, deve ser tratada como falha e não gravada (o carregador lê este campo). `false` quando a fonte pode legitimamente vir vazia."
         tests:

@@ -1,0 +1,13 @@
+slug: itaguai-rj
+display_name: Prefeitura de Itaguaí
+uf: RJ
+cod_ibge: 3302007
+portal_url: ''
+base_host: ''
+cidade_clean: ITAGUAI
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/itaguai-rj.jpg
+cnpj_prefeitura: '29138302000102'

@@ -20,13 +20,13 @@ def portais(conn):
     return rows
 
 
-def _insert(conn, portal, anexo, ano, periodo, cod_conta, coluna, valor):
+def _insert(conn, portal, anexo, ano, periodo, cod_conta, coluna, valor, periodicidade="Q"):
     slug, cod_ibge = portal
     conn.execute(
         text(
             "INSERT INTO raw_siconfi.siconfi_rgf "
             "(portal_slug, ano, cod_ibge, periodicidade, periodo, anexo, cod_conta, conta, coluna, rotulo, valor, data_extracao) "
-            "VALUES (:slug, :ano, :ibge, 'Q', :p, :anexo, :conta, :conta, :coluna, 'Padrão', :valor, '2026-11-22')"
+            "VALUES (:slug, :ano, :ibge, :periodicidade, :p, :anexo, :conta, :conta, :coluna, 'Padrão', :valor, '2026-11-22')"
         ),
         {
             "slug": slug,
@@ -37,13 +37,14 @@ def _insert(conn, portal, anexo, ano, periodo, cod_conta, coluna, valor):
             "conta": cod_conta,
             "coluna": coluna,
             "valor": valor,
+            "periodicidade": periodicidade,
         },
     )
 
 
-def _pessoal(conn, portal, ano, periodo, rcl):
+def _pessoal(conn, portal, ano, periodo, rcl, periodicidade="Q"):
     despesa = 40.0
-    _insert(conn, portal, "RGF-Anexo 01", ano, periodo, "DespesaComPessoalTotal", "Valor", despesa)
+    _insert(conn, portal, "RGF-Anexo 01", ano, periodo, "DespesaComPessoalTotal", "Valor", despesa, periodicidade)
     _insert(
         conn,
         portal,
@@ -53,8 +54,9 @@ def _pessoal(conn, portal, ano, periodo, rcl):
         "DespesaComPessoalTotal",
         "% sobre a RCL Ajustada",
         despesa / rcl * 100,
+        periodicidade,
     )
-    _insert(conn, portal, "RGF-Anexo 01", ano, periodo, "ReceitaCorrenteLiquidaAjustada", "Valor", rcl)
+    _insert(conn, portal, "RGF-Anexo 01", ano, periodo, "ReceitaCorrenteLiquidaAjustada", "Valor", rcl, periodicidade)
 
 
 def _divida(conn, portal, ano, periodo):
@@ -164,3 +166,26 @@ def test_ano_recente_parte_do_ultimo_ano_com_rgf_da_cidade_e_segue_o_seed(conn, 
     assert _linha(conn, portais[0][0])["ano_recente_inicial"] == 2024
     sem_rgf = _linha(conn, portais[1][0])
     assert (sem_rgf["ano_referencia_rgf"], sem_rgf["ano_recente_inicial"]) == (None, None)
+
+
+def test_serie_curta_que_termina_antes_do_ano_recente_nao_conta_e_a_borda_conta(conn, portais):
+    anos_recentes = int(
+        conn.execute(
+            text("SELECT valor_num FROM analytics.seed_constantes_fiscais WHERE chave = 'anos_recentes_que_bloqueiam'")
+        ).scalar()
+    )
+    referencia = 2025
+    primeiro_ano_recente = referencia - anos_recentes + 1
+    antes_do_recente, na_borda, _ = portais
+    for portal, ano_da_serie_curta in ((antes_do_recente, primeiro_ano_recente - 1), (na_borda, primeiro_ano_recente)):
+        for periodo in (1, 2, 3):
+            _pessoal(conn, portal, referencia, periodo, 100.0)
+        for periodo in (1, 2):
+            _pessoal(conn, portal, ano_da_serie_curta, periodo, 100.0, periodicidade="S")
+
+    antes = _linha(conn, antes_do_recente[0])
+    borda = _linha(conn, na_borda[0])
+
+    assert antes["ano_recente_inicial"] == borda["ano_recente_inicial"] == primeiro_ano_recente
+    assert antes["series_pessoal_curtas"] == 0
+    assert borda["series_pessoal_curtas"] == 1

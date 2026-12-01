@@ -1,10 +1,12 @@
 import {
   getAnosComCaixaSiconfi,
+  getAvisoRgfAusente,
   getRgfDividaPorAno,
   getSiconfiEvolucaoMensal,
   getSiconfiPosicaoFinanceira,
 } from "@transparencia/db";
 import { redirect } from "next/navigation";
+import { AvisoRgfAusente } from "@/components/aviso-rgf-ausente";
 import { PageEyebrow } from "@/components/page-eyebrow";
 import { SaldoCaixaEntidadesSection } from "@/components/saldo-caixa-entidades-section";
 import { SecaoDivida } from "@/components/secao-divida";
@@ -18,6 +20,7 @@ import {
   urlDaSecaoNoAno,
 } from "@/lib/ano-padrao-secao";
 import { lrfDividaEntrada } from "@/lib/divida-lrf";
+import { utcReferenceDate } from "@/lib/frescor-fontes";
 
 export interface OrcamentoSemProvedorProps {
   portalSlug: string;
@@ -60,11 +63,17 @@ export async function OrcamentoSemProvedor({
     );
   }
   const selectedYear = escolha.ano;
-  const [posicaoFinanceira, evolucaoMensal, dividaPorAno] = await Promise.all([
-    getSiconfiPosicaoFinanceira(portalSlug, selectedYear).catch(() => null),
-    getSiconfiEvolucaoMensal(portalSlug, selectedYear).catch(() => null),
-    getRgfDividaPorAno({ years: [selectedYear], portalSlug }).catch(() => null),
-  ]);
+  const [posicaoFinanceira, evolucaoMensal, dividaPorAno, avisoRgfAusente] =
+    await Promise.all([
+      getSiconfiPosicaoFinanceira(portalSlug, selectedYear).catch(() => null),
+      getSiconfiEvolucaoMensal(portalSlug, selectedYear).catch(() => null),
+      getRgfDividaPorAno({ years: [selectedYear], portalSlug }).catch(
+        () => null,
+      ),
+      getAvisoRgfAusente(portalSlug, utcReferenceDate(), selectedYear).catch(
+        () => null,
+      ),
+    ]);
   const divida = lrfDividaEntrada(dividaPorAno?.get(selectedYear));
 
   if (!posicaoFinanceira || posicaoFinanceira.entidades.length === 0) {
@@ -85,7 +94,8 @@ export async function OrcamentoSemProvedor({
         />
       </div>
       {divida && (
-        <div id="divida">
+        <div id="divida" className="space-y-4">
+          <AvisoRgfAusente texto={avisoRgfAusente} />
           <SecaoDivida divida={divida} />
         </div>
       )}

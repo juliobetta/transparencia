@@ -120,3 +120,12 @@ def test_tcerj_never_runs_for_a_portal_with_municipal_provider(harness, monkeypa
 
     assert calls == []
     assert not (run_dir / "tcerj_contratos").exists()
+
+
+def test_siope_sem_dados_na_fonte_grava_arquivo_vazio_e_nao_registra_falha(harness):
+    from elt.extract.siope import SiopeSemDadosError
+
+    run_dir = harness.run("siope", siope_error=SiopeSemDadosError("SIOPE sem nenhum dado"))
+
+    assert (run_dir / "siope_indicadores/indicadores.json").read_text().strip() == "[]"
+    assert not (run_dir / "failed_requests.csv").exists()

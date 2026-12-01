@@ -1,17 +1,21 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { anosMock, rgfMock, redirectMock } = vi.hoisted(() => ({
-  anosMock: vi.fn(),
-  rgfMock: vi.fn(),
-  redirectMock: vi.fn((url: string) => {
-    throw new Error(`NEXT_REDIRECT:${url}`);
+const { anosMock, avisoRgfAusenteMock, rgfMock, redirectMock } = vi.hoisted(
+  () => ({
+    anosMock: vi.fn(),
+    avisoRgfAusenteMock: vi.fn().mockResolvedValue(null),
+    rgfMock: vi.fn(),
+    redirectMock: vi.fn((url: string) => {
+      throw new Error(`NEXT_REDIRECT:${url}`);
+    }),
   }),
-}));
+);
 
 vi.mock("@transparencia/db", () => ({
   getAnosComRgfPessoal: anosMock,
   getRgfPessoalPorAno: rgfMock,
+  getAvisoRgfAusente: avisoRgfAusenteMock,
   getAnosComCaixaSiconfi: vi.fn(),
   getCoberturaPorSecao: vi.fn(),
   getPortalConfig: vi.fn(),
@@ -167,5 +171,50 @@ describe("PessoalSemProvedor: ano da seção", () => {
       screen.getByText(new RegExp(`Exercício ${anterior}`)),
     ).toBeInTheDocument();
     expect(redirectMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("PessoalSemProvedor: aviso de RGF ausente", () => {
+  beforeEach(() => {
+    anosMock.mockResolvedValue([anoCorrente]);
+    rgfMock.mockResolvedValue(rgf(anoCorrente));
+  });
+
+  it("mostra o motivo quando o Siconfi não traz o RGF mais recente", async () => {
+    avisoRgfAusenteMock.mockResolvedValue(
+      "O Siconfi não traz o RGF depois do período encerrado em 30/04/2025.",
+    );
+
+    render(
+      await PessoalSemProvedor({
+        portalSlug: "alfa-zz",
+        searchParams: {},
+      }),
+    );
+
+    expect(
+      screen.getByText("RGF mais recente ainda não publicado"),
+    ).toBeTruthy();
+    expect(screen.getByText(/encerrado em 30\/04\/2025/)).toBeTruthy();
+    expect(avisoRgfAusenteMock).toHaveBeenCalledWith(
+      "alfa-zz",
+      expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      anoCorrente,
+    );
+  });
+
+  it("não mostra aviso quando o RGF está em dia", async () => {
+    avisoRgfAusenteMock.mockResolvedValue(null);
+
+    render(
+      await PessoalSemProvedor({
+        portalSlug: "alfa-zz",
+        searchParams: {},
+      }),
+    );
+
+    expect(
+      screen.queryByText("RGF mais recente ainda não publicado"),
+    ).toBeNull();
   });
 });

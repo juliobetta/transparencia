@@ -1,0 +1,13 @@
+slug: sao-jose-do-vale-do-rio-preto-rj
+display_name: Prefeitura de São José do Vale do Rio Preto
+uf: RJ
+cod_ibge: 3305158
+portal_url: ''
+base_host: ''
+cidade_clean: SAO JOSE DO VALE DO RIO PRETO
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/sao-jose-do-vale-do-rio-preto-rj.jpg
+cnpj_prefeitura: '32001836000105'

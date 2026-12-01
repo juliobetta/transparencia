@@ -1,0 +1,13 @@
+slug: seropedica-rj
+display_name: Prefeitura de Seropédica
+uf: RJ
+cod_ibge: 3305554
+portal_url: ''
+base_host: ''
+cidade_clean: SEROPEDICA
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/seropedica-rj.jpg
+cnpj_prefeitura: 01604139000107

@@ -61,6 +61,11 @@ def main() -> None:
         action="store_true",
         help="PNCP: não consulta de novo as compras já carregadas e encerradas (sem --incremental, carga completa)",
     )
+    parser.add_argument(
+        "--run-dir",
+        type=Path,
+        help="Pasta da rodada (default: data/raw_runs/<portal>/<timestamp>); o orquestrador passa uma própria por fonte",
+    )
     args = parser.parse_args()
 
     msc_only_keys = {"siconfi_msc", "siconfi_msc_patrimonial"}
@@ -115,7 +120,7 @@ def main() -> None:
             endpoints = [e for e in endpoints if e.listagem in only]
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    run_dir = Path(f"data/raw_runs/{portal.slug}/{timestamp}")
+    run_dir = args.run_dir or Path(f"data/raw_runs/{portal.slug}/{timestamp}")
     run_dir.mkdir(parents=True, exist_ok=True)
     logger.info("Saving raw data to %s", run_dir)
 
@@ -379,13 +384,17 @@ def main() -> None:
             )
 
     if only & siope_keys:
-        from elt.extract.siope import extrair_siope
+        from elt.extract.siope import SiopeSemDadosError, extrair_siope
 
         logger.info("Extracting SIOPE indicators for %s...", portal.slug)
         try:
             siope_rows = extrair_siope(portal, args.years)
             _write_json(run_dir / "siope_indicadores" / "indicadores.json", siope_rows)
             logger.info("Extracted siope_indicadores / %s → %d rows", portal.slug, len(siope_rows))
+        except SiopeSemDadosError as exc:
+            # A fonte não tem o município: coleta vazia (no_data), sem registrar falha.
+            logger.warning("SIOPE sem dados / %s: %s", portal.slug, exc)
+            _write_json(run_dir / "siope_indicadores" / "indicadores.json", [])
         except Exception as exc:
             logger.warning("Failed: siope / %s: %s", portal.slug, exc)
             _log_failed(run_dir, "siope", portal.slug, years[-1] if years else 0, exc, fonte="siope")

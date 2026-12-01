@@ -32,7 +32,7 @@ export type AreaSituacao =
   | "emendas";
 export type StatusFarmaciaCard = "conforme" | "apagao" | "indisponivel";
 export type TomCardSituacao = "neutro" | "atencao";
-export type EstadoApoioMinimo = "normal" | "parcial" | "abaixo";
+export type EstadoApoioMinimo = "normal" | "parcial" | "abaixo" | "incompleto";
 export type SentidoVariacao = "subiu" | "caiu";
 
 export interface MinimoLegalEntrada {
@@ -201,12 +201,35 @@ const textoMotivo = (
   return MOTIVO_TEXTO_FIXO[situacao.motivo];
 };
 
-const montarApoioMinimo = (
+const montarApoioIncompleto = (
   pergunta: string,
-  situacao: SituacaoAreaDTO,
-  minimo: MinimoLegalEntrada | null,
-): ApoioMinimoModel | null => {
+  ano: number,
+): ApoioMinimoModel => ({
+  pergunta,
+  estado: "incompleto",
+  texto: `Em andamento: ainda não há dados completos de saúde de ${ano}; o percentual aparece quando forem publicados.`,
+  aplicadoTexto: "",
+  limiteTexto: "",
+  barraPercentual: 0,
+  tracoMinimoPercentual: 0,
+  baseLegal: null,
+  urlBaseLegal: null,
+});
+
+const montarApoioMinimo = ({
+  pergunta,
+  situacao,
+  minimo,
+  ano,
+}: {
+  pergunta: string;
+  situacao: SituacaoAreaDTO;
+  minimo: MinimoLegalEntrada | null;
+  ano: number;
+}): ApoioMinimoModel | null => {
   const { estado } = situacao;
+  if (estado === "dados_incompletos")
+    return montarApoioIncompleto(pergunta, ano);
   if (estado !== "normal" && estado !== "parcial" && estado !== "abaixo") {
     return null;
   }
@@ -215,7 +238,7 @@ const montarApoioMinimo = (
   if (!minimo || aplicado == null || limite == null) return null;
   const aplicadoTexto = fmtPercent(aplicado, 1);
   const limiteTexto = fmtPercent(limite, 1);
-  const textos: Record<EstadoApoioMinimo, string> = {
+  const textos: Record<"normal" | "parcial" | "abaixo", string> = {
     normal: `Sim: ${aplicadoTexto} aplicados (mínimo de ${limiteTexto}).`,
     parcial: `Em andamento: ${aplicadoTexto} aplicados até agora (mínimo de ${limiteTexto} no ano).`,
     abaixo: `Ainda não: ${aplicadoTexto} aplicados (mínimo de ${limiteTexto}).`,
@@ -286,11 +309,12 @@ const montarCardSaude = (
     minimoSaude,
     saudeDetailUrl,
   } = params;
-  const apoio = montarApoioMinimo(
-    "A Prefeitura aplica o mínimo exigido em saúde?",
-    situacao.saude,
-    minimoSaude,
-  );
+  const apoio = montarApoioMinimo({
+    pergunta: "A Prefeitura aplica o mínimo exigido em saúde?",
+    situacao: situacao.saude,
+    minimo: minimoSaude,
+    ano: params.ano,
+  });
   const manchete = mancheteSaude(farmaciaStatus, farmaciaDataPosicao);
   if (!manchete && !apoio) return null;
   const motivoAtencao = textoMotivo(situacao.saude, 0);
@@ -422,11 +446,12 @@ const montarCardEducacao = (
   const { situacao, educacaoResumo, minimoEducacao, educacaoDetailUrl } =
     params;
   if (!temEducacaoDestaque(educacaoResumo)) return null;
-  const apoio = montarApoioMinimo(
-    "A Prefeitura aplica o mínimo exigido em educação?",
-    situacao.educacao,
-    minimoEducacao,
-  );
+  const apoio = montarApoioMinimo({
+    pergunta: "A Prefeitura aplica o mínimo exigido em educação?",
+    situacao: situacao.educacao,
+    minimo: minimoEducacao,
+    ano: params.ano,
+  });
   const motivoAtencao = textoMotivo(situacao.educacao, 0);
   const manchete = `Ideb ${educacaoResumo.notaIdebTexto}`;
   const complemento = complementoIdeb(educacaoResumo);

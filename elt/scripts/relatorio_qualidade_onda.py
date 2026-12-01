@@ -37,6 +37,7 @@ RESOLVING_CLASSIFICATIONS = {CLASSIFICATION_ERROR_IN_SOURCE, CLASSIFICATION_REAL
 
 VERDICT_PUBLISH = "publica"
 VERDICT_PUBLISH_BY_EXCEPTION = "publica_por_excecao"
+VERDICT_PUBLISH_BY_SOURCE_GAP = "publica_por_lacuna_de_fonte"
 VERDICT_LOADED_NOT_PUBLISHED = "carregada_nao_publicada"
 
 PeriodKey = tuple[str, str, int, str, int]  # portal_slug, domínio, ano, periodicidade, período
@@ -77,6 +78,26 @@ def read_classification_notes(path: Path | None) -> dict[PeriodKey, str]:
         return {}
     with path.open(encoding="utf-8", newline="") as handle:
         return {period_key(row): row.get("nota") or "" for row in csv.DictReader(handle)}
+
+
+def read_classifications_from_files(paths: list[Path] | None) -> dict[PeriodKey, str]:
+    """Une os CSVs de classificação (um por onda mais o dos pendentes); o mesmo período com classes diferentes é recusado."""
+    merged: dict[PeriodKey, str] = {}
+    for path in paths or []:
+        for key, classification in read_classifications(path).items():
+            if merged.setdefault(key, classification) != classification:
+                raise ValueError(f"período {key} com classificações diferentes entre os CSVs (último: {path})")
+    return merged
+
+
+def read_classification_notes_from_files(paths: list[Path] | None) -> dict[PeriodKey, str]:
+    """Notas de todos os CSVs de classificação; vale a primeira nota não vazia do período."""
+    merged: dict[PeriodKey, str] = {}
+    for path in paths or []:
+        for key, note in read_classification_notes(path).items():
+            if not merged.get(key):
+                merged[key] = note
+    return merged
 
 
 def read_exceptions(path: Path | None) -> dict[str, str]:
@@ -123,32 +144,58 @@ def evaluate_city(
     classifications: dict[PeriodKey, str],
     exceptions: dict[str, str],
 ) -> CityVerdict:
-    """Régua "fica no ar": RGF e SIOPS presentes, cadastro íntegro e todo período marcado classificado."""
+    """Régua "fica no ar": RGF e SIOPS presentes, cadastro íntegro e todo período marcado classificado.
+
+    A exceção cobre só a divergência entre as vias do SIOPS; qualquer outro motivo segue bloqueando. RGF fora do prazo
+    não bloqueia quando o RGF está carregado e vencido (`rgf_carregado_e_vencido`, a mesma decisão da lacuna
+    `rgf_ausente` em `fct_lacunas_conhecidas`, que a tela exibe), o SIOPS está no prazo e há outra fonte fiscal (MSC ou
+    SIOPE) no prazo: a lacuna é da fonte e o veredito é `publica_por_lacuna_de_fonte`. Cidade sem RGF algum, ou com
+    RGF em dia mas vazio, segue bloqueada.
+    """
     slug = summary["portal_slug"]
     pending = unclassified_periods(slug, periods, classifications)
-    reasons = tuple(
+    source_gap_explained = (
+        summary["rgf_carregado_e_vencido"]
+        and summary["siops_presente"]
+        and summary.get("outras_fontes_fiscais_no_prazo", 0) > 0
+    )
+    siops_divergence_covered = bool(summary["siops_periodos_com_divergencia_entre_vias"]) and slug in exceptions
+    blocking = tuple(
         reason
         for reason in (
-            None if summary["rgf_presente"] else "RGF ausente, incompleto ou fora do prazo",
+            None if summary["rgf_presente"] or source_gap_explained else "RGF ausente, incompleto ou fora do prazo",
             None if summary["siops_presente"] else "SIOPS ausente, vazio ou fora do prazo",
             "cod_ibge ausente ou repetido entre cidades" if summary["cod_ibge_orfao_ou_repetido"] else None,
             f"série curta no RGF de pessoal ({summary['series_pessoal_curtas']}): a regra dos vizinhos não se aplica"
             if summary["series_pessoal_curtas"]
             else None,
-            f"vias do SIOPS divergem em {summary['siops_periodos_com_divergencia_entre_vias']} ano(s) recente(s): "
-            "só passa com a nota de divergência exibida (exceção registrada)"
-            if summary["siops_periodos_com_divergencia_entre_vias"]
-            else None,
             f"{len(pending)} período(s) recente(s) dado_a_conferir sem classificação que resolva" if pending else None,
         )
         if reason is not None
     )
+    siops_reason = (
+        f"vias do SIOPS divergem em {summary['siops_periodos_com_divergencia_entre_vias']} ano(s) recente(s): "
+        "só passa com a nota de divergência exibida (exceção registrada)"
+        if summary["siops_periodos_com_divergencia_entre_vias"]
+        else None
+    )
+    gap_reason = (
+        "RGF fora do prazo na fonte: a tela explica o motivo e a cidade segue com as outras fontes fiscais no prazo"
+        if source_gap_explained
+        else None
+    )
+    reasons = tuple(
+        reason for reason in (*blocking, *((siops_reason,) if siops_reason else ()), gap_reason) if reason is not None
+    )
+    blocked = blocking or (siops_reason and not siops_divergence_covered)
     verdict = (
-        VERDICT_PUBLISH
-        if not reasons
+        VERDICT_LOADED_NOT_PUBLISHED
+        if blocked
         else VERDICT_PUBLISH_BY_EXCEPTION
-        if slug in exceptions
-        else VERDICT_LOADED_NOT_PUBLISHED
+        if siops_divergence_covered
+        else VERDICT_PUBLISH_BY_SOURCE_GAP
+        if source_gap_explained
+        else VERDICT_PUBLISH
     )
     return CityVerdict(slug, verdict, reasons)
 
@@ -193,6 +240,13 @@ def render_report(
         + (f". Exceção registrada: {exceptions[v.portal_slug]}" if v.portal_slug in exceptions else "")
         for v in verdicts.values()
     ]
+    tce_observations = [
+        f"- **{s['portal_slug']}**: `tce_estadual` sem nenhum contrato no TCE estadual (a base não traz a cidade, ou a "
+        "extração falhou). A tela mostra a lacuna `tce_estadual_sem_registros`. Observação aprovada, não bloqueia: a fonte "
+        "não entra na régua."
+        for s in summaries
+        if s.get("tce_estadual_sem_registros")
+    ]
     period_rows = [
         f"| {p['portal_slug']} | {p['dominio']} | {p['ano']} | {p['periodicidade']} {p['periodo']} | "
         f"{classifications.get(period_key(p), 'sem_classificacao')} | {p['motivo'] or '-'} | "
@@ -230,7 +284,9 @@ def render_report(
     lines = [
         f"# Qualidade da onda {wave}",
         "",
-        f"Gerado em {generated_on.isoformat()} a partir do banco local. Régua de publicação do portal, não certificação "
+        f"Gerado em {generated_on.isoformat()} a partir do banco local. Data de referência do prazo das fontes: "
+        f"{generated_on.isoformat()} (`periodo_no_prazo` é calculado quando o dbt constrói `fct_coletas_por_fonte`; "
+        "reconstrua o mart no mesmo dia). Régua de publicação do portal, não certificação "
         "contábil: RGF e SIOPS presentes (série esperada para a periodicidade e período mais recente dentro do prazo) e "
         "nenhum período recente `dado_a_conferir` sem classificação. Só o ano recente (o último com RGF da cidade e os "
         "anteriores até o parâmetro `anos_recentes_que_bloqueiam`) bloqueia; período de ano anterior não bloqueia e fica "
@@ -248,6 +304,7 @@ def render_report(
         "",
         *verdict_rows,
         "",
+        *(["## Observações aprovadas (não bloqueiam)", "", *tce_observations, ""] if tce_observations else []),
         "## Períodos marcados dado_a_conferir",
         "",
         *(
@@ -314,7 +371,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--onda", required=True, help="nome da onda (título do relatório)")
     parser.add_argument("--portais", nargs="+", required=True, help="slugs das cidades da onda")
-    parser.add_argument("--classificacoes", type=Path, help="CSV com a classificação de cada período marcado")
+    parser.add_argument(
+        "--classificacoes", type=Path, nargs="+", help="CSVs com a classificação de cada período marcado (um ou vários)"
+    )
     parser.add_argument("--excecoes", type=Path, help="CSV portal_slug,nota das exceções de publicação")
     parser.add_argument("--log", type=Path, default=DEFAULT_LOG_PATH, help="JSONL da rodada por cidade e fonte")
     parser.add_argument("--saida", type=Path, help="arquivo Markdown (default: saída padrão)")
@@ -338,11 +397,11 @@ def main(argv: list[str] | None = None) -> int:
         args.onda,
         summaries,
         periods,
-        read_classifications(args.classificacoes),
+        read_classifications_from_files(args.classificacoes),
         read_exceptions(args.excecoes),
         latest_attempts(args.log, set(args.portais)),
         date.today(),
-        read_classification_notes(args.classificacoes),
+        read_classification_notes_from_files(args.classificacoes),
         siops_divergences,
     )
     if args.saida:

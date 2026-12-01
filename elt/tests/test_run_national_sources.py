@@ -53,8 +53,7 @@ class FakeRunner:
             source = _arg(command, "--only")
             if (slug, source) in self.failing_extract:
                 return _result(1, "Traceback\nRuntimeError: fonte fora do ar")
-            existing = list((self.raw_runs_dir / slug).glob("*")) if (self.raw_runs_dir / slug).exists() else []
-            run_dir = self.raw_runs_dir / slug / f"20260101_{len(existing) + 1:06d}"
+            run_dir = Path(_arg(command, "--run-dir"))
             (run_dir / f"tabela_{source}").mkdir(parents=True)
             rows = [{"n": i} for i in range(self.rows_by_source.get(source, 3))]
             (run_dir / f"tabela_{source}" / "rows.json").write_text(json.dumps(rows), encoding="utf-8")
@@ -113,7 +112,18 @@ def test_extrai_a_fonte_pedida_e_carrega_a_rodada_recem_criada(raw_runs_dir, log
     extract, load = runner.commands
     assert _arg(extract, "--only") == "siope"
     assert _arg(extract, "--years") == "2030"
-    assert _arg(load, "--dir") == str(next((raw_runs_dir / SLUG_ALFA).iterdir()))
+    assert _arg(load, "--dir") == _arg(extract, "--run-dir")
+
+
+def test_cada_fonte_da_cidade_tem_pasta_propria_e_carrega_exatamente_a_sua(raw_runs_dir, log_path):
+    runner = FakeRunner(raw_runs_dir)
+
+    rns.run_round([SLUG_ALFA], ["siope", "obrasgov"], log_path=log_path, runner=runner, raw_runs_dir=raw_runs_dir)
+
+    extract_siope, load_siope, extract_obras, load_obras = runner.commands
+    assert _arg(extract_siope, "--run-dir") != _arg(extract_obras, "--run-dir")
+    assert _arg(load_siope, "--dir") == _arg(extract_siope, "--run-dir")
+    assert _arg(load_obras, "--dir") == _arg(extract_obras, "--run-dir")
 
 
 def test_retomada_pula_o_que_terminou_e_repete_o_que_falhou(raw_runs_dir, log_path):

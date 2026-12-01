@@ -195,6 +195,17 @@ def test_main_records_nothing_when_run_directory_has_no_timestamp(monkeypatch, e
 
 
 @pytest.mark.usefixtures("clean")
+def test_main_records_collection_when_run_directory_name_has_microseconds_and_source_suffix(
+    monkeypatch, engine, tmp_path
+):
+    run_dir = _write_run(tmp_path, "20261110_083000_123456_siconfi_rgf")
+
+    _run_main(monkeypatch, engine, run_dir)
+
+    assert _rows(engine, "portal_a") != []
+
+
+@pytest.mark.usefixtures("clean")
 def test_main_loads_siope_and_siops_json_and_records_collections_with_catalog_frequency(monkeypatch, engine, tmp_path):
     run_dir = tmp_path / "20261110_083000"
     for table in ("siope_indicadores", "siops_indicadores"):

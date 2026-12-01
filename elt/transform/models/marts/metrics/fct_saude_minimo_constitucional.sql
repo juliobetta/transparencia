@@ -85,6 +85,9 @@ select
     r.ano,
     r.periodo,
     r.situacao,
+    -- Ano em andamento com percentual aplicado exatamente zero: nenhum municipio aplica 0% em saude, o zero indica que o
+    -- SIOPS ainda nao computou a despesa propria. Transferencias acima de 100% com aplicado normal nao entram.
+    coalesce(r.situacao = 'parcial' and r.percentual_aplicado_saude = 0, false) as transmissao_incompleta,
     r.percentual_aplicado_saude,
     c.valor_num as minimo_aplicacao_saude_percentual,
     case
