@@ -267,3 +267,15 @@ def test_todo_municipio_do_cadastro_tem_cod_ibge_de_sete_digitos():
         for path in sorted(cg.PORTALS_DIR.glob("*.yml"))
     ]
     assert codes and all(len(code) == 7 and code.isdigit() for code in codes)
+
+
+def test_municipio_novo_reabre_o_mes_e_carga_restrita_nao_apaga_as_outras_cidades(engine):
+    repo = FakeRepository()
+    repo.publish(2026, 10, [compra("A"), compra("D", ibge=IBGE_B)])
+    run_sync(engine, repo, cod_ibges=(IBGE_A,))
+    assert count(engine, "compras") == 1
+    summary = run_sync(engine, repo, cod_ibges=(IBGE_A, IBGE_B))
+    assert summary["baixados"] == ["2026_10"] and count(engine, "compras") == 2
+    repo.publish(2026, 10, [compra("A"), compra("D", ibge=IBGE_B)], version="v2")
+    run_sync(engine, repo, cod_ibges=(IBGE_A,))
+    assert count(engine, "compras") == 2

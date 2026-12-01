@@ -111,18 +111,23 @@ def ensure_comprasgov_tables(engine: Engine, schema: str = SCHEMA) -> None:
         "sha256" TEXT,
         "linhas" TEXT,
         "carregado_em" TEXT,
+        "filtro" TEXT,
         PRIMARY KEY ("url")
     );
+    ALTER TABLE "{schema}"."arquivos" ADD COLUMN IF NOT EXISTS "filtro" TEXT;
     """
     with engine.begin() as conn:
         conn.execute(text(ddl))
 
 
-def read_loaded_files(engine: Engine, schema: str = SCHEMA) -> dict[str, tuple[str | None, str | None]]:
-    """`{url: (last_modified, content_length)}` dos arquivos já carregados; vazio na primeira carga."""
+def read_loaded_files(engine: Engine, schema: str = SCHEMA) -> dict[str, tuple[str | None, str | None, str | None]]:
+    """`{url: (last_modified, content_length, filtro)}` dos arquivos já carregados; vazio na primeira carga.
+
+    `filtro` identifica o conjunto de municípios da carga: município novo no cadastro reabre o mês já carregado.
+    """
     with engine.connect() as conn:
-        rows = conn.execute(text(f'SELECT url, last_modified, content_length FROM "{schema}"."arquivos"')).all()
-    return {row.url: (row.last_modified, row.content_length) for row in rows}
+        rows = conn.execute(text(f'SELECT url, last_modified, content_length, filtro FROM "{schema}"."arquivos"')).all()
+    return {row.url: (row.last_modified, row.content_length, row.filtro) for row in rows}
 
 
 def _stringify(rows: Iterable[dict[str, Any]], columns: tuple[str, ...], arquivo_origem: str) -> list[dict[str, Any]]:
@@ -156,12 +161,13 @@ def replace_month(
     itens: list[dict[str, Any]],
     resultados: list[dict[str, Any]],
     excluded_keys: Iterable[str],
+    cod_ibges: Iterable[str],
     controls: list[dict[str, str | None]],
     schema: str = SCHEMA,
 ) -> None:
     """Troca o mês inteiro em uma única transação (falha no meio não deixa mês pela metade, nem atualiza o controle).
 
-    Apaga as linhas do `arquivo_origem` (cobre registro removido na reescrita), as compras excluídas na fonte (em
+    Apaga as linhas do `arquivo_origem` dos municípios da carga (cobre registro removido na reescrita; carga restrita a um município não toca nos outros), as compras excluídas na fonte (em
     qualquer mês) e os itens/resultados das compras que voltam neste arquivo (cobre compra que mudou de mês); depois
     insere o conteúdo novo com ON CONFLICT DO UPDATE e grava o controle de cada arquivo-fonte.
     """
@@ -171,8 +177,10 @@ def replace_month(
     with engine.begin() as conn:
         for name in TABLES:
             conn.execute(
-                text(f'DELETE FROM "{schema}"."{name}" WHERE arquivo_origem = :arquivo_origem'),
-                {"arquivo_origem": arquivo_origem},
+                text(
+                    f'DELETE FROM "{schema}"."{name}" WHERE arquivo_origem = :arquivo_origem AND cod_ibge = ANY(:cod_ibges)'
+                ),
+                {"arquivo_origem": arquivo_origem, "cod_ibges": list(cod_ibges)},
             )
             doomed = [*removed_keys, *(new_keys if name != "compras" else [])]
             if doomed:
@@ -185,11 +193,11 @@ def replace_month(
                 conn.execute(text(_upsert_sql(schema, name)), _stringify(rows, TABLES[name][0], arquivo_origem))
         conn.execute(
             text(
-                f'INSERT INTO "{schema}"."arquivos" (url, last_modified, content_length, sha256, linhas, carregado_em) '
-                "VALUES (:url, :last_modified, :content_length, :sha256, :linhas, :carregado_em) "
+                f'INSERT INTO "{schema}"."arquivos" (url, last_modified, content_length, sha256, linhas, carregado_em, filtro) '
+                "VALUES (:url, :last_modified, :content_length, :sha256, :linhas, :carregado_em, :filtro) "
                 "ON CONFLICT (url) DO UPDATE SET last_modified = EXCLUDED.last_modified, "
                 "content_length = EXCLUDED.content_length, sha256 = EXCLUDED.sha256, linhas = EXCLUDED.linhas, "
-                "carregado_em = EXCLUDED.carregado_em"
+                "carregado_em = EXCLUDED.carregado_em, filtro = EXCLUDED.filtro"
             ),
             controls,
         )

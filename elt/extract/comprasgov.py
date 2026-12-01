@@ -53,6 +53,10 @@ HeadFn = Callable[[str], RemoteFile | None]
 DownloadFn = Callable[[str, Path], str]
 
 
+def filter_signature(cod_ibges: set[str]) -> str:
+    return hashlib.sha256(",".join(sorted(cod_ibges)).encode()).hexdigest()
+
+
 def _digits(value: Any) -> str:
     return "".join(ch for ch in str(value or "") if ch.isdigit())
 
@@ -283,6 +287,7 @@ def load_month(
                 counts[{"compra": "compras", "compra_item": "itens", "item_resultado": "itens_resultados"}[kind]]
             ),
             "carregado_em": extracted_at,
+            "filtro": filter_signature(cod_ibges),
         }
         for kind in FILE_KINDS
         for url in [source_url(kind, year, month)]
@@ -296,6 +301,7 @@ def load_month(
         itens=list(items.values()),
         resultados=list(results.values()),
         excluded_keys=excluded,
+        cod_ibges=cod_ibges,
         controls=controls,
         schema=schema,
     )
@@ -316,6 +322,7 @@ def sync(
     """Atualiza o intervalo: HEAD de todos os meses, baixa só o que mudou. Falha de um mês não derruba os demais."""
     ensure_comprasgov_tables(engine, schema=schema)
     loaded = read_loaded_files(engine, schema=schema)
+    signature = filter_signature(cod_ibges)
     summary: dict[str, Any] = {"baixados": [], "sem_mudanca": [], "indisponiveis": [], "falhas": [], "linhas": {}}
     with tempfile.TemporaryDirectory(prefix="comprasgov_") as tmp:
         for year, month in month_range(since, until):
@@ -325,7 +332,7 @@ def sync(
                 summary["indisponiveis"].append(label)
                 continue
             unchanged = all(
-                remote is None or loaded.get(url) == (remote.last_modified, remote.content_length)
+                remote is None or loaded.get(url) == (remote.last_modified, remote.content_length, signature)
                 for url, remote in heads.items()
             )
             if unchanged:
