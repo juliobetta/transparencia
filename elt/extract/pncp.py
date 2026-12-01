@@ -240,7 +240,7 @@ class PncpExtractor:
         """Todas as páginas de uma modalidade, seguindo `totalPaginas`.
 
         204 na primeira página é modalidade sem compra. Página seguinte vazia, `totalPaginas` ausente com registros e
-        total coletado diferente de `totalRegistros` são resposta incompleta: levantam `PncpRequestError`, nunca `ok`.
+        total coletado menor que `totalRegistros` são resposta incompleta: levantam `PncpRequestError`, nunca `ok`.
         """
         records: list[dict[str, Any]] = []
         total_records: int | None = None
@@ -264,9 +264,18 @@ class PncpExtractor:
             if pagina >= total_pages:
                 break
             pagina += 1
-        if total_records is not None and len(records) != total_records:
+        if total_records is not None and len(records) < total_records:
             raise PncpRequestError(
                 f"modalidade {codigo_modalidade}: coletados {len(records)} de {total_records} registros"
+            )
+        if total_records is not None and len(records) > total_records:
+            # Compras publicadas enquanto a coleta paginava (horas, em cidade grande): o excesso é dado novo ou
+            # repetido entre páginas; o chamador deduplica por número de controle.
+            logger.warning(
+                "PNCP modalidade %s: coletados %d, acima dos %d anunciados na primeira página (dado novo durante a coleta)",
+                codigo_modalidade,
+                len(records),
+                total_records,
             )
         return records
 

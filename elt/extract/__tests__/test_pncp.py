@@ -428,6 +428,16 @@ def test_total_coletado_diferente_de_total_registros_e_erro():
             _extractor().fetch_consulta_todas_paginas("e", COD_IBGE, 6, (HOJE, HOJE))
 
 
+def test_total_coletado_acima_de_total_registros_e_aceito_com_aviso(caplog):
+    page = {"data": [_header(1), _header(2)], "totalPaginas": 1, "totalRegistros": 1}
+    with patch("requests.get", return_value=_response(200, page)):
+        with caplog.at_level("WARNING"):
+            records = _extractor().fetch_consulta_todas_paginas("e", COD_IBGE, 6, (HOJE, HOJE))
+
+    assert len(records) == 2
+    assert "acima dos 1 anunciados" in caplog.text
+
+
 def test_erro_de_requisicao_grava_o_log_com_o_erro_e_nao_grava_compras(tmp_path):
     with patch("requests.get", side_effect=requests.Timeout("lento")):
         with pytest.raises(PncpRequestError):
