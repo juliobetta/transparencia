@@ -20,10 +20,12 @@ function compra(dados: {
   unidade?: string | null;
   razaoSocial?: string | null;
   linkSistemaOrigem?: string | null;
+  origemDado?: "api_pncp" | "repositorio_comprasgov";
 }) {
   return {
     portal_slug: dados.portalSlug,
     numero_controle_pncp: dados.controle,
+    origem_dado: dados.origemDado ?? "api_pncp",
     ano: dados.ano ?? 2031,
     modalidade: "pregao_eletronico",
     situacao_compra: dados.situacao ?? "divulgada_no_pncp",
@@ -43,6 +45,14 @@ function compra(dados: {
 async function limpar() {
   await db
     .deleteFrom("fct_pncp_compras")
+    .where("portal_slug", "in", [PORTAL_TESTE, OUTRO_PORTAL, PORTAL_RICO])
+    .execute();
+  await db
+    .deleteFrom("fct_pncp_cobertura_compras")
+    .where("portal_slug", "in", [PORTAL_TESTE, OUTRO_PORTAL, PORTAL_RICO])
+    .execute();
+  await db
+    .deleteFrom("fct_lacunas_conhecidas")
     .where("portal_slug", "in", [PORTAL_TESTE, OUTRO_PORTAL, PORTAL_RICO])
     .execute();
   await db
@@ -385,5 +395,75 @@ describe("getComprasPncp", () => {
     });
     expect(resultado.compras).toEqual([]);
     expect(resultado.comprasTruncadas).toBe(false);
+  });
+
+  describe("origem e cobertura das compras", () => {
+    const PORTAL_SO_COMPRASGOV = PORTAL_RICO;
+
+    it("expõe a origem de cada compra e a cobertura calculada no dbt", async () => {
+      await db
+        .insertInto("fct_pncp_cobertura_compras")
+        .values([
+          {
+            portal_slug: PORTAL_TESTE,
+            cobertura_compras: "pncp_completo",
+            total_compras_api_pncp: 2,
+            total_compras_repositorio_comprasgov: 0,
+          },
+        ])
+        .execute();
+      const resultado = await getComprasPncp({ portalSlug: PORTAL_TESTE });
+      expect(resultado.coberturaCompras).toBe("pncp_completo");
+      expect(resultado.avisoSomenteComprasgov).toBeNull();
+      expect(
+        resultado.compras.every((item) => item.origemDado === "api_pncp"),
+      ).toBe(true);
+    });
+
+    it("cidade só com ComprasGov traz o aviso vigente da lacuna e a origem do repositório", async () => {
+      await db
+        .insertInto("fct_pncp_cobertura_compras")
+        .values({
+          portal_slug: OUTRO_PORTAL,
+          cobertura_compras: "somente_comprasgov",
+          total_compras_api_pncp: 0,
+          total_compras_repositorio_comprasgov: 1,
+        })
+        .execute();
+      await db
+        .insertInto("fct_pncp_compras")
+        .values(
+          compra({
+            portalSlug: OUTRO_PORTAL,
+            controle: "cg1",
+            origemDado: "repositorio_comprasgov",
+          }),
+        )
+        .execute();
+      await db
+        .insertInto("fct_lacunas_conhecidas")
+        .values({
+          id_registro: `${OUTRO_PORTAL}-compras_somente_comprasgov`,
+          portal_slug: OUTRO_PORTAL,
+          codigo: "compras_somente_comprasgov",
+          fonte: "pncp",
+          tipo: "lacuna",
+          texto_cidadao: "aviso do comprasgov",
+          vigencia_inicio: "2026-12-01",
+          vigencia_fim: null,
+        })
+        .execute();
+      const resultado = await getComprasPncp({ portalSlug: OUTRO_PORTAL });
+      expect(resultado.coberturaCompras).toBe("somente_comprasgov");
+      expect(resultado.avisoSomenteComprasgov).toBe("aviso do comprasgov");
+      expect(resultado.compras[0].origemDado).toBe("repositorio_comprasgov");
+    });
+
+    it("cidade sem registro de cobertura cai no caso cauteloso", async () => {
+      const resultado = await getComprasPncp({
+        portalSlug: PORTAL_SO_COMPRASGOV,
+      });
+      expect(resultado.coberturaCompras).toBe("somente_comprasgov");
+    });
   });
 });

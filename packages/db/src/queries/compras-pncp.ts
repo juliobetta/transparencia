@@ -1,8 +1,15 @@
 import { sql } from "kysely";
 import { db } from "../client";
 
+/** De onde a compra veio: API do PNCP (só a Prefeitura) ou repositório do ComprasGov (Prefeitura e órgãos municipais). */
+export type OrigemDadoCompraPncp = "api_pncp" | "repositorio_comprasgov";
+
+/** `pncp_completo` = há compras vindas da API do PNCP; `somente_comprasgov` = só o repositório do ComprasGov, lista possivelmente incompleta. */
+export type CoberturaComprasPncp = "pncp_completo" | "somente_comprasgov";
+
 export interface CompraPncpDTO {
   numeroControlePncp: string;
+  origemDado: OrigemDadoCompraPncp;
   ano: number;
   numeroCompra: string | null;
   processo: string | null;
@@ -83,6 +90,9 @@ export interface ComprasPncpDTO {
   totais: TotaisComprasPncpDTO;
   /** Maior ano com compras do município; só preenchido quando o ano pedido vem vazio. */
   ultimoAnoComCompras: number | null;
+  coberturaCompras: CoberturaComprasPncp;
+  /** Texto ao cidadão da lacuna `compras_somente_comprasgov`; nulo fora das cidades só com ComprasGov ou com portal próprio. */
+  avisoSomenteComprasgov: string | null;
 }
 
 export interface GetComprasPncpParams {
@@ -115,6 +125,8 @@ const emptyResult: ComprasPncpDTO = {
   comprasTruncadas: false,
   totais: { quantidadeCompras: 0, valorEstimado: 0, valorHomologado: 0 },
   ultimoAnoComCompras: null,
+  coberturaCompras: "somente_comprasgov",
+  avisoSomenteComprasgov: null,
 };
 
 const SIGLAS = new Set(["SUS", "CNPJ", "CPF", "CRAS", "CREAS", "UPA", "UBS"]);
@@ -302,6 +314,39 @@ async function fornecedoresDasCompras(
   );
 }
 
+/** Cobertura calculada no dbt; cidade sem registro cai no caso cauteloso (aviso de lista possivelmente incompleta). */
+async function coberturaDasCompras(
+  portalSlug: string,
+): Promise<CoberturaComprasPncp> {
+  const linha = await db
+    .selectFrom("fct_pncp_cobertura_compras")
+    .where("portal_slug", "=", portalSlug)
+    .select("cobertura_compras")
+    .executeTakeFirst();
+  return (linha?.cobertura_compras ??
+    "somente_comprasgov") as CoberturaComprasPncp;
+}
+
+/** Texto vigente da lacuna `compras_somente_comprasgov` da cidade, se houver. */
+async function avisoDeSomenteComprasgov(
+  portalSlug: string,
+): Promise<string | null> {
+  const linha = await db
+    .selectFrom("fct_lacunas_conhecidas")
+    .where("portal_slug", "=", portalSlug)
+    .where("codigo", "=", "compras_somente_comprasgov")
+    .where("vigencia_inicio", "<=", sql<Date>`current_date`)
+    .where((eb) =>
+      eb.or([
+        eb("vigencia_fim", "is", null),
+        eb("vigencia_fim", ">=", sql<Date>`current_date`),
+      ]),
+    )
+    .select("texto_cidadao")
+    .executeTakeFirst();
+  return linha?.texto_cidadao ?? null;
+}
+
 /** Número inteiro >= 0; NaN, infinito e negativo caem no padrão, nunca chegam ao SQL. */
 const inteiroNaoNegativo = (
   valor: number | undefined,
@@ -335,6 +380,7 @@ export async function getComprasPncp({
     base
       .select([
         "numero_controle_pncp",
+        "origem_dado",
         "ano",
         "numero_compra",
         "processo",
@@ -373,7 +419,13 @@ export async function getComprasPncp({
 
   const quantidadeCompras = Number(totais?.quantidade ?? 0);
 
-  const [ultimoAno, itensPorCompra, fornecedoresPorCompra] = await Promise.all([
+  const [
+    ultimoAno,
+    itensPorCompra,
+    fornecedoresPorCompra,
+    cobertura,
+    avisoSomenteComprasgov,
+  ] = await Promise.all([
     quantidadeCompras === 0
       ? db
           .selectFrom("fct_pncp_compras")
@@ -386,6 +438,8 @@ export async function getComprasPncp({
       portalSlug,
       compras.map((linha) => linha.numero_controle_pncp),
     ),
+    coberturaDasCompras(portalSlug),
+    avisoDeSomenteComprasgov(portalSlug),
   ]);
 
   return {
@@ -404,6 +458,7 @@ export async function getComprasPncp({
       });
       return {
         numeroControlePncp: linha.numero_controle_pncp,
+        origemDado: linha.origem_dado as OrigemDadoCompraPncp,
         ano: Number(linha.ano),
         numeroCompra: linha.numero_compra,
         processo: linha.processo,
@@ -444,6 +499,8 @@ export async function getComprasPncp({
       };
     }),
     ultimoAnoComCompras: toNullableNumber(ultimoAno?.ultimo_ano),
+    coberturaCompras: cobertura,
+    avisoSomenteComprasgov,
     totais: {
       quantidadeCompras,
       valorEstimado: toNumber(totais?.estimado),
