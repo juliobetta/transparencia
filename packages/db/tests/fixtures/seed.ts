@@ -621,6 +621,7 @@ export async function seedAnoRecente(
       ano_referencia_rgf: anoRecenteInicial + 1,
       ano_recente_inicial: anoRecenteInicial,
       rgf_carregado_e_vencido: false,
+      tce_estadual_sem_registros: false,
     })
     .execute();
 }
