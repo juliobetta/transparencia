@@ -15,6 +15,7 @@ describe("SaldoCaixaResumoCard Component", () => {
     totalCaixaPrevidencia: 0,
     totalRecursosPrevidencia: 0,
     hasSaldoDescoberto: false,
+    hasRecursosLivresNegativos: false,
     variacaoAnualPercentual: 15.2,
     entidades: [
       {
@@ -29,6 +30,7 @@ describe("SaldoCaixaResumoCard Component", () => {
         mesReferencia: 12,
         dataReferencia: "2024-12-31",
         saldoDescobertoFlag: false,
+        recursosLivresNegativosFlag: false,
       },
     ],
     previdencia: [],

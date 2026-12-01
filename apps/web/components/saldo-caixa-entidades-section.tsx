@@ -260,6 +260,21 @@ export function SaldoCaixaEntidadesSection({
           </AlertBox>
         )}
 
+        {!isPrevidencia &&
+          !hasSaldoDescoberto &&
+          posicaoFinanceira.hasRecursosLivresNegativos && (
+            <AlertBox type="warning">
+              <div className="text-xs leading-relaxed">
+                <span className="font-semibold">Vale conferir:</span> o dinheiro
+                com destino obrigatório, como saúde e educação, é maior que o
+                total em caixa. Por isso o dinheiro de uso livre aparece
+                negativo. Isso não quer dizer que houve erro, e pode vir da
+                forma como o SICONFI separa os recursos. Os detalhes estão no
+                SICONFI.
+              </div>
+            </AlertBox>
+          )}
+
         {hasSaldoDescoberto && (
           <AlertBox type="danger">
             <div className="text-xs leading-relaxed">
