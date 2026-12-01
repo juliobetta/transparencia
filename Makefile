@@ -1,6 +1,6 @@
 SRC = elt
 
-.PHONY: install-uv install type-check lint lint/ruff lint/fix format format/check check test verify pipeline pipeline/extract pipeline/load elt/extract elt/extract-csv elt/load elt/load-csv elt/siconfi elt/siconfi-rgf elt/siope elt/siops elt/emendas-estaduais elt/registrar-municipios elt/national-sources elt/relatorio-qualidade elt/saude-datasus elt/inep-censo elt/pncp r2/pull r2/push dbt/deps dbt/run dbt/seed dbt/test dbt/debug dbt/compile dbt/docs dev build lint/ts test/ts digest/send digest/dry-run bot/post bot/dry-run push/send push/dry-run db/init-roles db/test/build db/backup db/restore-raw docker/elt/build docker/elt/run
+.PHONY: install-uv install type-check lint lint/ruff lint/fix format format/check check test verify pipeline pipeline/extract pipeline/load elt/extract elt/extract-csv elt/load elt/load-csv elt/siconfi elt/siconfi-rgf elt/siope elt/siops elt/emendas-estaduais elt/registrar-municipios elt/national-sources elt/relatorio-qualidade elt/saude-datasus elt/inep-censo elt/pncp elt/comprasgov r2/pull r2/push dbt/deps dbt/run dbt/seed dbt/test dbt/debug dbt/compile dbt/docs dev build lint/ts test/ts digest/send digest/dry-run bot/post bot/dry-run push/send push/dry-run db/init-roles db/test/build db/backup db/restore-raw docker/elt/build docker/elt/run
 
 # SETUP TASKS
 
@@ -111,6 +111,9 @@ elt/emendas-estaduais:
 
 elt/pncp:
 	PYTHONPATH=. uv run --project elt python elt/extract/pncp.py --with-db --cnpj $(or $(CNPJ),$(error CNPJ is required. Usage: make elt/pncp CNPJ=<cnpj da prefeitura> COD_IBGE=<codigo ibge> [MODO=incremental])) --cod-ibge $(or $(COD_IBGE),$(error COD_IBGE is required)) $(if $(MODO),--modo $(MODO))
+
+elt/comprasgov:
+	PYTHONPATH=. uv run --project elt python elt/extract/comprasgov.py $(if $(DESDE),--desde $(DESDE)) $(if $(ATE),--ate $(ATE)) $(if $(CNPJ),--cnpj $(CNPJ)) $(if $(DRY_RUN),--dry-run)
 
 # Cadastro de municípios novos (tenant `nome-uf`, seed, yml e brasão). Sempre rode antes com DRY_RUN=1 e confira a tabela.
 # Uso: make elt/registrar-municipios MESORREGIAO=<id> [COD_IBGE="<código> ..."] [POPULACAO_MAXIMA=<n>] [POPULACAO_MINIMA=<n>] [COMPLETAR_BRASOES=1] [DRY_RUN=1]
