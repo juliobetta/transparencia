@@ -37,6 +37,15 @@ export interface SiconfiPosicaoFinanceiraDTO {
 const dataMaisRecente = (a: string, b: string): string =>
   a.localeCompare(b) >= 0 ? a : b;
 
+/**
+ * Saldo a descoberto só existe quando o caixa total da entidade é negativo.
+ * Livres ou vinculados negativos com caixa total positivo são efeito da
+ * classificação por fonte de recurso (um grupo compensa o outro), não de
+ * saídas acima das disponibilidades.
+ */
+export const temSaldoDescoberto = (saldoCaixaBancos: number): boolean =>
+  saldoCaixaBancos < 0;
+
 function agruparEntidades(
   rowsList: Array<{
     poder_orgao: string;
@@ -96,8 +105,7 @@ function agruparEntidades(
           existente.grupoDestinacao !== r.grupo_destinacao
             ? "multiplos"
             : existente.grupoDestinacao,
-        saldoDescobertoFlag:
-          novoSaldoCaixa < 0 || novoSaldoLivres < 0 || novoSaldoVinculados < 0,
+        saldoDescobertoFlag: temSaldoDescoberto(novoSaldoCaixa),
       });
     } else {
       map.set(chave, {
@@ -111,8 +119,7 @@ function agruparEntidades(
         saldoRecursosVinculados: Number(saldoVinculados.toFixed(2)),
         mesReferencia: mesRef,
         dataReferencia: dataRef,
-        saldoDescobertoFlag:
-          saldoCaixa < 0 || saldoLivres < 0 || saldoVinculados < 0,
+        saldoDescobertoFlag: temSaldoDescoberto(saldoCaixa),
       });
     }
     return map;
@@ -240,8 +247,7 @@ export async function getSiconfiPosicaoFinanceira(
 
   const hasSaldoDescoberto =
     entidades.some((e) => e.saldoDescobertoFlag) ||
-    totaisExecutivo.recursosLivres < 0 ||
-    totaisExecutivo.recursosVinculados < 0;
+    temSaldoDescoberto(totaisExecutivo.caixaGeral);
 
   return {
     portalSlug,
