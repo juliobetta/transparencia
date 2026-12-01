@@ -29,7 +29,8 @@ ENDPOINT_ESTABELECIMENTOS_CNES = "/cnes/estabelecimentos"
 # A API do Ministério da Saúde não respondeu a User-Agents não-navegador em teste ao vivo.
 DEFAULT_USER_AGENT = "Mozilla/5.0 (compatible; TransparenciaPublica/1.0)"
 TAMANHO_PAGINA = 1000
-MAXIMO_PAGINAS = 100
+# O CNES devolve 20 linhas por página e repete cada estabelecimento por competência: capitais passam de 4 mil linhas.
+MAXIMO_PAGINAS = 3000
 CHAVE_REGISTROS_ESTOQUE = "parametros"
 IBGE_MUNICIPIOS_UF_URL = "https://servicodados.ibge.gov.br/api/v1/localidades/estados/{codigo_uf}/municipios"
 SEM_ESTOQUE = "sem_estoque"

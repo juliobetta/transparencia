@@ -206,6 +206,23 @@ def test_truncamento_por_limite_de_paginas_e_falha():
     assert resultado["coletas"][0]["status_coleta"] == "falha"
 
 
+def test_cnes_de_cidade_grande_passa_de_cem_paginas_sem_truncar():
+    extrator = FarmaciaSusExtractor(min_interval_seconds=0)
+    quantidade = 150 * TAMANHO_PAGINA_CNES
+    cnes = {
+        "estabelecimentos": [
+            {"co_cnes": str(indice + 1), "nome_fantasia": f"UBS {indice + 1}", "nu_comp": 202611}
+            for indice in range(quantidade)
+        ]
+    }
+    sessao = _sessao({"parametros": _linhas_estoque(2)}, cnes)
+    with patch("elt.extract.farmacia_sus.requests.Session", return_value=sessao):
+        resultado = extrator.extract("portal_x", 3304102)
+
+    assert resultado["coletas"][0]["total_registros_cnes"] == str(quantidade)
+    assert len(resultado["estabelecimentos_cnes"]) == quantidade
+
+
 def test_falha_no_cnes_omite_estabelecimentos():
     extrator = FarmaciaSusExtractor(min_interval_seconds=0)
     sessao = _sessao({"parametros": _linhas_estoque(2)}, 404)
