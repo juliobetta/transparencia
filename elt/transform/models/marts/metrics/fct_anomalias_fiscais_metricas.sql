@@ -348,7 +348,9 @@ licitacoes_itens_agrupadas as (
         -- (dispensa, inexigibilidade) nunca gera alerta de desagio
         coalesce(bool_or(m.disputa_de_preco), false) as disputa_de_preco,
         -- a modalidade vem da propria compra: o numero da licitacao pode repetir entre modalidades
-        coalesce(bool_or(i.modalidade like '%pregao%'), false) as eh_pregao
+        coalesce(bool_or(i.modalidade like '%pregao%'), false) as eh_pregao,
+        -- item com preco fora de escala (unidade ou valor trocado na origem) nao e desconto nulo
+        coalesce(bool_or(i.preco_inconsistente), false) as tem_preco_inconsistente
     from {{ ref('fct_licitacoes_itens') }} i
     left join {{ ref('seed_pncp_modalidades') }} m
         on m.modalidade = i.modalidade
@@ -377,6 +379,7 @@ desconto_nulo_anomalias as (
     from licitacoes_itens_agrupadas i
     cross join parametros_desconto pd
     where i.eh_pregao
+      and not i.tem_preco_inconsistente
       and i.desconto_global < 1.00
       and i.total_homologado >= pd.valor_minimo_licitacao_anomalia_reais
 ),
