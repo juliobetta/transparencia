@@ -2,7 +2,17 @@
 -- Casts text → numeric/integer/date e padroniza fornecedores e valores homologados.
 
 with source as (
-    select * from {{ source('raw_pncp', 'itens_resultados') }}
+    select * from (
+        {{ pncp_origens('itens_resultados', ['numero_controle_pncp', 'cnpj_orgao', 'ano_compra', 'sequencial_compra', 'numero_item', 'sequencial_resultado', 'fornecedor_cnpj_cpf', 'fornecedor_nome', 'valor_unitario_homologado', 'valor_total_homologado', 'percentual_desconto', 'situacao_resultado', 'data_resultado', 'data_extracao']) }}
+    ) origens
+    where origem_dado = 'api_pncp'
+        or not exists (
+            select 1
+            from ({{ pncp_compras_da_api() }}) api
+            where api.cnpj_clean = regexp_replace(coalesce(origens.cnpj_orgao, ''), '[^0-9]', '', 'g')
+                and api.ano_compra = nullif(trim(origens.ano_compra), '')
+                and api.sequencial_compra = nullif(trim(origens.sequencial_compra), '')
+        )
 ),
 
 renamed as (
@@ -36,7 +46,8 @@ renamed as (
             when trim(data_resultado::text) ~ '^\d{4}-\d{2}-\d{2}' then left(trim(data_resultado::text), 10)::date
             when trim(data_resultado::text) ~ '^(0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2])/\d{4}' then to_date(left(trim(data_resultado::text), 10), 'DD/MM/YYYY')
             else null
-        end as data_resultado
+        end as data_resultado,
+        origem_dado
     from source
 )
 
@@ -53,5 +64,6 @@ select
     valor_total_homologado,
     percentual_desconto,
     situacao_resultado,
-    data_resultado
+    data_resultado,
+    origem_dado
 from renamed

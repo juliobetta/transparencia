@@ -65,6 +65,7 @@ select
     ]) }} as item_id,
     coalesce(c.portal_slug, i.portal_slug) as portal_slug,
     i.numero_controle_pncp,
+    coalesce(c.origem_dado, i.origem_dado) as origem_dado,
     coalesce(c.modalidade_codigo, 'nao_informada') as modalidade,
     c.modalidade_id,
     -- nulo quando a coleta antiga nao gravou o srp: desconhecido nao e "nao"

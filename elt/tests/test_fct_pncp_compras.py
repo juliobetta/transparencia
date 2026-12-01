@@ -138,3 +138,105 @@ def test_header_columns_from_the_consulta_pass_through_with_official_object(conn
     assert rows["cabecalho"].nome_unidade_orgao == "Secretaria de Educação"
     assert rows["cabecalho"].data_atualizacao_global == "2026-11-20T10:00:00"
     assert rows["sem-cabecalho"].razao_social_orgao is None
+
+
+NATIVIDADE_IBGE = "3303104"
+OTHER_IBGE = "3302205"
+FUND_CNPJ = "11000000000191"
+
+
+@pytest.fixture
+def raw_comprasgov(conn):
+    def wipe():
+        conn.execute(text("TRUNCATE raw_comprasgov.compras, raw_comprasgov.itens, raw_comprasgov.itens_resultados"))
+        conn.commit()
+
+    wipe()
+
+    def insert(rows):
+        for row in rows:
+            columns = {"data_extracao": "2026-11-19", "arquivo_origem": "2025_03", **row}
+            conn.execute(
+                text(
+                    "INSERT INTO raw_comprasgov.compras "
+                    f"({', '.join(columns)}) VALUES ({', '.join(':' + c for c in columns)})"
+                ),
+                columns,
+            )
+        conn.commit()
+
+    yield insert
+    wipe()
+
+
+def _origins(conn):
+    return {
+        (row.portal_slug, row.numero_controle_pncp): row.origem_dado
+        for row in conn.execute(
+            text("SELECT portal_slug, numero_controle_pncp, origem_dado FROM analytics.fct_pncp_compras")
+        )
+    }
+
+
+def test_api_wins_over_the_repository_for_the_same_purchase(conn, raw, raw_comprasgov):
+    raw([_purchase(control="c-1")])
+    raw_comprasgov([{**_purchase(control="c-1"), "cod_ibge": NATIVIDADE_IBGE}])
+    assert _origins(conn) == {("natividade-rj", "c-1"): "api_pncp"}
+
+
+def test_repository_purchase_lands_in_the_city_by_cod_ibge_even_with_another_cnpj(conn, raw_comprasgov):
+    raw_comprasgov([{**_purchase(control="fundo-1", cnpj=FUND_CNPJ), "cod_ibge": NATIVIDADE_IBGE}])
+    assert _origins(conn) == {("natividade-rj", "fundo-1"): "repositorio_comprasgov"}
+
+
+def test_same_number_in_two_cities_stays_separate_in_the_repository(conn, raw_comprasgov):
+    raw_comprasgov(
+        [
+            {**_purchase(control="x-1", cnpj=FUND_CNPJ), "numero_compra": "7", "cod_ibge": NATIVIDADE_IBGE},
+            {**_purchase(control="x-2", cnpj=FUND_CNPJ), "numero_compra": "7", "cod_ibge": OTHER_IBGE},
+        ]
+    )
+    assert {slug for slug, _ in _origins(conn)} == {"natividade-rj", "itaperuna-rj"}
+
+
+def test_repository_row_with_unknown_or_empty_ibge_never_lands_on_a_city(conn, raw_comprasgov):
+    raw_comprasgov([{**_purchase(control="y-1"), "cod_ibge": "3399999"}, {**_purchase(control="y-2")}])
+    assert _origins(conn) == {}
+
+
+def test_coverage_is_complete_with_api_and_repository_only_otherwise(conn, raw, raw_comprasgov):
+    raw([_purchase(control="c-1")])
+    raw_comprasgov([{**_purchase(control="z-1", cnpj=FUND_CNPJ), "cod_ibge": OTHER_IBGE}])
+    coverage = {
+        row.portal_slug: row for row in conn.execute(text("SELECT * FROM analytics.fct_pncp_cobertura_compras"))
+    }
+    assert coverage["natividade-rj"].cobertura_compras == "pncp_completo"
+    assert coverage["itaperuna-rj"].cobertura_compras == "somente_comprasgov"
+    assert coverage["itaperuna-rj"].total_compras_repositorio_comprasgov == 1
+    zero = [row for slug, row in coverage.items() if slug not in ("natividade-rj", "itaperuna-rj")]
+    assert zero and all(row.total_compras_repositorio_comprasgov == 0 for row in zero)
+
+
+def test_repository_items_of_a_purchase_the_api_covers_are_dropped(conn, raw, raw_comprasgov):
+    raw([_purchase(control="c-1")])
+    raw_comprasgov(
+        [
+            {**_purchase(control="c-1"), "cod_ibge": NATIVIDADE_IBGE},
+            {**_purchase(control="c-2", sequential="2"), "cod_ibge": NATIVIDADE_IBGE},
+        ]
+    )
+    for control, sequential in (("c-1", "1"), ("c-2", "2")):
+        conn.execute(
+            text(
+                "INSERT INTO raw_comprasgov.itens (numero_controle_pncp, cnpj_orgao, ano_compra, sequencial_compra, numero_item, cod_ibge, arquivo_origem) "
+                "VALUES (:control, :cnpj, '2025', :sequential, '1', :ibge, '2025_03')"
+            ),
+            {"control": control, "cnpj": NATIVIDADE_CNPJ, "sequential": sequential, "ibge": NATIVIDADE_IBGE},
+        )
+    conn.commit()
+    try:
+        rows = conn.execute(text("SELECT numero_controle_pncp, origem_dado FROM analytics.stg_pncp__itens")).fetchall()
+    finally:
+        conn.execute(text("TRUNCATE raw_comprasgov.itens"))
+        conn.commit()
+    assert [tuple(row) for row in rows] == [("c-2", "repositorio_comprasgov")]

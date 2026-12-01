@@ -11,6 +11,12 @@ models:
         tests: [not_null]
       - name: numero_controle_pncp
         tests: [not_null]
+      - name: origem_dado
+        description: "Origem da compra: api_pncp (API do PNCP, só a Prefeitura) ou repositorio_comprasgov (repositório do ComprasGov, Prefeitura e órgãos municipais). Na mesma compra a api_pncp vence."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['api_pncp', 'repositorio_comprasgov']
       - name: ano
         tests: [not_null]
       - name: modalidade
@@ -25,3 +31,18 @@ models:
         description: "Unidade compradora no cabeçalho do PNCP. Nulo nas compras carregadas só pela varredura antiga."
       - name: data_atualizacao_global
         description: "Última atualização da compra no PNCP (texto como veio da consulta). Nulo nas compras da varredura antiga."
+
+  - name: fct_pncp_cobertura_compras
+    description: "De onde vem a lista de compras de cada cidade. Grão: portal_slug (todas as cidades do cadastro, mesmo sem compras). Sem percentual de cobertura: não há denominador confiável."
+    columns:
+      - name: portal_slug
+        tests: [not_null, unique]
+      - name: cobertura_compras
+        description: "pncp_completo = há compra vinda da API do PNCP (CNPJ da Prefeitura); somente_comprasgov = só o repositório do ComprasGov, a lista pode estar incompleta."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['pncp_completo', 'somente_comprasgov']
+      - name: total_compras_api_pncp
+      - name: total_compras_repositorio_comprasgov
+      - name: ultima_publicacao_repositorio_comprasgov
