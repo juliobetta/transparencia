@@ -353,7 +353,9 @@ licitacoes_itens_agrupadas as (
     left join {{ ref('seed_pncp_modalidades') }} m
         on m.modalidade = i.modalidade
     cross join parametros_desconto pd
-    where i.valor_total_homologado is not null
+    -- so compras da API do PNCP: o repositorio do ComprasGov e um subconjunto e nao sustenta suspeita de preco
+    where i.origem_dado = 'api_pncp'
+      and i.valor_total_homologado is not null
       and i.ano >= {{ var('ano_inicial_historico', 2021) }}
     group by i.portal_slug, i.numero_controle_pncp
 ),
