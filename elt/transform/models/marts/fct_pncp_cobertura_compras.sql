@@ -1,7 +1,8 @@
 -- Fato: de onde vem a lista de compras de cada cidade. Um registro por portal_slug, sempre (cidade sem nenhuma compra
 -- no ComprasGov tambem aparece, para a tela dizer "nao encontramos" em vez de "nenhuma compra").
--- cobertura_compras e codigo lowercase snake_case: 'pncp_completo' (ha compra vinda da API do PNCP, que le o CNPJ da
--- Prefeitura) ou 'somente_comprasgov' (so o repositorio do ComprasGov, que pode estar incompleto).
+-- cobertura_compras e codigo lowercase snake_case: 'portal_proprio' (a cidade tem portal municipal: as licitacoes vem
+-- dele e a lista do PNCP nem aparece), 'pncp_completo' (ha compra vinda da API do PNCP, que le o CNPJ da Prefeitura)
+-- ou 'somente_comprasgov' (so o repositorio do ComprasGov, que pode estar incompleto).
 -- Nao ha percentual: nao existe denominador confiavel.
 {{ config(materialized = 'view' if var('test_mode', false) else 'table') }}
 
@@ -18,6 +19,7 @@ with compras_por_origem as (
 select
     p.portal_slug,
     case
+        when coalesce(p.portal_url, '') <> '' then 'portal_proprio'
         when coalesce(c.total_compras_api_pncp, 0) > 0 then 'pncp_completo'
         else 'somente_comprasgov'
     end as cobertura_compras,

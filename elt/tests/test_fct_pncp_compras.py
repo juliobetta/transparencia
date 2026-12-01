@@ -204,17 +204,21 @@ def test_repository_row_with_unknown_or_empty_ibge_never_lands_on_a_city(conn, r
     assert _origins(conn) == {}
 
 
-def test_coverage_is_complete_with_api_and_repository_only_otherwise(conn, raw, raw_comprasgov):
-    raw([_purchase(control="c-1")])
-    raw_comprasgov([{**_purchase(control="z-1", cnpj=FUND_CNPJ), "cod_ibge": OTHER_IBGE}])
+def test_coverage_has_three_values_portal_proprio_complete_and_only_comprasgov(conn, raw, raw_comprasgov):
+    itaperuna_cnpj = conn.execute(
+        text("SELECT cnpj_prefeitura FROM analytics.dim_portais WHERE portal_slug = 'itaperuna-rj'")
+    ).scalar_one()
+    raw([_purchase(control="c-1"), _purchase(control="i-1", cnpj=itaperuna_cnpj)])
+    raw_comprasgov([{**_purchase(control="z-1", cnpj=FUND_CNPJ), "cod_ibge": NATIVIDADE_IBGE}])
     coverage = {
         row.portal_slug: row for row in conn.execute(text("SELECT * FROM analytics.fct_pncp_cobertura_compras"))
     }
-    assert coverage["natividade-rj"].cobertura_compras == "pncp_completo"
-    assert coverage["itaperuna-rj"].cobertura_compras == "somente_comprasgov"
-    assert coverage["itaperuna-rj"].total_compras_repositorio_comprasgov == 1
-    zero = [row for slug, row in coverage.items() if slug not in ("natividade-rj", "itaperuna-rj")]
-    assert zero and all(row.total_compras_repositorio_comprasgov == 0 for row in zero)
+    assert coverage["natividade-rj"].cobertura_compras == "portal_proprio"
+    assert coverage["itaperuna-rj"].cobertura_compras == "pncp_completo"
+    assert coverage["itaperuna-rj"].total_compras_api_pncp == 1
+    others = [row for slug, row in coverage.items() if slug not in ("natividade-rj", "itaperuna-rj")]
+    assert others and all(row.total_compras_repositorio_comprasgov == 0 for row in others)
+    assert all(row.cobertura_compras != "pncp_completo" for row in others)
 
 
 def test_repository_items_of_a_purchase_the_api_covers_are_dropped(conn, raw, raw_comprasgov):

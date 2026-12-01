@@ -38,11 +38,11 @@ models:
       - name: portal_slug
         tests: [not_null, unique]
       - name: cobertura_compras
-        description: "pncp_completo = há compra vinda da API do PNCP (CNPJ da Prefeitura); somente_comprasgov = só o repositório do ComprasGov, a lista pode estar incompleta."
+        description: "portal_proprio = a cidade tem portal municipal (a lista do PNCP não é exibida); pncp_completo = há compra vinda da API do PNCP (CNPJ da Prefeitura); somente_comprasgov = só o repositório do ComprasGov, a lista pode estar incompleta."
         tests:
           - not_null
           - accepted_values:
-              values: ['pncp_completo', 'somente_comprasgov']
+              values: ['portal_proprio', 'pncp_completo', 'somente_comprasgov']
       - name: total_compras_api_pncp
       - name: total_compras_repositorio_comprasgov
       - name: ultima_publicacao_repositorio_comprasgov
