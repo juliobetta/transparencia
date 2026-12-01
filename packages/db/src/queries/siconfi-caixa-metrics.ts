@@ -60,6 +60,37 @@ export const temRecursosLivresNegativos = (
 ): boolean =>
   poderOrgao !== "10132" && saldoCaixaBancos >= 0 && saldoRecursosLivres < 0;
 
+/**
+ * Alertas de uma entidade-grupo (fatia do caixa por destinação) considerando o
+ * caixa total do mesmo poder/órgão:
+ * - `sem_fonte` é balde residual de classificação (MSC): nunca alerta;
+ * - grupo `livre` negativo com o total do poder positivo é "livres negativos
+ *   cobertos por vinculados", aviso neutro e não saldo a descoberto.
+ */
+export const classificarAlertasCaixa = (
+  entidade: EntidadeSaldoCaixaDTO,
+  caixaTotalPoderOrgao: number,
+): Pick<
+  EntidadeSaldoCaixaDTO,
+  "saldoDescobertoFlag" | "recursosLivresNegativosFlag"
+> => {
+  if (entidade.grupoDestinacao === "sem_fonte") {
+    return { saldoDescobertoFlag: false, recursosLivresNegativosFlag: false };
+  }
+  if (
+    entidade.grupoDestinacao === "livre" &&
+    entidade.saldoCaixaBancos < 0 &&
+    entidade.poderOrgao !== "10132" &&
+    caixaTotalPoderOrgao >= 0
+  ) {
+    return { saldoDescobertoFlag: false, recursosLivresNegativosFlag: true };
+  }
+  return {
+    saldoDescobertoFlag: entidade.saldoDescobertoFlag,
+    recursosLivresNegativosFlag: entidade.recursosLivresNegativosFlag,
+  };
+};
+
 function agruparEntidades(
   rowsList: Array<{
     poder_orgao: string;
@@ -201,8 +232,25 @@ export async function getSiconfiPosicaoFinanceira(
   const isPrevidencia = (ent: EntidadeSaldoCaixaDTO) =>
     ent.poderOrgao === "10132";
 
+  const caixaTotalPorPoderOrgao = Array.from(
+    entidadesAgrupadasMap.values(),
+  ).reduce<Record<string, number>>(
+    (acc, ent) => ({
+      ...acc,
+      [ent.poderOrgao]: (acc[ent.poderOrgao] ?? 0) + ent.saldoCaixaBancos,
+    }),
+    {},
+  );
+
   const todasEntidades = Array.from(entidadesAgrupadasMap.entries())
-    .map(([chave, ent]) => {
+    .map(([chave, entidadeBruta]) => {
+      const ent = {
+        ...entidadeBruta,
+        ...classificarAlertasCaixa(
+          entidadeBruta,
+          caixaTotalPorPoderOrgao[entidadeBruta.poderOrgao] ?? 0,
+        ),
+      };
       const anterior = entidadesAnteriorMap.get(chave);
       const saldoAnterior = anterior ? anterior.saldoCaixaBancos : null;
       const variacaoAnualPercentual = (() => {

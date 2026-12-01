@@ -265,11 +265,12 @@ export function SaldoCaixaEntidadesSection({
           posicaoFinanceira.hasRecursosLivresNegativos && (
             <AlertBox type="warning">
               <div className="text-xs leading-relaxed">
-                <span className="font-semibold">Vale conferir:</span> parte do
-                dinheiro de uso livre aparece negativa, e o total em caixa
-                continua positivo por causa de recursos com destino definido.
-                Pode ser uma questão de classificação contábil. Os detalhes
-                estão no SICONFI.
+                <span className="font-semibold">Vale conferir:</span> o dinheiro
+                com destino obrigatório, como saúde e educação, é maior que o
+                total em caixa. Por isso o dinheiro de uso livre aparece
+                negativo. Isso não quer dizer que houve erro, e pode vir da
+                forma como o SICONFI separa os recursos. Os detalhes estão no
+                SICONFI.
               </div>
             </AlertBox>
           )}

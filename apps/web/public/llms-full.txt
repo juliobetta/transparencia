@@ -317,7 +317,7 @@ Esta seção apresenta a arrecadação de recursos, o ciclo completo do orçamen
 - **Disponibilidade Financeira em Caixa e Bancos por Entidade (SICONFI / STN):** Demonstrativo de estoques financeiros homologados pela Secretaria do Tesouro Nacional na Matriz de Saldos Contábeis (MSC), desagregado por entidade do Poder Executivo:
   - *Prefeitura e Fundos Municipais:* Contas bancárias e aplicações financeiras de liquidez imediata da Administração Direta e dos Fundos Municipais (Saúde, Assistência Social).
   - *Recursos Livres vs Vinculados:* Segregação contábil entre receitas ordinárias (recursos livres, de livre movimentação pelo gestor) e receitas carimbadas/vinculadas por lei (saúde, educação, Fundeb, convênios estaduais/federais).
-  - *Identificação Técnica de Saldo a Descoberto:* Sinalização técnica de insuficiência financeira em fontes específicas quando o total desembolsado supera a arrecadação daquela destinação. Tratado sob linguagem institucional e não-acusatória, evidenciando a relevância fiscal da ocorrência fiscalizada pelos Tribunais de Contas.
+  - *Identificação Técnica de Saldo a Descoberto:* Sinalização técnica só quando o caixa total da entidade é negativo. O grupo "sem fonte" é resíduo de classificação da MSC e não gera alerta. Recursos livres negativos com caixa total positivo (dinheiro com destino obrigatório maior que o caixa) recebem aviso neutro, sem afirmar irregularidade. Tratado sob linguagem institucional e não-acusatória, evidenciando a relevância fiscal da ocorrência fiscalizada pelos Tribunais de Contas.
   - *Auditoria e Transparência ("Show Your Work"):* Exportação direta dos registros contábeis brutos do SICONFI em formato CSV (`tipo=saldo_caixa_siconfi&entidades=executivo`).
 
 ---

@@ -266,7 +266,7 @@ describe("SaldoCaixaEntidadesSection Component", () => {
     );
 
     expect(
-      screen.getByText(/parte do dinheiro de uso livre/i),
+      screen.getByText(/dinheiro de uso livre aparece negativo/i),
     ).toBeInTheDocument();
     expect(screen.queryByText(/merece atenção/i)).not.toBeInTheDocument();
   });
