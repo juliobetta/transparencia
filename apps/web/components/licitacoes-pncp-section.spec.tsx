@@ -459,6 +459,9 @@ describe("LicitacoesPncpSection", () => {
       );
       expect(container).not.toHaveTextContent("declarados pela Prefeitura");
       expect(container).toHaveTextContent("órgãos municipais (Prefeitura");
+      expect(container).toHaveTextContent(
+        "as duas listas não são somadas nem comparadas",
+      );
       expect(container).not.toHaveTextContent(/123\.456|654\.321/);
     });
 

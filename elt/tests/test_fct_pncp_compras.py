@@ -252,3 +252,22 @@ def test_repository_purchases_never_feed_the_licitacoes_metrics(conn, raw_compra
         text("SELECT count(*) FROM analytics.int_licitacoes WHERE portal_slug = 'itaperuna-rj' AND ano = 2025")
     ).scalar_one()
     assert total == 0
+
+
+def test_portal_proprio_do_mart_segue_o_criterio_da_pagina_base_host_preenchido(conn):
+    # a pagina usa portalSemProvedorMunicipal: baseHost.trim() === "" (mesmo criterio de dim_portais)
+    com_provedor = {
+        row[0]
+        for row in conn.execute(
+            text("SELECT portal_slug FROM analytics.dim_portais WHERE trim(coalesce(base_host, '')) <> ''")
+        )
+    }
+    portal_proprio = {
+        row[0]
+        for row in conn.execute(
+            text(
+                "SELECT portal_slug FROM analytics.fct_pncp_cobertura_compras WHERE cobertura_compras = 'portal_proprio'"
+            )
+        )
+    }
+    assert com_provedor and portal_proprio == com_provedor

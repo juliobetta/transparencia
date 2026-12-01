@@ -76,6 +76,10 @@ export type AnomaliaDescontoCompraPncpDTO =
       percentualDesconto: number | null;
     };
 
+/**
+ * Em `somente_comprasgov` a lista é um subconjunto das compras da cidade: `valorEstimado` e `valorHomologado` não podem
+ * ser exibidos (somariam só parte do que a Prefeitura comprou); a tela mostra apenas `quantidadeCompras`.
+ */
 export interface TotaisComprasPncpDTO {
   quantidadeCompras: number;
   valorEstimado: number;

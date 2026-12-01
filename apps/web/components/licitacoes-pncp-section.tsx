@@ -49,7 +49,7 @@ export function LicitacoesPncpSection({
   const somenteComprasgov = pncp?.coberturaCompras === "somente_comprasgov";
   const avisoCoberturaCompras = pncp?.avisoCoberturaCompras ?? null;
   const descricao = somenteComprasgov
-    ? `Compras que órgãos municipais (Prefeitura, fundos, autarquias e Câmara) publicaram pelo ComprasGov, o sistema de compras do governo federal, em ${selectedYear}.`
+    ? `Compras que órgãos municipais (Prefeitura, fundos, autarquias e Câmara) publicaram pelo ComprasGov, o sistema de compras do governo federal, em ${selectedYear}. Fonte própria, separada do Tribunal de Contas: as duas listas não são somadas nem comparadas.`
     : `Fonte própria, separada do Tribunal de Contas: as duas listas não são somadas nem comparadas. Dados declarados pela Prefeitura em ${selectedYear}.`;
   return (
     <SectionWithHeader
