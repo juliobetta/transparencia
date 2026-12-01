@@ -15,6 +15,14 @@ with source as (
         )
 ),
 
+orgaos_dedup as (
+    {{ pncp_orgaos_por_cnpj() }}
+),
+
+portais_ibge as (
+    {{ pncp_portais_por_ibge() }}
+),
+
 renamed as (
     select
         nullif(trim(numero_controle_pncp::text), '') as numero_controle_pncp,
@@ -47,23 +55,31 @@ renamed as (
             when trim(data_resultado::text) ~ '^(0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2])/\d{4}' then to_date(left(trim(data_resultado::text), 10), 'DD/MM/YYYY')
             else null
         end as data_resultado,
-        origem_dado
+        origem_dado,
+        lpad(nullif(trim(cod_ibge::text), ''), 7, '0') as cod_ibge
     from source
 )
 
 select
-    numero_controle_pncp,
-    cnpj_orgao,
-    ano_compra,
-    sequencial_compra,
-    numero_item,
-    sequencial_resultado,
-    fornecedor_cnpj_cpf,
-    fornecedor_nome,
-    valor_unitario_homologado,
-    valor_total_homologado,
-    percentual_desconto,
-    situacao_resultado,
-    data_resultado,
-    origem_dado
-from renamed
+    r.numero_controle_pncp,
+    r.cnpj_orgao,
+    coalesce(o.portal_slug, pt.portal_slug) as portal_slug,
+    r.ano_compra,
+    r.sequencial_compra,
+    r.numero_item,
+    r.sequencial_resultado,
+    r.fornecedor_cnpj_cpf,
+    r.fornecedor_nome,
+    r.valor_unitario_homologado,
+    r.valor_total_homologado,
+    r.percentual_desconto,
+    r.situacao_resultado,
+    r.data_resultado,
+    r.origem_dado
+from renamed r
+left join orgaos_dedup o
+    on r.origem_dado = 'api_pncp'
+    and o.cnpj_clean = regexp_replace(coalesce(r.cnpj_orgao, ''), '[^0-9]', '', 'g')
+left join portais_ibge pt
+    on r.origem_dado = 'repositorio_comprasgov'
+    and pt.cod_ibge = r.cod_ibge
