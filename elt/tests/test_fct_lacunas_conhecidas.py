@@ -144,3 +144,25 @@ def test_tce_estadual_sem_registros_nasce_so_para_cidade_sem_provedor_e_sem_cont
 
     assert {row[0] for row in nascidas} == esperadas
     assert all(row[1:4] == ("tce_estadual", "lacuna", None) and "{" not in row[4] for row in nascidas)
+
+
+def test_compras_somente_comprasgov_nasce_so_para_cidade_sem_provedor_e_sem_compra_da_api(conn):
+    esperadas = {
+        row[0]
+        for row in conn.execute(
+            text(
+                "SELECT p.portal_slug FROM analytics.dim_portais p "
+                "JOIN analytics.fct_pncp_cobertura_compras c ON c.portal_slug = p.portal_slug "
+                "WHERE coalesce(p.portal_url, '') = '' AND c.cobertura_compras = 'somente_comprasgov'"
+            )
+        )
+    }
+    nascidas = conn.execute(
+        text(
+            "SELECT portal_slug, fonte, tipo, vigencia_fim, texto_cidadao "
+            "FROM analytics.fct_lacunas_conhecidas WHERE codigo = 'compras_somente_comprasgov'"
+        )
+    ).fetchall()
+
+    assert esperadas and {row[0] for row in nascidas} == esperadas
+    assert all(row[1:4] == ("pncp", "lacuna", None) and "ComprasGov" in row[4] for row in nascidas)
