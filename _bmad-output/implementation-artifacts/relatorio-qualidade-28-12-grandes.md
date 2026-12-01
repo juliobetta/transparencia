@@ -6,15 +6,15 @@ Gerado em 2026-12-01 a partir do banco local. Data de referência do prazo das f
 
 | cidade | RGF | SIOPS | SIOPE (desejável) | períodos a conferir | séries curtas | fontes ausentes | veredito |
 |---|---|---|---|---|---|---|---|
-| belford-roxo-rj | não | sim | sim | 14 | 0 | saude_producao, saude_rede | carregada_nao_publicada |
+| belford-roxo-rj | não | sim | sim | 14 | 0 | saude_producao, saude_rede | publica_por_excecao |
 | cabo-frio-rj | sim | sim | não | 2 | 0 | saude_producao, saude_rede, siope | publica |
 | campos-dos-goytacazes-rj | sim | sim | sim | 1 | 0 | saude_producao, saude_rede | publica |
 | duque-de-caxias-rj | sim | sim | sim | 8 | 0 | saude_producao, saude_rede | publica |
 | itaborai-rj | sim | sim | sim | 0 | 0 | saude_producao, saude_rede | publica |
 | macae-rj | sim | sim | sim | 0 | 0 | saude_producao, saude_rede | publica |
-| mage-rj | sim | sim | sim | 6 | 0 | saude_producao, saude_rede | carregada_nao_publicada |
-| niteroi-rj | sim | sim | sim | 0 | 0 | saude_producao, saude_rede | carregada_nao_publicada |
-| nova-iguacu-rj | sim | sim | sim | 14 | 0 | saude_producao, saude_rede | carregada_nao_publicada |
+| mage-rj | sim | sim | sim | 6 | 0 | saude_producao, saude_rede | publica |
+| niteroi-rj | sim | sim | sim | 0 | 0 | saude_producao, saude_rede | publica_por_excecao |
+| nova-iguacu-rj | sim | sim | sim | 14 | 0 | saude_producao, saude_rede | publica |
 | petropolis-rj | sim | sim | sim | 0 | 0 | saude_producao, saude_rede | publica |
 | rio-de-janeiro-rj | sim | sim | sim | 0 | 0 | pncp, saude_producao, saude_rede, tce_estadual | publica |
 | sao-goncalo-rj | sim | sim | sim | 3 | 0 | saude_producao, saude_rede | publica |
@@ -23,15 +23,15 @@ Gerado em 2026-12-01 a partir do banco local. Data de referência do prazo das f
 
 ## Veredito e motivos
 
-- **belford-roxo-rj**: carregada_nao_publicada (4 período(s) recente(s) dado_a_conferir sem classificação que resolva; vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada); RGF fora do prazo na fonte: a tela explica o motivo e a cidade segue com as outras fontes fiscais no prazo)
+- **belford-roxo-rj**: publica_por_excecao (vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada); RGF fora do prazo na fonte: a tela explica o motivo e a cidade segue com as outras fontes fiscais no prazo). Exceção registrada: SIOPS 3.1 de 2025 diverge entre as vias (consulta por ano 124,08% e TABNET 137,57%, 13,49 pp, limiar de 10 pp); os dois valores acima de 100% são suspeitos de erro da fonte; mínimo de 15% em saúde cumprido por qualquer das vias e nota de divergência exibida na tela. Aprovada pelo Julio
 - **cabo-frio-rj**: publica
 - **campos-dos-goytacazes-rj**: publica
 - **duque-de-caxias-rj**: publica
 - **itaborai-rj**: publica
 - **macae-rj**: publica
-- **mage-rj**: carregada_nao_publicada (2 período(s) recente(s) dado_a_conferir sem classificação que resolva)
-- **niteroi-rj**: carregada_nao_publicada (vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada))
-- **nova-iguacu-rj**: carregada_nao_publicada (4 período(s) recente(s) dado_a_conferir sem classificação que resolva)
+- **mage-rj**: publica
+- **niteroi-rj**: publica_por_excecao (vias do SIOPS divergem em 1 ano(s) recente(s): só passa com a nota de divergência exibida (exceção registrada)). Exceção registrada: SIOPS 3.1 de 2025 diverge entre as vias (consulta por ano 39,87% e TABNET 54,95%, 15,08 pp, limiar de 10 pp); mínimo de 15% em saúde cumprido por qualquer das vias (39,87% em 2025) e nota de divergência exibida na tela. Aprovada pelo Julio
+- **nova-iguacu-rj**: publica
 - **petropolis-rj**: publica
 - **rio-de-janeiro-rj**: publica
 - **sao-goncalo-rj**: publica
@@ -46,20 +46,20 @@ Gerado em 2026-12-01 a partir do banco local. Data de referência do prazo das f
 
 | cidade | domínio | ano | período | classificação | motivo | nota da classificação |
 |---|---|---|---|---|---|---|
-| belford-roxo-rj | divida | 2021 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa | - |
-| belford-roxo-rj | divida | 2021 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa | - |
-| belford-roxo-rj | divida | 2022 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa | - |
-| belford-roxo-rj | divida | 2022 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa | - |
-| belford-roxo-rj | divida | 2023 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa | - |
-| belford-roxo-rj | divida | 2023 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa | - |
-| belford-roxo-rj | divida | 2023 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa | - |
-| belford-roxo-rj | divida | 2024 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa | - |
-| belford-roxo-rj | divida | 2024 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa | - |
-| belford-roxo-rj | divida | 2024 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa | - |
-| belford-roxo-rj | divida | 2025 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa | - |
-| belford-roxo-rj | divida | 2025 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa | - |
-| belford-roxo-rj | divida | 2025 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa | - |
-| belford-roxo-rj | divida | 2026 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa | - |
+| belford-roxo-rj | divida | 2021 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (24,60% da RCL de 800,2 mi) coincide com o informado no Siconfi (24,60%) |
+| belford-roxo-rj | divida | 2021 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (5,14% da RCL de 1.072,1 mi) coincide com o informado no Siconfi (5,14%) |
+| belford-roxo-rj | divida | 2022 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (0,66% da RCL de 1.061,5 mi) coincide com o informado no Siconfi (0,66%) |
+| belford-roxo-rj | divida | 2022 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (29,24% da RCL de 1.055,4 mi) coincide com o informado no Siconfi (29,24%) |
+| belford-roxo-rj | divida | 2023 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (25,76% da RCL de 1.024,3 mi) coincide com o informado no Siconfi (25,76%) |
+| belford-roxo-rj | divida | 2023 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (22,04% da RCL de 1.052,3 mi) coincide com o informado no Siconfi (22,04%) |
+| belford-roxo-rj | divida | 2023 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (42,44% da RCL de 1.109,3 mi) coincide com o informado no Siconfi (42,44%) |
+| belford-roxo-rj | divida | 2024 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (40,40% da RCL de 1.244,3 mi) coincide com o informado no Siconfi (40,40%) |
+| belford-roxo-rj | divida | 2024 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (21,45% da RCL de 1.397,7 mi) coincide com o informado no Siconfi (21,45%) |
+| belford-roxo-rj | divida | 2024 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (47,10% da RCL de 1.560,9 mi) coincide com o informado no Siconfi (47,10%) |
+| belford-roxo-rj | divida | 2025 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (17,98% da RCL de 1.565,5 mi) coincide com o informado no Siconfi (17,98%) |
+| belford-roxo-rj | divida | 2025 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (33,40% da RCL de 1.431,5 mi) coincide com o informado no Siconfi (33,40%) |
+| belford-roxo-rj | divida | 2025 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (43,77% da RCL de 1.331,0 mi) coincide com o informado no Siconfi (43,77%) |
+| belford-roxo-rj | divida | 2026 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (34,34% da RCL de 1.370,2 mi) coincide com o informado no Siconfi (34,34%) |
 | cabo-frio-rj | divida | 2023 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa | - |
 | cabo-frio-rj | divida | 2023 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa | - |
 | campos-dos-goytacazes-rj | divida | 2021 | quadrimestral 1 | sem_classificacao | receita_ausente | - |
@@ -71,26 +71,26 @@ Gerado em 2026-12-01 a partir do banco local. Data de referência do prazo das f
 | duque-de-caxias-rj | divida | 2023 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa | - |
 | duque-de-caxias-rj | divida | 2023 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa | - |
 | duque-de-caxias-rj | divida | 2023 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa | - |
-| mage-rj | divida | 2021 | quadrimestral 3 | sem_classificacao | receita_destoa_dos_vizinhos | - |
-| mage-rj | divida | 2022 | quadrimestral 1 | sem_classificacao | receita_destoa_dos_vizinhos | - |
-| mage-rj | divida | 2026 | quadrimestral 2 | sem_classificacao | receita_destoa_dos_vizinhos | - |
-| mage-rj | pessoal | 2021 | quadrimestral 3 | sem_classificacao | receita_destoa_dos_vizinhos | - |
-| mage-rj | pessoal | 2022 | quadrimestral 1 | sem_classificacao | receita_destoa_dos_vizinhos | - |
-| mage-rj | pessoal | 2026 | quadrimestral 2 | sem_classificacao | receita_destoa_dos_vizinhos | - |
-| nova-iguacu-rj | divida | 2021 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa | - |
-| nova-iguacu-rj | divida | 2021 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa | - |
-| nova-iguacu-rj | divida | 2021 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa | - |
-| nova-iguacu-rj | divida | 2022 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa | - |
-| nova-iguacu-rj | divida | 2022 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa | - |
-| nova-iguacu-rj | divida | 2022 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa | - |
-| nova-iguacu-rj | divida | 2023 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa | - |
-| nova-iguacu-rj | divida | 2023 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa | - |
-| nova-iguacu-rj | divida | 2023 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa | - |
-| nova-iguacu-rj | divida | 2024 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa | - |
-| nova-iguacu-rj | divida | 2025 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa | - |
-| nova-iguacu-rj | divida | 2025 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa | - |
-| nova-iguacu-rj | divida | 2026 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa | - |
-| nova-iguacu-rj | divida | 2026 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa | - |
+| mage-rj | divida | 2021 | quadrimestral 3 | variacao_real | receita_destoa_dos_vizinhos | RCL de 901,9 mi entre a do período anterior (584,5 mi) e a do posterior comparável (1.262,0 mi), em tendência de alta; despesa de pessoal de 379,2 mi estável e 42,05% da RCL coerente com a série. Confirmar |
+| mage-rj | divida | 2022 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos | RCL do período (169,0 mi) muito abaixo da dos períodos vizinhos (cerca de 1.100 a 1.260 mi), com despesa de pessoal de 344,7 mi dando 203,95% da RCL (impossível); receita lançada parcial no Siconfi |
+| mage-rj | divida | 2026 | quadrimestral 2 | erro_da_fonte | receita_destoa_dos_vizinhos | RCL do período (188,2 mi) muito abaixo da dos períodos vizinhos (cerca de 1.100 a 1.260 mi), com despesa de pessoal de 732,9 mi dando 389,44% da RCL (impossível); receita lançada parcial no Siconfi |
+| mage-rj | pessoal | 2021 | quadrimestral 3 | variacao_real | receita_destoa_dos_vizinhos | RCL de 901,9 mi entre a do período anterior (584,5 mi) e a do posterior comparável (1.262,0 mi), em tendência de alta; despesa de pessoal de 379,2 mi estável e 42,05% da RCL coerente com a série. Confirmar |
+| mage-rj | pessoal | 2022 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos | RCL do período (169,0 mi) muito abaixo da dos períodos vizinhos (cerca de 1.100 a 1.260 mi), com despesa de pessoal de 344,7 mi dando 203,95% da RCL (impossível); receita lançada parcial no Siconfi |
+| mage-rj | pessoal | 2026 | quadrimestral 2 | erro_da_fonte | receita_destoa_dos_vizinhos | RCL do período (188,2 mi) muito abaixo da dos períodos vizinhos (cerca de 1.100 a 1.260 mi), com despesa de pessoal de 732,9 mi dando 389,44% da RCL (impossível); receita lançada parcial no Siconfi |
+| nova-iguacu-rj | divida | 2021 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (31,36% da RCL de 1.685,0 mi) coincide com o informado no Siconfi (31,36%) |
+| nova-iguacu-rj | divida | 2021 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (10,14% da RCL de 2.024,6 mi) coincide com o informado no Siconfi (10,14%) |
+| nova-iguacu-rj | divida | 2021 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (9,12% da RCL de 2.150,6 mi) coincide com o informado no Siconfi (9,12%) |
+| nova-iguacu-rj | divida | 2022 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (4,48% da RCL de 2.240,3 mi) coincide com o informado no Siconfi (4,48%) |
+| nova-iguacu-rj | divida | 2022 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (14,93% da RCL de 2.003,2 mi) coincide com o informado no Siconfi (14,93%) |
+| nova-iguacu-rj | divida | 2022 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (22,22% da RCL de 2.042,3 mi) coincide com o informado no Siconfi (22,22%) |
+| nova-iguacu-rj | divida | 2023 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (16,72% da RCL de 2.210,4 mi) coincide com o informado no Siconfi (16,72%) |
+| nova-iguacu-rj | divida | 2023 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (27,63% da RCL de 2.205,6 mi) coincide com o informado no Siconfi (27,63%) |
+| nova-iguacu-rj | divida | 2023 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (37,37% da RCL de 2.212,2 mi) coincide com o informado no Siconfi (37,37%) |
+| nova-iguacu-rj | divida | 2024 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (44,58% da RCL de 2.410,8 mi) coincide com o informado no Siconfi (44,58%) |
+| nova-iguacu-rj | divida | 2025 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (43,06% da RCL de 2.424,7 mi) coincide com o informado no Siconfi (43,06%) |
+| nova-iguacu-rj | divida | 2025 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 22,00 (não é um valor em reais) em vez do limite em reais; o percentual da dívida calculado (44,90% da RCL de 2.451,3 mi) coincide com o informado no Siconfi (44,90%) |
+| nova-iguacu-rj | divida | 2026 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (42,57% da RCL de 2.546,6 mi) coincide com o informado no Siconfi (42,57%) |
+| nova-iguacu-rj | divida | 2026 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa | Campo do limite da dívida no Siconfi traz 120 (o percentual legal) em vez do valor em reais; o percentual da dívida calculado (51,26% da RCL de 2.622,2 mi) coincide com o informado no Siconfi (51,26%) |
 | sao-goncalo-rj | divida | 2021 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa | - |
 | sao-goncalo-rj | divida | 2021 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa | - |
 | sao-goncalo-rj | divida | 2024 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa | - |
@@ -118,16 +118,6 @@ Não bloqueiam a cidade. A tela não mostra o número destes períodos, qualquer
 
 | cidade | fonte | ano | período | classificação | motivo |
 |---|---|---|---|---|---|
-| belford-roxo-rj | RGF divida | 2021 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa |
-| belford-roxo-rj | RGF divida | 2021 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa |
-| belford-roxo-rj | RGF divida | 2022 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa |
-| belford-roxo-rj | RGF divida | 2022 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa |
-| belford-roxo-rj | RGF divida | 2023 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa |
-| belford-roxo-rj | RGF divida | 2023 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa |
-| belford-roxo-rj | RGF divida | 2023 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa |
-| belford-roxo-rj | RGF divida | 2024 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa |
-| belford-roxo-rj | RGF divida | 2024 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa |
-| belford-roxo-rj | RGF divida | 2024 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa |
 | cabo-frio-rj | RGF divida | 2023 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa |
 | cabo-frio-rj | RGF divida | 2023 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa |
 | campos-dos-goytacazes-rj | RGF divida | 2021 | quadrimestral 1 | sem_classificacao | receita_ausente |
@@ -139,20 +129,6 @@ Não bloqueiam a cidade. A tela não mostra o número destes períodos, qualquer
 | duque-de-caxias-rj | RGF divida | 2023 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa |
 | duque-de-caxias-rj | RGF divida | 2023 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa |
 | duque-de-caxias-rj | RGF divida | 2023 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa |
-| mage-rj | RGF divida | 2021 | quadrimestral 3 | sem_classificacao | receita_destoa_dos_vizinhos |
-| mage-rj | RGF divida | 2022 | quadrimestral 1 | sem_classificacao | receita_destoa_dos_vizinhos |
-| mage-rj | RGF pessoal | 2021 | quadrimestral 3 | sem_classificacao | receita_destoa_dos_vizinhos |
-| mage-rj | RGF pessoal | 2022 | quadrimestral 1 | sem_classificacao | receita_destoa_dos_vizinhos |
-| nova-iguacu-rj | RGF divida | 2021 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa |
-| nova-iguacu-rj | RGF divida | 2021 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa |
-| nova-iguacu-rj | RGF divida | 2021 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa |
-| nova-iguacu-rj | RGF divida | 2022 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa |
-| nova-iguacu-rj | RGF divida | 2022 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa |
-| nova-iguacu-rj | RGF divida | 2022 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa |
-| nova-iguacu-rj | RGF divida | 2023 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa |
-| nova-iguacu-rj | RGF divida | 2023 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa |
-| nova-iguacu-rj | RGF divida | 2023 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa |
-| nova-iguacu-rj | RGF divida | 2024 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa |
 | sao-goncalo-rj | RGF divida | 2021 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa |
 | sao-goncalo-rj | RGF divida | 2021 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa |
 | sao-goncalo-rj | RGF divida | 2024 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa |
@@ -173,6 +149,30 @@ Não bloqueiam a cidade. A tela não mostra o número destes períodos, qualquer
 | volta-redonda-rj | RGF divida | 2023 | quadrimestral 2 | sem_classificacao | limite_siconfi_destoa |
 | volta-redonda-rj | RGF divida | 2023 | quadrimestral 3 | sem_classificacao | limite_siconfi_destoa |
 | volta-redonda-rj | RGF divida | 2024 | quadrimestral 1 | sem_classificacao | limite_siconfi_destoa |
+| belford-roxo-rj | RGF divida | 2021 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa |
+| belford-roxo-rj | RGF divida | 2021 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa |
+| belford-roxo-rj | RGF divida | 2022 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa |
+| belford-roxo-rj | RGF divida | 2022 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa |
+| belford-roxo-rj | RGF divida | 2023 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa |
+| belford-roxo-rj | RGF divida | 2023 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa |
+| belford-roxo-rj | RGF divida | 2023 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa |
+| belford-roxo-rj | RGF divida | 2024 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa |
+| belford-roxo-rj | RGF divida | 2024 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa |
+| belford-roxo-rj | RGF divida | 2024 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa |
+| mage-rj | RGF divida | 2022 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos |
+| mage-rj | RGF pessoal | 2022 | quadrimestral 1 | erro_da_fonte | receita_destoa_dos_vizinhos |
+| nova-iguacu-rj | RGF divida | 2021 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa |
+| nova-iguacu-rj | RGF divida | 2021 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa |
+| nova-iguacu-rj | RGF divida | 2021 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa |
+| nova-iguacu-rj | RGF divida | 2022 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa |
+| nova-iguacu-rj | RGF divida | 2022 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa |
+| nova-iguacu-rj | RGF divida | 2022 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa |
+| nova-iguacu-rj | RGF divida | 2023 | quadrimestral 1 | erro_da_fonte | limite_siconfi_destoa |
+| nova-iguacu-rj | RGF divida | 2023 | quadrimestral 2 | erro_da_fonte | limite_siconfi_destoa |
+| nova-iguacu-rj | RGF divida | 2023 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa |
+| nova-iguacu-rj | RGF divida | 2024 | quadrimestral 3 | erro_da_fonte | limite_siconfi_destoa |
+| mage-rj | RGF divida | 2021 | quadrimestral 3 | variacao_real | receita_destoa_dos_vizinhos |
+| mage-rj | RGF pessoal | 2021 | quadrimestral 3 | variacao_real | receita_destoa_dos_vizinhos |
 
 ## Rodada por cidade e fonte
 
