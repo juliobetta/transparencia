@@ -134,3 +134,49 @@ def test_health_job_hardcodes_no_uf_or_competencies():
     assert "saude_datasus" in script
     assert not re.search(r"--(years|competencias)", script)
     assert not re.search(r"\b[A-Z]{2}\b(?=\s*\")", script.replace("${{ matrix.uf }}", ""))
+
+
+def _comprasgov_workflow() -> dict:
+    return yaml.safe_load((WORKFLOWS / "ingestion-comprasgov.yml").read_text(encoding="utf-8"))
+
+
+def test_comprasgov_runs_on_its_own_sunday_cron_gated_by_the_repository_variable():
+    workflow = _comprasgov_workflow()
+    triggers = workflow.get("on") or workflow[True]
+    call = workflow["jobs"]["ingest"]
+
+    assert triggers["schedule"] == [{"cron": "0 23 * * 0"}]
+    assert set(triggers["workflow_dispatch"]["inputs"]) == {"dry_run"}
+    assert "vars.INGESTION_SCHEDULE_ENABLED == 'true'" in call["if"]
+    assert call["uses"] == "./.github/workflows/ingestion-group.yml"
+    assert call["with"]["comprasgov"] is True
+    assert not call["with"]["only"]
+
+
+def test_comprasgov_cron_does_not_coincide_with_the_other_groups_weekdays():
+    sunday_cron = _comprasgov_workflow()["on" if "on" in _comprasgov_workflow() else True]["schedule"][0]["cron"]
+    other_days = {group.cron.split()[4] for group in CADENCE_GROUPS}
+
+    assert sunday_cron.split()[4] == "0"
+    assert "0" not in other_days
+
+
+def test_no_other_group_enables_the_comprasgov_job():
+    for group in CADENCE_GROUPS:
+        workflow = yaml.safe_load((WORKFLOWS / group.workflow_file).read_text(encoding="utf-8"))
+        call = next(job for job in workflow["jobs"].values() if "uses" in job)
+
+        assert not call["with"].get("comprasgov")
+
+
+def test_comprasgov_job_is_conditional_runs_before_dbt_and_hardcodes_no_scope():
+    jobs = _group_workflow()["jobs"]
+    job = jobs["comprasgov"]
+    script = "\n".join(step.get("run", "") for step in job["steps"])
+
+    assert "inputs.comprasgov" in job["if"]
+    assert job["timeout-minutes"]
+    assert "comprasgov" in jobs["load_and_transform"]["needs"]
+    assert "elt.extract.comprasgov" in script
+    assert not re.search(r"--(desde|ate|cod-ibge)", script)
+    assert "inputs.only != ''" in jobs["extract"]["if"]
