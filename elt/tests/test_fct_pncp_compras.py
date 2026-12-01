@@ -240,3 +240,11 @@ def test_repository_items_of_a_purchase_the_api_covers_are_dropped(conn, raw, ra
         conn.execute(text("TRUNCATE raw_comprasgov.itens"))
         conn.commit()
     assert [tuple(row) for row in rows] == [("c-2", "repositorio_comprasgov")]
+
+
+def test_repository_purchases_never_feed_the_licitacoes_metrics(conn, raw_comprasgov):
+    raw_comprasgov([{**_purchase(control="m-1", cnpj=FUND_CNPJ), "objeto_compra": "obra", "cod_ibge": OTHER_IBGE}])
+    total = conn.execute(
+        text("SELECT count(*) FROM analytics.int_licitacoes WHERE portal_slug = 'itaperuna-rj' AND ano = 2025")
+    ).scalar_one()
+    assert total == 0
