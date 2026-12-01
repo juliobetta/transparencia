@@ -1,6 +1,10 @@
 {{ config(
-    materialized='table'
+    materialized='table',
+    pre_hook="set local statement_timeout = '60min'"
 ) }}
+
+-- O papel do dbt no pooler tem statement_timeout curto; este modelo cruza fct_despesas duas vezes com fct_contratos
+-- por exercicio e estourou o limite na ingestao semanal. O set local vale so dentro da transacao deste modelo.
 
 with despesas_fornecedor as (
     select
