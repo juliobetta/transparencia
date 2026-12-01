@@ -260,6 +260,20 @@ export function SaldoCaixaEntidadesSection({
           </AlertBox>
         )}
 
+        {!isPrevidencia &&
+          !hasSaldoDescoberto &&
+          posicaoFinanceira.hasRecursosLivresNegativos && (
+            <AlertBox type="warning">
+              <div className="text-xs leading-relaxed">
+                <span className="font-semibold">Vale conferir:</span> parte do
+                dinheiro de uso livre aparece negativa, e o total em caixa
+                continua positivo por causa de recursos com destino definido.
+                Pode ser uma questão de classificação contábil. Os detalhes
+                estão no SICONFI.
+              </div>
+            </AlertBox>
+          )}
+
         {hasSaldoDescoberto && (
           <AlertBox type="danger">
             <div className="text-xs leading-relaxed">

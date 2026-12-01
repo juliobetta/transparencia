@@ -14,6 +14,7 @@ export interface EntidadeSaldoCaixaDTO {
   saldoCaixaAnoAnterior?: number | null;
   variacaoAnualPercentual?: number | null;
   saldoDescobertoFlag: boolean;
+  recursosLivresNegativosFlag: boolean;
 }
 
 export interface SiconfiPosicaoFinanceiraDTO {
@@ -29,6 +30,7 @@ export interface SiconfiPosicaoFinanceiraDTO {
   totalCaixaGeralAnoAnterior?: number | null;
   variacaoAnualPercentual?: number | null;
   hasSaldoDescoberto: boolean;
+  hasRecursosLivresNegativos: boolean;
   entidades: EntidadeSaldoCaixaDTO[];
   previdencia: EntidadeSaldoCaixaDTO[];
 }
@@ -45,6 +47,18 @@ const dataMaisRecente = (a: string, b: string): string =>
  */
 export const temSaldoDescoberto = (saldoCaixaBancos: number): boolean =>
   saldoCaixaBancos < 0;
+
+/**
+ * Recursos livres negativos com caixa total positivo: a parte livre do caixa
+ * está coberta por dinheiro vinculado. Não vale para o RPPS, cujo caixa é
+ * todo vinculado por natureza (o negativo ali é resíduo de classificação).
+ */
+export const temRecursosLivresNegativos = (
+  poderOrgao: string,
+  saldoCaixaBancos: number,
+  saldoRecursosLivres: number,
+): boolean =>
+  poderOrgao !== "10132" && saldoCaixaBancos >= 0 && saldoRecursosLivres < 0;
 
 function agruparEntidades(
   rowsList: Array<{
@@ -106,6 +120,11 @@ function agruparEntidades(
             ? "multiplos"
             : existente.grupoDestinacao,
         saldoDescobertoFlag: temSaldoDescoberto(novoSaldoCaixa),
+        recursosLivresNegativosFlag: temRecursosLivresNegativos(
+          r.poder_orgao,
+          novoSaldoCaixa,
+          novoSaldoLivres,
+        ),
       });
     } else {
       map.set(chave, {
@@ -120,6 +139,11 @@ function agruparEntidades(
         mesReferencia: mesRef,
         dataReferencia: dataRef,
         saldoDescobertoFlag: temSaldoDescoberto(saldoCaixa),
+        recursosLivresNegativosFlag: temRecursosLivresNegativos(
+          r.poder_orgao,
+          saldoCaixa,
+          saldoLivres,
+        ),
       });
     }
     return map;
@@ -266,6 +290,9 @@ export async function getSiconfiPosicaoFinanceira(
     totalCaixaGeralAnoAnterior,
     variacaoAnualPercentual: variacaoAnualGeralPct,
     hasSaldoDescoberto,
+    hasRecursosLivresNegativos: entidades.some(
+      (e) => e.recursosLivresNegativosFlag,
+    ),
     entidades,
     previdencia,
   };

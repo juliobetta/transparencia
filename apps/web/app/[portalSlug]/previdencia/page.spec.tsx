@@ -45,6 +45,7 @@ vi.mock("@transparencia/db", () => ({
         saldoRecursosLivres: 0,
         mesReferencia: 9,
         saldoDescobertoFlag: false,
+        recursosLivresNegativosFlag: false,
       },
     ],
     totalCaixaPrevidencia: 50100000,
@@ -279,6 +280,7 @@ describe("PrevidenciaPage", () => {
           totalCaixaPrevidencia: 8500000,
           totalRecursosPrevidencia: 8500000,
           hasSaldoDescoberto: false,
+          hasRecursosLivresNegativos: false,
           entidades: [],
           previdencia: [
             {
@@ -293,6 +295,7 @@ describe("PrevidenciaPage", () => {
               saldoCaixaAnoAnterior: 7500000,
               variacaoAnualPercentual: 13.3,
               saldoDescobertoFlag: false,
+              recursosLivresNegativosFlag: false,
               mesReferencia: 12,
               dataReferencia: "2024-12-31",
             },

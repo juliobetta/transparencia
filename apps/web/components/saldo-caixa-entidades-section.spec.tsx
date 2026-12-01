@@ -18,6 +18,7 @@ describe("SaldoCaixaEntidadesSection Component", () => {
     totalCaixaPrevidencia: 1500000,
     totalRecursosPrevidencia: 1100000,
     hasSaldoDescoberto: false,
+    hasRecursosLivresNegativos: false,
     variacaoAnualPercentual: 15.2,
     entidades: [
       {
@@ -32,6 +33,7 @@ describe("SaldoCaixaEntidadesSection Component", () => {
         mesReferencia: 12,
         dataReferencia: "2024-12-31",
         saldoDescobertoFlag: false,
+        recursosLivresNegativosFlag: false,
         variacaoAnualPercentual: 10.5,
       },
       {
@@ -46,6 +48,7 @@ describe("SaldoCaixaEntidadesSection Component", () => {
         mesReferencia: 12,
         dataReferencia: "2024-12-31",
         saldoDescobertoFlag: false,
+        recursosLivresNegativosFlag: false,
         variacaoAnualPercentual: -5.0,
       },
       {
@@ -60,6 +63,7 @@ describe("SaldoCaixaEntidadesSection Component", () => {
         mesReferencia: 12,
         dataReferencia: "2024-12-31",
         saldoDescobertoFlag: false,
+        recursosLivresNegativosFlag: false,
       },
       {
         poderOrgao: "Legislativo",
@@ -73,6 +77,7 @@ describe("SaldoCaixaEntidadesSection Component", () => {
         mesReferencia: 12,
         dataReferencia: "2024-12-31",
         saldoDescobertoFlag: false,
+        recursosLivresNegativosFlag: false,
       },
     ],
     previdencia: [
@@ -88,6 +93,7 @@ describe("SaldoCaixaEntidadesSection Component", () => {
         mesReferencia: 12,
         dataReferencia: "2024-12-31",
         saldoDescobertoFlag: false,
+        recursosLivresNegativosFlag: false,
       },
     ],
   };
@@ -178,6 +184,7 @@ describe("SaldoCaixaEntidadesSection Component", () => {
           saldoRecursosLivres: 3000000,
           saldoRecursosVinculados: 7000000,
           saldoDescobertoFlag: false,
+          recursosLivresNegativosFlag: false,
           mesReferencia: 12,
           dataReferencia: "2024-12-31",
         },
@@ -191,6 +198,7 @@ describe("SaldoCaixaEntidadesSection Component", () => {
           saldoRecursosLivres: 500000,
           saldoRecursosVinculados: 4500000,
           saldoDescobertoFlag: false,
+          recursosLivresNegativosFlag: false,
           mesReferencia: 12,
           dataReferencia: "2024-12-31",
         },
@@ -245,10 +253,29 @@ describe("SaldoCaixaEntidadesSection Component", () => {
     expect(screen.queryByText("Prefeitura Municipal")).not.toBeInTheDocument();
   });
 
+  it("avisa de forma neutra quando só os recursos livres estão negativos e o caixa total é positivo", () => {
+    render(
+      <SaldoCaixaEntidadesSection
+        posicaoFinanceira={{
+          ...samplePosicao,
+          hasSaldoDescoberto: false,
+          hasRecursosLivresNegativos: true,
+        }}
+        ano={2024}
+      />,
+    );
+
+    expect(
+      screen.getByText(/parte do dinheiro de uso livre/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/merece atenção/i)).not.toBeInTheDocument();
+  });
+
   it("renderiza callout técnico de saldo a descoberto e badges quando hasSaldoDescoberto for true", () => {
     const posicaoComSaldoDescoberto: SiconfiPosicaoFinanceiraDTO = {
       ...samplePosicao,
       hasSaldoDescoberto: true,
+      hasRecursosLivresNegativos: false,
       entidades: [
         {
           poderOrgao: "10131",
@@ -262,6 +289,7 @@ describe("SaldoCaixaEntidadesSection Component", () => {
           mesReferencia: 12,
           dataReferencia: "2024-12-31",
           saldoDescobertoFlag: true,
+          recursosLivresNegativosFlag: false,
           variacaoAnualPercentual: -45.2,
         },
       ],
@@ -357,6 +385,7 @@ describe("SaldoCaixaEntidadesSection Component", () => {
           totalRecursosLivres: -35_000_000,
           totalRecursosVinculados: 48_000_000,
           hasSaldoDescoberto: false,
+          hasRecursosLivresNegativos: false,
         }}
         ano={2024}
       />,

@@ -14,6 +14,7 @@ const samplePosicao: SiconfiPosicaoFinanceiraDTO = {
   totalCaixaPrevidencia: 8500000,
   totalRecursosPrevidencia: 8500000,
   hasSaldoDescoberto: false,
+  hasRecursosLivresNegativos: false,
   entidades: [],
   previdencia: [
     {
@@ -28,6 +29,7 @@ const samplePosicao: SiconfiPosicaoFinanceiraDTO = {
       saldoCaixaAnoAnterior: 7500000,
       variacaoAnualPercentual: 13.3,
       saldoDescobertoFlag: false,
+      recursosLivresNegativosFlag: false,
       mesReferencia: 12,
       dataReferencia: "2024-12-31",
     },
@@ -126,6 +128,7 @@ describe("PrevidenciaSaldoCaixaCard", () => {
         {
           ...samplePosicao.previdencia[0],
           saldoDescobertoFlag: true,
+          recursosLivresNegativosFlag: false,
         },
       ],
     };
