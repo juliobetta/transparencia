@@ -31,6 +31,7 @@ const compra = (dados: {
 
 const item = (controle: string, fornecedor: string, portalSlug = PORTAL) => ({
   portal_slug: portalSlug,
+  origem_dado: "api_pncp",
   item_id: `item-${portalSlug}-${controle}`,
   numero_controle_pncp: controle,
   modalidade: "pregao_eletronico",

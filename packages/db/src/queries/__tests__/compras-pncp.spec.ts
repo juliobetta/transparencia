@@ -199,6 +199,15 @@ describe("getComprasPncp", () => {
           }),
           compra({
             ...base,
+            controle: "so-comprasgov-9",
+            origemDado: "repositorio_comprasgov",
+            situacao: "homologado",
+            estimado: 5000,
+            homologado: 4000,
+            numeroCompra: "9",
+          }),
+          compra({
+            ...base,
             controle: "com-itens",
             situacao: "homologado",
             estimado: 100,
@@ -214,6 +223,7 @@ describe("getComprasPncp", () => {
           {
             portal_slug: PORTAL_RICO,
             ano: 2032,
+            origem_dado: "api_pncp",
             item_id: "teste-rico-9",
             numero_controle_pncp: "teste-rico-9",
             modalidade: "pregao_eletronico",
@@ -223,8 +233,21 @@ describe("getComprasPncp", () => {
             valor_total_homologado: 70,
           },
           {
+            portal_slug: PORTAL_RICO,
+            ano: 2032,
+            origem_dado: "repositorio_comprasgov",
+            item_id: "teste-rico-cg-9",
+            numero_controle_pncp: "teste-rico-cg-9",
+            modalidade: "pregao_eletronico",
+            licitacao_numero: "9",
+            numero_item: 1,
+            valor_total_estimado: 5000,
+            valor_total_homologado: 4000,
+          },
+          {
             portal_slug: OUTRO_PORTAL,
             ano: 2032,
+            origem_dado: "api_pncp",
             item_id: "teste-outro-7",
             numero_controle_pncp: "teste-outro-7",
             modalidade: "pregao_eletronico",
@@ -329,6 +352,10 @@ describe("getComprasPncp", () => {
       ).toEqual({
         situacao: "nao_avaliada",
       });
+      // compra do ComprasGov nunca é avaliada, e seus itens não entram na soma da compra da API de mesmo número
+      expect((await buscar("so-comprasgov-9")).anomaliaDesconto).toEqual({
+        situacao: "nao_avaliada",
+      });
       const comItens = await buscar("com-itens");
       expect(comItens.anomaliaDesconto).toEqual({
         situacao: "avaliada",
@@ -414,7 +441,7 @@ describe("getComprasPncp", () => {
         .execute();
       const resultado = await getComprasPncp({ portalSlug: PORTAL_TESTE });
       expect(resultado.coberturaCompras).toBe("pncp_completo");
-      expect(resultado.avisoSomenteComprasgov).toBeNull();
+      expect(resultado.avisoCoberturaCompras).toBeNull();
       expect(
         resultado.compras.every((item) => item.origemDado === "api_pncp"),
       ).toBe(true);
@@ -455,7 +482,7 @@ describe("getComprasPncp", () => {
         .execute();
       const resultado = await getComprasPncp({ portalSlug: OUTRO_PORTAL });
       expect(resultado.coberturaCompras).toBe("somente_comprasgov");
-      expect(resultado.avisoSomenteComprasgov).toBe("aviso do comprasgov");
+      expect(resultado.avisoCoberturaCompras).toBe("aviso do comprasgov");
       expect(resultado.compras[0].origemDado).toBe("repositorio_comprasgov");
     });
 

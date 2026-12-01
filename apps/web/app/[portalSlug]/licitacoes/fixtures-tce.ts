@@ -74,7 +74,7 @@ export function makePncp(
     totais: { quantidadeCompras: 0, valorEstimado: 0, valorHomologado: 0 },
     ultimoAnoComCompras: null,
     coberturaCompras: "pncp_completo",
-    avisoSomenteComprasgov: null,
+    avisoCoberturaCompras: null,
     ...overrides,
   };
 }

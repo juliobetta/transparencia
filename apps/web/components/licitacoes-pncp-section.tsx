@@ -31,9 +31,6 @@ function LinkPncp({ children }: { children: string }) {
 const TEXTO_SEM_COMPRAS_COMPRASGOV =
   "Não encontramos compras da Prefeitura nem de órgãos municipais publicadas pelo ComprasGov neste período.";
 
-const TEXTO_COMPRAS_PNCP_E_COMPRASGOV =
-  "Aqui aparecem as compras da Prefeitura publicadas no Portal Nacional de Contratações Públicas (PNCP). Dos demais órgãos municipais (fundos, autarquias e Câmara), aparecem só as publicadas pelo ComprasGov, o sistema de compras do governo federal.";
-
 /** Compras do PNCP: fonte própria, em lista separada do Tribunal de Contas, sem total conjunto. */
 export function LicitacoesPncpSection({
   pncp,
@@ -50,17 +47,20 @@ export function LicitacoesPncpSection({
   const outroAnoComCompras = semComprasNoAno && ultimoAnoComCompras !== null;
   const nenhumaCompra = semComprasNoAno && ultimoAnoComCompras === null;
   const somenteComprasgov = pncp?.coberturaCompras === "somente_comprasgov";
-  const avisoSomenteComprasgov = pncp?.avisoSomenteComprasgov ?? null;
+  const avisoCoberturaCompras = pncp?.avisoCoberturaCompras ?? null;
+  const descricao = somenteComprasgov
+    ? `Compras que órgãos municipais (Prefeitura, fundos, autarquias e Câmara) publicaram pelo ComprasGov, o sistema de compras do governo federal, em ${selectedYear}.`
+    : `Fonte própria, separada do Tribunal de Contas: as duas listas não são somadas nem comparadas. Dados declarados pela Prefeitura em ${selectedYear}.`;
   return (
     <SectionWithHeader
       id="compras-pncp"
       title="Quais compras a Prefeitura publicou no Portal Nacional de Contratações Públicas (PNCP)?"
-      description={`Fonte própria, separada do Tribunal de Contas: as duas listas não são somadas nem comparadas. Dados declarados pela Prefeitura em ${selectedYear}.`}
+      description={descricao}
     >
       {pncp === null && <ComprasPncpErro />}
-      {somenteComprasgov && avisoSomenteComprasgov !== null && (
+      {somenteComprasgov && avisoCoberturaCompras !== null && (
         <AlertBox type="info" title="Esta lista pode estar incompleta">
-          <p data-testid="aviso-somente-comprasgov">{avisoSomenteComprasgov}</p>
+          <p data-testid="aviso-somente-comprasgov">{avisoCoberturaCompras}</p>
         </AlertBox>
       )}
       {primeiroAno !== null && !somenteComprasgov && (
@@ -121,17 +121,19 @@ export function LicitacoesPncpSection({
             inexigibilidades não têm disputa, e por isso mostramos a data em que
             a compra foi publicada.
           </p>
-          {pncp.coberturaCompras === "pncp_completo" && (
-            <p
-              className="caption"
-              data-testid="aviso-compras-pncp-e-comprasgov"
-            >
-              {TEXTO_COMPRAS_PNCP_E_COMPRASGOV}
-            </p>
-          )}
-          <p className="caption">
-            Dados declarados pela Prefeitura no Portal Nacional de Contratações
-            Públicas (PNCP); este site não os confere.{" "}
+          {pncp.coberturaCompras === "pncp_completo" &&
+            avisoCoberturaCompras !== null && (
+              <p
+                className="caption"
+                data-testid="aviso-compras-pncp-e-comprasgov"
+              >
+                {avisoCoberturaCompras}
+              </p>
+            )}
+          <p className="caption" data-testid="rodape-fonte-compras">
+            {somenteComprasgov
+              ? "Dados publicados pelos órgãos municipais no ComprasGov, que os envia ao Portal Nacional de Contratações Públicas (PNCP); este site não os confere. "
+              : "Dados declarados pela Prefeitura no Portal Nacional de Contratações Públicas (PNCP); este site não os confere. "}
             <LinkPncp>Consultar no PNCP</LinkPncp>
           </p>
         </div>

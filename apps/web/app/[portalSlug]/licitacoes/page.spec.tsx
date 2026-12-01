@@ -53,6 +53,16 @@ describe("LicitacoesPage", () => {
     expect(screen.getByText("Taxa de Contratação Direta")).toBeInTheDocument();
   });
 
+  it("cidade com portal municipal não mostra a seção de compras do PNCP nem avisos do ComprasGov", async () => {
+    loadLicitacoesDataMock.mockResolvedValue(makeRaw());
+
+    const { container } = render(await LicitacoesPage(props));
+
+    expect(container.querySelector("#compras-pncp")).toBeNull();
+    expect(screen.queryByTestId("aviso-somente-comprasgov")).toBeNull();
+    expect(screen.queryByTestId("aviso-compras-pncp-e-comprasgov")).toBeNull();
+  });
+
   it("destaque: licitações ativas e total empenhado em contratos vigentes", async () => {
     loadLicitacoesDataMock.mockResolvedValue(
       makeRaw({

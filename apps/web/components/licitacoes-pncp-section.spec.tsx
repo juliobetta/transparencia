@@ -410,8 +410,14 @@ describe("LicitacoesPncpSection", () => {
   describe("cobertura das compras", () => {
     const aviso = "Aqui aparecem as compras publicadas pelo ComprasGov.";
 
-    it("cidade com a API do PNCP diz que os demais órgãos só aparecem pelo ComprasGov", () => {
-      desenhar({ pncp: pncpComUma() });
+    it("cidade com a API do PNCP mostra o aviso da lacuna: demais órgãos só aparecem pelo ComprasGov", () => {
+      desenhar({
+        pncp: {
+          ...pncpComUma(),
+          avisoCoberturaCompras:
+            "Dos demais órgãos municipais, aparecem só as publicadas pelo ComprasGov.",
+        },
+      });
       expect(
         screen.getByTestId("aviso-compras-pncp-e-comprasgov"),
       ).toHaveTextContent("só as publicadas pelo ComprasGov");
@@ -422,7 +428,7 @@ describe("LicitacoesPncpSection", () => {
       const pncp = {
         ...pncpComUma(),
         coberturaCompras: "somente_comprasgov" as const,
-        avisoSomenteComprasgov: aviso,
+        avisoCoberturaCompras: aviso,
       };
       desenhar({ pncp, primeiroAno: 2028 });
       expect(screen.getByTestId("aviso-somente-comprasgov")).toHaveTextContent(
@@ -434,11 +440,33 @@ describe("LicitacoesPncpSection", () => {
       ).toBeNull();
     });
 
+    it("cidade só com ComprasGov usa descrição e rodapé próprios, sem 'declarados pela Prefeitura', e não soma valores em reais", () => {
+      const pncp = {
+        ...makePncp({
+          compras: [compra],
+          totais: {
+            quantidadeCompras: 1,
+            valorEstimado: 123456,
+            valorHomologado: 654321,
+          },
+        }),
+        coberturaCompras: "somente_comprasgov" as const,
+        avisoCoberturaCompras: aviso,
+      };
+      const { container } = desenhar({ pncp });
+      expect(screen.getByTestId("rodape-fonte-compras")).toHaveTextContent(
+        "publicados pelos órgãos municipais no ComprasGov",
+      );
+      expect(container).not.toHaveTextContent("declarados pela Prefeitura");
+      expect(container).toHaveTextContent("órgãos municipais (Prefeitura");
+      expect(container).not.toHaveTextContent(/123\.456|654\.321/);
+    });
+
     it("cidade só com ComprasGov e sem nenhuma compra diz que não encontrou, nunca que não há compras", () => {
       const pncp = {
         ...makePncp(),
         coberturaCompras: "somente_comprasgov" as const,
-        avisoSomenteComprasgov: aviso,
+        avisoCoberturaCompras: aviso,
       };
       desenhar({ pncp, semCompras: true, primeiroAno: null });
       expect(screen.getByTestId("sem-compras-nenhum-ano")).toHaveTextContent(
