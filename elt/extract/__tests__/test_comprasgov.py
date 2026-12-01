@@ -286,3 +286,20 @@ def test_municipio_novo_reabre_o_mes_e_carga_restrita_nao_apaga_as_outras_cidade
     repo.publish(2026, 10, [compra("A"), compra("D", ibge=IBGE_B)], version="v2")
     run_sync(engine, repo, cod_ibges=(IBGE_A,))
     assert count(engine, "compras") == 2
+
+
+def test_head_com_erro_de_rede_vira_falha_do_mes_e_nao_derruba_os_outros(engine):
+    repo = FakeRepository()
+    repo.publish(2026, 9, [compra("A")])
+    repo.publish(2026, 10, [compra("B")])
+    broken = cg.source_url("compra", 2026, 9)
+
+    def head(url):
+        if url == broken:
+            raise ConnectionError("sem rede")
+        return repo.head(url)
+
+    summary = cg.sync(engine, date(2026, 9, 1), date(2026, 11, 1), {IBGE_A}, head=head, download=repo.download)
+    assert summary["falhas"] == ["2026_09"]
+    assert summary["baixados"] == ["2026_10"] and summary["indisponiveis"] == ["2026_11"]
+    assert count(engine, "compras") == 1

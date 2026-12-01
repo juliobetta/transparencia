@@ -323,7 +323,12 @@ def sync(
     with tempfile.TemporaryDirectory(prefix="comprasgov_") as tmp:
         for year, month in month_range(since, until):
             label = f"{year}_{month:02d}"
-            heads = {source_url(kind, year, month): head(source_url(kind, year, month)) for kind in FILE_KINDS}
+            try:
+                heads = {source_url(kind, year, month): head(source_url(kind, year, month)) for kind in FILE_KINDS}
+            except Exception as err:  # rede ou 5xx no HEAD: o mês fica para a próxima execução, os demais seguem
+                logger.error("ComprasGov %s: HEAD falhou: %s", label, err)
+                summary["falhas"].append(label)
+                continue
             if heads[source_url("compra", year, month)] is None:
                 summary["indisponiveis"].append(label)
                 continue
