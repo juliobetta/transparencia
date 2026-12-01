@@ -37,6 +37,7 @@ COMPRAS_COLUMNS = (
     "razao_social_orgao",
     "nome_unidade_orgao",
     "data_atualizacao_global",
+    "cod_ibge",
     "data_extracao",
 )
 ITENS_COLUMNS = (
@@ -54,6 +55,7 @@ ITENS_COLUMNS = (
     "valor_total_estimado",
     "situacao_item",
     "criterio_julgamento",
+    "cod_ibge",
     "data_extracao",
 )
 RESULTADOS_COLUMNS = (
@@ -70,6 +72,7 @@ RESULTADOS_COLUMNS = (
     "percentual_desconto",
     "situacao_resultado",
     "data_resultado",
+    "cod_ibge",
     "data_extracao",
 )
 

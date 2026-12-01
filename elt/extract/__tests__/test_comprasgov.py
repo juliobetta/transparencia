@@ -5,16 +5,22 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+import yaml
 from elt.extract import comprasgov as cg
 from sqlalchemy import text
 
 CNPJ_PREFEITURA = "11222333000181"
 CNPJ_OUTRO = "99888777000166"
+IBGE_A = "3300001"
+IBGE_B = "3300002"
+IBGE_FORA = "3399999"
 CNPJ_FORA_DO_CADASTRO = "55444333000122"
 
 COMPRA_HEADER = [
     "numero_controle_PNCP",
     "orgao_entidade_cnpj",
+    "orgao_entidade_esfera_id",
+    "unidade_orgao_codigo_ibge",
     "ano_compra_pncp",
     "sequencial_compra_pncp",
     "objeto_compra",
@@ -51,8 +57,20 @@ def _zip_bytes(header: list[str], rows: list[list[str]]) -> bytes:
     return out.getvalue()
 
 
-def compra(key: str, cnpj: str = CNPJ_PREFEITURA, excluida: str = "False", atual: str = "True") -> list[str]:
-    return [key, cnpj, "2026", "1", f"objeto {key}", "2026-10-02 10:00:00", "100.50000000", excluida, atual]
+def compra(key: str, ibge: str = IBGE_A, excluida: str = "False", atual: str = "True", esfera: str = "M") -> list[str]:
+    return [
+        key,
+        CNPJ_PREFEITURA,
+        esfera,
+        ibge,
+        "2026",
+        "1",
+        f"objeto {key}",
+        "2026-10-02 10:00:00",
+        "100.50000000",
+        excluida,
+        atual,
+    ]
 
 
 @pytest.fixture(autouse=True)
@@ -88,8 +106,8 @@ class FakeRepository:
         return "sha"
 
 
-def run_sync(engine, repo, cnpjs=(CNPJ_PREFEITURA, CNPJ_OUTRO), since=date(2026, 10, 1), until=date(2026, 10, 1)):
-    return cg.sync(engine, since, until, set(cnpjs), head=repo.head, download=repo.download)
+def run_sync(engine, repo, cod_ibges=(IBGE_A, IBGE_B), since=date(2026, 10, 1), until=date(2026, 10, 1)):
+    return cg.sync(engine, since, until, set(cod_ibges), head=repo.head, download=repo.download)
 
 
 def count(engine, table):
@@ -97,16 +115,18 @@ def count(engine, table):
         return conn.execute(text(f'select count(*) from raw_comprasgov."{table}"')).scalar_one()
 
 
-def test_filtra_por_cnpj_exclui_excluida_e_descarta_item_e_resultado_orfaos(engine):
+def test_filtra_por_municipio_e_esfera_exclui_excluida_e_descarta_item_e_resultado_orfaos(engine):
     repo = FakeRepository()
     repo.publish(
         2026,
         10,
         [
             compra("A"),
-            compra("B", cnpj=CNPJ_FORA_DO_CADASTRO),
+            compra("B", ibge=IBGE_FORA),
             compra("C", excluida="True"),
-            compra("D", cnpj=CNPJ_OUTRO),
+            compra("D", ibge=IBGE_B),
+            compra("E", esfera="E"),
+            compra("F", esfera="F"),
         ],
         itens=[
             ["A", CNPJ_PREFEITURA, "1", "caneta", "10"],
@@ -124,7 +144,7 @@ def test_filtra_por_cnpj_exclui_excluida_e_descarta_item_e_resultado_orfaos(engi
         keys = [r[0] for r in conn.execute(text("select numero_controle_pncp from raw_comprasgov.compras order by 1"))]
         origem = conn.execute(text("select distinct arquivo_origem from raw_comprasgov.compras")).scalar_one()
         fornecedores = [r[0] for r in conn.execute(text("select fornecedor_nome from raw_comprasgov.itens_resultados"))]
-    assert keys == ["A", "D"]
+    assert keys == ["A", "D"]  # E (estadual) e F (federal) ficam de fora
     assert origem == "2026_10"
     assert count(engine, "itens") == 1
     assert fornecedores == ["Fornecedor Vencedor"]
@@ -214,17 +234,36 @@ def test_mapeamento_traz_as_colunas_do_raw_pncp():
     assert mapped["modalidade_id"] == "8" and mapped["objeto_compra"] is None
 
 
-def test_cnpjs_do_cadastro_vem_do_yml_e_dos_seeds_sem_cnpj_invalido(tmp_path):
-    (tmp_path / "portals").mkdir()
-    (tmp_path / "seeds").mkdir()
-    (tmp_path / "portals" / "a-xx.yml").write_text(
-        f"slug: a-xx\nano_inicial: 2023\ncnpj_prefeitura: '{CNPJ_PREFEITURA}'\n"
-    )
-    (tmp_path / "portals" / "b-xx.yml").write_text("slug: b-xx\nano_inicial: 2021\n")
-    (tmp_path / "seeds" / "seed_a_xx_orgaos.csv").write_text(
-        f"portal_slug,empresa_id,nome,cnpj\na-xx,2,FUNDO,{CNPJ_OUTRO}\na-xx,3,SEM,\n"
-    )
-    (tmp_path / "seeds" / "seed_a_xx_siconfi_orgaos.csv").write_text("portal_slug,poder_orgao\na-xx,1\n")
-    assert cg.read_cnpjs(tmp_path / "portals", tmp_path / "seeds") == {CNPJ_PREFEITURA, CNPJ_OUTRO}
-    assert cg.read_first_year(tmp_path / "portals") == 2021
+def test_cod_ibge_do_cadastro_vem_do_yml_e_ignora_codigo_invalido(tmp_path):
+    (tmp_path / "a-xx.yml").write_text(f"slug: a-xx\nano_inicial: 2023\ncod_ibge: {IBGE_A}\n")
+    (tmp_path / "b-xx.yml").write_text("slug: b-xx\nano_inicial: 2021\ncod_ibge: 33\n")
+    assert cg.read_cod_ibges(tmp_path) == {IBGE_A}
+    assert cg.read_first_year(tmp_path) == 2021
     assert cg.month_range(date(2026, 11, 1), date(2027, 1, 1)) == [(2026, 11), (2026, 12), (2027, 1)]
+
+
+def test_ibge_vazio_ou_de_seis_digitos_e_descartado_e_contado(engine):
+    repo = FakeRepository()
+    repo.publish(2026, 10, [compra("A"), compra("G", ibge=""), compra("H", ibge="330000")])
+    run_sync(engine, repo)
+    assert count(engine, "compras") == 1
+    with engine.connect() as conn:
+        assert conn.execute(text("select cod_ibge from raw_comprasgov.compras")).scalar_one() == IBGE_A
+    counts = cg.load_month(
+        engine,
+        2026,
+        10,
+        {IBGE_A},
+        {cg.source_url(k, 2026, 10): repo.head(cg.source_url(k, 2026, 10)) for k in cg.FILE_KINDS},
+        repo.download,
+        Path(__import__("tempfile").mkdtemp()),
+    )
+    assert counts["ibge_invalido"] == 2
+
+
+def test_todo_municipio_do_cadastro_tem_cod_ibge_de_sete_digitos():
+    codes = [
+        str((yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("cod_ibge") or "")
+        for path in sorted(cg.PORTALS_DIR.glob("*.yml"))
+    ]
+    assert codes and all(len(code) == 7 and code.isdigit() for code in codes)
