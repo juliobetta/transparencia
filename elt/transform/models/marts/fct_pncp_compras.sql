@@ -24,6 +24,7 @@ with base as (
 select
     portal_slug,
     numero_controle_pncp,
+    origem_dado,
     ano_compra as ano,
     numero_compra,
     processo,

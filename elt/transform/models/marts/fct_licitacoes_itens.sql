@@ -28,6 +28,7 @@ licitacoes_municipais as (
 
 resultados as (
     select
+        portal_slug,
         numero_controle_pncp,
         numero_item,
         fornecedor_cnpj_cpf,
@@ -38,6 +39,7 @@ resultados as (
         situacao_resultado
     from (
         select
+            portal_slug,
             numero_controle_pncp,
             numero_item,
             fornecedor_cnpj_cpf,
@@ -47,7 +49,7 @@ resultados as (
             percentual_desconto,
             situacao_resultado,
             row_number() over (
-                partition by numero_controle_pncp, numero_item
+                partition by portal_slug, numero_controle_pncp, numero_item
                 order by sequencial_resultado asc
             ) as rn
         from {{ ref('stg_pncp__itens_resultados') }}
@@ -65,6 +67,7 @@ select
     ]) }} as item_id,
     coalesce(c.portal_slug, i.portal_slug) as portal_slug,
     i.numero_controle_pncp,
+    coalesce(c.origem_dado, i.origem_dado) as origem_dado,
     coalesce(c.modalidade_codigo, 'nao_informada') as modalidade,
     c.modalidade_id,
     -- nulo quando a coleta antiga nao gravou o srp: desconhecido nao e "nao"
@@ -92,11 +95,13 @@ select
     lower(replace(trim(coalesce(r.situacao_resultado, i.situacao_item)), ' ', '_')) as situacao_item
 from itens i
 left join compras c
-    on c.numero_controle_pncp = i.numero_controle_pncp
+    on c.portal_slug = i.portal_slug
+   and c.numero_controle_pncp = i.numero_controle_pncp
 left join licitacoes_municipais l
     on l.portal_slug = coalesce(c.portal_slug, i.portal_slug)
    and l.ano = coalesce(i.ano_compra, c.ano_compra)
    and l.sequencial_compra = coalesce(i.sequencial_compra, c.sequencial_compra)
 left join resultados r
-    on r.numero_controle_pncp = i.numero_controle_pncp
+    on r.portal_slug = i.portal_slug
+   and r.numero_controle_pncp = i.numero_controle_pncp
    and r.numero_item = i.numero_item

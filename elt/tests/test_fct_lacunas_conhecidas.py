@@ -144,3 +144,25 @@ def test_tce_estadual_sem_registros_nasce_so_para_cidade_sem_provedor_e_sem_cont
 
     assert {row[0] for row in nascidas} == esperadas
     assert all(row[1:4] == ("tce_estadual", "lacuna", None) and "{" not in row[4] for row in nascidas)
+
+
+def test_lacunas_de_cobertura_das_compras_nascem_conforme_a_cobertura_e_nunca_com_portal_proprio(conn):
+    por_cobertura = {
+        "somente_comprasgov": "compras_somente_comprasgov",
+        "pncp_completo": "compras_pncp_e_comprasgov",
+    }
+    cobertura = dict(
+        conn.execute(text("SELECT portal_slug, cobertura_compras FROM analytics.fct_pncp_cobertura_compras")).fetchall()
+    )
+    nascidas = conn.execute(
+        text(
+            "SELECT portal_slug, codigo, fonte, tipo, vigencia_fim, texto_cidadao "
+            "FROM analytics.fct_lacunas_conhecidas "
+            "WHERE codigo IN ('compras_somente_comprasgov', 'compras_pncp_e_comprasgov')"
+        )
+    ).fetchall()
+
+    esperadas = {(slug, por_cobertura[valor]) for slug, valor in cobertura.items() if valor in por_cobertura}
+    assert esperadas and {(row[0], row[1]) for row in nascidas} == esperadas
+    assert not {row[0] for row in nascidas} & {slug for slug, valor in cobertura.items() if valor == "portal_proprio"}
+    assert all(row[2:5] == ("pncp", "lacuna", None) and "ComprasGov" in row[5] for row in nascidas)

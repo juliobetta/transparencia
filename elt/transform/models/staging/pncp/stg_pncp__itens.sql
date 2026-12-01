@@ -2,11 +2,25 @@
 -- Casts text → numeric/integer e padroniza quantidades e valores.
 
 with source as (
-    select * from {{ source('raw_pncp', 'itens') }}
+    select * from (
+        {{ pncp_origens('itens', ['numero_controle_pncp', 'cnpj_orgao', 'ano_compra', 'sequencial_compra', 'numero_compra', 'numero_item', 'descricao', 'material_ou_servico', 'quantidade', 'unidade_medida', 'valor_unitario_estimado', 'valor_total_estimado', 'situacao_item', 'criterio_julgamento', 'data_extracao']) }}
+    ) origens
+    where origem_dado = 'api_pncp'
+        or not exists (
+            select 1
+            from ({{ pncp_compras_da_api() }}) api
+            where api.cnpj_clean = regexp_replace(coalesce(origens.cnpj_orgao, ''), '[^0-9]', '', 'g')
+                and api.ano_compra = nullif(trim(origens.ano_compra), '')
+                and api.sequencial_compra = nullif(trim(origens.sequencial_compra), '')
+        )
 ),
 
 orgaos_dedup as (
     {{ pncp_orgaos_por_cnpj() }}
+),
+
+portais_ibge as (
+    {{ pncp_portais_por_ibge() }}
 ),
 
 renamed as (
@@ -36,15 +50,19 @@ renamed as (
             else null
         end as valor_total_estimado,
         nullif(trim(situacao_item::text), '') as situacao_item,
-        nullif(trim(criterio_julgamento::text), '') as criterio_julgamento
+        nullif(trim(criterio_julgamento::text), '') as criterio_julgamento,
+        origem_dado,
+        prioridade_origem,
+        lpad(nullif(trim(cod_ibge::text), ''), 7, '0') as cod_ibge
     from source
 )
 
 select distinct on (r.cnpj_orgao, r.ano_compra, r.sequencial_compra, r.numero_item)
     r.numero_controle_pncp,
     r.cnpj_orgao,
-    o.portal_slug,
-    o.empresa_id,
+    coalesce(o.portal_slug, pt.portal_slug) as portal_slug,
+    coalesce(o.empresa_id, pt.empresa_id) as empresa_id,
+    r.origem_dado,
     r.ano_compra,
     r.sequencial_compra,
     r.numero_compra,
@@ -59,7 +77,11 @@ select distinct on (r.cnpj_orgao, r.ano_compra, r.sequencial_compra, r.numero_it
     r.criterio_julgamento
 from renamed r
 left join orgaos_dedup o
-    on o.cnpj_clean = regexp_replace(coalesce(r.cnpj_orgao, ''), '[^0-9]', '', 'g')
+    on r.origem_dado = 'api_pncp'
+    and o.cnpj_clean = regexp_replace(coalesce(r.cnpj_orgao, ''), '[^0-9]', '', 'g')
+left join portais_ibge pt
+    on r.origem_dado = 'repositorio_comprasgov'
+    and pt.cod_ibge = r.cod_ibge
 -- o raw traz o mesmo item com o número de controle curto (CNPJ-11/2026) e longo (CNPJ-1-000011/2026);
 -- fica o longo, que é o formato de stg_pncp__compras
-order by r.cnpj_orgao, r.ano_compra, r.sequencial_compra, r.numero_item, (r.numero_controle_pncp ~ '-1-') desc
+order by r.cnpj_orgao, r.ano_compra, r.sequencial_compra, r.numero_item, r.prioridade_origem, (r.numero_controle_pncp ~ '-1-') desc

@@ -85,7 +85,9 @@ pncp_dedup as (
                 order by length(coalesce(objeto_compra, '')) desc
             ) as rn
         from {{ ref('stg_pncp__compras') }}
-        where objeto_compra is not null
+        -- so a API do PNCP (Prefeitura) alimenta metricas e alertas; o repositorio do ComprasGov e um subconjunto
+        where origem_dado = 'api_pncp'
+          and objeto_compra is not null
           and portal_slug is not null
     ) sub
     where rn = 1
@@ -200,7 +202,8 @@ pncp_exclusivas as (
            or (c.processo is not null and l.processo = c.processo)
            or (l.edital_numero is not null and c.numero_compra like l.edital_numero || '/%')
        )
-    where m.licitacao_numero is null
+    where c.origem_dado = 'api_pncp'
+      and m.licitacao_numero is null
       and l.licitacao_numero is null
       and c.objeto_compra is not null
       and c.portal_slug is not null

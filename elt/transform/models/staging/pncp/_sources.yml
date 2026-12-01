@@ -73,3 +73,82 @@ sources:
           - name: situacao_resultado
           - name: data_resultado
           - name: data_extracao
+
+  - name: raw_comprasgov
+    schema: raw_comprasgov
+    description: "Repositório mensal do ComprasGov (PNCP), só órgãos municipais dos municípios do cadastro (filtro por cod_ibge e esfera M). Mesmas colunas do raw_pncp mais cod_ibge (unidade do órgão) e arquivo_origem (AAAA_MM)."
+    tables:
+      - name: compras
+        description: "Compras do repositório do ComprasGov"
+        meta:
+          primary_key: [numero_controle_pncp]
+        columns:
+          - name: numero_controle_pncp
+          - name: cnpj_orgao
+          - name: ano_compra
+          - name: sequencial_compra
+          - name: numero_compra
+          - name: processo
+          - name: objeto_compra
+          - name: link_sistema_origem
+          - name: modalidade_id
+          - name: modalidade_nome
+          - name: situacao_compra_id
+          - name: situacao_compra_nome
+          - name: data_publicacao_pncp
+          - name: data_abertura_proposta
+          - name: valor_total_estimado
+          - name: valor_total_homologado
+          - name: informacao_complementar
+          - name: srp
+          - name: razao_social_orgao
+          - name: nome_unidade_orgao
+          - name: data_atualizacao_global
+          - name: data_extracao
+          - name: cod_ibge
+          - name: arquivo_origem
+
+      - name: itens
+        description: "Itens do repositório do ComprasGov"
+        meta:
+          primary_key: [numero_controle_pncp, numero_item]
+        columns:
+          - name: numero_controle_pncp
+          - name: cnpj_orgao
+          - name: ano_compra
+          - name: sequencial_compra
+          - name: numero_compra
+          - name: numero_item
+          - name: descricao
+          - name: material_ou_servico
+          - name: quantidade
+          - name: unidade_medida
+          - name: valor_unitario_estimado
+          - name: valor_total_estimado
+          - name: situacao_item
+          - name: criterio_julgamento
+          - name: data_extracao
+          - name: cod_ibge
+          - name: arquivo_origem
+
+      - name: itens_resultados
+        description: "Resultados do repositório do ComprasGov (cancelados não entram)"
+        meta:
+          primary_key: [numero_controle_pncp, numero_item, sequencial_resultado]
+        columns:
+          - name: numero_controle_pncp
+          - name: cnpj_orgao
+          - name: ano_compra
+          - name: sequencial_compra
+          - name: numero_item
+          - name: sequencial_resultado
+          - name: fornecedor_cnpj_cpf
+          - name: fornecedor_nome
+          - name: valor_unitario_homologado
+          - name: valor_total_homologado
+          - name: percentual_desconto
+          - name: situacao_resultado
+          - name: data_resultado
+          - name: data_extracao
+          - name: cod_ibge
+          - name: arquivo_origem
