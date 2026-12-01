@@ -41,6 +41,8 @@ export interface PortalConfig {
   slugsLegados: string[];
   /** Código IBGE de 7 dígitos; ausente quando o cadastro não o traz. */
   codIbge?: number;
+  /** Mesorregião do IBGE, do cadastro; ausente quando a cidade não tem região. */
+  regiao?: string;
   dataExtracao: string;
   dataExtracaoDate: Date | null;
   previdencia: PrevidenciaConfig;
@@ -157,6 +159,7 @@ export function parseRowToPortalConfig(
     brasaoFonteUrl: String(row.brasao_fonte_url || ""),
     slugsLegados: parseSlugsLegados(row.slugs_legados),
     codIbge: Number(row.cod_ibge) || undefined,
+    regiao: String(row.regiao ?? "").trim() || undefined,
     dataExtracao: dataExtracaoStr,
     dataExtracaoDate,
     previdencia,
