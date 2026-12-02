@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "../utils/cn";
 import { Button } from "./button";
 
@@ -70,6 +71,9 @@ export interface CitySelectorProps<T extends CitySelectorPortal> {
 
 /** Cidades a partir das quais a busca e as regiões aparecem; abaixo disso, lista simples. */
 export const CITY_SELECTOR_MIN_FOR_SEARCH = 5;
+
+/** Largura máxima do popover do sidebar, em px (maior que o sidebar). */
+const POPOVER_MAX_WIDTH = 416;
 
 const WITHOUT_REGION_LABEL = "Outras cidades";
 
@@ -465,6 +469,12 @@ export function CitySelector<T extends CitySelectorPortal>(
     className,
   } = props;
   const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+  } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -475,10 +485,33 @@ export function CitySelector<T extends CitySelectorPortal>(
     if (returnFocus) triggerRef.current?.focus();
   }, []);
 
+  // Popover fora do container do sidebar: posição fixa calculada a partir do botão, em portal no body.
   useEffect(() => {
-    if (!open) return;
+    if (!open || variant !== "popover") return;
+    const measure = () => {
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const margin = 16;
+      setAnchor({
+        top: rect.bottom + 4,
+        left: rect.left,
+        width: Math.min(
+          POPOVER_MAX_WIDTH,
+          window.innerWidth - rect.left - margin,
+        ),
+        maxHeight: window.innerHeight - rect.bottom - 4 - margin,
+      });
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [open, variant]);
+
+  const panelMounted = variant !== "popover" || anchor !== null;
+  useEffect(() => {
+    if (!open || !panelMounted) return;
     searchInputRef.current?.focus();
-  }, [open]);
+  }, [open, panelMounted]);
 
   useEffect(() => {
     if (!open || variant !== "sheet") return;
@@ -586,16 +619,25 @@ export function CitySelector<T extends CitySelectorPortal>(
         />
       </button>
 
-      {open && variant === "popover" ? (
-        <section
-          id={`${baseId}-panel`}
-          ref={sheetRef}
-          aria-label="Escolher cidade"
-          className="border-ink bg-page absolute top-full right-0 left-0 z-30 mt-1 max-h-[70vh] overflow-y-auto rounded-md border p-3"
-        >
-          {panel}
-        </section>
-      ) : null}
+      {open && variant === "popover" && anchor
+        ? createPortal(
+            <section
+              id={`${baseId}-panel`}
+              ref={sheetRef}
+              aria-label="Escolher cidade"
+              style={{
+                top: anchor.top,
+                left: anchor.left,
+                width: anchor.width,
+                maxHeight: anchor.maxHeight,
+              }}
+              className="border-ink bg-page fixed z-70 overflow-y-auto rounded-md border p-3"
+            >
+              {panel}
+            </section>,
+            document.body,
+          )
+        : null}
 
       {open && variant === "sheet" ? (
         <div
