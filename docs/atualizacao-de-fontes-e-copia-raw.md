@@ -20,11 +20,12 @@ Origem: `DATABASE_URL` (localhost). Destino: só `DESTINATION_DATABASE_URL` (con
 
 ```
 export DESTINATION_DATABASE_URL=postgresql://...            # na sessão de quem executa; nunca como argumento
-make elt/copiar-raw PORTAIS="slug-uf" PRINT_DDL=1           # DDL que falta no destino (a ferramenta nunca cria DDL)
+make elt/copiar-raw PORTAIS="slug-uf" PRINT_DDL=1           # DDL que falta no destino (só imprime; a ferramenta não executa DDL)
 make elt/copiar-raw PORTAIS="slug-uf"                       # dry-run: origem x destino x ação por tabela
 make elt/copiar-raw PORTAIS="slug-uf" SCHEMAS="raw_siconfi" LIMIT=10 EXECUTAR=1 [ALLOW_REMOTE=1]
-make elt/copiar-raw VERIFY=1 PORTAIS=x COPY_LOG=<log>       # contagem e soma origem x destino das unidades copiadas
-make elt/copiar-raw REVERT_LOG=<log> PORTAIS=x [ALLOW_REMOTE=1]
+make elt/copiar-raw TODAS=1 SCHEMAS="raw_comprasgov" EXECUTAR=1   # cadastro inteiro só com TODAS=1 explícito
+make elt/copiar-raw VERIFY=1 COPY_LOG=<log>                # contagem e soma origem x destino das unidades do log (--log é obrigatório)
+make elt/copiar-raw REVERT_LOG=<log> [ALLOW_REMOTE=1]
 ```
 
 - Destino remoto exige `ALLOW_REMOTE=1`; escrita em pooler em modo transação é recusada. Lock de sessão impede duas escritas simultâneas.
@@ -33,5 +34,7 @@ make elt/copiar-raw REVERT_LOG=<log> PORTAIS=x [ALLOW_REMOTE=1]
 - **Controle do ComprasGov exige `--todas`:** cada linha de `raw_comprasgov.arquivos` traz a assinatura do conjunto de cidades da carga; só entra se as cidades da execução formarem esse conjunto. Em lote (`PORTAIS`/`LIMIT`) o controle não vai e a ferramenta avisa; sem ele a produção pode rebaixar ~3 GB. Rode `SCHEMAS=raw_comprasgov` sem `PORTAIS` numa execução só; os demais schemas podem seguir em lotes.
 - Fora da allow-list: `raw_fiorilli` e os `raw_<slug antigo>`. Schema `raw_*` novo sem classificação aborta o pré-voo.
 - Pré-voo: colunas e tipos origem x destino por tabela; qualquer diferença aborta sem escrever.
-- Reversão apaga só unidades `copied` cuja contagem no destino ainda confere com a do log; controle com linhas anteriores não é revertido.
+- O log grava a impressão do destino (`host:porta/banco`, sem senha) e a foto (contagem e soma das colunas numéricas) de cada tabela copiada. A reversão só apaga a unidade `copied` se o destino atual for o mesmo do log e a foto ainda conferir; senão recusa. Controle com linhas anteriores não é revertido.
+- Permissões no destino: a ferramenta não cria DDL nem tabela temporária; precisa de `INSERT`/`DELETE`/`SELECT` nas tabelas raw. Tabelas de controle entram com `ON CONFLICT DO NOTHING` e o pré-voo exige PK ou índice único nelas.
+- Os modos `--executar`, `--verify`, `--print-ddl` e `--revert-from-log` são mutuamente exclusivos.
 - Antes de escrever: disco do destino com folga de 30% (índice da PK da MSC e WAL), máquina com boa saída de rede, lotes por schema.

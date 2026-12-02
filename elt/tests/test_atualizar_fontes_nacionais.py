@@ -103,3 +103,19 @@ def test_relatorio_mostra_antes_e_depois_e_sem_novidade():
     assert atualizacao.attempt_row(attempt, 10, 10).status == atualizacao.STATUS_NO_NEWS
     changed = atualizacao.attempt_row(attempt, 10, 14)
     assert (changed.status, changed.rows_before, changed.rows_after) == ("ok", 10, 14)
+
+
+def test_celula_do_relatorio_escapa_barra_quebra_de_linha_e_segredo():
+    cell = atualizacao.escape_cell("a|b\nc token=xyz senha: segredo")
+    assert "|" not in cell.replace("\\|", "") and "\n" not in cell
+    assert "xyz" not in cell and "segredo" not in cell
+
+
+def test_fonte_de_comando_unico_mostra_a_soma_uma_vez_so():
+    extra = [
+        atualizacao.ReportRow("emendas_estaduais", "fonte_a", "ok", 0, 0, 1.0),
+        atualizacao.ReportRow("emendas_estaduais", "fonte_b", "ok", 0, 0, 2.0),
+    ]
+    rows = atualizacao.report_rows([], extra, {}, lambda _source, _slug: 5, PORTALS)
+    assert len(rows) == 1
+    assert (rows[0].portal_slug, rows[0].rows_after, rows[0].duration_seconds) == ("(todas)", 10, 3.0)

@@ -1,5 +1,6 @@
 """Travas de segurança de conexão compartilhadas pelos scripts que escrevem ou leem em lote (Regra 15)."""
 
+import re
 from urllib.parse import parse_qs, urlparse
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
@@ -46,7 +47,25 @@ def acquire_advisory_lock(conn, key: int, message: str) -> None:
     conn.commit()
 
 
+def _normalized_host(host: str | None) -> str:
+    lowered = (host or "").lower()
+    return "localhost" if lowered in LOCAL_HOSTS else lowered
+
+
 def same_database(url_a: str, url_b: str) -> bool:
-    """Mesmo host, porta e banco (usuário e senha não distinguem bancos)."""
+    """Mesmo host (localhost, 127.0.0.1 e ::1 valem o mesmo), porta e banco; usuário e senha não distinguem bancos."""
     a, b = urlparse(url_a), urlparse(url_b)
-    return ((a.hostname or "").lower(), a.port or 5432, a.path) == ((b.hostname or "").lower(), b.port or 5432, b.path)
+    return (_normalized_host(a.hostname), a.port or 5432, a.path) == (
+        _normalized_host(b.hostname),
+        b.port or 5432,
+        b.path,
+    )
+
+
+_CREDENTIALS_IN_URL = re.compile(r"(\w+://)[^\s/@]+@")
+_SECRET_ASSIGNMENT = re.compile(r"(?i)\b(password|passwd|senha|token|secret|api[_-]?key|authorization)(\s*[=:]\s*)\S+")
+
+
+def mask_secrets(text: str) -> str:
+    """Esconde credenciais de URL (`esquema://usuário:senha@`) e pares `senha=...`/`token: ...` de mensagens e logs."""
+    return _SECRET_ASSIGNMENT.sub(r"\1\2***", _CREDENTIALS_IN_URL.sub(r"\1***@", text))

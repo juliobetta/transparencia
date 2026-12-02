@@ -10,9 +10,10 @@ from pathlib import Path
 
 import psycopg2
 import pytest
+import yaml
 from psycopg2 import sql
 
-from elt.core.db_guard import AdvisoryLockBusyError, NonLocalDatabaseError
+from elt.core.db_guard import AdvisoryLockBusyError, NonLocalDatabaseError, mask_secrets, same_database
 from elt.scripts import copiar_raw as copia
 
 ADMIN_URL = "postgresql://postgres:postgres@localhost:5545/postgres"
@@ -280,3 +281,75 @@ def test_aviso_quando_o_lote_nao_leva_o_controle_do_comprasgov(tmp_path, capsys)
     assert "raw_comprasgov.arquivos não serão copiadas" in capsys.readouterr().err
     copia.run(_args(tmp_path, executar=False), ENVIRON)  # as duas cidades da assinatura: sem aviso
     assert "AVISO" not in capsys.readouterr().err
+
+
+def _declared_raw_schemas() -> set[str]:
+    sources_files = (copia.ROOT / "elt" / "transform" / "models" / "staging").glob("*/_sources.yml")
+    found: set[str] = set()
+    for path in sources_files:
+        for source in (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("sources") or []:
+            if str(source.get("schema", "")).startswith("raw_"):
+                found.add(source["schema"])
+    return found
+
+
+def test_schemas_raw_dos_sources_estao_todos_classificados_e_vice_versa():
+    declared = _declared_raw_schemas()
+    classified = set(copia.COPYABLE_SCHEMAS) | set(copia.EXCLUDED_SCHEMAS)
+    assert declared - classified == set(), "schema raw_* novo precisa entrar em COPYABLE_SCHEMAS ou EXCLUDED_SCHEMAS"
+    assert classified - declared == set(), "schema classificado sem declaração em _sources.yml"
+
+
+def test_same_database_normaliza_localhost():
+    assert same_database("postgresql://a:b@localhost:5545/x", "postgresql://c:d@127.0.0.1:5545/x")
+    assert same_database("postgresql://a:b@[::1]:5545/x", "postgresql://a:b@localhost:5545/x")
+    assert not same_database("postgresql://a:b@localhost:5545/x", "postgresql://a:b@localhost:5544/x")
+
+
+def test_mask_secrets_esconde_credenciais_e_tokens():
+    masked = mask_secrets("falha em postgresql://usuario:segredo@servidor/db com token=abc123 e password: xyz")
+    assert "segredo" not in masked and "abc123" not in masked and "xyz" not in masked
+
+
+@pytest.mark.usefixtures("databases")
+def test_modos_sao_mutuamente_exclusivos_e_verify_exige_log(tmp_path):
+    with pytest.raises(SystemExit):
+        copia.build_parser().parse_args(["--todas", "--executar", "--verify"])
+    with pytest.raises(copia.CopyError, match="--log"):
+        copia.run(_args(tmp_path, executar=False, verify=True, log=None), ENVIRON)
+    with pytest.raises(copia.CopyError, match="não encontrado"):
+        copia.run(_args(tmp_path, executar=False, revert_from_log=tmp_path / "nao-existe.jsonl"), ENVIRON)
+
+
+def test_preflight_exige_pk_nas_tabelas_de_controle(databases, tmp_path, capsys):
+    _, destination = databases
+    with destination.cursor() as cur:
+        cur.execute("ALTER TABLE raw_comprasgov.arquivos DROP CONSTRAINT arquivos_pkey")
+    destination.commit()
+    assert copia.run(_args(tmp_path), ENVIRON) == 3
+    assert "sem PK ou índice único" in capsys.readouterr().err
+    assert _count(destination, "raw_siconfi.siconfi_rgf") == 0
+
+
+def test_revert_recusa_destino_diferente_ou_foto_alterada(databases, tmp_path):
+    _, destination = databases
+    log = tmp_path / "copia.jsonl"
+    copia.run(_args(tmp_path), ENVIRON)
+
+    # mesmo número de linhas, valor alterado: a foto (soma) não confere
+    with destination.cursor() as cur:
+        cur.execute(
+            "UPDATE raw_siconfi.siconfi_rgf SET valor = valor + 1 WHERE portal_slug = %s AND linha = 1", (CITY_X.slug,)
+        )
+    destination.commit()
+    assert copia.run(_args(tmp_path, executar=False, revert_from_log=log), ENVIRON) == 1
+    assert _count(destination, "raw_siconfi.siconfi_rgf", f"portal_slug = '{CITY_X.slug}'") == 3
+
+    # log de outro destino é recusado inteiro
+    entries = [json.loads(line) for line in log.read_text().splitlines()]
+    other = tmp_path / "outro.jsonl"
+    other.write_text("\n".join(json.dumps({**e, "destino": "outro-host:5432/x"}) for e in entries) + "\n")
+    assert copia.run(_args(tmp_path, executar=False, revert_from_log=other), ENVIRON) == 1
+    assert _count(destination, "raw_siconfi.siconfi_rgf", f"portal_slug = '{CITY_X.slug}'") == 3
+    assert entries[0]["destino"].endswith(f"/{DESTINATION_DB}")
+    assert "postgres:postgres" not in entries[0]["destino"]

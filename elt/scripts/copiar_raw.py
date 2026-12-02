@@ -33,9 +33,11 @@ from elt.core.db_guard import (
     acquire_advisory_lock,
     assert_local_database,
     looks_like_pooler,
+    mask_secrets,
     same_database,
 )
 from psycopg2 import sql
+from psycopg2.extras import Json
 
 logger = logging.getLogger(__name__)
 
@@ -92,6 +94,7 @@ STATUS_COPIED = "copied"
 STATUS_FAILED = "failed"
 STATUS_REVERTED = "reverted"
 
+CONTROL_CHUNK_ROWS = 1000
 NUMERIC_TYPES = ("smallint", "integer", "bigint", "numeric", "real", "double precision")
 
 
@@ -336,12 +339,65 @@ def control_warning(source, signature: str) -> str | None:
     )
 
 
-def plan_table(source, destination, spec: TableSpec, city: City) -> TablePlan:
-    where = city_filter(spec, city)
-    if where is None:
+CountMap = dict[str, dict[str, int]]  # tabela qualificada -> chave de cidade -> linhas
+
+
+def group_expression(spec: TableSpec) -> sql.Composable:
+    """Expressão que identifica a cidade de cada linha (a mesma chave que `city_filter` compara)."""
+    match spec.kind:
+        case "slug":
+            return sql.SQL("portal_slug::text")
+        case "cod_ibge":
+            return sql.SQL("cod_ibge::text")
+        case "cnpj":
+            return sql.SQL("regexp_replace(cnpj_orgao, '\\D', '', 'g')")
+    match spec.control_rule:
+        case "ibge6":
+            return sql.SQL("codigo_ibge6::text")
+        case "fonte_da_uf":
+            return sql.SQL("codigo_fonte::text")
+        case _:
+            return sql.SQL("'*'")
+
+
+def table_counts(conn, spec: TableSpec) -> dict[str, int]:
+    """Linhas por chave de cidade em uma única varredura da tabela (em vez de uma contagem por cidade)."""
+    expression = group_expression(spec)
+    with conn.cursor() as cur:
+        cur.execute(sql.SQL("SELECT {k}, COUNT(*) FROM {t} GROUP BY 1").format(k=expression, t=spec.identifier))
+        return {str(key): rows for key, rows in cur.fetchall()}
+
+
+def count_map(conn, specs: list[TableSpec]) -> CountMap:
+    return {spec.qualified: table_counts(conn, spec) for spec in specs}
+
+
+def city_rows(counts: dict[str, int], spec: TableSpec, city: City) -> int | None:
+    """Linhas da cidade no mapa de contagens; `None` quando o cadastro não tem a chave (a tabela é pulada)."""
+    match spec.kind:
+        case "slug":
+            return counts.get(city.slug, 0)
+        case "cod_ibge":
+            return counts.get(city.cod_ibge, 0) if city.cod_ibge else None
+        case "cnpj":
+            return counts.get(city.cnpj, 0) if city.cnpj else None
+    match spec.control_rule:
+        case "ibge6":
+            return counts.get(city.ibge6, 0) if city.cod_ibge else None
+        case "fonte_da_uf":
+            fontes = state_sources(city.uf)
+            return sum(counts.get(fonte, 0) for fonte in fontes) if fontes else None
+        case _:
+            return counts.get("*", 0)
+
+
+def plan_table(
+    source, spec: TableSpec, city: City, source_counts: dict[str, int], destination_counts: dict[str, int]
+) -> TablePlan:
+    source_rows = city_rows(source_counts, spec, city)
+    destination_rows = city_rows(destination_counts, spec, city)
+    if source_rows is None or destination_rows is None:
         return TablePlan(spec, action=ACTION_NO_KEY)
-    source_rows = count_rows(source, spec, where)
-    destination_rows = count_rows(destination, spec, where)
     plan = TablePlan(spec, source_rows, destination_rows)
     if spec.kind == KIND_CONTROL:
         # Destino que já tem todas as linhas do filtro não precisa receber o fluxo de novo (cada cidade da UF repetiria).
@@ -356,24 +412,33 @@ def plan_table(source, destination, spec: TableSpec, city: City) -> TablePlan:
     return plan
 
 
-def legacy_rows_in_destination(destination, specs: list[TableSpec], city: City) -> int:
+def legacy_rows_in_destination(destination_counts: CountMap, specs: list[TableSpec], city: City) -> int:
     """Linhas da cidade sob slug antigo no destino (migração de slug ainda não aplicada ali)."""
-    if not city.legacy_slugs:
-        return 0
     return sum(
-        count_rows(destination, spec, sql.SQL("portal_slug = ANY({})").format(sql.Literal(list(city.legacy_slugs))))
+        destination_counts[spec.qualified].get(legacy, 0)
         for spec in specs
         if spec.kind == KIND_SLUG
+        for legacy in city.legacy_slugs
     )
 
 
-def plan_unit(source, destination, specs: list[TableSpec], city: City, schema: str, legacy_rows: int) -> UnitPlan:
+def plan_unit(
+    source,
+    specs: list[TableSpec],
+    city: City,
+    schema: str,
+    source_counts: CountMap,
+    destination_counts: CountMap,
+) -> UnitPlan:
     unit = UnitPlan(city, schema)
     schema_specs = [spec for spec in specs if spec.schema == schema]
-    if legacy_rows:
+    if legacy_rows_in_destination(destination_counts, specs, city):
         unit.tables = [TablePlan(spec, action=ACTION_LEGACY) for spec in schema_specs]
         return unit
-    plans = [plan_table(source, destination, spec, city) for spec in schema_specs]
+    plans = [
+        plan_table(source, spec, city, source_counts[spec.qualified], destination_counts[spec.qualified])
+        for spec in schema_specs
+    ]
     copies_data = any(p.action == ACTION_COPY for p in plans if p.spec.kind != KIND_CONTROL)
     has_data = any(p.spec.kind != KIND_CONTROL for p in plans)
     # Controle só acompanha dado copiado; schema só de controle (emendas estaduais) copia sempre, sem sobrescrever.
@@ -409,7 +474,18 @@ def preflight(source, destination, specs: list[TableSpec], cities: dict[str, Cit
             problems.append(
                 f"{spec.qualified}: colunas ou tipos diferentes (origem {source_columns} x destino {destination_columns})"
             )
+        elif spec.kind == KIND_CONTROL and not has_unique_key(destination, spec):
+            problems.append(f"{spec.qualified}: sem PK ou índice único no destino (exigido por ON CONFLICT DO NOTHING)")
     return problems
+
+
+def has_unique_key(conn, spec: TableSpec) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT EXISTS (SELECT 1 FROM pg_index WHERE indrelid = %s::regclass AND indisunique AND indisvalid)",
+            (spec.qualified,),
+        )
+        return cur.fetchone()[0]
 
 
 def print_ddl(source, destination, specs: list[TableSpec]) -> str:
@@ -511,25 +587,34 @@ def copy_table(source, destination, plan: TablePlan, city: City, signature: str 
         if spec.kind != KIND_CONTROL:
             written = stream_copy(source, cur, select, sql.SQL("{} ({})").format(spec.identifier, column_list))
             return plan.source_rows, written
-        cur.execute(
-            sql.SQL("CREATE TEMP TABLE copiar_raw_tmp (LIKE {} INCLUDING DEFAULTS) ON COMMIT DROP").format(
-                spec.identifier
-            )
-        )
-        written = stream_copy(source, cur, select, sql.SQL("copiar_raw_tmp ({})").format(column_list))
+        # Tabela pequena de controle: vai como JSON e entra por `jsonb_populate_recordset` + `ON CONFLICT DO NOTHING`
+        # (sem tabela temporária: nada de DDL, nem de sessão, no destino).
         extra = (
-            sql.SQL(" WHERE filtro = {}").format(sql.Literal(signature))
+            sql.SQL(" AND filtro = {}").format(sql.Literal(signature))
             if spec.control_rule == "arquivos_comprasgov"
             else sql.SQL("")
         )
-        cur.execute(
-            sql.SQL("INSERT INTO {t} ({c}) SELECT {c} FROM copiar_raw_tmp{extra} ON CONFLICT DO NOTHING").format(
-                t=spec.identifier, c=column_list, extra=extra
+        with source.cursor() as source_cursor:
+            source_cursor.execute(
+                sql.SQL("SELECT to_jsonb(t) FROM {} t WHERE {}{}").format(spec.identifier, where, extra)
             )
-        )
-        inserted = cur.rowcount
-        cur.execute("DROP TABLE copiar_raw_tmp")
-        return inserted, written
+            rows = [row[0] for row in source_cursor.fetchall()]
+        inserted = 0
+        for start in range(0, len(rows), CONTROL_CHUNK_ROWS):
+            cur.execute(
+                sql.SQL(
+                    "INSERT INTO {t} SELECT * FROM jsonb_populate_recordset(NULL::{t}, %s::jsonb) ON CONFLICT DO NOTHING"
+                ).format(t=spec.identifier),
+                (Json(rows[start : start + CONTROL_CHUNK_ROWS]),),
+            )
+            inserted += cur.rowcount
+        return inserted, len(json.dumps(rows))
+
+
+def describe_connection(conn) -> str:
+    """`host:porta/banco` da conexão, sem usuário nem senha: a impressão do destino gravada no log."""
+    parameters = conn.get_dsn_parameters()
+    return f"{parameters.get('host', '')}:{parameters.get('port', '')}/{parameters.get('dbname', '')}"
 
 
 def append_log(log_path: Path, entry: dict) -> None:
@@ -547,6 +632,7 @@ def execute_unit(source, destination, unit: UnitPlan, signature: str | None, log
         "portal_slug": unit.city.slug,
         "schema": unit.schema,
         "started_at": started.isoformat(),
+        "destino": describe_connection(destination),
         "tables": [],
     }
     try:
@@ -569,6 +655,8 @@ def execute_unit(source, destination, unit: UnitPlan, signature: str | None, log
                     "inseridas": inserted,
                     "depois": count_rows(destination, plan.spec, where),
                     "bytes": written,
+                    # Foto (contagem e somas) logo após a escrita: a reversão só apaga se o destino ainda a repetir.
+                    "foto": photo(destination, plan.spec, where),
                 }
             entry["tables"].append(table_entry)
         destination.commit()
@@ -576,7 +664,7 @@ def execute_unit(source, destination, unit: UnitPlan, signature: str | None, log
     except Exception as err:  # unidade desfeita; as demais continuam
         destination.rollback()
         entry["status"] = STATUS_FAILED
-        entry["error"] = f"{type(err).__name__}: {err}"
+        entry["error"] = mask_secrets(f"{type(err).__name__}: {err}")
     finally:
         source.rollback()
     entry["duration_seconds"] = round(time.monotonic() - clock, 2)
@@ -641,9 +729,13 @@ def verify_log(source, destination, log_path: Path, cities: dict[str, City]) -> 
 
 
 def revert_log(destination, log_path: Path, cities: dict[str, City]) -> tuple[list[str], list[str]]:
-    """Apaga do destino só as unidades `copied` cuja contagem atual confere com `depois`. (revertidas, recusadas)."""
+    """Apaga do destino só as unidades `copied` do mesmo destino cuja foto (contagem e somas) ainda confere.
+
+    Devolve (revertidas, recusadas).
+    """
     reverted: list[str] = []
     refused: list[str] = []
+    fingerprint = describe_connection(destination)
     for entry in latest_entries(log_path).values():
         if entry["status"] != STATUS_COPIED:
             continue
@@ -654,15 +746,20 @@ def revert_log(destination, log_path: Path, cities: dict[str, City]) -> tuple[li
             for t in entry["tables"]
             if t["action"] == ACTION_COPY and (t["kind"] != KIND_CONTROL or t.get("inseridas", 0) > 0)
         ]
+        if entry.get("destino") != fingerprint:
+            refused.append(f"{entry['unit']}: o log é do destino {entry.get('destino')}, este é {fingerprint}")
+            continue
         stale = [
             t["table"]
             for t in copied
-            if count_rows(destination, spec_of(entry, t), city_filter(spec_of(entry, t), city)) != t["depois"]
+            if t.get("foto") is None
+            or photo(destination, spec_of(entry, t), city_filter(spec_of(entry, t), city)) != t["foto"]
         ]
         preexisting = [t["table"] for t in copied if t["kind"] == KIND_CONTROL and t["antes"] > 0]
         if stale or preexisting:
             refused.append(
-                f"{entry['unit']}: contagem mudou ({stale}) ou controle com linhas anteriores ({preexisting})"
+                f"{entry['unit']}: destino diferente da foto do log ({stale}) ou controle com linhas anteriores "
+                f"({preexisting})"
             )
             destination.rollback()
             continue
@@ -675,7 +772,7 @@ def revert_log(destination, log_path: Path, cities: dict[str, City]) -> tuple[li
             destination.commit()
         except Exception as err:
             destination.rollback()
-            refused.append(f"{entry['unit']}: {type(err).__name__}: {err}")
+            refused.append(mask_secrets(f"{entry['unit']}: {type(err).__name__}: {err}"))
             continue
         reverted.append(entry["unit"])
         append_log(log_path, {**entry, "status": STATUS_REVERTED})
@@ -707,10 +804,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--todas", action="store_true", help="todas as cidades do cadastro")
     parser.add_argument("--schema", nargs="+", choices=COPYABLE_SCHEMAS, help="só estes schemas (lote)")
     parser.add_argument("--limit", type=int, help="só as N primeiras cidades (lote)")
-    parser.add_argument("--executar", action="store_true", help="escreve no destino (sem isso, só lê)")
-    parser.add_argument("--verify", action="store_true", help="confere o log: contagem e soma origem x destino")
-    parser.add_argument("--print-ddl", action="store_true", help="imprime o DDL que falta no destino; não executa")
-    parser.add_argument("--revert-from-log", type=Path, help="apaga do destino as unidades `copied` do log")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--executar", action="store_true", help="escreve no destino (sem isso, só lê)")
+    mode.add_argument("--verify", action="store_true", help="confere o log (--log): contagem e soma origem x destino")
+    mode.add_argument("--print-ddl", action="store_true", help="imprime o DDL que falta no destino; não executa")
+    mode.add_argument("--revert-from-log", type=Path, help="apaga do destino as unidades `copied` do log")
     parser.add_argument("--log", type=Path, help="JSONL de cópia (padrão: data/rodadas/copia-raw-AAAAMMDD.jsonl)")
     parser.add_argument("--allow-remote", action="store_true", help="aceita destino fora do localhost (Regra 15)")
     parser.add_argument("--allow-pooler", action="store_true", help="aceita pooler em modo transação (sem trava)")
@@ -734,6 +832,11 @@ def run(args, environ: Mapping[str, str] | None = None) -> int:
         source_url, destination_url, allow_remote=args.allow_remote, allow_pooler=args.allow_pooler, write=write
     )
     cities = load_cities()
+    if args.verify and not args.log:
+        raise CopyError("--verify exige --log <arquivo> (o log da cópia a conferir)")
+    for existing_log in (args.log if args.verify else None, args.revert_from_log):
+        if existing_log is not None and not existing_log.is_file():
+            raise CopyError(f"log não encontrado: {existing_log}")
     log_path = args.log or DEFAULT_LOG_DIR / f"copia-raw-{datetime.now():%Y%m%d}.jsonl"
     source, destination = psycopg2.connect(source_url), psycopg2.connect(destination_url)
     try:
@@ -763,13 +866,14 @@ def run(args, environ: Mapping[str, str] | None = None) -> int:
             print(print_ddl(source, destination, specs))
             return 0
         if problems := preflight(source, destination, specs, cities):
-            print("pré-voo falhou, nada escrito:\n" + "\n".join(problems), file=sys.stderr)
+            print(mask_secrets("pré-voo falhou, nada escrito:\n" + "\n".join(problems)), file=sys.stderr)
             return 3
         signature = comprasgov_filter_signature(selected)
         if "raw_comprasgov" in schemas and (warning := control_warning(source, signature)):
             print(warning, file=sys.stderr)
+        source_counts, destination_counts = count_map(source, specs), count_map(destination, specs)
         units = [
-            plan_unit(source, destination, specs, city, schema, legacy_rows_in_destination(destination, specs, city))
+            plan_unit(source, specs, city, schema, source_counts, destination_counts)
             for city in selected
             for schema in schemas
         ]
@@ -780,10 +884,13 @@ def run(args, environ: Mapping[str, str] | None = None) -> int:
             print("[dry-run: nada escrito; use --executar]")
             return 0
 
-        # Replaneja cada unidade na hora de escrever: o controle compartilhado que a unidade anterior já levou vira skip.
+        # Replaneja cada unidade na hora de escrever: o controle compartilhado que a unidade anterior já levou vira skip
+        # (só as tabelas de controle do schema são recontadas; as de dado são por cidade e não mudam).
         def replan(unit: UnitPlan) -> UnitPlan:
-            legacy_rows = legacy_rows_in_destination(destination, specs, unit.city)
-            return plan_unit(source, destination, specs, unit.city, unit.schema, legacy_rows)
+            controls = [s for s in specs if s.schema == unit.schema and s.kind == KIND_CONTROL]
+            fresh_counts = {**destination_counts, **count_map(destination, controls)}
+            destination.rollback()
+            return plan_unit(source, specs, unit.city, unit.schema, source_counts, fresh_counts)
 
         entries: list[dict] = []
         for unit in units:
@@ -806,7 +913,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return run(build_parser().parse_args(argv))
     except (CopyError, NonLocalDatabaseError, AdvisoryLockBusyError) as err:
-        print(f"erro: {err}", file=sys.stderr)
+        print(mask_secrets(f"erro: {err}"), file=sys.stderr)
         return 2
 
 

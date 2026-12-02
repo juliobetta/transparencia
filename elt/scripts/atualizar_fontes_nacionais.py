@@ -33,7 +33,7 @@ from pathlib import Path
 
 import yaml
 from dotenv import load_dotenv
-from elt.core.db_guard import NonLocalDatabaseError, assert_local_database
+from elt.core.db_guard import NonLocalDatabaseError, assert_local_database, mask_secrets
 from elt.scripts import run_national_sources as national
 from elt.scripts.run_national_sources import CommandRunner, python_command
 
@@ -163,6 +163,7 @@ def run_update(
     runner: CommandRunner = national.subprocess_runner,
     counter: Counter,
     has_raw: HasRawCheck,
+    refresh: Callable[[], None] = lambda: None,
     workers: int = 1,
     clock: Callable[[], float] = time.monotonic,
 ) -> list[ReportRow]:
@@ -226,6 +227,7 @@ def run_update(
             runner,
             clock,
         )
+    refresh()  # as contagens do `depois` não podem vir do cache de antes das fases
     return report_rows(attempts, extra, before, counter, portals)
 
 
@@ -246,7 +248,7 @@ def run_command_sources(
                 0,
                 0,
                 round(clock() - started, 2),
-                "" if status == "ok" else national._tail(result),
+                "" if status == "ok" else mask_secrets(national._tail(result)),
             )
         )
     return rows
@@ -267,18 +269,35 @@ def report_rows(
         )
         for attempt in by_key.values()
     ]
-    # fontes de comando único: a foto antes/depois vale por cidade, somada na linha da fonte
+    # Fontes de comando próprio: por cidade (INEP) a foto é da própria cidade; as de comando único (ComprasGov, emendas
+    # estaduais) viram uma linha por fonte, com a soma uma só vez (e não repetida por comando).
+    per_city = [row for row in extra if row.portal_slug in portals]
+    shared: dict[str, list[ReportRow]] = {}
+    for row in extra:
+        if row.portal_slug not in portals:
+            shared.setdefault(row.source, []).append(row)
     snapshots = [
         ReportRow(
             row.source,
             row.portal_slug,
             row.status,
-            sum(before.get((row.source, slug), 0) for slug in portals),
-            sum(counter(row.source, slug) for slug in portals),
+            before.get((row.source, row.portal_slug), 0),
+            counter(row.source, row.portal_slug),
             row.duration_seconds,
             row.note,
         )
-        for row in extra
+        for row in per_city
+    ] + [
+        ReportRow(
+            source,
+            "(todas)",
+            national.STATUS_FAILED if any(r.status == national.STATUS_FAILED for r in group) else national.STATUS_OK,
+            sum(before.get((source, slug), 0) for slug in portals),
+            sum(counter(source, slug) for slug in portals),
+            round(sum(r.duration_seconds for r in group), 2),
+            "; ".join(f"{r.portal_slug}: {r.note}" for r in group if r.note),
+        )
+        for source, group in shared.items()
     ]
     return [*rows, *snapshots]
 
@@ -292,8 +311,13 @@ def attempt_row(attempt: national.Attempt, rows_before: int, rows_after: int) ->
         rows_before,
         rows_after,
         attempt.duration_seconds,
-        attempt.error or "",
+        mask_secrets(attempt.error or ""),
     )
+
+
+def escape_cell(text: str) -> str:
+    """Nota de célula de tabela Markdown: sem credenciais, sem `|` e sem quebra de linha."""
+    return " ".join(mask_secrets(text).replace("|", "\\|").split())
 
 
 def format_report(rows: list[ReportRow], window: Window, generated_at: datetime) -> str:
@@ -303,7 +327,8 @@ def format_report(rows: list[ReportRow], window: Window, generated_at: datetime)
         "| fonte | cidade | status | linhas antes | linhas depois | duração (s) | nota |\n|---|---|---|---:|---:|---:|---|\n"
     )
     body = "\n".join(
-        f"| {r.source} | {r.portal_slug} | {r.status} | {r.rows_before} | {r.rows_after} | {r.duration_seconds} | {r.note} |"
+        f"| {r.source} | {r.portal_slug} | {r.status} | {r.rows_before} | {r.rows_after} | {r.duration_seconds} | "
+        f"{escape_cell(r.note)} |"
         for r in rows
     )
     return header + body + "\n"
@@ -312,8 +337,8 @@ def format_report(rows: list[ReportRow], window: Window, generated_at: datetime)
 # --- contagem no banco local ---------------------------------------------------------------------------------
 
 
-def make_database_helpers() -> tuple[Counter, HasRawCheck]:
-    """Contagem e existência de raw por (fonte, cidade), reusando as chaves de cidade da ferramenta de cópia."""
+def make_database_helpers() -> tuple[Counter, HasRawCheck, Callable[[], None]]:
+    """Contagem e existência de raw por (fonte, cidade): uma varredura por tabela (GROUP BY), em cache até `refresh`."""
     import psycopg2
     from elt.scripts import copiar_raw
 
@@ -323,6 +348,7 @@ def make_database_helpers() -> tuple[Counter, HasRawCheck]:
     schemas = sorted({prefix.split(".")[0] for prefixes in SOURCE_TABLES.values() for prefix in prefixes})
     present = set(copiar_raw.list_raw_schemas(conn))
     specs = copiar_raw.discover_specs(conn, [schema for schema in schemas if schema in present])
+    cache: dict[str, dict[str, int]] = {}
 
     def specs_of(source: str) -> list:
         prefixes = SOURCE_TABLES.get(source, ())
@@ -338,12 +364,12 @@ def make_database_helpers() -> tuple[Counter, HasRawCheck]:
             return 0
         total = 0
         for spec in specs_of(source):
-            where = copiar_raw.city_filter(spec, city)
-            if where is not None:
-                total += copiar_raw.count_rows(conn, spec, where)
+            if spec.qualified not in cache:
+                cache[spec.qualified] = copiar_raw.table_counts(conn, spec)
+            total += copiar_raw.city_rows(cache[spec.qualified], spec, city) or 0
         return total
 
-    return counter, lambda source, slug: counter(source, slug) > 0
+    return counter, lambda source, slug: counter(source, slug) > 0, cache.clear
 
 
 # --- CLI -------------------------------------------------------------------------------------------------------
@@ -382,9 +408,16 @@ def main(argv: list[str] | None = None) -> int:
     except NonLocalDatabaseError as err:
         print(f"erro: {err}", file=sys.stderr)
         return 2
-    counter, has_raw = make_database_helpers()
+    counter, has_raw, refresh = make_database_helpers()
     rows = run_update(
-        portals, sources, window=window, log_path=log_path, counter=counter, has_raw=has_raw, workers=args.workers
+        portals,
+        sources,
+        window=window,
+        log_path=log_path,
+        counter=counter,
+        has_raw=has_raw,
+        refresh=refresh,
+        workers=args.workers,
     )
     report_path = log_path.with_suffix(".md")
     report_path.write_text(format_report(rows, window, datetime.now(timezone.utc)), encoding="utf-8")
