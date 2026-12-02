@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Search, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Search, X } from "lucide-react";
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -93,7 +93,7 @@ function Highlight({
   return (
     <>
       {text.slice(0, start)}
-      <mark className="bg-line2 text-ink rounded-sm">
+      <mark className="bg-transparent font-bold text-inherit underline decoration-2 underline-offset-[3px]">
         {text.slice(start, end)}
       </mark>
       {text.slice(end)}
@@ -208,8 +208,8 @@ function CitySelectorPanel<T extends CitySelectorPortal>({
   ) => {
     const current = cidade.portal.portalSlug === selectedSlug;
     const classes = cn(
-      "focus-visible:outline-focus-ring hover:bg-line2 flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-sm break-words focus-visible:outline-2 focus-visible:outline-offset-2",
-      current && "font-bold",
+      "focus-visible:outline-focus-ring hover:bg-line2 flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-2 py-2 text-left text-sm break-words focus-visible:outline-2 focus-visible:outline-offset-2",
+      current && "font-semibold",
     );
     const content = (
       <>
@@ -232,7 +232,7 @@ function CitySelectorPanel<T extends CitySelectorPortal>({
           ) : null}
         </span>
         {current ? (
-          <span className="text-mute shrink-0 text-xs font-medium">
+          <span className="text-ok-text shrink-0 text-xs font-medium">
             Cidade atual
           </span>
         ) : null}
@@ -273,7 +273,13 @@ function CitySelectorPanel<T extends CitySelectorPortal>({
   })();
 
   const list = (cidades: CitySelectorCity<T>[], extra?: boolean) => (
-    <ul className="list-none">
+    <ul
+      className={cn(
+        "list-none pb-2",
+        variant === "page" &&
+          "grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-3",
+      )}
+    >
       {cidades.map((c) => (
         <li key={c.portal.portalSlug}>
           {cityButton(c, extra ? { highlight: true } : undefined)}
@@ -283,12 +289,22 @@ function CitySelectorPanel<T extends CitySelectorPortal>({
   );
 
   const content = (() => {
+    if (groups.length === 0) {
+      return (
+        <div className="border-line space-y-1 border p-4">
+          <h3>Municípios Integrados</h3>
+          <p className="text-mute text-sm">
+            Nenhuma cidade cadastrada ainda. Assim que houver, ela aparece aqui.
+          </p>
+        </div>
+      );
+    }
     if (!hasSearch) {
       return list(groups.flatMap((g) => g.regions.flatMap((r) => r.cidades)));
     }
     if (searching && results.length === 0) {
       return (
-        <div className="space-y-2 text-sm">
+        <div className="border-line space-y-2 border border-dashed p-4 text-sm">
           <p>
             Não encontramos nenhuma cidade com “{text.trim()}”. Confira a grafia
             ou peça a sua cidade.
@@ -321,7 +337,7 @@ function CitySelectorPanel<T extends CitySelectorPortal>({
       );
     }
     return (
-      <div className="space-y-1">
+      <div>
         {activeUfGroup?.regions.map((regiao) => {
           const key = `${activeUfGroup.uf}|${regiao.key}`;
           if (regiao.withoutHeader) {
@@ -336,8 +352,9 @@ function CitySelectorPanel<T extends CitySelectorPortal>({
           return (
             <section key={key}>
               {variant === "page" ? (
-                <h3 className="text-mute py-2">
-                  {label} <span className="font-normal">({total})</span>
+                <h3 className="border-line flex items-baseline justify-between gap-3 border-t px-1 pt-2 pb-1">
+                  {label}
+                  <span className="text-mute text-xs font-normal">{total}</span>
                 </h3>
               ) : (
                 <button
@@ -347,19 +364,21 @@ function CitySelectorPanel<T extends CitySelectorPortal>({
                   aria-controls={listId}
                   aria-label={`${label}, ${total}`}
                   onClick={() => toggle(key)}
-                  className="focus-visible:outline-focus-ring hover:bg-line2 flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="border-line focus-visible:outline-focus-ring hover:bg-line2 flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 border-t px-1 py-2 text-left text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
-                  <span>{label}</span>
-                  <span className="text-mute flex items-center gap-2 text-xs font-normal">
-                    {regiao.cidades.length}
-                    <ChevronDown
+                  <span className="flex min-w-0 items-center gap-2">
+                    <ChevronRight
                       aria-hidden="true"
                       strokeWidth={1.6}
                       className={cn(
-                        "h-4 w-4 transition-transform",
-                        isOpen && "rotate-180",
+                        "text-mute h-4 w-4 shrink-0 transition-transform",
+                        isOpen && "rotate-90",
                       )}
                     />
+                    {label}
+                  </span>
+                  <span className="text-mute text-xs font-normal whitespace-nowrap">
+                    {total}
                   </span>
                 </button>
               )}
@@ -380,7 +399,7 @@ function CitySelectorPanel<T extends CitySelectorPortal>({
         <div>
           <label
             htmlFor={`${baseId}-busca`}
-            className="text-mute mb-1 block text-xs font-medium"
+            className="text-ink mb-1 block text-sm font-medium"
           >
             Buscar cidade
           </label>
@@ -403,11 +422,11 @@ function CitySelectorPanel<T extends CitySelectorPortal>({
           </div>
         </div>
       ) : null}
-      <p aria-live="polite" className="sr-only">
+      <p aria-live="polite" className="text-mute text-xs">
         {announcement}
       </p>
 
-      {hasSearch && multiUf ? (
+      {hasSearch && groups.length > 0 ? (
         // biome-ignore lint/a11y/useSemanticElements: fieldset traria borda e recuos próprios; o grupo só rotula os botões de estado
         <div className="flex flex-wrap gap-2" role="group" aria-label="Estado">
           {groups.map((g) => (
@@ -421,6 +440,7 @@ function CitySelectorPanel<T extends CitySelectorPortal>({
               )}
             >
               {g.uf}
+              <span className="font-normal opacity-75">{g.totalCities}</span>
             </Button>
           ))}
         </div>
@@ -571,7 +591,7 @@ export function CitySelector<T extends CitySelectorPortal>(
           id={`${baseId}-panel`}
           ref={sheetRef}
           aria-label="Escolher cidade"
-          className="border-line bg-page absolute top-full right-0 left-0 z-30 mt-1 max-h-[70vh] overflow-y-auto rounded-md border p-3"
+          className="border-ink bg-page absolute top-full right-0 left-0 z-30 mt-1 max-h-[70vh] overflow-y-auto rounded-md border p-3"
         >
           {panel}
         </section>
@@ -585,7 +605,7 @@ export function CitySelector<T extends CitySelectorPortal>(
           aria-modal="true"
           aria-label="Escolher cidade"
           onKeyDown={trapFocus}
-          className="bg-page fixed inset-x-0 top-12 bottom-0 z-50 flex flex-col"
+          className="bg-page border-ink fixed inset-x-0 top-12 bottom-0 z-50 flex flex-col border-t"
         >
           <div className="border-line flex items-center justify-between border-b px-4 py-2">
             <p className="font-serif text-sm font-bold">Escolher cidade</p>

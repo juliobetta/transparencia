@@ -44,10 +44,10 @@ context:
 
 `packages/ui`: `CitySelector` com três apresentações do mesmo núcleo (`variant`: `page` | `popover` | `sheet`). Sem estado de cidade próprio: recebe `portais`, `selectedSlug`, `onSelect` (ou links, na home).
 
-**Núcleo (lógica pura em `@transparencia/db`):** `groupPortaisByUfAndRegiao(portais)` devolve UFs ordenadas (pt-BR) → grupos de região ordenados → cidades ordenadas. Regras: cidade sem `regiao` vai para o grupo “Outras cidades” da própria UF; região com **uma** cidade e UF com uma cidade não geram cabeçalho vazio (a cidade aparece direto, com a sigla da UF); uma UF só não gera seletor de estado; lista vazia devolve estrutura vazia. A UF vem de `uf`; os nomes de grupo vêm de `regiao`. Busca normalizada sem acento e sem diferenciar maiúsculas (função também no pacote, testada).
+**Núcleo (lógica pura em `@transparencia/db`):** `groupPortaisByUfAndRegiao(portais)` devolve UFs ordenadas (pt-BR) → grupos de região ordenados → cidades ordenadas. Regras: cidade sem `regiao` vai para o grupo “Outras cidades” da própria UF; região com **uma** cidade e UF com uma cidade não geram cabeçalho vazio (a cidade aparece direto, com a sigla da UF); o filtro de estados aparece sempre, inclusive com uma UF só (decisão do Julio em 2026-12-01, depois do mockup); lista vazia devolve estrutura vazia. A UF vem de `uf`; os nomes de grupo vêm de `regiao`. Busca normalizada sem acento e sem diferenciar maiúsculas (função também no pacote, testada).
 
 **Comportamento (igual ao mockup):**
-- Várias UFs: botões de estado (`aria-pressed`) no topo; abre na UF da cidade atual. Com busca ativa, procura em todas as UFs e mostra a sigla ao lado da cidade.
+- Botões de estado sempre visíveis (também com uma UF só) (`aria-pressed`) no topo; abre na UF da cidade atual. Com busca ativa, procura em todas as UFs e mostra a sigla ao lado da cidade.
 - `popover`/`sheet`: uma linha por região (botão com `aria-expanded` e contagem); só as cidades das regiões abertas entram no DOM; a região da cidade atual abre sozinha; com busca, tudo que combina fica aberto, com o trecho encontrado marcado e a região ao lado do nome.
 - `page` (home): regiões sempre abertas na UF escolhida, como lista de links para a cidade.
 - Estado vazio da busca: texto com a grafia digitada, botão “Ver todas as cidades” e o caminho para pedir a cidade.
@@ -66,7 +66,7 @@ Sem virtualização na v1. Fechado: uma linha por região. Aberto: só as cidade
 
 ## Acceptance Criteria
 
-1. **Given** o cadastro com as 92 cidades do RJ, **When** a home abre, **Then** pergunta “Qual é a sua cidade?”, mostra 6 grupos de região com a contagem de cidades, sem botão de estado e sem cabeçalho de UF.
+1. **Given** o cadastro com as 92 cidades do RJ, **When** a home abre, **Then** pergunta “Qual é a sua cidade?”, mostra o filtro de estados (um botão, RJ, com a contagem) e 6 grupos de região com a contagem de cidades, sem cabeçalho de UF.
 2. **Given** cidades de mais de uma UF, **When** o seletor abre, **Then** há um botão por UF, abre na UF da cidade atual, e escolher outra UF troca os grupos.
 3. **Given** uma UF com uma só cidade, **Then** a cidade aparece com a sigla da UF, sem cabeçalho de região vazio.
 4. **Given** cidade sem `regiao`, **Then** ela aparece em “Outras cidades” da UF, nunca com cabeçalho vazio ou “undefined”.

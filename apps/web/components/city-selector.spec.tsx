@@ -58,9 +58,14 @@ const montar = (
 describe.each(["page", "popover", "sheet"] as const)(
   "CitySelector (%s)",
   (variant) => {
-    it("sem botão de estado numa UF só e com a cidade atual marcada em texto", () => {
+    it("mostra o filtro de estados mesmo com uma UF só e marca a cidade atual em texto", () => {
       montar(variant, umaUf);
-      expect(screen.queryByRole("group", { name: "Estado" })).toBeNull();
+      const estados = within(screen.getByRole("group", { name: "Estado" }));
+      expect(estados.getAllByRole("button")).toHaveLength(1);
+      expect(estados.getByRole("button", { name: /^UF-A/ })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
       expect(screen.getByText("Cidade atual")).toBeInTheDocument();
       expect(document.querySelector("select")).toBeNull();
     });
@@ -69,11 +74,11 @@ describe.each(["page", "popover", "sheet"] as const)(
       montar(variant, duasUfs);
       const estados = within(screen.getByRole("group", { name: "Estado" }));
       expect(estados.getAllByRole("button")).toHaveLength(2);
-      expect(estados.getByRole("button", { name: "UF-A" })).toHaveAttribute(
+      expect(estados.getByRole("button", { name: /^UF-A/ })).toHaveAttribute(
         "aria-pressed",
         "true",
       );
-      fireEvent.click(estados.getByRole("button", { name: "UF-B" }));
+      fireEvent.click(estados.getByRole("button", { name: /^UF-B/ }));
       expect(screen.getByText(/Cidade Outra/)).toBeInTheDocument();
     });
 
@@ -177,6 +182,7 @@ describe("CitySelector regiões e teclado", () => {
 
   it("cadastro vazio não quebra", () => {
     montar("page", []);
+    expect(screen.getByText("Municípios Integrados")).toBeInTheDocument();
     expect(document.body.textContent).not.toContain("undefined");
   });
 

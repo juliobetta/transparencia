@@ -95,7 +95,7 @@ describe("MunicipalLandingClient", () => {
     expect(
       screen.getByRole("heading", { level: 1, name: "Qual é a sua cidade?" }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "Estado" })).toBeNull();
+    expect(screen.getByRole("group", { name: "Estado" })).toBeInTheDocument();
     expect(screen.getByText(/Região A/)).toBeInTheDocument();
     expect(screen.getByText(/Região B/)).toBeInTheDocument();
 
