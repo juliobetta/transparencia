@@ -2,12 +2,14 @@
 
 import { BProgress } from "@bprogress/core";
 import type { PortalConfig } from "@transparencia/db";
-import { ArrowRight, Landmark, Search } from "lucide-react";
+import { cityGrouper } from "@transparencia/db/src/portais-agrupamento";
+import { CITY_SELECTOR_MIN_FOR_SEARCH, CitySelector } from "@transparencia/ui";
+import { ArrowRight, Landmark } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import posthog from "posthog-js";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { CityInterestBlock } from "../components/city-interest-block";
 
 interface MunicipalLandingClientProps {
@@ -19,7 +21,6 @@ function MunicipalLandingContent({ portais }: MunicipalLandingClientProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isRedirecting, setIsRedirecting] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     try {
@@ -87,32 +88,6 @@ function MunicipalLandingContent({ portais }: MunicipalLandingClientProps) {
     router.push(targetUrl);
   };
 
-  const filteredPortais = useMemo(() => {
-    if (!searchQuery.trim() || portais.length < 5) {
-      return portais;
-    }
-    const cleanQuery = searchQuery
-      .trim()
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "");
-
-    return portais.filter((portal) => {
-      const name = portal.displayName
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "");
-      const slug = portal.portalSlug.toLowerCase();
-      const city = (portal.cidadeClean || "").toLowerCase();
-
-      return (
-        name.includes(cleanQuery) ||
-        slug.includes(cleanQuery) ||
-        city.includes(cleanQuery)
-      );
-    });
-  }, [portais, searchQuery]);
-
   if (isRedirecting) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center p-6">
@@ -125,7 +100,7 @@ function MunicipalLandingContent({ portais }: MunicipalLandingClientProps) {
     );
   }
 
-  const showSearch = portais.length >= 5;
+  const showSelector = portais.length >= CITY_SELECTOR_MIN_FOR_SEARCH;
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center py-8 sm:py-14">
@@ -150,30 +125,28 @@ function MunicipalLandingContent({ portais }: MunicipalLandingClientProps) {
           </div>
         </div>
 
-        <h1 className="mt-4">Selecione o Município</h1>
+        <h1 className="mt-4">
+          {showSelector ? "Qual é a sua cidade?" : "Selecione o Município"}
+        </h1>
       </header>
 
-      {/* Campo de Busca (apenas a partir de 5 cidades) */}
-      {showSearch && (
-        <div className="relative mx-auto mb-8 w-full max-w-xl">
-          <div className="relative flex items-center">
-            <Search className="text-mute pointer-events-none absolute left-4 h-4 w-4" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar município"
-              aria-label="Buscar município"
-              className="border-line bg-page text-ink placeholder:text-mute focus:border-brand focus:ring-brand/20 w-full rounded-lg border py-3 pr-20 pl-11 text-sm shadow-xs transition-colors focus:ring-2 focus:outline-none"
-            />
-            <span className="text-mute pointer-events-none absolute right-4 text-xs font-medium">
-              {filteredPortais.length} de {portais.length}
-            </span>
-          </div>
-        </div>
+      {showSelector && (
+        <section
+          aria-label="Municípios disponíveis"
+          className="mx-auto w-full max-w-4xl"
+        >
+          <CitySelector
+            variant="page"
+            portais={portais}
+            grouper={cityGrouper}
+            hrefFor={(slug) => `/${slug}`}
+            onSelect={handleSelectPortal}
+            requestCityHref="#em-breve-titulo"
+          />
+        </section>
       )}
 
-      {portais.length > 0 && (
+      {!showSelector && portais.length > 0 && (
         <h2 className="eyebrow mx-auto mb-3 w-full max-w-4xl">
           Já disponíveis
         </h2>
@@ -181,10 +154,11 @@ function MunicipalLandingContent({ portais }: MunicipalLandingClientProps) {
 
       {/* Grid de Municípios */}
       <section
+        hidden={showSelector}
         aria-label="Municípios disponíveis"
         className="mx-auto grid w-full max-w-4xl grid-cols-1 gap-6 sm:grid-cols-2"
       >
-        {filteredPortais.map((portal) => {
+        {(showSelector ? [] : portais).map((portal) => {
           const cityName = portal.displayName.replace(
             /^Prefeitura (Municipal )?de\s+/i,
             "",
@@ -282,15 +256,6 @@ function MunicipalLandingContent({ portais }: MunicipalLandingClientProps) {
           );
         })}
       </section>
-
-      {/* Estado vazio quando busca não tem resultados */}
-      {showSearch && filteredPortais.length === 0 && (
-        <div className="border-line mx-auto w-full max-w-xl rounded-lg border border-dashed p-8 text-center">
-          <p className="text-mute text-sm">
-            Nenhum município encontrado para &ldquo;{searchQuery}&rdquo;.
-          </p>
-        </div>
-      )}
 
       <CityInterestBlock totalPortais={portais.length} />
     </div>

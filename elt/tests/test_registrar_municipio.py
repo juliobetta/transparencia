@@ -8,6 +8,7 @@ import pytest
 import yaml
 
 from elt.core.config import PortalConfig, resolve_raw_schema
+from elt.scripts import preencher_regiao_portais as preencher
 from elt.scripts import registrar_municipio as rm
 
 COD_IBGE = 1234567
@@ -22,8 +23,12 @@ def _resp(status: int = 200, json_body=None, content: bytes = b"") -> MagicMock:
     return resp
 
 
-def _ibge(nome: str = "Cidade Exemplo", uf: str = "ZZ") -> MagicMock:
-    return _resp(json_body=[{"id": COD_IBGE, "nome": nome, "microrregiao": {"mesorregiao": {"UF": {"sigla": uf}}}}])
+def _ibge(nome: str = "Cidade Exemplo", uf: str = "ZZ", regiao: str = "Região Exemplo") -> MagicMock:
+    return _resp(
+        json_body=[
+            {"id": COD_IBGE, "nome": nome, "microrregiao": {"mesorregiao": {"nome": regiao, "UF": {"sigla": uf}}}}
+        ]
+    )
 
 
 def _wikidata(file_name: str | None = "Brasao_exemplo.svg") -> MagicMock:
@@ -47,7 +52,7 @@ def paths(tmp_path: Path) -> dict:
     seed = tmp_path / "seed_portais.csv"
     seed.write_text(
         ",".join(rm.SEED_COLUMNS)
-        + "\nantigo_prefeitura,Prefeitura Antiga,ZZ,,,ANTIGA,2020,1,brasao-antigo.png,true,,,,[],7654321,false,,,,,,\n",
+        + "\nantigo_prefeitura,Prefeitura Antiga,ZZ,,,ANTIGA,2020,1,brasao-antigo.png,true,,,,[],7654321,false,,,,,,,\n",
         encoding="utf-8",
     )
     return {"seed_path": seed, "portals_dir": tmp_path / "portals", "brasoes_dir": tmp_path / "public" / "brasoes"}
@@ -93,6 +98,7 @@ def test_municipio_novo_com_brasao_grava_seed_yml_e_arquivo(paths):
     assert linha["brasao_asset"] == "brasoes/cidade-exemplo-zz.svg"
     assert linha["brasao_fonte_url"] == PAGINA_COMMONS
     assert linha["cod_ibge"] == str(COD_IBGE)
+    assert linha["regiao"] == "Região Exemplo"
     assert linha["ano_inicial"] == "2020"  # herdado do seed existente, sem ano fixo no código
     assert (paths["brasoes_dir"] / "cidade-exemplo-zz.svg").read_bytes() == b"<svg/>"
     yml = yaml.safe_load((paths["portals_dir"] / "cidade-exemplo-zz.yml").read_text(encoding="utf-8"))
@@ -661,3 +667,58 @@ def test_chamadas_ao_wikimedia_respeitam_o_intervalo_minimo_entre_elas(paths, mo
 
     # Uma consulta por cidade, uma atrás da outra: a primeira espera a folga e a seguinte o intervalo inteiro.
     assert sem_espera_do_wikimedia == [rm.WIKIMEDIA_MIN_INTERVAL_SECONDS - 0.5, rm.WIKIMEDIA_MIN_INTERVAL_SECONDS]
+
+
+def test_municipio_sem_mesorregiao_no_ibge_grava_regiao_vazia_e_avisa(paths, caplog):
+    _run(paths, ibge=_ibge(regiao=""))
+
+    assert next(r for r in _seed_rows(paths) if r["portal_slug"] == "cidade-exemplo-zz")["regiao"] == ""
+    assert "mesorregião" in caplog.text
+
+
+def test_carga_unica_preenche_so_vazios_e_e_idempotente(tmp_path):
+    seed = tmp_path / "seed.csv"
+    rm.write_seed(
+        seed,
+        [
+            {**{c: "" for c in rm.SEED_COLUMNS}, "portal_slug": "a-zz", "cod_ibge": "1234567"},
+            {
+                **{c: "" for c in rm.SEED_COLUMNS},
+                "portal_slug": "b-zz",
+                "cod_ibge": "7654321",
+                "regiao": "Já Preenchida",
+            },
+        ],
+    )
+    with patch.object(rm.requests, "get", return_value=_ibge()) as get:
+        primeira = preencher.preencher_regioes(seed)
+        segunda = preencher.preencher_regioes(seed)
+
+    assert primeira == {"a-zz": "Região Exemplo"}
+    assert segunda == {}
+    assert get.call_count == 1
+    assert {r["portal_slug"]: r["regiao"] for r in rm.read_seed(seed)} == {
+        "a-zz": "Região Exemplo",
+        "b-zz": "Já Preenchida",
+    }
+
+
+def test_carga_unica_dry_run_nao_escreve_e_falha_da_api_deixa_vazio(tmp_path):
+    seed = tmp_path / "seed.csv"
+    rm.write_seed(seed, [{**{c: "" for c in rm.SEED_COLUMNS}, "portal_slug": "a-zz", "cod_ibge": "1234567"}])
+    antes = seed.read_text(encoding="utf-8")
+    with patch.object(rm.requests, "get", return_value=_ibge()):
+        assert preencher.preencher_regioes(seed, dry_run=True) == {"a-zz": "Região Exemplo"}
+    assert seed.read_text(encoding="utf-8") == antes
+    with patch.object(rm.requests, "get", return_value=_resp(status=503)):
+        assert preencher.preencher_regioes(seed) == {}
+    assert seed.read_text(encoding="utf-8") == antes
+
+
+def test_item_da_mesorregiao_em_lote_traz_a_regiao():
+    item = {
+        "id": COD_IBGE,
+        "nome": "Cidade",
+        "microrregiao": {"mesorregiao": {"nome": " Região X ", "UF": {"sigla": "ZZ"}}},
+    }
+    assert rm._parse_municipio(item, COD_IBGE).regiao == "Região X"
