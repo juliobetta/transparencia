@@ -5015,6 +5015,33 @@ So that production gets the data already validated locally, without running the 
 
 **Dependências:** 28.12, 28.18, 28.19.
 
+### Story 28.21: Fontes em Lote: Uma Leitura para Todas as Cidades
+
+As the maintainer scaling the portal to all 5,569 Brazilian municipalities,
+I want every national source that offers a bulk file or a national listing to be downloaded and read once per round, not once per city,
+So that a full update stays feasible in hours instead of weeks as the city count grows.
+
+**Origem:** decisão do Julio (2026-12-02), ao rodar `make elt/atualizar-fontes` e notar que a coleta por cidade não escala; o alvo é o Brasil inteiro (5.569 municípios), não 1.000. Pesquisa: `_bmad-output/planning-artifacts/research/technical-bases-em-lote-fontes-nacionais-2026-12-02/research.md` (sondagens de 2026-12-02). Opção escolhida para o MSC: **só o mês novo por rodada (opção 2)**, com carga histórica única e paralelizada à parte.
+
+**O que a pesquisa mostrou (medido em 2026-12-02):**
+- **CNES:** o FTP do DATASUS tem um arquivo `ST` (estabelecimentos) por UF e mês, ~40 MB nas 27 UFs. O `saude_datasus.yml` já lê LT e PF no mesmo FTP; falta o grupo ST.
+- **ObrasGov:** não há dump, mas os 5 endpoints paginam sem filtro (200 por página): projeto-investimento 156.404 itens (783 págs, ~4 s cada), geometria 250.394, execução física 74.537, contrato 7.626, empenho 90.307. A base nacional inteira são ~2.900 páginas (~1 h).
+- **SICONFI RGF e MSC:** sem bulk e sem consulta por UF (sem `id_ente` a API devolve vazio). Sem 429 até 8 chamadas simultâneas, ~1 s por chamada, um 502 transitório em 15. Limite acima de 8 não testado.
+- **MSC:** o extrator coleta só `msc_patrimonial`, classe 1, saldo final (alimenta `fct_saldo_caixa_siconfi` e `fct_previdencia_patrimonio_historico_metricas`). Medido pelo projeto em ~100 s por cidade-ano, serial: ~155 h para a carga anual nacional e ~12 h por mês novo.
+- **Sem bulk, sem mudança de desenho:** SIOPE (CSV oficial só até 2019; a API por município continua obrigatória), TCEs (sem padrão nacional; um adaptador por estado, por demanda) e BNAFAR (destino da base na troca para o e-SUS AF desconhecido).
+
+**Escopo inicial (a detalhar no planning):**
+- **Contrato de fonte em lote (invariante testável):** fonte em lote roda **uma vez por rodada**, fora do laço por cidade: baixa uma vez, lê uma vez e filtra pelo **conjunto** de `cod_ibge` do cadastro. Teste de paridade que conta downloads e leituras (N cidades => 1 download e 1 leitura). Trava de arquivo no download, para a corrida entre workers (hoje o `.part` leva só o PID). `emendas_federais` baixa o zip uma vez mas o reabre e varre por cidade: passa a ler uma vez. O `atualizar_fontes_nacionais` ganha uma fase "em lote", separada da fase por cidade.
+- **CNES ST por UF e mês:** incluir o grupo ST no `saude_datasus.yml`, conferindo se os campos cobrem o que `raw_saude_rede` usa. Substitui a coleta dos estabelecimentos pela API por cidade.
+- **ObrasGov nacional:** varredura única dos endpoints, paginada e retomável, filtrando por `cod_ibge` do cadastro na leitura (`/geometria` tem `cod_ibge`; os demais ligam pelo `id_projeto_investimento`). Dados aninhados de `projeto-investimento` (executores, tomadores, repassadores) seguem o raw atual.
+- **SICONFI (RGF e MSC) por cidade, mas barato:** retry com recuo exponencial para 502/503/429, paralelismo com teto configurável e **só o delta**: RGF do período recém-fechado; MSC só o mês novo e reprocessamento dos últimos 3 meses (chega com ~60 dias de defasagem e pode ser reenviado), pelo `MONTHS` que já existe. Primeira tarefa: sondagem do MSC com 3 a 5 simultâneas (respostas grandes) e do limite acima de 8, para decidir se o MSC deixa de ser serial.
+- **Carga histórica do MSC:** única, paralelizada se a sondagem permitir, fora da rotina recorrente. Registrar o custo medido.
+- **Lacunas a fechar durante a story (não bloqueiam):** SIOPE Olinda (endpoint respondeu 500), BNAFAR depois do e-SUS AF, cobertura municipal do ComprasGov em relação ao PNCP (para decidir se a Fase 4 por cidade continua), e o PNCP por janela de data como alternativa.
+- **Fora de escopo:** TCEs por estado (spike de 1 dia por UF quando a UF entrar no escopo), SIOPE em lote (não existe para 2021+).
+- **Regras:** nada de slug, UF ou ano fixos (Regra 23); banco local (Regra 15); verificação de que, em fonte em lote, a contagem de downloads não cresce com o número de cidades.
+
+**Dependências:** 28.20 (comando de atualização e log por rodada).
+
 ---
 
 ## Backlog de Dívida Técnica

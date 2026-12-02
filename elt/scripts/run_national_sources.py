@@ -58,7 +58,8 @@ class Source:
 
     `scope`: `city` roda uma vez por cidade; `state` roda uma vez por UF para todas as cidades pendentes dela, depois
     das fontes por cidade. A CNES lê os mesmos arquivos mensais da UF para qualquer município; chamá-la por cidade
-    baixaria tudo de novo a cada uma (cerca de 20 minutos cada).
+    baixaria tudo de novo a cada uma (cerca de 20 minutos cada). `batch` roda uma vez só para todas as cidades
+    pendentes (fonte nacional: um download e uma leitura, filtrando pelo conjunto de cidades do cadastro).
     """
 
     key: str
@@ -89,12 +90,28 @@ MAX_WORKERS = 8
 
 SCOPE_CITY = "city"
 SCOPE_STATE = "state"
+# Baixa e lê a fonte uma vez para todas as cidades pendentes da rodada, sem agrupar por UF.
+SCOPE_BATCH = "batch"
 
 
 # Ordem da rodada: das fontes mais leves para as maiores (a MSC é a maior tabela federal).
 SOURCES = [
-    Source("obrasgov", extract_key="obrasgov"),
-    Source("emendas_federais", extract_key="emendas_federais"),
+    # Varredura nacional paginada e retomável (~2.900 páginas) filtrada pelo conjunto de cidades do cadastro.
+    Source(
+        "obrasgov",
+        extract_key="obrasgov",
+        script="elt/extract/obrasgov_lote.py",
+        scope=SCOPE_BATCH,
+        reports_per_city=True,
+    ),
+    # Um zip nacional baixado e lido uma vez para todas as cidades; cidade ausente da fonte vira no_data.
+    Source(
+        "emendas_federais",
+        extract_key="emendas_federais",
+        script="elt/extract/emendas_federais_lote.py",
+        scope=SCOPE_BATCH,
+        reports_per_city=True,
+    ),
     # Um TABNET por ano para todas as cidades da UF (por cidade seriam ~3 min cada); falha e "tudo ou nada" por cidade.
     Source("siops", script="elt/extract/siops_lote.py", scope=SCOPE_STATE, reports_per_city=True),
     Source("siope", extract_key="siope"),
@@ -521,14 +538,17 @@ def run_state_source(
 
 
 def _read_per_city_report(stdout: str | None) -> dict[str, dict]:
-    """Lê `{"siops_por_cidade": {...}}` da última linha JSON da saída do script de lote."""
+    """Lê `{"por_cidade": {...}}` (ou `siops_por_cidade`) da última linha JSON da saída do script de lote."""
     for line in reversed((stdout or "").strip().splitlines()):
         try:
             report = json.loads(line)
         except ValueError:
             continue
-        if isinstance(report, dict) and isinstance(report.get("siops_por_cidade"), dict):
-            return report["siops_por_cidade"]
+        if not isinstance(report, dict):
+            continue
+        for key in ("por_cidade", "siops_por_cidade"):
+            if isinstance(report.get(key), dict):
+                return report[key]
     return {}
 
 
@@ -641,6 +661,15 @@ def run_round(
         city_attempts = list(pool.map(run_city_task, city_tasks))
     # O retorno segue a ordem do plano, não a de término; o JSONL fica na ordem de término.
     attempts[:] = [attempt for attempt in city_attempts if attempt is not None]
+
+    # Fontes em lote: uma execução para todas as cidades pendentes, antes das fontes por UF.
+    for source in (by_key[key] for key in sources if by_key[key].scope == SCOPE_BATCH):
+        pending = [portal_slug for portal_slug, missing in plan if source.key in missing]
+        if not pending:
+            continue
+        logger.info("%s: iniciando em lote (%d cidade(s))", source.key, len(pending))
+        for attempt in run_state_source(pending, source, years=years, runner=runner):
+            record(attempt)
 
     # Fontes de UF por último: uma execução por UF cobre todas as cidades pendentes dela.
     for source in (by_key[key] for key in sources if by_key[key].scope == SCOPE_STATE):

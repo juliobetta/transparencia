@@ -24,6 +24,17 @@ tipos_leito:
   "6": "6 - OUTRAS ESPECIALIDADES"
   "7": "7 - HOSPITAL DIA"
 
+# Decisão da 28.21a: o grupo ST (estabelecimentos, `/dissemin/publicos/CNES/200508_/Dados/ST/STUFAAMM.dbc`, ~2 MB por UF e
+# mês) NÃO substitui a API de dados abertos em `raw_farmacia_sus.estabelecimentos_cnes`. Conferido no arquivo real
+# (STRJ2610, 2026-12-02): ele só traz CNES, município, CEP, CNPJ, natureza e capacidade; faltam nome, endereço,
+# telefone, latitude e longitude, que `fct_farmacia_estoque` usa. A API segue por cidade. Reabrir se o DATASUS
+# passar a publicar esses campos (rodar `elt/tests/test_cnes_st_decisao.py` mostra o que falta).
+cnes_st:
+  adotado: false
+  campos_necessarios: [nome_estabelecimento, endereco_estabelecimento, telefone_estabelecimento, latitude_estabelecimento, longitude_estabelecimento]
+  campos_ausentes_no_arquivo: [nome_estabelecimento, endereco_estabelecimento, telefone_estabelecimento, latitude_estabelecimento, longitude_estabelecimento]
+  motivo: o arquivo ST não tem nome, endereço, telefone nem coordenadas do estabelecimento (só CEP e códigos)
+
 fontes:
   - uf: RJ
     host: ftp.datasus.gov.br

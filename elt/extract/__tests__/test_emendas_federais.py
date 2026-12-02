@@ -1,10 +1,19 @@
 import io
+import json
+import shutil
+import time
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import requests
 import yaml
+from elt.core.file_lock import LockTimeoutError, file_lock
+from elt.extract import emendas_federais
+from elt.extract import emendas_federais_lote as lote
 from elt.extract.emendas_federais import CACHE_DIR, CONFIG_PATH, download_zip, extract, extract_to_directory, fetch_zip
 from elt.extract.errors import (
     ENTITY_NOT_MATCHED,
@@ -272,7 +281,7 @@ def test_zip_from_a_previous_day_and_orphan_partials_are_removed(tmp_path):
     fetch_zip(cache, today=date(2026, 11, 19), url="https://x.test/z", session=session)
     current = fetch_zip(cache, today=date(2026, 11, 20), url="https://x.test/z", session=session)
 
-    assert [path.name for path in cache.iterdir()] == [current.name]
+    assert [path.name for path in cache.iterdir() if path.suffix != ".lock"] == [current.name]
 
 
 def test_truncated_download_is_a_format_change_and_leaves_nothing_in_the_cache(tmp_path):
@@ -284,7 +293,7 @@ def test_truncated_download_is_a_format_change_and_leaves_nothing_in_the_cache(t
         fetch_zip(cache, today=date(2026, 11, 20), url="https://x.test/z", session=session)
 
     assert classify_error(caught.value) == FORMAT_CHANGED
-    assert list(cache.iterdir()) == []
+    assert [path for path in cache.iterdir() if path.suffix != ".lock"] == []
 
 
 def test_invalid_cached_zip_is_discarded_and_downloaded_again(tmp_path):
@@ -352,3 +361,122 @@ def test_agreements_and_partnerships_are_cut_by_municipality_and_year(tmp_path):
     assert [row["Localidade do gasto"] for row in result["convenios"]] == ["CIDADE - RJ"]
     assert [row["Município"] for row in result["parcerias"]] == ["CIDADE"]
     assert result["convenios"][0]["data_arquivo"] == "2026-11-19"
+
+
+# --- fonte em lote: uma leitura e um download para qualquer número de cidades ---
+
+
+def _cities(count):
+    return [
+        SimpleNamespace(slug=f"cidade{n}-xx", cod_ibge=1000000 + n, cidade_clean=f"CIDADE {n}", uf="RJ")
+        for n in range(count)
+    ]
+
+
+def _batch_zip(tmp_path, cities):
+    return build_zip(
+        tmp_path,
+        principal=[_principal(f"2025111100{index:02d}", str(city.cod_ibge)) for index, city in enumerate(cities)],
+        beneficiaries=[
+            _beneficiary(f"2025111100{index:02d}", city=city.cidade_clean) for index, city in enumerate(cities)
+        ],
+    )
+
+
+@pytest.mark.parametrize("city_count", [1, 3, 10])
+def test_batch_reads_each_csv_once_and_downloads_once_whatever_the_city_count(tmp_path, monkeypatch, city_count):
+    cities = _cities(city_count)
+    zip_path = _batch_zip(tmp_path, cities)
+    reads: list[str] = []
+    downloads: list[Path] = []
+    original_scan = emendas_federais._scan_rows
+
+    def counting_scan(archive, dataset, route):
+        reads.append(dataset)
+        return original_scan(archive, dataset, route)
+
+    def counting_download(destination, **_):
+        downloads.append(destination)
+        shutil.copy(zip_path, destination)
+        return destination
+
+    monkeypatch.setattr(emendas_federais, "_scan_rows", counting_scan)
+    monkeypatch.setattr(emendas_federais, "download_zip", counting_download)
+    cache = tmp_path / "cache"
+    monkeypatch.setattr(lote, "fetch_zip", lambda: fetch_zip(cache, today=date(2026, 11, 20)))
+
+    report = lote.run_batch(cities, loader=lambda slug, run_dir: None, raw_runs_dir=tmp_path / "runs")
+
+    assert sorted(reads) == sorted(SPEC)
+    assert len(downloads) == 1
+    assert {slug: entry["status"] for slug, entry in report.items()} == {city.slug: "ok" for city in cities}
+    assert all(entry["rows"] == 2 for entry in report.values())
+
+
+def test_batch_city_missing_from_the_source_is_no_data_and_the_others_go_on(tmp_path):
+    cities = _cities(3)
+    zip_path = _batch_zip(tmp_path, cities[:2])
+    loaded: list[str] = []
+
+    report = lote.run_batch(
+        cities,
+        zip_path=zip_path,
+        loader=lambda slug, run_dir: loaded.append(slug),
+        raw_runs_dir=tmp_path / "runs",
+    )
+
+    assert report[cities[2].slug] == {"status": "no_data", "rows": 0, "error": None}
+    assert [report[city.slug]["status"] for city in cities[:2]] == ["ok", "ok"]
+    assert sorted(loaded) == sorted(city.slug for city in cities[:2])
+
+
+def test_batch_run_dir_has_the_same_layout_as_the_per_city_extractor(tmp_path):
+    city = _cities(1)[0]
+    lote.run_batch(
+        [city],
+        zip_path=_batch_zip(tmp_path, [city]),
+        loader=lambda slug, run_dir: None,
+        raw_runs_dir=tmp_path / "runs",
+        timestamp="20261120_100000",
+    )
+
+    rows_file = (
+        tmp_path / "runs" / city.slug / "20261120_100000_emendas_federais" / "emendas_federais_principal" / "rows.json"
+    )
+    assert json.loads(rows_file.read_text())[0]["Código Município IBGE"] == str(city.cod_ibge)
+
+
+def test_two_workers_asking_for_the_zip_of_the_day_download_it_only_once(tmp_path, monkeypatch):
+    source = _batch_zip(tmp_path, _cities(1))
+    downloads: list[int] = []
+
+    def slow_download(destination, **_):
+        downloads.append(1)
+        time.sleep(0.3)
+        shutil.copy(source, destination)
+        return destination
+
+    monkeypatch.setattr(emendas_federais, "download_zip", slow_download)
+    cache = tmp_path / "cache"
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        paths = list(pool.map(lambda _: fetch_zip(cache, today=date(2026, 11, 20)), range(2)))
+
+    assert len(downloads) == 1
+    assert paths[0] == paths[1] and paths[0].exists()
+
+
+def test_file_lock_is_released_when_the_holder_fails(tmp_path):
+    target = tmp_path / "alvo.zip"
+    with pytest.raises(RuntimeError), file_lock(target):
+        raise RuntimeError("falhou com a trava")
+
+    with file_lock(target, timeout=1):
+        pass
+
+
+def test_file_lock_times_out_while_another_holder_keeps_it(tmp_path):
+    target = tmp_path / "alvo.zip"
+    with file_lock(target), pytest.raises(LockTimeoutError):
+        # flock é por descritor aberto: uma segunda abertura no mesmo processo disputa a mesma trava.
+        with file_lock(target, timeout=0.3):
+            pass
