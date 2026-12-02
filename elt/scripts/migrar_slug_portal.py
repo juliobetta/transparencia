@@ -37,11 +37,16 @@ import sys
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
-from urllib.parse import urlparse
 
 import psycopg2
 import yaml
-from elt.scripts.run_national_sources import NonLocalDatabaseError, assert_local_database
+from elt.core.db_guard import (
+    AdvisoryLockBusyError,
+    NonLocalDatabaseError,  # noqa: F401
+    acquire_advisory_lock,
+    assert_local_database,
+    looks_like_pooler,
+)
 from psycopg2 import sql
 
 logger = logging.getLogger(__name__)
@@ -527,21 +532,11 @@ def effective_exclusions(args, snapshot: Snapshot | None) -> list[str]:
     return list(snapshot.exclude_schemas)
 
 
-POOLER_PORTS = (6543,)
-
-
-def looks_like_pooler(database_url: str | None) -> bool:
-    """Pooler em modo transação (porta 6543 ou host com `pooler`): o advisory lock de sessão não vale nele."""
-    parsed = urlparse(database_url or "")
-    return parsed.port in POOLER_PORTS or "pooler" in (parsed.hostname or "").lower()
-
-
 def acquire_lock(conn) -> None:
-    with conn.cursor() as cur:
-        cur.execute("SELECT pg_try_advisory_lock(%s)", (ADVISORY_LOCK_KEY,))
-        if not cur.fetchone()[0]:
-            raise SlugMigrationError("outra execução de escrita deste script está em andamento neste banco")
-    conn.commit()
+    try:
+        acquire_advisory_lock(conn, ADVISORY_LOCK_KEY, "")
+    except AdvisoryLockBusyError:
+        raise SlugMigrationError("outra execução de escrita deste script está em andamento neste banco") from None
 
 
 def run(args) -> int:
