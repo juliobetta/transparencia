@@ -96,7 +96,14 @@ SCOPE_BATCH = "batch"
 
 # Ordem da rodada: das fontes mais leves para as maiores (a MSC é a maior tabela federal).
 SOURCES = [
-    Source("obrasgov", extract_key="obrasgov"),
+    # Varredura nacional paginada e retomável (~2.900 páginas) filtrada pelo conjunto de cidades do cadastro.
+    Source(
+        "obrasgov",
+        extract_key="obrasgov",
+        script="elt/extract/obrasgov_lote.py",
+        scope=SCOPE_BATCH,
+        reports_per_city=True,
+    ),
     # Um zip nacional baixado e lido uma vez para todas as cidades; cidade ausente da fonte vira no_data.
     Source(
         "emendas_federais",

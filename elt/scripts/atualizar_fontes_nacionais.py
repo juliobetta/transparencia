@@ -5,8 +5,8 @@ A rodada tem log próprio por dia (`data/rodadas/atualizacao-AAAAMMDD.jsonl`): r
 parou; no dia seguinte o log é novo e tudo volta a atualizar.
 
 Fases (cada uma só começa quando a anterior termina; PNCP, MSC e ComprasGov nunca rodam em paralelo):
- 1. fontes baratas por cidade (`--workers`): obrasgov, siope, siconfi_rgf, tce_estadual, farmacia_sus;
- 1b. fontes em lote, uma execução para todas as cidades (um download e uma leitura): emendas_federais;
+ 1. fontes baratas por cidade (`--workers`): siope, siconfi_rgf, tce_estadual, farmacia_sus;
+ 1b. fontes em lote, uma execução para todas as cidades (um download e uma leitura): obrasgov (varredura nacional retomável) e emendas_federais;
  2. fontes por UF, uma vez por estado: siops, saude_datasus e emendas_estaduais;
  3. ComprasGov: incremental pelo controle `raw_comprasgov.arquivos` (só baixa o mês cujo arquivo mudou);
  4. PNCP, serial: `--incremental` para quem já tem raw; janela completa para quem não tem;
@@ -44,8 +44,8 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_LOG_DIR = Path("data/rodadas")
 EMENDAS_ESTADUAIS_CONFIG = ROOT / "elt" / "fontes" / "emendas_estaduais.yml"
 
-PHASE_CHEAP = ("obrasgov", "siope", "siconfi_rgf", "tce_estadual", "farmacia_sus")
-PHASE_BATCH = ("emendas_federais",)
+PHASE_CHEAP = ("siope", "siconfi_rgf", "tce_estadual", "farmacia_sus")
+PHASE_BATCH = ("obrasgov", "emendas_federais")
 PHASE_STATE = ("siops", "saude_datasus")
 SOURCE_ESTADUAIS = "emendas_estaduais"
 SOURCE_COMPRASGOV = "comprasgov"
