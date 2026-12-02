@@ -31,8 +31,16 @@ Mesmo `seed` com coluna nova **não** funciona sem `--full-refresh`. Não rodar 
 2. **Só leitura**: conferir o resíduo da MSC (`siconfi_msc_patrimonial` com `cod_ibge = 3303401` sob `natividade-rj`; no local eram 12.311 linhas, de um cadastro antigo). Qualquer limpeza é decisão do Julio, na janela, com backup e contagem esperada.
 3. **Deploy do código** (merge da PR em `dev` e `main`, na ordem do release do projeto). O cron `0 23 * * 0` do ComprasGov e os demais só ligam com `INGESTION_SCHEDULE_ENABLED=true`; deixar desligado até o passo 7.
 4. **Seeds** com `--full-refresh` dos três seeds da seção 2, na janela, e `dbt run` + `dbt test`.
-5. **Carga de dados das cidades novas.** Não existe passo automático "do local para produção": a extração roda contra o banco alvo (exige `DATABASE_URL` de produção, com autorização) ou se restaura só as tabelas raw das cidades novas a partir do local. Decidir com o Julio qual caminho. Pastas das levas B a E das cidades grandes: recarregar com o código novo do loader (o loader antigo não registrava a coleta com sufixo de fonte).
-6. **ComprasGov**: primeira carga completa (2021-08 a mês corrente; meses anteriores não existem na fonte), cerca de 3 GB de download, 20 a 30 min, retomável; `DRY_RUN=1` antes. Depois `dbt run`.
+5. **Cópia dos dados raw do banco local** (story 28.20; substitui a extração em produção). Tudo com conexão **direta** ao Postgres de produção, na janela, e cada subpasso com autorização do Julio. O agente nunca roda esta ferramenta contra produção.
+   1. **No local, antes:** `make elt/atualizar-fontes DRY_RUN=1`, depois sem `DRY_RUN`; conferir o relatório `data/rodadas/atualizacao-AAAAMMDD.md`; `make db/backup`.
+   2. **Backup de produção** e disco livre de pelo menos 30% além de ~2 GB (volume dos schemas copiáveis; `raw_siconfi` 1,4 GB, `raw_tcerj` 250 MB, `raw_comprasgov` 190 MB).
+   3. **Migração de slug antes da cópia** (28.11): `migrar_slug_portal.py` (foto, `--verify`) para `raw_fiorilli` e demais schemas com slug legado. A cópia recusa cidade com slug legado no destino.
+   4. **Tabelas faltantes:** `copiar_raw.py --print-ddl` imprime o DDL (por exemplo `raw_comprasgov`) e os `GRANT`; o Julio revisa e aplica. A ferramenta nunca cria DDL.
+   5. **Dry-run:** `DESTINATION_DATABASE_URL=<url direta> make elt/copiar-raw` (padrão é dry-run, com `--allow-remote`): conferir por cidade e tabela as ações (`copiar`, `skip_existing`, `divergente_nao_alterada`) e os bytes. Porciúncula, Natividade e as 10 cidades da 28.7 devem sair `skip_existing`.
+   6. **Cópia em lotes** (`EXECUTAR=1`, por exemplo um schema por vez, `raw_siconfi` com `--limit`); `raw_fiorilli` e `raw_<slug>` legados nunca entram. Retomável: repetir o mesmo comando; log em `data/rodadas/copia-raw-AAAAMMDD.jsonl`.
+   7. **Verificação:** `--verify` (contagens e somas origem x destino por cidade e tabela, código de saída diferente de zero se divergir). Guardar o log.
+   8. **Depois:** `dbt seed --full-refresh` (seção 2), `dbt run` e `dbt test` são os passos 4 e seguintes, autorizados à parte. Pastas das levas B a E já vêm do local (o loader novo registra a coleta com sufixo de fonte).
+6. **ComprasGov:** os dados vêm da cópia do passo 5 (inclusive o controle `raw_comprasgov.arquivos`, para a próxima carga baixar só o que mudou). Nova carga em produção só depois, com `DRY_RUN=1` antes; depois `dbt run`.
 7. **Ligar os crons** (`INGESTION_SCHEDULE_ENABLED`): conferir o primeiro domingo; os demais grupos permanecem como estão.
 8. **Relatório de qualidade** por onda com os 7 CSVs de classificação e as exceções (`excecoes-28-12.csv`) e decisão cidade a cidade (`publica`, `publica_por_excecao`, `carregada_nao_publicada`). O veredito depende da data de referência: gerar no mesmo dia do `dbt run`.
 9. **Smoke test em produção** (só leitura): 3 cidades (uma pequena sem provedor, uma grande, uma com portal municipal), seletor, 404, sitemap e `llms.txt`.
@@ -42,6 +50,7 @@ Mesmo `seed` com coluna nova **não** funciona sem `--full-refresh`. Não rodar 
 - Cidade que falha na régua não é apagada: fica carregada e fora do ar.
 - Degradação do banco (disco ou tempo do `dbt run`): parar antes do próximo passo e restaurar o backup do passo 1.
 - Seed com `--full-refresh` é reversível pelo backup; o ComprasGov isola dados em `raw_comprasgov`, e a carga é idempotente por mês.
+- **Cópia raw:** `copiar_raw.py --revert-from-log <log>` apaga só as unidades (cidade e schema) que o log marca `copied`, e só se a contagem no destino ainda for a registrada; cidades que já existiam em produção nunca são tocadas. Se algo fora do log mudou, restaurar o backup do passo 2.
 - Não alterar `itaperuna-rj`, `porciuncula_prefeitura`, `natividade_prefeitura` nem os slugs migrados da 28.11 sem plano próprio.
 
 ## 5. Pendências conhecidas e riscos aceitos
