@@ -93,7 +93,7 @@ Sem virtualização na v1. Fechado: uma linha por região. Aberto: só as cidade
 
 ## Pendências e riscos
 
-- **Produção:** `dim_portais` em produção precisa receber o seed novo (`dbt seed` + run) depois do merge; só com autorização do Julio (Regra 15).
+- **Produção:** `dim_portais` em produção precisa receber o seed novo depois do merge; só com autorização do Julio (Regra 15). O `dbt seed` simples **falha** onde a tabela já existe (`column "regiao" of relation "seed_portais" does not exist`, visto no banco local): rodar o seed com **full refresh** (`make dbt/seed SELECT=seed_portais FULL_REFRESH=1`) e depois `make dbt/run SELECT=dim_portais`. Sem isso o seed fica como está, `dim_portais` não ganha `regiao` e o seletor põe todas as cidades em “Outras cidades”.
 - **Mesorregião aposentada pelo IBGE (2017):** a API ainda a serve; se sair do ar, a coluna já preenchida segue valendo e só o cadastro de cidade nova precisa de outra fonte. Risco aceito pelo Julio ao escolher a mesorregião.
 - Nomes de mesorregião do IBGE são técnicos (“Metropolitana do Rio de Janeiro”); na UI aparecem como estão, sem o rótulo “mesorregião”.
 
