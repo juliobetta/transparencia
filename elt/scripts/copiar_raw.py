@@ -37,7 +37,6 @@ from elt.core.db_guard import (
     same_database,
 )
 from psycopg2 import sql
-from psycopg2.extras import Json
 
 logger = logging.getLogger(__name__)
 
@@ -391,6 +390,11 @@ def city_rows(counts: dict[str, int], spec: TableSpec, city: City) -> int | None
             return counts.get("*", 0)
 
 
+def city_key(spec: TableSpec, city: City) -> str:
+    """Chave da cidade nos mapas de contagem de tabelas de dado (a mesma de `group_expression`)."""
+    return {KIND_SLUG: city.slug, KIND_IBGE: city.cod_ibge, KIND_CNPJ: city.cnpj}[spec.kind]
+
+
 def plan_table(
     source, spec: TableSpec, city: City, source_counts: dict[str, int], destination_counts: dict[str, int]
 ) -> TablePlan:
@@ -596,8 +600,9 @@ def copy_table(source, destination, plan: TablePlan, city: City, signature: str 
         )
         with source.cursor() as source_cursor:
             source_cursor.execute(
-                sql.SQL("SELECT to_jsonb(t) FROM {} t WHERE {}{}").format(spec.identifier, where, extra)
+                sql.SQL("SELECT to_jsonb(t)::text FROM {} t WHERE {}{}").format(spec.identifier, where, extra)
             )
+            # Texto JSON como veio do Postgres: passar por json.loads/float perderia dígitos de NUMERIC.
             rows = [row[0] for row in source_cursor.fetchall()]
         inserted = 0
         for start in range(0, len(rows), CONTROL_CHUNK_ROWS):
@@ -605,10 +610,10 @@ def copy_table(source, destination, plan: TablePlan, city: City, signature: str 
                 sql.SQL(
                     "INSERT INTO {t} SELECT * FROM jsonb_populate_recordset(NULL::{t}, %s::jsonb) ON CONFLICT DO NOTHING"
                 ).format(t=spec.identifier),
-                (Json(rows[start : start + CONTROL_CHUNK_ROWS]),),
+                ("[" + ",".join(rows[start : start + CONTROL_CHUNK_ROWS]) + "]",),
             )
             inserted += cur.rowcount
-        return inserted, len(json.dumps(rows))
+        return inserted, sum(len(row) for row in rows)
 
 
 def describe_connection(conn) -> str:
@@ -769,6 +774,11 @@ def revert_log(destination, log_path: Path, cities: dict[str, City]) -> tuple[li
                 for table_entry in reversed(copied):
                     spec = spec_of(entry, table_entry)
                     cur.execute(sql.SQL("DELETE FROM {} WHERE {}").format(spec.identifier, city_filter(spec, city)))
+                    expected_rows = int(table_entry["foto"][0])
+                    if cur.rowcount != expected_rows:
+                        raise CopyError(
+                            f"{spec.qualified}: apagou {cur.rowcount} linhas, a foto do log tem {expected_rows}"
+                        )
             destination.commit()
         except Exception as err:
             destination.rollback()
@@ -887,8 +897,16 @@ def run(args, environ: Mapping[str, str] | None = None) -> int:
         # Replaneja cada unidade na hora de escrever: o controle compartilhado que a unidade anterior já levou vira skip
         # (só as tabelas de controle do schema são recontadas; as de dado são por cidade e não mudam).
         def replan(unit: UnitPlan) -> UnitPlan:
-            controls = [s for s in specs if s.schema == unit.schema and s.kind == KIND_CONTROL]
+            schema_specs = [s for s in specs if s.schema == unit.schema]
+            controls = [s for s in schema_specs if s.kind == KIND_CONTROL]
             fresh_counts = {**destination_counts, **count_map(destination, controls)}
+            for spec in schema_specs:
+                if spec.kind != KIND_CONTROL and (where := city_filter(spec, unit.city)) is not None:
+                    # Dado da cidade recontado por filtro (indexado), não por varredura da tabela inteira.
+                    fresh_counts[spec.qualified] = {
+                        **fresh_counts[spec.qualified],
+                        city_key(spec, unit.city): count_rows(destination, spec, where),
+                    }
             destination.rollback()
             return plan_unit(source, specs, unit.city, unit.schema, source_counts, fresh_counts)
 

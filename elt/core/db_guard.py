@@ -63,7 +63,9 @@ def same_database(url_a: str, url_b: str) -> bool:
 
 
 _CREDENTIALS_IN_URL = re.compile(r"(\w+://)[^\s/@]+@")
-_SECRET_ASSIGNMENT = re.compile(r"(?i)\b(password|passwd|senha|token|secret|api[_-]?key|authorization)(\s*[=:]\s*)\S+")
+_SECRET_ASSIGNMENT = re.compile(
+    r"""(?i)\b(password|passwd|senha|token|secret|api[_-]?key|authorization)(\s*[=:]\s*)("[^"]*"|\'[^\']*\'|\S+)"""
+)
 
 
 def mask_secrets(text: str) -> str:

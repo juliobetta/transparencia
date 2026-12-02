@@ -353,3 +353,45 @@ def test_revert_recusa_destino_diferente_ou_foto_alterada(databases, tmp_path):
     assert _count(destination, "raw_siconfi.siconfi_rgf", f"portal_slug = '{CITY_X.slug}'") == 3
     assert entries[0]["destino"].endswith(f"/{DESTINATION_DB}")
     assert "postgres:postgres" not in entries[0]["destino"]
+
+
+def test_controle_preserva_precisao_numerica(databases, tmp_path):
+    source, destination = databases
+    with source.cursor() as cur:
+        cur.execute(
+            "INSERT INTO raw_emendas_estaduais.emendas_detalhamento VALUES "
+            "('redeplan_rj', 'a.csv', 'i2', 12345678901234567890.123456789), ('redeplan_rj', 'a.csv', 'i3', 100.50)"
+        )
+    source.commit()
+
+    copia.run(_args(tmp_path, portal=[CITY_X.slug]), ENVIRON)
+
+    with destination.cursor() as cur:
+        cur.execute("SELECT identificador, valor::text FROM raw_emendas_estaduais.emendas_detalhamento ORDER BY 1")
+        assert cur.fetchall() == [("i1", "5"), ("i2", "12345678901234567890.123456789"), ("i3", "100.50")]
+
+
+def test_revert_desfaz_a_unidade_quando_o_delete_apaga_menos_que_a_foto(databases, tmp_path):
+    _, destination = databases
+    log = tmp_path / "copia.jsonl"
+    copia.run(_args(tmp_path, portal=[CITY_X.slug]), ENVIRON)
+    with destination.cursor() as cur:
+        cur.execute(
+            "CREATE FUNCTION raw_siconfi.protege_linha_um() RETURNS trigger LANGUAGE plpgsql AS "
+            "$$ BEGIN IF OLD.linha = 1 THEN RETURN NULL; END IF; RETURN OLD; END $$"
+        )
+        cur.execute(
+            "CREATE TRIGGER protege BEFORE DELETE ON raw_siconfi.siconfi_rgf "
+            "FOR EACH ROW EXECUTE FUNCTION raw_siconfi.protege_linha_um()"
+        )
+    destination.commit()
+
+    assert copia.run(_args(tmp_path, executar=False, revert_from_log=log), ENVIRON) == 1
+
+    # o DELETE parcial (2 de 3 linhas) foi desfeito: nada da unidade some
+    assert _count(destination, "raw_siconfi.siconfi_rgf", f"portal_slug = '{CITY_X.slug}'") == 3
+
+
+def test_mask_secrets_cobre_valor_com_aspas_e_espaco():
+    masked = mask_secrets("senha: \"a b c\" e token='x y' fim")
+    assert "a b c" not in masked and "x y" not in masked and masked.endswith("fim")
