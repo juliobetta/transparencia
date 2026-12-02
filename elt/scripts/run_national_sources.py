@@ -26,11 +26,12 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
 
 import yaml
 from dotenv import load_dotenv
 from elt.core.competencias import parse_competencias
+from elt.core.db_guard import DATABASE_URL_HOST_OVERRIDES, LOCAL_HOSTS, NonLocalDatabaseError  # noqa: F401
+from elt.core.db_guard import assert_local_database as _assert_local_database
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +39,6 @@ ROOT = Path(__file__).resolve().parents[2]
 PORTALS_DIR = ROOT / "elt" / "portals"
 RAW_RUNS_DIR = Path("data/raw_runs")
 DEFAULT_LOG_PATH = Path("data/rodadas/fontes-nacionais.jsonl")
-LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 STATUS_OK = "ok"
 STATUS_NO_DATA = "no_data"
@@ -47,8 +47,6 @@ STATUS_FAILED = "failed"
 STATUS_PARTIAL = "partial"
 COMPLETED_STATUSES = {STATUS_OK, STATUS_NO_DATA, STATUS_PARTIAL}
 KNOWN_STATUSES = COMPLETED_STATUSES | {STATUS_FAILED}
-# O libpq dá prioridade a estes parâmetros da URL sobre o host do endereço.
-DATABASE_URL_HOST_OVERRIDES = {"host", "hostaddr", "service"}
 
 
 @dataclass(frozen=True)
@@ -220,23 +218,9 @@ class Attempt:
     retry_after: int | None = None
 
 
-class NonLocalDatabaseError(RuntimeError):
-    """`DATABASE_URL` ausente ou fora do localhost: a rodada recusa executar (Regra 15)."""
-
-
 def assert_local_database(database_url: str | None) -> None:
-    """Aceita só URL com um único host explícito em localhost, sem parâmetro que o libpq use no lugar dele."""
-    if not database_url:
-        raise NonLocalDatabaseError("DATABASE_URL não definido: a rodada só roda no banco local")
-    parsed = urlparse(database_url)
-    host = parsed.hostname
-    if host not in LOCAL_HOSTS or "," in parsed.netloc.rpartition("@")[2]:
-        raise NonLocalDatabaseError(f"DATABASE_URL aponta para '{host}': a rodada só roda no banco local (Regra 15)")
-    overrides = DATABASE_URL_HOST_OVERRIDES & {key.lower() for key in parse_qs(parsed.query)}
-    if overrides:
-        raise NonLocalDatabaseError(
-            f"DATABASE_URL traz {', '.join(sorted(overrides))} na query, que o libpq usa no lugar do host: recusado"
-        )
+    """Recusa `DATABASE_URL` ausente ou fora do localhost (Regra 15)."""
+    _assert_local_database(database_url, "DATABASE_URL")
 
 
 def list_portals_without_provider(portals_dir: Path = PORTALS_DIR) -> list[str]:
