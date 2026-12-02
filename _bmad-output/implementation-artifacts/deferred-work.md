@@ -595,3 +595,7 @@ status: open
 - source_spec: `_bmad-output/implementation-artifacts/26-6-fiorilli-em-raw-fiorilli-tabelas-restantes-numa-story-so.md`
   summary: Desempatar de forma explicita o `distinct on` do perfil do fornecedor em `fct_despesas` (restos a pagar), por exemplo pela chave do empenho.
   evidence: 244 linhas de restos a pagar mudaram `funcao`/`subfuncao`/`elemento` apos a migracao da 26.6 por empate (mesmo ano e data de empenho, subfuncao 361 e 364); defeito anterior, a ordem fisica mudou. Resolver antes do fechamento da epic 26, pois a migracao de producao pode reordenar de novo.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-21-fontes-em-lote-uma-leitura-para-todas-as-cidades.md`
+  summary: Story 28.21b: SICONFI só com o delta (RGF do período fechado, teto de paralelismo, `Retry-After`), sondagem do MSC com 3 a 5 simultâneas e do limite acima de 8, MSC opção 2 (`MONTHS`, 3 últimos meses), carga histórica única do MSC com custo medido, e lacunas de pesquisa (SIOPE Olinda, BNAFAR, ComprasGov x PNCP, PNCP por data).
+  evidence: decisão do Julio (2026-12-02) de dividir a 28.21 em a e b; a b depende de sondagem que pode mudar o desenho e roda na mesma branch.
