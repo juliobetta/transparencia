@@ -1046,3 +1046,43 @@ def test_siops_status_desconhecido_no_relatorio_vira_failed(raw_runs_dir, log_pa
 
 def test_format_summary_sem_tentativas_imprime_so_o_cabecalho():
     assert rns.format_summary([]).split() == ["portal_slug", "source", "status", "rows", "seconds", "error"]
+
+
+def test_fonte_em_lote_roda_uma_vez_para_todas_as_cidades_mesmo_de_ufs_diferentes(raw_runs_dir, log_path):
+    report = {
+        SLUG_ALFA: {"status": "ok", "rows": 7, "error": None},
+        SLUG_BETA: {"status": "no_data", "rows": 0, "error": None},
+        SLUG_GAMA: {"status": "ok", "rows": 3, "error": None},
+    }
+    comandos: list[list[str]] = []
+
+    def runner(command):
+        comandos.append(command)
+        stdout = "INFO log\n" + json.dumps({"por_cidade": report})
+        return subprocess.CompletedProcess(args=[], returncode=0, stdout=stdout, stderr="")
+
+    attempts = _round_with_state(
+        raw_runs_dir, log_path, [SLUG_ALFA, SLUG_BETA, SLUG_GAMA], ["emendas_federais"], runner
+    )
+
+    assert len(comandos) == 1
+    assert comandos[0][comandos[0].index("--portais") :] == ["--portais", SLUG_ALFA, SLUG_BETA, SLUG_GAMA]
+    assert [(a.portal_slug, a.status, a.rows) for a in attempts] == [
+        (SLUG_ALFA, "ok", 7),
+        (SLUG_BETA, "no_data", 0),
+        (SLUG_GAMA, "ok", 3),
+    ]
+
+
+def test_fonte_em_lote_ja_concluida_nao_roda_de_novo(raw_runs_dir, log_path):
+    comandos: list[list[str]] = []
+
+    def runner(command):
+        comandos.append(command)
+        stdout = json.dumps({"por_cidade": {SLUG_ALFA: {"status": "ok", "rows": 1, "error": None}}})
+        return subprocess.CompletedProcess(args=[], returncode=0, stdout=stdout, stderr="")
+
+    _round_with_state(raw_runs_dir, log_path, [SLUG_ALFA], ["emendas_federais"], runner)
+    _round_with_state(raw_runs_dir, log_path, [SLUG_ALFA], ["emendas_federais"], runner)
+
+    assert len(comandos) == 1

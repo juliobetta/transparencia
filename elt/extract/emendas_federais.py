@@ -14,7 +14,8 @@ import os
 import time
 import unicodedata
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Hashable, Sequence
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,7 @@ from typing import Any
 import requests
 import yaml
 
+from elt.core.file_lock import file_lock
 from elt.extract.errors import (
     ENTITY_NOT_MATCHED,
     SourceEntityError,
@@ -87,11 +89,12 @@ def download_zip(
     raise SourceUnavailableError(f"zip de emendas sem resposta após {max_retries} tentativas") from last_error
 
 
-def _filtered_rows(
-    archive: zipfile.ZipFile, dataset: str, keep: Callable[[dict[str, str]], bool]
-) -> tuple[list[dict[str, str]], str]:
-    """Linhas do CSV que passam em `keep`, lidas em streaming (o arquivo nacional não cabe em lista), e a data do arquivo.
+def _scan_rows(
+    archive: zipfile.ZipFile, dataset: str, route: Callable[[dict[str, str]], Hashable | None]
+) -> tuple[dict[Hashable, list[dict[str, str]]], str]:
+    """Lê o CSV uma única vez, em streaming (o arquivo nacional não cabe em lista), agrupando por chave de `route`.
 
+    `route` devolve a chave da cidade dona da linha, ou `None` para descartá-la. Devolve também a data do arquivo.
     Coluna ou arquivo ausente é formato_mudou.
     """
     spec = load_config()["arquivos"][dataset]
@@ -99,14 +102,18 @@ def _filtered_rows(
         info = archive.getinfo(spec["nome"])
     except KeyError as exc:
         raise SourceFormatError(f"arquivo {spec['nome']!r} ausente do zip de emendas") from exc
+    grouped: dict[Hashable, list[dict[str, str]]] = {}
     with archive.open(info) as raw:
         reader = csv.DictReader(io.TextIOWrapper(raw, encoding=ENCODING, newline=""), delimiter=DELIMITER)
         missing = [column for column in spec["colunas"] if column not in (reader.fieldnames or [])]
         if missing:
             raise SourceFormatError(f"{spec['nome']} sem as colunas {missing}")
-        rows = [row for row in reader if keep(row)]
+        for row in reader:
+            key = route(row)
+            if key is not None:
+                grouped.setdefault(key, []).append(row)
     year, month, day = info.date_time[:3]
-    return rows, f"{year:04d}-{month:02d}-{day:02d}"
+    return grouped, f"{year:04d}-{month:02d}-{day:02d}"
 
 
 def _leading_year(text: str) -> int:
@@ -125,86 +132,113 @@ def _has_emenda_code(code: str) -> bool:
     return len(code.strip()) == EMENDA_CODE_LENGTH and code.strip().isdigit()
 
 
-def extract(
-    zip_path: Path, state: str, city: str, ibge_code: int | str, minimum_year: int | None = None
-) -> dict[str, Any]:
-    """Linhas do município por conjunto, mais `data_arquivo` e a contagem de favorecidos fora do raw.
+@dataclass(frozen=True)
+class City:
+    """Município do cadastro: o principal casa por código IBGE; os demais conjuntos, por UF e nome."""
+
+    ibge_code: str
+    name: str
+    state: str
+
+
+def extract_all(
+    zip_path: Path, cities: Sequence[City], minimum_year: int | None = None
+) -> dict[str, dict[str, Any] | None]:
+    """Linhas de todas as cidades em uma única leitura de cada CSV; chave é o código IBGE.
 
     O ano do pagamento (`Ano/Mês` em PorFavorecido) decide o recorte; o principal vem por código IBGE e os planos por
     UF e nome, sem filtro de ano da emenda (o mart descarta emenda antiga sem pagamento no período).
-    Sem nenhuma linha do município nos dois conjuntos principais, o nome do cadastro não casa com a fonte.
+    Cidade sem nenhuma linha nos dois conjuntos principais (nome do cadastro não casa com a fonte) vale `None`.
     """
     config = load_config()
     first_year = int(minimum_year if minimum_year is not None else config["ano_minimo"])
     accepted_types = set(config["tipos_favorecido_aceitos"])
-    expected_name = normalize_name(city)
-    expected_state = state.upper()
+    by_code = {str(city.ibge_code): city for city in cities}
+    by_state_name = {(city.state.upper(), normalize_name(city.name)): str(city.ibge_code) for city in cities}
+    by_location = {f"{normalize_name(city.name)} - {city.state.upper()}": str(city.ibge_code) for city in cities}
     try:
         archive_context = zipfile.ZipFile(zip_path)
     except zipfile.BadZipFile as exc:
         raise SourceFormatError(f"o zip de emendas não abre: {exc}") from exc
     with archive_context as archive:
-        principal_rows, file_date = _filtered_rows(
-            archive, "principal", lambda row: row["Código Município IBGE"].strip() == str(ibge_code)
+        principal_rows, file_date = _scan_rows(
+            archive,
+            "principal",
+            lambda row: code if (code := row["Código Município IBGE"].strip()) in by_code else None,
         )
-        in_city, _ = _filtered_rows(
+        in_city, _ = _scan_rows(
             archive,
             "por_favorecido",
             lambda row: (
-                row["UF Favorecido"].strip().upper() == expected_state
-                and normalize_name(row["Município Favorecido"]) == expected_name
-                and _leading_year(row["Ano/Mês"]) >= first_year
+                by_state_name.get((row["UF Favorecido"].strip().upper(), normalize_name(row["Município Favorecido"])))
+                if _leading_year(row["Ano/Mês"]) >= first_year
+                else None
             ),
         )
-        plan_rows, _ = _filtered_rows(
+        plan_rows, _ = _scan_rows(
             archive,
             "plano_transferencia_especial",
-            lambda row: (
-                row["UF do Beneficiário"].strip().upper() == expected_state
-                and normalize_name(row["Beneficiário"]) == expected_name
+            lambda row: by_state_name.get(
+                (row["UF do Beneficiário"].strip().upper(), normalize_name(row["Beneficiário"]))
             ),
         )
         # Convênios e parcerias (objeto do repasse): arquivos nacionais, recortados pelo município e pelo ano.
-        expected_location = f"{expected_name} - {expected_state}"
-        agreement_rows, _ = _filtered_rows(
+        agreement_rows, _ = _scan_rows(
             archive,
             "convenios",
             lambda row: (
-                normalize_name(row["Localidade do gasto"]) == expected_location
-                and _trailing_year(row["Data Publicação Convênio"]) >= first_year
+                by_location.get(normalize_name(row["Localidade do gasto"]))
+                if _trailing_year(row["Data Publicação Convênio"]) >= first_year
+                else None
             ),
         )
-        partnership_rows, _ = _filtered_rows(
+        partnership_rows, _ = _scan_rows(
             archive,
             "parcerias",
             lambda row: (
-                row["UF"].strip().upper() == expected_state
-                and normalize_name(row["Município"]) == expected_name
-                and _trailing_year(row["Início Período Execução"]) >= first_year
+                by_state_name.get((row["UF"].strip().upper(), normalize_name(row["Município"])))
+                if _trailing_year(row["Início Período Execução"]) >= first_year
+                else None
             ),
         )
 
-    principal = [{**row, "data_arquivo": file_date} for row in principal_rows]
-    favorecido = [{**row, "data_arquivo": file_date} for row in in_city if row["Tipo Favorecido"] in accepted_types]
-    plans = [{**row, "data_arquivo": file_date} for row in plan_rows]
-    agreements = [{**row, "data_arquivo": file_date} for row in agreement_rows]
-    partnerships = [{**row, "data_arquivo": file_date} for row in partnership_rows]
-    if not principal and not in_city:
+    def stamped(rows: list[dict[str, str]]) -> list[dict[str, str]]:
+        return [{**row, "data_arquivo": file_date} for row in rows]
+
+    def result_of(code: str) -> dict[str, Any] | None:
+        principal_city = principal_rows.get(code, [])
+        favorecido_city = in_city.get(code, [])
+        if not principal_city and not favorecido_city:
+            return None
+        principal = stamped(principal_city)
+        favorecido = stamped([row for row in favorecido_city if row["Tipo Favorecido"] in accepted_types])
+        return {
+            "principal": principal,
+            "por_favorecido": favorecido,
+            "plano_transferencia_especial": stamped(plan_rows.get(code, [])),
+            "convenios": stamped(agreement_rows.get(code, [])),
+            "parcerias": stamped(partnership_rows.get(code, [])),
+            "data_arquivo": file_date,
+            "favorecidos_fora_do_raw": len(favorecido_city) - len(favorecido),
+            "linhas_sem_codigo_de_emenda": sum(
+                not _has_emenda_code(row["Código da Emenda"]) for row in [*principal, *favorecido]
+            ),
+        }
+
+    return {code: result_of(code) for code in by_code}
+
+
+def extract(
+    zip_path: Path, state: str, city: str, ibge_code: int | str, minimum_year: int | None = None
+) -> dict[str, Any]:
+    """Linhas de um município: `extract_all` com uma cidade só. Sem linhas, o nome do cadastro não casa com a fonte."""
+    result = extract_all(zip_path, [City(str(ibge_code), city, state)], minimum_year)[str(ibge_code)]
+    if result is None:
+        first_year = int(minimum_year if minimum_year is not None else load_config()["ano_minimo"])
         raise SourceEntityError(
-            ENTITY_NOT_MATCHED, f"nenhuma emenda para {city!r}/{expected_state} (IBGE {ibge_code}) desde {first_year}"
+            ENTITY_NOT_MATCHED, f"nenhuma emenda para {city!r}/{state.upper()} (IBGE {ibge_code}) desde {first_year}"
         )
-    return {
-        "principal": principal,
-        "por_favorecido": favorecido,
-        "plano_transferencia_especial": plans,
-        "convenios": agreements,
-        "parcerias": partnerships,
-        "data_arquivo": file_date,
-        "favorecidos_fora_do_raw": len(in_city) - len(favorecido),
-        "linhas_sem_codigo_de_emenda": sum(
-            not _has_emenda_code(row["Código da Emenda"]) for row in [*principal, *favorecido]
-        ),
-    }
+    return result
 
 
 def _is_valid_zip(path: Path) -> bool:
@@ -221,21 +255,27 @@ def fetch_zip(cache_dir: Path = CACHE_DIR, today: date | None = None, **download
     """
     cache_dir.mkdir(parents=True, exist_ok=True)
     target = cache_dir / f"emendas_{(today or date.today()).isoformat()}.zip"
-    if target.exists() and not _is_valid_zip(target):
-        logger.warning("Cached zip %s is not a valid zip; downloading again", target.name)
-        target.unlink()
-    if not target.exists():
-        partial = cache_dir / f"{target.name}.{os.getpid()}.part"
-        try:
-            download_zip(partial, **download_options)
-            if not _is_valid_zip(partial):
-                raise SourceFormatError(
-                    "o zip de emendas baixado não é um zip válido (corpo truncado ou outro formato)"
-                )
-            os.replace(partial, target)
-        finally:
-            partial.unlink(missing_ok=True)
-    for old in [*cache_dir.glob("emendas_*.zip"), *cache_dir.glob("emendas_*.zip.*.part")]:
+    # Trava de arquivo: com dois processos pedindo o zip do dia, só um baixa; o outro espera e reaproveita.
+    with file_lock(target):
+        if target.exists() and not _is_valid_zip(target):
+            logger.warning("Cached zip %s is not a valid zip; downloading again", target.name)
+            target.unlink()
+        if not target.exists():
+            partial = cache_dir / f"{target.name}.{os.getpid()}.part"
+            try:
+                download_zip(partial, **download_options)
+                if not _is_valid_zip(partial):
+                    raise SourceFormatError(
+                        "o zip de emendas baixado não é um zip válido (corpo truncado ou outro formato)"
+                    )
+                os.replace(partial, target)
+            finally:
+                partial.unlink(missing_ok=True)
+    for old in [
+        *cache_dir.glob("emendas_*.zip"),
+        *cache_dir.glob("emendas_*.zip.*.part"),
+        *cache_dir.glob("emendas_*.zip.lock"),
+    ]:
         if not old.name.startswith(target.name):
             old.unlink(missing_ok=True)
     return target

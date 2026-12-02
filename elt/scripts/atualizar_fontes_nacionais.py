@@ -5,7 +5,8 @@ A rodada tem log próprio por dia (`data/rodadas/atualizacao-AAAAMMDD.jsonl`): r
 parou; no dia seguinte o log é novo e tudo volta a atualizar.
 
 Fases (cada uma só começa quando a anterior termina; PNCP, MSC e ComprasGov nunca rodam em paralelo):
- 1. fontes baratas por cidade (`--workers`): obrasgov, emendas_federais, siope, siconfi_rgf, tce_estadual, farmacia_sus;
+ 1. fontes baratas por cidade (`--workers`): obrasgov, siope, siconfi_rgf, tce_estadual, farmacia_sus;
+ 1b. fontes em lote, uma execução para todas as cidades (um download e uma leitura): emendas_federais;
  2. fontes por UF, uma vez por estado: siops, saude_datasus e emendas_estaduais;
  3. ComprasGov: incremental pelo controle `raw_comprasgov.arquivos` (só baixa o mês cujo arquivo mudou);
  4. PNCP, serial: `--incremental` para quem já tem raw; janela completa para quem não tem;
@@ -43,7 +44,8 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_LOG_DIR = Path("data/rodadas")
 EMENDAS_ESTADUAIS_CONFIG = ROOT / "elt" / "fontes" / "emendas_estaduais.yml"
 
-PHASE_CHEAP = ("obrasgov", "emendas_federais", "siope", "siconfi_rgf", "tce_estadual", "farmacia_sus")
+PHASE_CHEAP = ("obrasgov", "siope", "siconfi_rgf", "tce_estadual", "farmacia_sus")
+PHASE_BATCH = ("emendas_federais",)
 PHASE_STATE = ("siops", "saude_datasus")
 SOURCE_ESTADUAIS = "emendas_estaduais"
 SOURCE_COMPRASGOV = "comprasgov"
@@ -52,6 +54,7 @@ SOURCE_MSC = "siconfi_msc"
 SOURCE_INEP = "inep_censo"
 ALL_SOURCES = (
     *PHASE_CHEAP,
+    *PHASE_BATCH,
     *PHASE_STATE,
     SOURCE_ESTADUAIS,
     SOURCE_COMPRASGOV,
@@ -139,6 +142,8 @@ def plan_phases(portals: list[str], sources: tuple[str, ...], window: Window, lo
 
     lines.append("fase 1: fontes baratas por cidade")
     lines += [f"  {slug}: {' '.join(missing)}" for slug, missing in pending_of(PHASE_CHEAP, completed)]
+    lines.append("fase 1b: fontes em lote (uma execução para todas as cidades)")
+    lines += [f"  {slug}: {' '.join(missing)}" for slug, missing in pending_of(PHASE_BATCH, completed)]
     lines.append("fase 2: fontes por UF (uma vez por estado)")
     lines += [f"  {slug}: {' '.join(missing)}" for slug, missing in pending_of(PHASE_STATE, completed)]
     if SOURCE_ESTADUAIS in chosen:
@@ -179,6 +184,7 @@ def run_update(
             attempts.extend(national.run_round(portals, keys, log_path=log_path, runner=runner, **options))
 
     round_of(list(PHASE_CHEAP), years=window.years, workers=workers)
+    round_of(list(PHASE_BATCH), years=window.years)
     round_of(list(PHASE_STATE), years=window.years)
     if SOURCE_ESTADUAIS in chosen:
         extra += run_command_sources(
