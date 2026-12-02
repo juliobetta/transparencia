@@ -1,6 +1,6 @@
 SRC = elt
 
-.PHONY: install-uv install type-check lint lint/ruff lint/fix format format/check check test verify pipeline pipeline/extract pipeline/load elt/extract elt/extract-csv elt/load elt/load-csv elt/siconfi elt/siconfi-rgf elt/siope elt/siops elt/emendas-estaduais elt/registrar-municipios elt/national-sources elt/relatorio-qualidade elt/saude-datasus elt/inep-censo elt/pncp elt/comprasgov r2/pull r2/push dbt/deps dbt/run dbt/seed dbt/test dbt/debug dbt/compile dbt/docs dev build lint/ts test/ts digest/send digest/dry-run bot/post bot/dry-run push/send push/dry-run db/init-roles db/test/build db/backup db/restore-raw docker/elt/build docker/elt/run
+.PHONY: install-uv install type-check lint lint/ruff lint/fix format format/check check test verify pipeline pipeline/extract pipeline/load elt/extract elt/extract-csv elt/load elt/load-csv elt/siconfi elt/siconfi-rgf elt/siope elt/siops elt/emendas-estaduais elt/registrar-municipios elt/national-sources elt/atualizar-fontes elt/copiar-raw elt/relatorio-qualidade elt/saude-datasus elt/inep-censo elt/pncp elt/comprasgov r2/pull r2/push dbt/deps dbt/run dbt/seed dbt/test dbt/debug dbt/compile dbt/docs dev build lint/ts test/ts digest/send digest/dry-run bot/post bot/dry-run push/send push/dry-run db/init-roles db/test/build db/backup db/restore-raw docker/elt/build docker/elt/run
 
 # SETUP TASKS
 
@@ -105,6 +105,15 @@ ifndef PORTAL
 	$(error PORTAL is required. Usage: make elt/inep-censo PORTAL=<slug> [YEARS="2023 2024"] [DRY_RUN=1])
 endif
 	PYTHONPATH=. uv run --project elt python elt/extract/inep_censo.py --portal $(PORTAL) $(if $(YEARS),--years $(YEARS)) $(if $(DRY_RUN),--dry-run)
+
+# Atualiza em fases as fontes nacionais (banco local). Ex.: make elt/atualizar-fontes DRY_RUN=1
+elt/atualizar-fontes:
+	PYTHONPATH=. uv run --project elt python elt/scripts/atualizar_fontes_nacionais.py $(if $(PORTAIS),--portal $(PORTAIS)) $(if $(FONTES),--fonte $(FONTES)) $(if $(WORKERS),--workers $(WORKERS)) $(if $(LOG),--log $(LOG)) $(if $(DRY_RUN),--dry-run)
+
+# Copia o raw local para outro banco (DESTINATION_DATABASE_URL). Dry-run por padrão; escrever exige EXECUTAR=1.
+# Ex.: make elt/copiar-raw PORTAIS="aperibe-rj" [SCHEMAS="raw_siconfi"] [LIMIT=10] [EXECUTAR=1] [ALLOW_REMOTE=1]
+elt/copiar-raw:
+	PYTHONPATH=. uv run --project elt python elt/scripts/copiar_raw.py $(if $(PORTAIS),--portal $(PORTAIS),--todas) $(if $(SCHEMAS),--schema $(SCHEMAS)) $(if $(LIMIT),--limit $(LIMIT)) $(if $(EXECUTAR),--executar) $(if $(VERIFY),--verify) $(if $(PRINT_DDL),--print-ddl) $(if $(REVERT_LOG),--revert-from-log $(REVERT_LOG)) $(if $(ALLOW_REMOTE),--allow-remote) $(if $(COPY_LOG),--log $(COPY_LOG))
 
 elt/emendas-estaduais:
 	PYTHONPATH=. uv run --project elt python elt/extract/emendas_estaduais.py $(if $(FONTE),--fonte $(FONTE)) $(if $(DRY_RUN),--dry-run)

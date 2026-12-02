@@ -19,6 +19,7 @@ import os
 import sys
 import threading
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -700,9 +701,9 @@ def select_cities(args, cities: dict[str, City]) -> list[City]:
     return chosen[: args.limit] if args.limit else chosen
 
 
-def run(args, environ: dict[str, str] | None = None) -> int:
-    environ = os.environ if environ is None else environ
-    source_url, destination_url = environ.get("DATABASE_URL"), environ.get(DESTINATION_ENV)
+def run(args, environ: Mapping[str, str] | None = None) -> int:
+    variables: Mapping[str, str] = os.environ if environ is None else environ
+    source_url, destination_url = variables.get("DATABASE_URL"), variables.get(DESTINATION_ENV)
     write = bool(args.executar or args.revert_from_log)
     validate_connections(
         source_url, destination_url, allow_remote=args.allow_remote, allow_pooler=args.allow_pooler, write=write
