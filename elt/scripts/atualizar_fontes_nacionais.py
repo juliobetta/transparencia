@@ -9,7 +9,7 @@ Fases (cada uma só começa quando a anterior termina; PNCP, MSC e ComprasGov nu
  1b. fontes em lote, uma execução para todas as cidades (um download e uma leitura): obrasgov (varredura nacional retomável) e emendas_federais;
  2. fontes por UF, uma vez por estado: siops, saude_datasus e emendas_estaduais;
  3. ComprasGov: incremental pelo controle `raw_comprasgov.arquivos` (só baixa o mês cujo arquivo mudou);
- 4. PNCP, serial: `--incremental` para quem já tem raw; janela completa para quem não tem;
+ 4. PNCP, serial, desligado por padrão (só com `--fonte pncp`): `--incremental` para quem já tem raw;
  5. MSC, serial: últimos N meses fechados para quem já tem raw; histórico completo para quem não tem;
  6. inep_censo: só com `--fonte inep_censo` (anual).
 
@@ -62,7 +62,8 @@ ALL_SOURCES = (
     SOURCE_MSC,
     SOURCE_INEP,
 )
-DEFAULT_SOURCES = tuple(key for key in ALL_SOURCES if key != SOURCE_INEP)
+# O PNCP (API) fica desligado: as compras vêm do ComprasGov. Só roda com `--fonte pncp`.
+DEFAULT_SOURCES = tuple(key for key in ALL_SOURCES if key not in (SOURCE_INEP, SOURCE_PNCP))
 DEFAULT_MSC_MONTHS = 3
 
 STATUS_NO_NEWS = "sem_novidade"
@@ -150,8 +151,9 @@ def plan_phases(portals: list[str], sources: tuple[str, ...], window: Window, lo
         lines += [f"  emendas_estaduais: {code}" for code in states_with_source(portals)]
     if SOURCE_COMPRASGOV in chosen:
         lines.append("fase 3: comprasgov (incremental pelo controle de arquivos; cadastro inteiro)")
-    lines.append("fase 4: pncp, serial (--incremental com raw; janela completa sem raw)")
-    lines += [f"  {slug}: pncp" for slug, _ in pending_of((SOURCE_PNCP,), completed)]
+    if SOURCE_PNCP in chosen:
+        lines.append("fase 4: pncp, serial (--incremental com raw; janela completa sem raw)")
+        lines += [f"  {slug}: pncp" for slug, _ in pending_of((SOURCE_PNCP,), completed)]
     lines.append("fase 5: msc, serial (últimos meses com raw; histórico completo sem raw)")
     lines += [f"  {slug}: siconfi_msc" for slug, _ in pending_of((SOURCE_MSC,), completed_months | completed)]
     if SOURCE_INEP in chosen:

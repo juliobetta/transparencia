@@ -356,6 +356,7 @@ licitacoes_itens_agrupadas as (
         on m.modalidade = i.modalidade
     cross join parametros_desconto pd
     -- so compras da API do PNCP: o repositorio do ComprasGov e um subconjunto e nao sustenta suspeita de preco
+    -- com a API do PNCP desligada (var usar_api_pncp) nao ha origem aqui e os alertas de preco ficam vazios, de proposito
     where i.origem_dado = 'api_pncp'
       and i.valor_total_homologado is not null
       and i.ano >= {{ var('ano_inicial_historico', 2021) }}

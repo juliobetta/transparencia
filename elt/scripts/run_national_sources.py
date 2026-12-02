@@ -131,6 +131,10 @@ SOURCES = [
     Source("saude_datasus", script="elt/extract/saude_datasus.py", scope=SCOPE_STATE),
 ]
 SOURCE_KEYS = [source.key for source in SOURCES]
+# Fora da rodada padrão: só roda com `--source pncp`. A API do PNCP é lenta demais para a escala nacional; as compras
+# vêm do repositório do ComprasGov (`elt/extract/comprasgov.py`) em todas as cidades.
+DISABLED_BY_DEFAULT = ("pncp",)
+DEFAULT_SOURCE_KEYS = [key for key in SOURCE_KEYS if key not in DISABLED_BY_DEFAULT]
 
 # Fontes em que vazio é suspeito quando o raw da cidade já tem linhas: tabela raw consultada (só leitura).
 RAW_TABLE_BY_SOURCE = {"siconfi_rgf": "raw_siconfi.siconfi_rgf"}
@@ -736,7 +740,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--portal", nargs="+", help="slugs (default: todos os portais sem provider)")
     parser.add_argument("--limit", type=int, help="só as N primeiras cidades com fonte pendente (lote)")
-    parser.add_argument("--source", nargs="+", choices=SOURCE_KEYS, help=f"fontes (default: {' '.join(SOURCE_KEYS)})")
+    parser.add_argument(
+        "--source", nargs="+", choices=SOURCE_KEYS, help=f"fontes (default: {' '.join(DEFAULT_SOURCE_KEYS)})"
+    )
     parser.add_argument("--years", nargs="+", type=int, help="anos a extrair (default: desde o ano inicial do portal)")
     parser.add_argument(
         "--months",
@@ -776,7 +782,7 @@ def main(argv: list[str] | None = None) -> int:
             parser.error(str(err))
     portals = args.portal or list_portals_without_provider()
     monthly_keys = [source.key for source in SOURCES if source.supports_months]
-    sources = args.source or (monthly_keys if args.months else SOURCE_KEYS)
+    sources = args.source or (monthly_keys if args.months else DEFAULT_SOURCE_KEYS)
     if args.months and (unsupported := [key for key in sources if key not in monthly_keys]):
         parser.error(f"--months só vale para {', '.join(monthly_keys)}; sem janela mensal: {', '.join(unsupported)}")
     if args.dry_run:

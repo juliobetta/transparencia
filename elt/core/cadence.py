@@ -32,7 +32,7 @@ CADENCE_GROUPS: tuple[CadenceGroup, ...] = (
     CadenceGroup(
         "semanal",
         "0 23 * * 6",
-        ("pncp", "obrasgov", "tce_estadual", "emendas_federais"),
+        ("obrasgov", "tce_estadual", "emendas_federais"),
         max_interval_days=7,
         workflow_file="ingestion-weekly.yml",
     ),
@@ -52,6 +52,7 @@ UNSCHEDULED_SOURCES: dict[str, str] = {
     "inep_ideb": "anual, verificado por check-inep-ideb-updates.yml",
     "inep_ideb_estados": "anual, verificado por check-inep-ideb-updates.yml",
     "inep_ideb_brasil": "anual, verificado por check-inep-ideb-updates.yml",
+    "pncp": "compras chegam pelo repositório do ComprasGov (ingestion-comprasgov.yml, domingo); a API do PNCP está desligada",
     "emendas_estaduais": "sob demanda",
     "farmacia_sus_uf": "sob demanda, `make elt/farmacia-sus-uf`",
 }

@@ -26,7 +26,7 @@ jobs:
     if: ${{ github.event_name != 'schedule' || vars.INGESTION_SCHEDULE_ENABLED == 'true' }}
     uses: ./.github/workflows/ingestion-group.yml
     with:
-      only: "pncp obrasgov tce_estadual emendas_federais"
+      only: "obrasgov tce_estadual emendas_federais"
       portal: ${{ inputs.portal || 'all' }}
       years: ${{ inputs.years || '' }}
       dry_run: ${{ inputs.dry_run || false }}
