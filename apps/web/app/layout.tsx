@@ -211,13 +211,15 @@ export default async function RootLayout({
         <ProgressProvider>
           <NuqsAdapter>
             <MobileNavProvider>
-              <Suspense fallback={null}>
-                <SidebarWrapper
-                  portais={portalOptions}
-                  radarAlertsByPortal={radarAlertsByPortal}
-                  entidadesByPortal={entidadesByPortal}
-                />
-              </Suspense>
+              <div data-navegacao-cidade className="contents">
+                <Suspense fallback={null}>
+                  <SidebarWrapper
+                    portais={portalOptions}
+                    radarAlertsByPortal={radarAlertsByPortal}
+                    entidadesByPortal={entidadesByPortal}
+                  />
+                </Suspense>
+              </div>
               <div className="flex min-w-0 flex-1 flex-col">
                 <Suspense fallback={null}>
                   <NewsletterFeedbackBanner />
@@ -228,12 +230,14 @@ export default async function RootLayout({
                 </main>
                 <GlobalFooter portais={portalOptions} />
               </div>
-              <Suspense fallback={null}>
-                <MobileBottomNav
-                  portais={portalOptions}
-                  radarAlertsByPortal={radarAlertsByPortal}
-                />
-              </Suspense>
+              <div data-navegacao-cidade className="contents">
+                <Suspense fallback={null}>
+                  <MobileBottomNav
+                    portais={portalOptions}
+                    radarAlertsByPortal={radarAlertsByPortal}
+                  />
+                </Suspense>
+              </div>
             </MobileNavProvider>
           </NuqsAdapter>
           <PwaInstaller minPageViews={2} delayMs={25000} />
