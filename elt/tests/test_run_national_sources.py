@@ -92,14 +92,14 @@ def test_registra_inicio_fim_linhas_e_status_por_cidade_e_fonte(raw_runs_dir, lo
     runner = FakeRunner(raw_runs_dir, rows_by_source={"siope": 0})
 
     attempts = rns.run_round(
-        [SLUG_ALFA], ["siope", "obrasgov"], log_path=log_path, runner=runner, raw_runs_dir=raw_runs_dir
+        [SLUG_ALFA], ["siope", "siconfi_rgf"], log_path=log_path, runner=runner, raw_runs_dir=raw_runs_dir
     )
 
-    assert [(a.source, a.status, a.rows) for a in attempts] == [("siope", "no_data", 0), ("obrasgov", "ok", 3)]
+    assert [(a.source, a.status, a.rows) for a in attempts] == [("siope", "no_data", 0), ("siconfi_rgf", "ok", 3)]
     entries = _log(log_path)
-    assert [e["source"] for e in entries] == ["siope", "obrasgov"]
+    assert [e["source"] for e in entries] == ["siope", "siconfi_rgf"]
     assert entries[1]["portal_slug"] == SLUG_ALFA
-    assert entries[1]["rows_by_table"] == {"tabela_obrasgov": 3}
+    assert entries[1]["rows_by_table"] == {"tabela_siconfi_rgf": 3}
     assert entries[1]["started_at"] <= entries[1]["finished_at"]
     assert entries[1]["duration_seconds"] >= 0
 
@@ -118,7 +118,7 @@ def test_extrai_a_fonte_pedida_e_carrega_a_rodada_recem_criada(raw_runs_dir, log
 def test_cada_fonte_da_cidade_tem_pasta_propria_e_carrega_exatamente_a_sua(raw_runs_dir, log_path):
     runner = FakeRunner(raw_runs_dir)
 
-    rns.run_round([SLUG_ALFA], ["siope", "obrasgov"], log_path=log_path, runner=runner, raw_runs_dir=raw_runs_dir)
+    rns.run_round([SLUG_ALFA], ["siope", "siconfi_rgf"], log_path=log_path, runner=runner, raw_runs_dir=raw_runs_dir)
 
     extract_siope, load_siope, extract_obras, load_obras = runner.commands
     assert _arg(extract_siope, "--run-dir") != _arg(extract_obras, "--run-dir")
@@ -128,15 +128,15 @@ def test_cada_fonte_da_cidade_tem_pasta_propria_e_carrega_exatamente_a_sua(raw_r
 
 def test_retomada_pula_o_que_terminou_e_repete_o_que_falhou(raw_runs_dir, log_path):
     first = FakeRunner(raw_runs_dir, failing_extract={(SLUG_ALFA, "siope")})
-    rns.run_round([SLUG_ALFA], ["siope", "obrasgov"], log_path=log_path, runner=first, raw_runs_dir=raw_runs_dir)
+    rns.run_round([SLUG_ALFA], ["siope", "siconfi_rgf"], log_path=log_path, runner=first, raw_runs_dir=raw_runs_dir)
 
     second = FakeRunner(raw_runs_dir)
     attempts = rns.run_round(
-        [SLUG_ALFA], ["siope", "obrasgov"], log_path=log_path, runner=second, raw_runs_dir=raw_runs_dir
+        [SLUG_ALFA], ["siope", "siconfi_rgf"], log_path=log_path, runner=second, raw_runs_dir=raw_runs_dir
     )
 
     assert [(a.source, a.status) for a in attempts] == [("siope", "ok")]
-    assert rns.read_completed(log_path) == {(SLUG_ALFA, "siope"), (SLUG_ALFA, "obrasgov")}
+    assert rns.read_completed(log_path) == {(SLUG_ALFA, "siope"), (SLUG_ALFA, "siconfi_rgf")}
 
 
 def test_force_repete_o_que_ja_terminou(raw_runs_dir, log_path):
@@ -388,14 +388,14 @@ def test_fonte_de_uf_roda_depois_de_todas_as_fontes_por_cidade(raw_runs_dir, log
     runner = FakeRunner(raw_runs_dir)
 
     attempts = _round_with_state(
-        raw_runs_dir, log_path, [SLUG_ALFA, SLUG_BETA], ["saude_datasus", "siope", "obrasgov"], runner
+        raw_runs_dir, log_path, [SLUG_ALFA, SLUG_BETA], ["saude_datasus", "siope", "siconfi_rgf"], runner
     )
 
     assert [(a.portal_slug, a.source) for a in attempts] == [
         (SLUG_ALFA, "siope"),
-        (SLUG_ALFA, "obrasgov"),
+        (SLUG_ALFA, "siconfi_rgf"),
         (SLUG_BETA, "siope"),
-        (SLUG_BETA, "obrasgov"),
+        (SLUG_BETA, "siconfi_rgf"),
         (SLUG_ALFA, "saude_datasus"),
         (SLUG_BETA, "saude_datasus"),
     ]
@@ -530,13 +530,13 @@ def test_main_dry_run_mostra_o_plano_sem_executar_nem_exigir_banco(monkeypatch, 
     monkeypatch.setattr(rns, "run_round", _must_not_run)
 
     code = rns.main(
-        ["--portal", SLUG_ALFA, SLUG_BETA, "--source", "siope", "obrasgov", "--limit", "1", "--dry-run"]
+        ["--portal", SLUG_ALFA, SLUG_BETA, "--source", "siope", "siconfi_rgf", "--limit", "1", "--dry-run"]
         + ["--log", str(log_path)]
     )
 
     out = capsys.readouterr().out
     assert code == 0
-    assert f"{SLUG_ALFA}: siope obrasgov" in out and SLUG_BETA not in out
+    assert f"{SLUG_ALFA}: siope siconfi_rgf" in out and SLUG_BETA not in out
 
 
 # --- --months: atualização mensal da MSC ---

@@ -105,7 +105,7 @@ def test_com_um_worker_nada_roda_em_paralelo(raw_runs_dir, log_path):
 def test_fonte_sem_observacao_de_limite_roda_uma_cidade_por_vez_mesmo_com_varios_workers(raw_runs_dir, log_path):
     runner = ConcurrentRunner(raw_runs_dir)
 
-    _run(raw_runs_dir, log_path, runner, sources=("obrasgov",), workers=4)
+    _run(raw_runs_dir, log_path, runner, sources=("siconfi_rgf",), workers=4)
 
     assert runner.max_running == 1
 
@@ -153,7 +153,7 @@ def test_incremental_so_passa_a_flag_para_fonte_que_suporta(raw_runs_dir, log_pa
 
     rns.run_round(
         [SLUGS[0]],
-        ["pncp", "obrasgov"],
+        ["pncp", "siconfi_rgf"],
         log_path=log_path,
         runner=runner,
         raw_runs_dir=raw_runs_dir,
@@ -164,7 +164,7 @@ def test_incremental_so_passa_a_flag_para_fonte_que_suporta(raw_runs_dir, log_pa
 
     extracts = {c[c.index("--only") + 1]: c for c in runner.commands if "--only" in c}
     assert "--incremental" in extracts["pncp"]
-    assert "--incremental" not in extracts["obrasgov"]
+    assert "--incremental" not in extracts["siconfi_rgf"]
 
 
 def test_incremental_sem_novidade_fica_no_data_com_motivo_proprio(raw_runs_dir, log_path):

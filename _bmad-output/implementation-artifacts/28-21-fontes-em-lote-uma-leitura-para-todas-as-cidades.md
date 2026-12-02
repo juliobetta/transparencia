@@ -2,7 +2,8 @@
 title: 'Story 28.21a: Fontes em Lote: Uma Leitura para Todas as Cidades'
 type: 'feature'
 created: '2026-12-02'
-status: 'ready-for-dev'
+status: 'in-review'
+baseline_commit: '6bc4c480e7b72530f0796a730e0a02fee9fe8fb5'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -51,13 +52,13 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `elt/core/` (novo módulo de trava de arquivo) -- `flock` no arquivo `.lock` ao lado do alvo; quem perde espera e reaproveita -- fecha a corrida entre workers; substitui o `.part` só com PID
-- [ ] `elt/extract/emendas_federais.py` -- `extract_all(zip_path, cidades)` lê cada CSV uma vez e devolve linhas por `cod_ibge`; `extract` por cidade vira fina sobre ela -- invariante de uma leitura
-- [ ] `elt/scripts/run_national_sources.py`, `elt/extract/run.py` -- `SCOPE_BATCH`; emendas federais roda uma vez e grava por cidade -- fim da varredura por cidade
-- [ ] `elt/scripts/atualizar_fontes_nacionais.py` -- fase "em lote" separada da fase por cidade; relatório e `DRY_RUN` -- visibilidade
-- [ ] `elt/tests/` -- teste de paridade com contadores de download e de abertura de CSV, N = 1, 3, 10, e teste de corrida de trava -- o requisito explícito do Julio
-- [ ] `elt/fontes/saude_datasus.yml`, `elt/extract/saude_datasus.py` -- grupo ST, conferindo campos contra `estabelecimentos_cnes`; se cobrir, substitui a API por cidade -- escala
-- [ ] `elt/extract/obrasgov.py`, `elt/load/run.py` -- varredura nacional paginada e retomável, filtro por `cod_ibge` (geometria) e por `id_projeto_investimento` (demais), nested seguem o raw atual -- ~2.900 páginas, ~1 h
+- [x] `elt/core/` (novo módulo de trava de arquivo) -- `flock` no arquivo `.lock` ao lado do alvo; quem perde espera e reaproveita -- fecha a corrida entre workers; substitui o `.part` só com PID
+- [x] `elt/extract/emendas_federais.py` -- `extract_all(zip_path, cidades)` lê cada CSV uma vez e devolve linhas por `cod_ibge`; `extract` por cidade vira fina sobre ela -- invariante de uma leitura
+- [x] `elt/scripts/run_national_sources.py`, `elt/extract/run.py` -- `SCOPE_BATCH`; emendas federais roda uma vez e grava por cidade -- fim da varredura por cidade
+- [x] `elt/scripts/atualizar_fontes_nacionais.py` -- fase "em lote" separada da fase por cidade; relatório e `DRY_RUN` -- visibilidade
+- [x] `elt/tests/` -- teste de paridade com contadores de download e de abertura de CSV, N = 1, 3, 10, e teste de corrida de trava -- o requisito explícito do Julio
+- [x] `elt/fontes/saude_datasus.yml`, `elt/extract/saude_datasus.py` -- grupo ST, conferindo campos contra `estabelecimentos_cnes`; se cobrir, substitui a API por cidade -- escala
+- [x] `elt/extract/obrasgov.py`, `elt/load/run.py` -- varredura nacional paginada e retomável, filtro por `cod_ibge` (geometria) e por `id_projeto_investimento` (demais), nested seguem o raw atual -- ~2.900 páginas, ~1 h
 
 **Acceptance Criteria:**
 - Given N cidades do cadastro, when a fonte em lote roda, then há 1 download e 1 leitura de cada arquivo, igual para N = 1, 3 e 10.
@@ -66,6 +67,14 @@ context:
 - Given uma UF e um ano de início diferentes dos atuais, when a rodada roda, then nada depende de slug, UF ou ano fixo.
 
 ## Implementation Notes
+
+- Trava: `elt/core/file_lock.py` (`flock` em `<alvo>.lock`, solta sozinha se o processo morre); `fetch_zip` das emendas a usa e o `.lock` fica no cache.
+- Emendas federais: `extract_all(zip, cidades)` lê cada CSV uma vez (`_scan_rows` roteia a linha para a cidade dona); `extract` virou fina sobre ela. Lote em `elt/extract/emendas_federais_lote.py` (relatório `{"por_cidade": ...}`).
+- Runner: `SCOPE_BATCH` executa uma vez para todas as cidades pendentes (reaproveita `run_state_source`); `atualizar-fontes` ganhou a fase 1b (obrasgov, emendas_federais).
+- CNES ST: **não adotado**. Arquivo real (STRJ2610) não tem nome, endereço, telefone, latitude nem longitude; a API fica. Decisão em `cnes_st` no `saude_datasus.yml`, travada por `elt/tests/test_cnes_st_decisao.py`.
+- ObrasGov: `obrasgov_nacional.scan_national` varre os 5 endpoints (200 por página, ~2.900 páginas) filtrando por `cod_ibge` (geometria) e por `id_projeto_investimento`; estado retomável por dia e por conjunto de cidades em `data/cache/obrasgov/`. `build_project_rows` é compartilhada com a extração por cidade, então o raw não muda. Diferença: falha ao buscar execução/histórico/empenho de um projeto, antes, deixava só a linha do projeto; agora o projeto inteiro é pulado (só vale no caminho por cidade).
+- Testes que usavam `obrasgov` como fonte por cidade genérica passaram a usar `siconfi_rgf`.
+- Não validado ao vivo: a varredura nacional completa do ObrasGov (1 h) e a carga em banco local; só testes com API falsa.
 
 ## Verification
 
