@@ -268,6 +268,15 @@ def test_verify_e_revert_from_log(databases, tmp_path):
     with destination.cursor() as cur:
         cur.execute("DELETE FROM raw_siconfi.siconfi_rgf WHERE ano = 2026")
     destination.commit()
-    copia.run(_args(tmp_path, executar=False, revert_from_log=tmp_path / "copia.jsonl"), ENVIRON)
+    assert copia.run(_args(tmp_path, executar=False, revert_from_log=tmp_path / "copia.jsonl"), ENVIRON) == 0
+    assert _count(destination, "raw_comprasgov.arquivos") == 0  # controle compartilhado entre as duas cidades
     assert _count(destination, "raw_siconfi.siconfi_rgf") == 0
     assert _count(destination, "raw_pncp.compras") == 0
+
+
+@pytest.mark.usefixtures("databases")
+def test_aviso_quando_o_lote_nao_leva_o_controle_do_comprasgov(tmp_path, capsys):
+    copia.run(_args(tmp_path, portal=[CITY_X.slug], executar=False), ENVIRON)
+    assert "raw_comprasgov.arquivos não serão copiadas" in capsys.readouterr().err
+    copia.run(_args(tmp_path, executar=False), ENVIRON)  # as duas cidades da assinatura: sem aviso
+    assert "AVISO" not in capsys.readouterr().err

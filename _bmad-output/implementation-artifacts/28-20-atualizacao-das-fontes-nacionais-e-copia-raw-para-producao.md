@@ -119,3 +119,14 @@ Regras da classe D (explícitas, pedido da story):
 - Slug legado ainda presente no destino é o risco de duplicação mais provável; a ordem do plano de produção coloca a migração de slug antes da cópia.
 - Espaço em disco e tempo de transferência (seção 3.5); mitigados por lotes e checagem prévia.
 - Nenhum texto de UI, jurídico ou contábil é tocado: sem revisão do jurista-fiscal, do contador-publico ou do editor-cidadao.
+
+## 8. Registro da implementação (2026-12-02)
+
+**Decisões do Julio aplicadas:** URL direta de produção (pooler transação recusado na escrita); Porciúncula e Natividade fora da atualização nacional (padrão = portais sem provedor, sem `--all-portals`); janela ano corrente e anterior, 3 meses fechados de MSC; divergência em cidade existente só relatada (`divergente_nao_alterada`).
+
+**Entregáveis:** `elt/core/db_guard.py` (travas compartilhadas), `elt/scripts/atualizar_fontes_nacionais.py` (`make elt/atualizar-fontes`), `elt/scripts/copiar_raw.py` (`make elt/copiar-raw`), `docs/atualizacao-de-fontes-e-copia-raw.md`. ComprasGov e emendas estaduais são chamados direto pelo novo script (decisão do dev), sem alterar `SOURCES`.
+
+**Controle do ComprasGov:** `raw_comprasgov.arquivos` só é copiado se as cidades da execução formarem o conjunto do `filtro` da carga; em lote a ferramenta avisa. Rode `raw_comprasgov` com `--todas` numa execução só. Controles compartilhados (`ON CONFLICT DO NOTHING`) são replanejados por unidade: só a primeira cidade da UF os transmite; a reversão desfaz só a unidade que os inseriu.
+
+**Ensaio local (5544 → banco `copiar_raw_ensaio` na 5545, todas as 92 cidades, DDL gerado por `--print-ddl`):** 972 unidades cidade × schema, 0 falhas, 1 min 45 s (processos locais; sem custo de rede). Contagens por tabela idênticas entre origem e destino; `--verify` conferiu contagem e soma numérica; `--revert-from-log` deixou o destino com 0 linhas; nova cópia sobre destino cheio: 0 unidades (idempotente).
+Bytes transmitidos (MB, formato binário): raw_siconfi 770,5; raw_tcerj 213,2; raw_comprasgov 166,4; raw_farmacia_sus 38,2; raw_pncp 25,2; raw_obrasgov 11,6; raw_emendas_federais 10,6; raw_emendas_estaduais 1,9; demais < 2. Total ≈ 1,24 GB. Em 10 Mbps de upload isso é ~17 min só de transferência, fora índice da PK da MSC e WAL no destino.

@@ -319,6 +319,23 @@ def comprasgov_filter_signature(cities: list[City]) -> str:
     return filter_signature({city.cod_ibge for city in cities if city.cod_ibge})
 
 
+def control_warning(source, signature: str) -> str | None:
+    """Aviso quando as cidades escolhidas não formam o conjunto do `filtro` dos arquivos do ComprasGov.
+
+    Sem essa igualdade o controle (`raw_comprasgov.arquivos`) não é copiado, e a produção rebaixaria os meses.
+    """
+    with source.cursor() as cur:
+        cur.execute("SELECT COUNT(*) FILTER (WHERE filtro = %s), COUNT(*) FROM raw_comprasgov.arquivos", (signature,))
+        matching, total = cur.fetchone()
+    if total == 0 or matching == total:
+        return None
+    return (
+        f"AVISO: {total - matching} de {total} linhas de raw_comprasgov.arquivos não serão copiadas (o conjunto de "
+        "cidades difere do filtro da carga). Para levar o controle, rode o schema raw_comprasgov com --todas numa "
+        "execução só; sem ele a produção pode baixar os ~3 GB de novo."
+    )
+
+
 def plan_table(source, destination, spec: TableSpec, city: City) -> TablePlan:
     where = city_filter(spec, city)
     if where is None:
@@ -327,7 +344,10 @@ def plan_table(source, destination, spec: TableSpec, city: City) -> TablePlan:
     destination_rows = count_rows(destination, spec, where)
     plan = TablePlan(spec, source_rows, destination_rows)
     if spec.kind == KIND_CONTROL:
-        plan.action = ACTION_COPY if source_rows else ACTION_EMPTY
+        # Destino que já tem todas as linhas do filtro não precisa receber o fluxo de novo (cada cidade da UF repetiria).
+        plan.action = (
+            ACTION_EMPTY if not source_rows else ACTION_SKIP if destination_rows >= source_rows else ACTION_COPY
+        )
     elif not source_rows:
         plan.action = ACTION_EMPTY
     elif destination_rows:
@@ -628,7 +648,12 @@ def revert_log(destination, log_path: Path, cities: dict[str, City]) -> tuple[li
         if entry["status"] != STATUS_COPIED:
             continue
         city = cities[entry["portal_slug"]]
-        copied = [t for t in entry["tables"] if t["action"] == ACTION_COPY]
+        # Controle compartilhado entre cidades (DO NOTHING): só a unidade que inseriu as linhas as reverte.
+        copied = [
+            t
+            for t in entry["tables"]
+            if t["action"] == ACTION_COPY and (t["kind"] != KIND_CONTROL or t.get("inseridas", 0) > 0)
+        ]
         stale = [
             t["table"]
             for t in copied
@@ -741,6 +766,8 @@ def run(args, environ: Mapping[str, str] | None = None) -> int:
             print("pré-voo falhou, nada escrito:\n" + "\n".join(problems), file=sys.stderr)
             return 3
         signature = comprasgov_filter_signature(selected)
+        if "raw_comprasgov" in schemas and (warning := control_warning(source, signature)):
+            print(warning, file=sys.stderr)
         units = [
             plan_unit(source, destination, specs, city, schema, legacy_rows_in_destination(destination, specs, city))
             for city in selected
@@ -752,11 +779,19 @@ def run(args, environ: Mapping[str, str] | None = None) -> int:
         if not args.executar:
             print("[dry-run: nada escrito; use --executar]")
             return 0
-        entries = [
-            execute_unit(source, destination, unit, signature, log_path)
-            for unit in units
-            if any(p.action == ACTION_COPY for p in unit.tables)
-        ]
+
+        # Replaneja cada unidade na hora de escrever: o controle compartilhado que a unidade anterior já levou vira skip.
+        def replan(unit: UnitPlan) -> UnitPlan:
+            legacy_rows = legacy_rows_in_destination(destination, specs, unit.city)
+            return plan_unit(source, destination, specs, unit.city, unit.schema, legacy_rows)
+
+        entries: list[dict] = []
+        for unit in units:
+            if not any(p.action == ACTION_COPY for p in unit.tables):
+                continue
+            fresh = replan(unit)
+            if any(p.action == ACTION_COPY for p in fresh.tables):
+                entries.append(execute_unit(source, destination, fresh, signature, log_path))
         failed = [e["unit"] for e in entries if e["status"] == STATUS_FAILED]
         print(f"unidades copiadas: {len(entries) - len(failed)}; falhas: {failed or 'nenhuma'}; log: {log_path}")
         return 1 if failed else 0

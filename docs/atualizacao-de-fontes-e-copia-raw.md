@@ -30,6 +30,7 @@ make elt/copiar-raw REVERT_LOG=<log> PORTAIS=x [ALLOW_REMOTE=1]
 - Destino remoto exige `ALLOW_REMOTE=1`; escrita em pooler em modo transação é recusada. Lock de sessão impede duas escritas simultâneas.
 - Unidade atômica: cidade × schema. Tabela cuja cidade já tem linhas no destino não é tocada (`skip_existing`; contagem diferente aparece como `divergente_nao_alterada`). Linhas sob slug legado no destino recusam a cidade: rode a migração de slug antes.
 - Tabelas de controle (`raw_comprasgov.arquivos`, `arquivos_fonte`, `municipios_por_sistema`, emendas estaduais): `ON CONFLICT DO NOTHING`, nunca atualiza. `raw_comprasgov.arquivos` só entra se o `filtro` do arquivo conferir com o conjunto de cidades copiadas.
+- **Controle do ComprasGov exige `--todas`:** cada linha de `raw_comprasgov.arquivos` traz a assinatura do conjunto de cidades da carga; só entra se as cidades da execução formarem esse conjunto. Em lote (`PORTAIS`/`LIMIT`) o controle não vai e a ferramenta avisa; sem ele a produção pode rebaixar ~3 GB. Rode `SCHEMAS=raw_comprasgov` sem `PORTAIS` numa execução só; os demais schemas podem seguir em lotes.
 - Fora da allow-list: `raw_fiorilli` e os `raw_<slug antigo>`. Schema `raw_*` novo sem classificação aborta o pré-voo.
 - Pré-voo: colunas e tipos origem x destino por tabela; qualquer diferença aborta sem escrever.
 - Reversão apaga só unidades `copied` cuja contagem no destino ainda confere com a do log; controle com linhas anteriores não é revertido.
