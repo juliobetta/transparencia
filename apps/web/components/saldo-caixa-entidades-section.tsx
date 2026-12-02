@@ -388,136 +388,131 @@ export function SaldoCaixaEntidadesSection({
             </p>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {listaItens.map(
-              (entidade: EntidadeSaldoCaixaDTO, index: number) => {
-                const total = Math.max(entidade.saldoCaixaBancos, 0.01);
-                const percentualLivres =
-                  entidade.saldoCaixaBancos > 0
-                    ? Math.min(
-                        Math.max(
-                          (entidade.saldoRecursosLivres / total) * 100,
-                          0,
-                        ),
-                        100,
-                      )
-                    : 0;
-                const percentualVinculados =
-                  entidade.saldoCaixaBancos > 0
-                    ? Math.min(
-                        Math.max(
-                          (entidade.saldoRecursosVinculados / total) * 100,
-                          0,
-                        ),
-                        100,
-                      )
-                    : 0;
+            {listaItens.map((entidade: EntidadeSaldoCaixaDTO) => {
+              const total = Math.max(entidade.saldoCaixaBancos, 0.01);
+              const percentualLivres =
+                entidade.saldoCaixaBancos > 0
+                  ? Math.min(
+                      Math.max((entidade.saldoRecursosLivres / total) * 100, 0),
+                      100,
+                    )
+                  : 0;
+              const percentualVinculados =
+                entidade.saldoCaixaBancos > 0
+                  ? Math.min(
+                      Math.max(
+                        (entidade.saldoRecursosVinculados / total) * 100,
+                        0,
+                      ),
+                      100,
+                    )
+                  : 0;
 
-                return (
-                  <div
-                    key={entidade.empresaId ?? entidade.entidadeNome ?? index}
-                    className="panel border-0! border-t-[3px]! px-0! py-4! sm:px-4!"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <h4 className="line-clamp-2 min-h-12">
-                        {toTitleCase(
-                          entidade.entidadeNome ??
-                            (isPrevidencia ? "RPPS" : "Entidade municipal"),
-                        )}
-                      </h4>
-                      {entidade.saldoDescobertoFlag && (
-                        <Badge variant="danger" className="shrink-0">
-                          Saldo negativo
-                        </Badge>
+              return (
+                <div
+                  key={`${entidade.poderOrgao}|${entidade.empresaId ?? ""}|${entidade.cnpj ?? ""}|${entidade.entidadeNome ?? ""}|${entidade.grupoDestinacao}`}
+                  className="panel border-0! border-t-[3px]! px-0! py-4! sm:px-4!"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <h4 className="line-clamp-2 min-h-12">
+                      {toTitleCase(
+                        entidade.entidadeNome ??
+                          (isPrevidencia ? "RPPS" : "Entidade municipal"),
                       )}
-                    </div>
-
-                    <div className="mt-4 space-y-1">
-                      <p
-                        className={cn(
-                          "stat-value",
-                          entidade.saldoCaixaBancos < 0 && "text-danger-text",
-                        )}
-                      >
-                        {fmtCompact(entidade.saldoCaixaBancos)}
-                      </p>
-                      {entidade.variacaoAnualPercentual !== undefined &&
-                        entidade.variacaoAnualPercentual !== null && (
-                          <p className="caption">
-                            {getVariacaoTexto(
-                              entidade.variacaoAnualPercentual,
-                              ano - 1,
-                            )}
-                          </p>
-                        )}
-                    </div>
-
-                    {entidade.saldoCaixaBancos < 0 ? (
-                      <div className="border-danger-fill text-danger-text mt-3 border-l-2 py-1 pl-2.5 text-[11px] leading-snug">
-                        Saldo negativo neste mês: os pagamentos superaram o que
-                        entrou nesta entidade. Merece atenção.
-                      </div>
-                    ) : (
-                      <div className="mt-3">
-                        <div
-                          className="bg-track flex h-2 w-full overflow-hidden"
-                          role="progressbar"
-                          aria-valuenow={Math.round(percentualLivres)}
-                          aria-valuemin={0}
-                          aria-valuemax={100}
-                          aria-label={`Composição do saldo: ${Math.round(percentualLivres)}% livres, ${Math.round(percentualVinculados)}% vinculados`}
-                        >
-                          <div
-                            className="bg-ok-fill transition-all duration-300"
-                            style={{ width: `${percentualLivres}%` }}
-                          />
-                          <div
-                            className="bg-warn-fill transition-all duration-300"
-                            style={{ width: `${percentualVinculados}%` }}
-                          />
-                        </div>
-                      </div>
+                    </h4>
+                    {entidade.saldoDescobertoFlag && (
+                      <Badge variant="danger" className="shrink-0">
+                        Saldo negativo
+                      </Badge>
                     )}
+                  </div>
 
-                    <div className="mt-3 space-y-1.5 text-xs">
-                      <div className="text-mute flex items-center justify-between">
-                        <span className="flex items-center gap-1.5">
-                          <span className="bg-ok-fill h-2 w-2" />
-                          Livres
-                        </span>
-                        <span
-                          className={`font-medium ${
-                            entidade.saldoRecursosLivres < 0
-                              ? "text-danger-text"
-                              : "text-ink"
-                          }`}
-                        >
-                          {fmtCompact(entidade.saldoRecursosLivres)}
-                          {entidade.saldoCaixaBancos > 0 &&
-                            ` (${fmtPercent(percentualLivres, 0)})`}
-                        </span>
+                  <div className="mt-4 space-y-1">
+                    <p
+                      className={cn(
+                        "stat-value",
+                        entidade.saldoCaixaBancos < 0 && "text-danger-text",
+                      )}
+                    >
+                      {fmtCompact(entidade.saldoCaixaBancos)}
+                    </p>
+                    {entidade.variacaoAnualPercentual !== undefined &&
+                      entidade.variacaoAnualPercentual !== null && (
+                        <p className="caption">
+                          {getVariacaoTexto(
+                            entidade.variacaoAnualPercentual,
+                            ano - 1,
+                          )}
+                        </p>
+                      )}
+                  </div>
+
+                  {entidade.saldoCaixaBancos < 0 ? (
+                    <div className="border-danger-fill text-danger-text mt-3 border-l-2 py-1 pl-2.5 text-[11px] leading-snug">
+                      Saldo negativo neste mês: os pagamentos superaram o que
+                      entrou nesta entidade. Merece atenção.
+                    </div>
+                  ) : (
+                    <div className="mt-3">
+                      <div
+                        className="bg-track flex h-2 w-full overflow-hidden"
+                        role="progressbar"
+                        aria-valuenow={Math.round(percentualLivres)}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-label={`Composição do saldo: ${Math.round(percentualLivres)}% livres, ${Math.round(percentualVinculados)}% vinculados`}
+                      >
+                        <div
+                          className="bg-ok-fill transition-all duration-300"
+                          style={{ width: `${percentualLivres}%` }}
+                        />
+                        <div
+                          className="bg-warn-fill transition-all duration-300"
+                          style={{ width: `${percentualVinculados}%` }}
+                        />
                       </div>
-                      <div className="text-mute flex items-center justify-between">
-                        <span className="flex items-center gap-1.5">
-                          <span className="bg-warn-fill h-2 w-2" />
-                          Vinculados
-                        </span>
-                        <span
-                          className={`font-medium ${
-                            entidade.saldoRecursosVinculados < 0
-                              ? "text-danger-text"
-                              : "text-ink"
-                          }`}
-                        >
-                          {fmtCompact(entidade.saldoRecursosVinculados)}
-                          {entidade.saldoCaixaBancos > 0 &&
-                            ` (${fmtPercent(percentualVinculados, 0)})`}
-                        </span>
-                      </div>
+                    </div>
+                  )}
+
+                  <div className="mt-3 space-y-1.5 text-xs">
+                    <div className="text-mute flex items-center justify-between">
+                      <span className="flex items-center gap-1.5">
+                        <span className="bg-ok-fill h-2 w-2" />
+                        Livres
+                      </span>
+                      <span
+                        className={`font-medium ${
+                          entidade.saldoRecursosLivres < 0
+                            ? "text-danger-text"
+                            : "text-ink"
+                        }`}
+                      >
+                        {fmtCompact(entidade.saldoRecursosLivres)}
+                        {entidade.saldoCaixaBancos > 0 &&
+                          ` (${fmtPercent(percentualLivres, 0)})`}
+                      </span>
+                    </div>
+                    <div className="text-mute flex items-center justify-between">
+                      <span className="flex items-center gap-1.5">
+                        <span className="bg-warn-fill h-2 w-2" />
+                        Vinculados
+                      </span>
+                      <span
+                        className={`font-medium ${
+                          entidade.saldoRecursosVinculados < 0
+                            ? "text-danger-text"
+                            : "text-ink"
+                        }`}
+                      >
+                        {fmtCompact(entidade.saldoRecursosVinculados)}
+                        {entidade.saldoCaixaBancos > 0 &&
+                          ` (${fmtPercent(percentualVinculados, 0)})`}
+                      </span>
                     </div>
                   </div>
-                );
-              },
-            )}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

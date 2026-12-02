@@ -2,6 +2,7 @@
 
 import { ChevronDown, ChevronRight, Search, X } from "lucide-react";
 import {
+  type FocusEvent,
   type KeyboardEvent,
   type ReactNode,
   useCallback,
@@ -249,6 +250,14 @@ function CitySelectorPanel<T extends CitySelectorPortal>({
         href={hrefFor(slug)}
         onClick={(event) => {
           if (!onSelect) return;
+          // Ctrl/Cmd+clique, clique do meio e afins seguem o link normal (nova aba).
+          const modified =
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey ||
+            event.button !== 0;
+          if (modified) return;
           event.preventDefault();
           onSelect(slug);
         }}
@@ -504,13 +513,22 @@ export function CitySelector<T extends CitySelectorPortal>(
     };
     measure();
     window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    window.addEventListener("scroll", measure, true);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure, true);
+      setAnchor(null);
+    };
   }, [open, variant]);
 
   const panelMounted = variant !== "popover" || anchor !== null;
   useEffect(() => {
     if (!open || !panelMounted) return;
-    searchInputRef.current?.focus();
+    // Sem campo de busca (poucas cidades), o foco vai para a primeira opção.
+    const initialTarget =
+      searchInputRef.current ??
+      sheetRef.current?.querySelector<HTMLElement>("[data-city-nav]");
+    initialTarget?.focus();
   }, [open, panelMounted]);
 
   useEffect(() => {
@@ -563,6 +581,10 @@ export function CitySelector<T extends CitySelectorPortal>(
 
   // Foco preso na folha: Tab circula entre os elementos focáveis dela.
   const trapFocus = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      close();
+      return;
+    }
     if (event.key !== "Tab" || variant !== "sheet") return;
     const focusable = Array.from(
       sheetRef.current?.querySelectorAll<HTMLElement>(
@@ -578,6 +600,29 @@ export function CitySelector<T extends CitySelectorPortal>(
       event.preventDefault();
       first?.focus();
     }
+  };
+
+  const focusableInPanel = () =>
+    Array.from(
+      sheetRef.current?.querySelectorAll<HTMLElement>(
+        "button:not([disabled]), a[href], input",
+      ) ?? [],
+    );
+
+  // Painel em portal: o Tab sai do botão direto para o painel e volta dele para o botão.
+  const popoverPanelKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== "Tab" || !event.shiftKey) return;
+    if (document.activeElement !== focusableInPanel()[0]) return;
+    event.preventDefault();
+    triggerRef.current?.focus();
+  };
+
+  const popoverPanelBlur = (event: FocusEvent<HTMLElement>) => {
+    const next = event.relatedTarget as Node | null;
+    if (!next) return;
+    if (sheetRef.current?.contains(next) || triggerRef.current?.contains(next))
+      return;
+    setOpen(false);
   };
 
   const panel = (
@@ -604,6 +649,14 @@ export function CitySelector<T extends CitySelectorPortal>(
         aria-label={`${triggerLabel}${currentName ? `: ${currentName}` : ""}`}
         title={currentName}
         onClick={() => setOpen((v) => !v)}
+        onKeyDown={(event) => {
+          if (event.key !== "Tab" || event.shiftKey) return;
+          if (!open || variant !== "popover") return;
+          const first = focusableInPanel()[0];
+          if (!first) return;
+          event.preventDefault();
+          first.focus();
+        }}
         className={cn(
           "focus-visible:outline-focus-ring text-ink flex w-full cursor-pointer items-center justify-between gap-2 text-left font-serif font-bold focus-visible:outline-2 focus-visible:outline-offset-2",
           compactTrigger
@@ -625,6 +678,8 @@ export function CitySelector<T extends CitySelectorPortal>(
               id={`${baseId}-panel`}
               ref={sheetRef}
               aria-label="Escolher cidade"
+              onKeyDown={popoverPanelKeyDown}
+              onBlur={popoverPanelBlur}
               style={{
                 top: anchor.top,
                 left: anchor.left,

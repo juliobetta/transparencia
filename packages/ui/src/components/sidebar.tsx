@@ -198,7 +198,8 @@ function YearSelect({
   );
 }
 
-/** Sem agrupador do app: uma lista única, sem estado nem região. */
+/** Fallback só para quem não passa `cityGrouper` (testes isolados do pacote): lista única, sem estado nem região.
+ * O app sempre injeta o agrupador de `@transparencia/db`; a lógica real de agrupar e normalizar mora lá. */
 const flatGrouper: CitySelectorGrouper<PortalOption> = {
   group: (portais) => [
     {

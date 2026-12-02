@@ -212,4 +212,40 @@ describe("CitySelector regiões e teclado", () => {
     );
     expect(fonte).not.toMatch(/\b(slate|gray)-\d/);
   });
+
+  it("sem campo de busca (poucas cidades) o foco entra na primeira opção", () => {
+    montar("sheet", umaUf.slice(0, 3));
+    expect(document.activeElement).toBe(
+      document.querySelector("[data-city-nav]"),
+    );
+  });
+
+  it("Esc fecha o sheet mesmo com o foco no botão Fechar", () => {
+    montar("sheet", umaUf);
+    const fechar = screen.getByRole("button", { name: "Fechar" });
+    fechar.focus();
+    fireEvent.keyDown(fechar, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("popover fecha quando o foco sai para fora do painel", () => {
+    montar("popover", umaUf);
+    const campo = screen.getByLabelText("Buscar cidade");
+    fireEvent.blur(campo, {
+      relatedTarget: document.body.appendChild(
+        document.createElement("button"),
+      ),
+    });
+    expect(
+      screen.queryByRole("region", { name: "Escolher cidade" }),
+    ).toBeNull();
+  });
+
+  it("Ctrl+clique no link não é interceptado", () => {
+    const { onSelect } = montar("page", umaUf, { hrefFor: (s) => `/${s}` });
+    fireEvent.click(screen.getByRole("link", { name: /Cidade 01/ }), {
+      ctrlKey: true,
+    });
+    expect(onSelect).not.toHaveBeenCalled();
+  });
 });
