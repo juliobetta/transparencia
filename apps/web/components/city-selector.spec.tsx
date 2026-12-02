@@ -248,4 +248,14 @@ describe("CitySelector regiões e teclado", () => {
     });
     expect(onSelect).not.toHaveBeenCalled();
   });
+
+  it("abrir uma região fecha as outras (accordion)", () => {
+    montar("popover", umaUf);
+    const regiao1 = screen.getByRole("button", { name: "Região 1, 3 cidades" });
+    const regiao2 = screen.getByRole("button", { name: "Região 2, 2 cidades" });
+    expect(regiao1).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(regiao2);
+    expect(regiao2).toHaveAttribute("aria-expanded", "true");
+    expect(regiao1).toHaveAttribute("aria-expanded", "false");
+  });
 });

@@ -171,11 +171,8 @@ function CitySelectorPanel<T extends CitySelectorPortal>({
   );
 
   const toggle = (key: string) =>
-    setOpenRegions((current) =>
-      current.includes(key)
-        ? current.filter((k) => k !== key)
-        : [...current, key],
-    );
+    // Accordion: abrir uma região fecha as outras.
+    setOpenRegions((current) => (current.includes(key) ? [] : [key]));
 
   const navigableItems = () =>
     Array.from(
