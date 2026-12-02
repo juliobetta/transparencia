@@ -2,7 +2,7 @@
 title: 'Story 28.21a: Fontes em Lote: Uma Leitura para Todas as Cidades'
 type: 'feature'
 created: '2026-12-02'
-status: 'in-review'
+status: 'done'
 baseline_commit: '6bc4c480e7b72530f0796a730e0a02fee9fe8fb5'
 route: 'dispatch'
 review_loop_iteration: 0
