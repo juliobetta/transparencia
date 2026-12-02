@@ -4998,6 +4998,23 @@ So that I can follow public procurement even where no municipal provider exists.
 
 **Dependências:** 28.12 (cidades cadastradas), 28.14 e 28.17 (visual de licitações).
 
+### Story 28.20: Atualização das Fontes Nacionais e Cópia dos Dados Raw para Produção
+
+As the maintainer closing the epic,
+I want one command that loads the most recent data of every national source for all cities, and a safe way to copy the raw data from the local database to production,
+So that production gets the data already validated locally, without running the heavy extractions against the production database.
+
+**Origem:** decisão do Julio (2026-12-01): em vez de rodar as extrações em produção, copiar os dados raw do banco local para o de produção, exceto `raw_fiorilli` (nele só se migram os slugs, pelo roteiro da 28.11). Antes da cópia, um comando que carregue os dados mais recentes de todas as fontes nacionais.
+
+**Escopo inicial (a detalhar no planning):**
+- **Comando de atualização:** um alvo `make` que roda, na ordem certa e com log retomável, todas as fontes nacionais para todas as cidades do cadastro (fontes baratas por cidade com `WORKERS`, `siconfi_msc` e `pncp` nunca em paralelo, `siops`/`saude_datasus` por UF, `comprasgov`), com `DRY_RUN`, relatório final por fonte e cidade e carga só do que mudou. Banco local por padrão.
+- **Ferramenta de cópia raw:** script que copia, por schema `raw_*` (exceto `raw_fiorilli` e os schemas legados `raw_<slug>`), as linhas das cidades escolhidas, substituindo por cidade e tabela em transação (sem duplicar dados que a produção já tem, como Porciúncula, Natividade e as 10 cidades da 28.7), com `--dry-run`, contagem origem x destino antes e depois, trava contra execução simultânea, retomável. Tabelas sem `portal_slug` (por exemplo a tabela de controle do ComprasGov) com regra explícita.
+- **Segurança (Regra 15):** o destino é sempre explícito; a ferramenta recusa banco que não seja localhost sem `--allow-remote`; nenhum agente roda contra produção. Testada só contra o banco efêmero de teste (porta 5545) como destino.
+- **Plano de produção:** atualizar `plano-producao-epic-28.md` com o passo a passo (backup, dry-run, cópia, verificação de contagens, `dbt seed --full-refresh`, `dbt run`, migração de slugs do `raw_fiorilli` pelo `migrar_slug_portal.py`) e a reversão.
+- Pós-cópia: dbt e relatório de qualidade em produção são passos à parte, autorizados um a um.
+
+**Dependências:** 28.12, 28.18, 28.19.
+
 ---
 
 ## Backlog de Dívida Técnica
