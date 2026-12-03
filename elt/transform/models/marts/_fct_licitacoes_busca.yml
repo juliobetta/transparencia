@@ -1,0 +1,76 @@
+version: 2
+
+models:
+  - name: fct_licitacoes_busca
+    description: "Texto de busca de cada licitação, calculado uma vez para a busca global: objeto, órgão, fornecedor dos itens homologados e, dos empenhos do processo, fonte, programa, ação e descrição. Uma linha por licitação; busca_fts tem índice GIN."
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: licitacao_id
+        data_type: text
+        constraints:
+          - type: not_null
+        description: "Chave de fct_licitacoes"
+        tests:
+          - not_null
+          - unique
+      - name: portal_slug
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+      - name: ano
+        data_type: integer
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 2000
+                max_value: 2035
+                row_condition: "ano is not null"
+      - name: licitacao_numero
+        data_type: text
+      - name: fornecedor_nome
+        data_type: text
+        description: "Fornecedores dos itens homologados, separados por ponto e vírgula"
+      - name: fornecedor_cpf_cnpj
+        data_type: text
+      - name: orgao_nome
+        data_type: text
+      - name: fonte_principal
+        data_type: text
+        description: "Fonte de recurso do maior empenho do processo"
+      - name: fontes_recursos
+        data_type: text
+      - name: principal_programa
+        data_type: text
+      - name: principal_acao
+        data_type: text
+      - name: busca_fts
+        data_type: tsvector
+        description: "tsvector (portuguese, sem acento) do texto acima mais a descrição dos empenhos do processo"
+        tests:
+          - not_null
+
+unit_tests:
+  - name: test_busca_empenhos_pelo_ano_do_sufixo
+    model: fct_licitacoes_busca
+    given:
+      - input: ref('fct_licitacoes')
+        rows:
+          - {licitacao_id: "lic_2026", portal_slug: "portal_a", ano: 2026, empresa_id: "7", licitacao_numero: "000480", objeto: "Aquisição de maquinários", discriminacao: null}
+          - {licitacao_id: "lic_2025", portal_slug: "portal_a", ano: 2025, empresa_id: "7", licitacao_numero: "000480", objeto: "Locação de estrutura", discriminacao: null}
+      - input: ref('dim_orgao')
+        rows:
+          - {portal_slug: "portal_a", empresa_id: "7", orgao_nome: "Prefeitura Teste"}
+      - input: ref('fct_licitacoes_itens')
+        rows: []
+      - input: ref('fct_despesas')
+        rows:
+          - {portal_slug: "portal_a", empresa_id: "7", ano: 2026, licitacao_numero: "000480/26", descricao: "DRONE PROFISSIONAL", programa_nome: "Programa A", projeto_atividade_nome: "Ação A", fonte_recurso_desc: "Tesouro", empenhado_liquido: 10}
+          - {portal_slug: "portal_b", empresa_id: "7", ano: 2026, licitacao_numero: "000480/26", descricao: "OUTRA CIDADE", programa_nome: "Programa B", projeto_atividade_nome: "Ação B", fonte_recurso_desc: "Convênio", empenhado_liquido: 99}
+    expect:
+      rows:
+        - {licitacao_id: "lic_2026", orgao_nome: "Prefeitura Teste", principal_programa: "Programa A", principal_acao: "Ação A", fonte_principal: "Tesouro"}
+        - {licitacao_id: "lic_2025", orgao_nome: "Prefeitura Teste", principal_programa: null, principal_acao: null, fonte_principal: null}

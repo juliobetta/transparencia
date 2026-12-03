@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { refreshLicitacaoBusca } from "../../../tests/fixtures/licitacao-busca";
 import {
   cleanupFixtures,
   createFixturePortalSlug,
@@ -9,6 +10,12 @@ import {
 } from "../../../tests/fixtures/seed";
 import { db } from "../../client";
 import { searchLicitacoesEContratos } from "../licitacoes-contratos-search";
+
+// O mart de busca é calculado pelo dbt; aqui ele é refeito a partir do que o teste semeou.
+const buscar: typeof searchLicitacoesEContratos = async (params) => {
+  await refreshLicitacaoBusca(FIXTURE_PORTAL);
+  return searchLicitacoesEContratos(params);
+};
 
 const FIXTURE_PORTAL = createFixturePortalSlug();
 
@@ -66,7 +73,7 @@ describe("searchLicitacoesEContratos", () => {
   });
 
   it("deve retornar lista vazia e total 0 para termo curto (< 2 caracteres) ou vazio", async () => {
-    const emptyResult = await searchLicitacoesEContratos({
+    const emptyResult = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "",
     });
@@ -74,7 +81,7 @@ describe("searchLicitacoesEContratos", () => {
     expect(emptyResult.licitacoes).toEqual([]);
     expect(emptyResult.contratos).toEqual([]);
 
-    const singleCharResult = await searchLicitacoesEContratos({
+    const singleCharResult = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "a",
     });
@@ -82,7 +89,7 @@ describe("searchLicitacoesEContratos", () => {
   });
 
   it("deve retornar lista vazia para portalSlug vazio", async () => {
-    const result = await searchLicitacoesEContratos({
+    const result = await buscar({
       portalSlug: "",
       termo: "veiculos",
     });
@@ -92,7 +99,7 @@ describe("searchLicitacoesEContratos", () => {
   });
 
   it("deve realizar busca exata por número com máscara (ex: 0043/24) priorizando match exato", async () => {
-    const result = await searchLicitacoesEContratos({
+    const result = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "0043/24",
     });
@@ -116,7 +123,7 @@ describe("searchLicitacoesEContratos", () => {
   });
 
   it("deve buscar por termos sem acento via unaccent (ex: 'locacao de veiculos')", async () => {
-    const result = await searchLicitacoesEContratos({
+    const result = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "locacao de veiculos",
     });
@@ -126,7 +133,7 @@ describe("searchLicitacoesEContratos", () => {
   });
 
   it("deve buscar por razão social ou fornecedor parcial (ex: 'justina')", async () => {
-    const result = await searchLicitacoesEContratos({
+    const result = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "justina",
     });
@@ -138,7 +145,7 @@ describe("searchLicitacoesEContratos", () => {
   });
 
   it("deve retornar zero resultados para termos inexistentes", async () => {
-    const result = await searchLicitacoesEContratos({
+    const result = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "termo_inexistente_xyz_123",
     });
@@ -149,14 +156,14 @@ describe("searchLicitacoesEContratos", () => {
   });
 
   it("deve filtrar por ano quando especificado", async () => {
-    const result2024 = await searchLicitacoesEContratos({
+    const result2024 = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "veiculos",
       ano: 2024,
     });
     expect(result2024.licitacoes.every((l) => l.ano === 2024)).toBe(true);
 
-    const result2023 = await searchLicitacoesEContratos({
+    const result2023 = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "computadores",
       ano: 2024,
@@ -165,7 +172,7 @@ describe("searchLicitacoesEContratos", () => {
   });
 
   it("deve filtrar por tipo ('licitacao' ou 'contrato')", async () => {
-    const licitacoesApenas = await searchLicitacoesEContratos({
+    const licitacoesApenas = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "0043/24",
       tipo: "licitacao",
@@ -173,7 +180,7 @@ describe("searchLicitacoesEContratos", () => {
     expect(licitacoesApenas.licitacoes.length).toBeGreaterThan(0);
     expect(licitacoesApenas.contratos).toEqual([]);
 
-    const contratosApenas = await searchLicitacoesEContratos({
+    const contratosApenas = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "0043/24",
       tipo: "contrato",
@@ -183,7 +190,7 @@ describe("searchLicitacoesEContratos", () => {
   });
 
   it("deve respeitar o limite de resultados por categoria", async () => {
-    const result = await searchLicitacoesEContratos({
+    const result = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "0043/24",
       limite: 1,
@@ -194,7 +201,7 @@ describe("searchLicitacoesEContratos", () => {
   });
 
   it("deve produzir DTOs estritamente em camelCase e com propriedades válidas", async () => {
-    const result = await searchLicitacoesEContratos({
+    const result = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "0043/24",
     });
@@ -213,7 +220,7 @@ describe("searchLicitacoesEContratos", () => {
   });
 
   it("deve resolver status de contrato como 'vigente' para vencimento futuro e 'encerrado' para vencimento passado", async () => {
-    const resultVigente = await searchLicitacoesEContratos({
+    const resultVigente = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "0043/24",
       tipo: "contrato",
@@ -221,7 +228,7 @@ describe("searchLicitacoesEContratos", () => {
     expect(resultVigente.contratos.length).toBeGreaterThan(0);
     expect(resultVigente.contratos[0].status).toBe("vigente");
 
-    const resultEncerrado = await searchLicitacoesEContratos({
+    const resultEncerrado = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "0088/23",
       tipo: "contrato",
@@ -241,7 +248,7 @@ describe("searchLicitacoesEContratos", () => {
       objeto: "Fornecimento de equipamentos",
     });
 
-    const byCnpj = await searchLicitacoesEContratos({
+    const byCnpj = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "99.888.777",
       tipo: "contrato",
@@ -249,7 +256,7 @@ describe("searchLicitacoesEContratos", () => {
     expect(byCnpj.contratos.length).toBeGreaterThan(0);
     expect(byCnpj.contratos[0].numero).toBe("0999/24");
 
-    const byLicitacaoOrigem = await searchLicitacoesEContratos({
+    const byLicitacaoOrigem = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "LIC-ORIGEM-77",
       tipo: "contrato",
@@ -296,7 +303,7 @@ describe("searchLicitacoesEContratos", () => {
     });
 
     // Busca sob o exercício 2026
-    const result2026 = await searchLicitacoesEContratos({
+    const result2026 = await buscar({
       portalSlug: FIXTURE_PORTAL,
       ano: 2026,
       termo: "Construção",
@@ -321,7 +328,7 @@ describe("searchLicitacoesEContratos", () => {
     expect(contratoPluri?.vencimentoAtual).toBe("2027-03-01");
 
     // Contrato sem dataInicio mas ano <= 2026 e vencimentoAtual >= 2026
-    const resultManutencao = await searchLicitacoesEContratos({
+    const resultManutencao = await buscar({
       portalSlug: FIXTURE_PORTAL,
       ano: 2026,
       termo: "Manutenção",
@@ -353,7 +360,7 @@ describe("searchLicitacoesEContratos", () => {
     });
 
     // Busca pelo nome do fornecedor homologado
-    const byNome = await searchLicitacoesEContratos({
+    const byNome = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "DOHA",
       tipo: "licitacao",
@@ -368,7 +375,7 @@ describe("searchLicitacoesEContratos", () => {
     );
 
     // Busca pelo documento do fornecedor homologado
-    const byDoc = await searchLicitacoesEContratos({
+    const byDoc = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "11.222.333",
       tipo: "licitacao",
@@ -398,7 +405,7 @@ describe("searchLicitacoesEContratos", () => {
       situacaoItem: "2", // Código oficial PNCP para homologado/adjudicado
     });
 
-    const result = await searchLicitacoesEContratos({
+    const result = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "doha",
       tipo: "licitacao",
@@ -420,7 +427,7 @@ describe("searchLicitacoesEContratos", () => {
       situacao: "homologada",
     });
 
-    const result = await searchLicitacoesEContratos({
+    const result = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "novo pac",
       tipo: "licitacao",
@@ -439,7 +446,7 @@ describe("searchLicitacoesEContratos", () => {
       situacao: "em_andamento",
     });
 
-    const result = await searchLicitacoesEContratos({
+    const result = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "doha",
       tipo: "licitacao",
@@ -478,7 +485,7 @@ describe("searchLicitacoesEContratos", () => {
     });
 
     // Teste 1: Termo sem espaço ("L.PHILIPPE")
-    const searchNoSpace = await searchLicitacoesEContratos({
+    const searchNoSpace = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "L.PHILIPPE",
     });
@@ -490,7 +497,7 @@ describe("searchLicitacoesEContratos", () => {
     ).toBe(true);
 
     // Teste 2: Termo com espaço ("L. PHILIPPE")
-    const searchWithSpace = await searchLicitacoesEContratos({
+    const searchWithSpace = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "L. PHILIPPE",
     });
@@ -502,7 +509,7 @@ describe("searchLicitacoesEContratos", () => {
     ).toBe(true);
 
     // Teste 3: Termo sem ponto ("L PHILIPPE")
-    const searchNoDot = await searchLicitacoesEContratos({
+    const searchNoDot = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "L PHILIPPE",
     });
@@ -524,7 +531,7 @@ describe("searchLicitacoesEContratos", () => {
     });
 
     // Termo de 4 caracteres: "A.B."
-    const result = await searchLicitacoesEContratos({
+    const result = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "A.B.",
       tipo: "contrato",
@@ -544,7 +551,7 @@ describe("searchLicitacoesEContratos", () => {
       objeto: "Fornecimento de combustível",
     });
 
-    const result = await searchLicitacoesEContratos({
+    const result = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "55666777000188",
       tipo: "contrato",
@@ -572,7 +579,7 @@ describe("searchLicitacoesEContratos", () => {
       situacaoItem: "cancelado",
     });
 
-    const result = await searchLicitacoesEContratos({
+    const result = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "REJEITADO XYZ",
       tipo: "licitacao",
@@ -593,7 +600,7 @@ describe("searchLicitacoesEContratos", () => {
       dataInicio: "2020-01-01",
     });
 
-    const result2026 = await searchLicitacoesEContratos({
+    const result2026 = await buscar({
       portalSlug: FIXTURE_PORTAL,
       ano: 2026,
       termo: "Serviços pontuais antigos",
@@ -605,7 +612,7 @@ describe("searchLicitacoesEContratos", () => {
   });
 
   it("deve realizar busca global sem filtro de ano quando ano for undefined", async () => {
-    const globalResult = await searchLicitacoesEContratos({
+    const globalResult = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "0043/24",
       ano: undefined,
@@ -646,7 +653,7 @@ describe("searchLicitacoesEContratos", () => {
       principalAcao: "Merenda Escolar - Agricultura Familiar",
     });
 
-    const result = await searchLicitacoesEContratos({
+    const result = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "merenda escolar",
       tipo: "contrato",
@@ -666,7 +673,7 @@ describe("searchLicitacoesEContratos", () => {
   });
 
   it("deve retornar o contrato 0443/25 ao buscar por 'merenda escolar' no portal porciuncula-rj se dados reais existirem", async () => {
-    const result = await searchLicitacoesEContratos({
+    const result = await buscar({
       portalSlug: "porciuncula-rj",
       termo: "merenda escolar",
       tipo: "contrato",
@@ -694,7 +701,7 @@ describe("searchLicitacoesEContratos", () => {
       valorEmpenhadoLiquido: 5000,
     });
 
-    const result = await searchLicitacoesEContratos({
+    const result = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "hidraulica",
       tipo: "licitacao",
@@ -730,7 +737,7 @@ describe("searchLicitacoesEContratos", () => {
       })
       .execute();
 
-    const result = await searchLicitacoesEContratos({
+    const result = await buscar({
       portalSlug: FIXTURE_PORTAL,
       termo: "drone",
       tipo: "licitacao",
