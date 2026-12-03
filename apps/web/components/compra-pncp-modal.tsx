@@ -8,6 +8,18 @@ import { LicitacaoDetalheModal } from "./licitacao-detalhe-modal";
 /** Busca de compras do PNCP, sem município: o link de cada compra vem do número de controle (`linkPncp`). */
 export const PNCP_SEARCH_URL = "https://pncp.gov.br/app/editais";
 
+/**
+ * Busca do PNCP pelo número do processo e pelo ano ("145/2026"), sem zeros à esquerda como o PNCP publica.
+ * Serve à licitação derivada dos empenhos, que não tem CNPJ nem sequencial; o processo pode não estar no PNCP.
+ */
+export function pncpSearchUrlByProcess(
+  numeroProcesso: string,
+  ano: number,
+): string {
+  const numero = numeroProcesso.trim().replace(/^0+(?=\d)/, "");
+  return `${PNCP_SEARCH_URL}?q=${encodeURIComponent(`${numero}/${ano}`)}`;
+}
+
 export const NO_VALUE = "—";
 
 /** Valor ausente ou zerado não é dado medido: o cartão some, nunca "R$ 0,00". */

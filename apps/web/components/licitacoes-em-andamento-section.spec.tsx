@@ -298,6 +298,17 @@ describe("LicitacoesEmAndamentoSection Component", () => {
       screen.queryByRole("heading", { name: /Itens Licitados/i }),
     ).toBeNull();
     expect(screen.queryByText(/itens listados/i)).toBeNull();
+
+    const link = screen.getByRole("link", { name: /Consultar no PNCP/i });
+    expect(link).toHaveAttribute(
+      "href",
+      "https://pncp.gov.br/app/editais?q=145%2F2025",
+    );
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getAllByText("Derivada dos empenhos").length).toBeGreaterThan(
+      0,
+    );
   });
 
   it("exibe valorHomologado e badge de economia quando homologado", () => {

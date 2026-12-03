@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { pncpSearchUrlByProcess } from "@/components/compra-pncp-modal";
 import { LicitacaoDetalheModal } from "@/components/licitacao-detalhe-modal";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
@@ -891,6 +892,13 @@ export function LicitacoesEmAndamentoSection({
                 if (!selectedLicitacaoForItens) return undefined;
                 const { situacaoCodigo, situacaoFormatada } =
                   selectedLicitacaoForItens;
+                if (ehDerivadaDosEmpenhos) {
+                  return (
+                    <Badge variant="default">
+                      {getFonteObjetoBadge("empenhos_do_portal")}
+                    </Badge>
+                  );
+                }
                 return (
                   <Badge variant={situacaoBadgeVariant(situacaoCodigo)}>
                     {situacaoFormatada}
@@ -904,6 +912,21 @@ export function LicitacoesEmAndamentoSection({
                       {!ehDerivadaDosEmpenhos &&
                         `${itens.length} itens listados`}
                     </span>
+                    {ehDerivadaDosEmpenhos && (
+                      <a
+                        href={pncpSearchUrlByProcess(
+                          selectedLicitacaoForItens.licitacaoNumero,
+                          selectedLicitacaoForItens.ano,
+                        )}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Busca pelo número do processo; ele pode não estar no PNCP"
+                        className="text-brand hover:text-ink inline-flex items-center gap-1 font-medium hover:underline"
+                      >
+                        <span>Consultar no PNCP</span>
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </a>
+                    )}
                     {selectedLicitacaoForItens.linkSistemaOrigem && (
                       <a
                         href={selectedLicitacaoForItens.linkSistemaOrigem}
