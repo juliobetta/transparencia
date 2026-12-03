@@ -55,7 +55,8 @@ def _read_rows(path: Path) -> list[dict[str, Any]]:
     """Linhas gravadas, sem repetição: página regravada após queda entre a gravação e o ponteiro vira linha idêntica."""
     if not path.exists():
         return []
-    unique = dict.fromkeys(line for line in path.read_text(encoding="utf-8").splitlines() if line)
+    # Só `\n` separa linhas: `splitlines()` também corta em U+2028/U+2029/\x85, que `ensure_ascii=False` grava crus.
+    unique = dict.fromkeys(line for line in path.read_text(encoding="utf-8").split("\n") if line)
     return [json.loads(line) for line in unique]
 
 
