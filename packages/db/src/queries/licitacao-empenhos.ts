@@ -4,6 +4,7 @@ import { db } from "../client";
 export const TAMANHO_PAGINA_EMPENHOS_PROCESSO = 50;
 
 export interface EmpenhoDoProcessoDTO {
+  empenhoId: string;
   dataEmpenho: string | null;
   fornecedorNome: string | null;
   descricao: string | null;
@@ -64,6 +65,7 @@ export async function getEmpenhosDoProcesso(
   const [linhas, totais] = await Promise.all([
     baseFiltrada()
       .select([
+        "empenho_id",
         sql<string | null>`data_empenho::text`.as("data_empenho"),
         "fornecedor_nome",
         "descricao",
@@ -88,6 +90,7 @@ export async function getEmpenhosDoProcesso(
 
   return {
     empenhos: linhas.map((linha) => ({
+      empenhoId: linha.empenho_id,
       dataEmpenho: linha.data_empenho,
       fornecedorNome: linha.fornecedor_nome,
       descricao: linha.descricao,
