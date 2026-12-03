@@ -14,6 +14,11 @@ make elt/atualizar-fontes [PORTAIS="a-rj b-rj"] [FONTES="siope msc"] [WORKERS=3]
 - **Alertas de preço em licitações (deságio e desconto nulo) foram removidos** junto com a API do PNCP (decisão de 2026-12-02): só compras dessa origem geravam alerta, porque o ComprasGov é um subconjunto e não sustenta suspeita de preço. O código fica no histórico do git.
 - Log por dia, `data/rodadas/atualizacao-AAAAMMDD.jsonl`: mesmo comando no mesmo dia retoma; no dia seguinte atualiza de novo. Relatório ao lado (`.md`): linhas antes e depois por fonte e cidade; `ok` sem diferença vira `sem_novidade`.
 - ComprasGov e emendas estaduais são chamados direto (extratores sem `--portal`); o ComprasGov cobre o cadastro inteiro por `cod_ibge`.
+- **SICONFI RGF em delta (Story 28.21b):** a rodada liga `--delta` no `extract/run.py`: o extrato de entregas (1 chamada por cidade e ano) diz o que o ente publicou e só os períodos ausentes de `raw_siconfi.siconfi_rgf` (`ano`, `periodicidade`, `periodo`) são baixados; sem novidade, nenhuma linha é recarregada. Sem acesso ao banco o delta vira carga completa do ano. O raw não muda (mesmas tabelas, colunas e chaves). Retificação de período já carregado não entra no delta: só a carga completa (`extract/run.py` sem `--delta`) a relê.
+- **Teto do RGF:** no máximo 3 cidades ao mesmo tempo (`SICONFI_RGF_MAX_CONCURRENCY`), mesmo com `--workers` maior (a rodada avisa). Só sobe para 5 depois de sondagem limpa e nova decisão. A MSC segue serial.
+- **`Retry-After` do SICONFI:** 429/503 com o cabeçalho (segundos ou data HTTP) esperam o indicado, até 120 s, e tentam de novo; acima do teto a cidade volta como `partial` com a espera sugerida e a rodada da fonte pausa, como no 429 do PNCP. Sem o cabeçalho, vale o recuo fixo.
+- **MSC (opção 2):** últimos 3 meses fechados para quem já tem raw, histórico completo para quem não tem; travado por teste.
+- **SIOPE Olinda e BNAFAR:** só documentação e metadados (sem sondagem de volume e sem carga em lote do BNAFAR, que troca para o e-SUS AF por volta de 15/12/2026). Resultado registrado em `_bmad-output/implementation-artifacts/28-21b-siconfi-so-delta-e-sondagem-do-msc.md` quando a sondagem rodar.
 
 ## 2. Copiar o raw local para outro banco
 

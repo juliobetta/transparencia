@@ -48,6 +48,33 @@ def normalizar_coluna(coluna: Any) -> str:
     return COLUNAS_CANONICAS.get(texto.casefold(), texto)
 
 
+def read_periodos_carregados(portal_slug: str, ano: int) -> frozenset[tuple[str, int]]:
+    """(periodicidade, período) que o raw já tem do portal no ano, em transação somente leitura.
+
+    Sem acesso ao banco devolve vazio: o delta vira carga completa do ano, nunca perda de período.
+    """
+    try:
+        from sqlalchemy import text
+
+        from elt.core.db import get_engine
+
+        with get_engine().connect() as connection:
+            connection = connection.execution_options(postgresql_readonly=True)
+            rows = connection.execute(
+                text(
+                    "SELECT DISTINCT periodicidade, periodo FROM raw_siconfi.siconfi_rgf "
+                    "WHERE portal_slug = :slug AND ano = :ano"
+                ),
+                {"slug": portal_slug, "ano": ano},
+            ).all()
+        return frozenset((str(row[0]), int(row[1])) for row in rows)
+    except Exception as err:
+        logger.warning(
+            "RGF %s/%s: não deu para ler o raw (%s); delta vira carga completa do ano", portal_slug, ano, err
+        )
+        return frozenset()
+
+
 class SiconfiRgfExtractor(SiconfiApiClient):
     """Extrai os Anexos 01, 02 e 06 do RGF do Executivo municipal; ente sem RGF publicado gera lista vazia."""
 
@@ -205,13 +232,17 @@ class SiconfiRgfExtractor(SiconfiApiClient):
         ibge: int,
         ano: int,
         session: requests.Session | None = None,
+        periodos_carregados: frozenset[tuple[str, int]] | None = None,
     ) -> list[dict[str, Any]]:
         """Consulta só os períodos que o extrato de entregas diz que o ente publicou; sem entrega, lista vazia.
 
+        `periodos_carregados` (periodicidade, período) liga o modo delta: o que já está no raw não é baixado de novo.
         Falha ao ler o extrato propaga: sem ele não dá para distinguir "não publicou" de "não sei".
         """
         tipos_por_periodo: dict[tuple[str, int], list[str]] = {}
         for tipo, periodicidade, periodo in self.entregas_rgf(ibge, ano, session):
+            if periodos_carregados and (periodicidade, periodo) in periodos_carregados:
+                continue
             tipos_por_periodo.setdefault((periodicidade, periodo), []).append(tipo)
         rows: list[dict[str, Any]] = []
         falhas: list[str] = []

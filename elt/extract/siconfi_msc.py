@@ -3,6 +3,7 @@ import json
 import logging
 import time
 from datetime import date, datetime, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,32 @@ logger = logging.getLogger(__name__)
 
 SICONFI_BASE_URL = "https://apidatalake.tesouro.gov.br/ords/siconfi/tt/msc_patrimonial"
 DEFAULT_USER_AGENT = "TransparenciaPublica/1.0"
+# Teto da espera pedida pelo servidor (`Retry-After`) dentro de uma chamada: acima dele a rodada pausa e retoma depois.
+MAX_RETRY_AFTER_SECONDS = 120
+
+
+class RetryAfterExceededError(RuntimeError):
+    """O servidor pediu uma espera maior que o teto: a rodada pausa e a cidade volta a ficar pendente."""
+
+    def __init__(self, retry_after_seconds: int, descricao: str) -> None:
+        super().__init__(f"retry_after={retry_after_seconds}s pedido pela API SICONFI para {descricao}")
+        self.retry_after_seconds = retry_after_seconds
+
+
+def parse_retry_after(value: str | None, now: datetime | None = None) -> int | None:
+    """`Retry-After` em segundos inteiros ou data HTTP, convertido em segundos de espera (>= 0); inválido vira None."""
+    if not value or not value.strip():
+        return None
+    text = value.strip()
+    if text.isdigit():
+        return int(text)
+    try:
+        moment = parsedate_to_datetime(text)
+    except (TypeError, ValueError):
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return max(0, int((moment - (now or datetime.now(timezone.utc))).total_seconds()))
 
 
 class SiconfiApiClient:
@@ -38,6 +65,8 @@ class SiconfiApiClient:
         self._last_request_time: float = 0.0
         # Requisições HTTP feitas (cada tentativa conta): mede o custo por cidade sem depender do relógio.
         self.http_requests = 0
+        # Último `Retry-After` recebido (segundos); None se o servidor nunca pediu espera.
+        self.last_retry_after_seconds: int | None = None
 
     def _wait_rate_limit(self) -> None:
         if self.min_interval_seconds <= 0:
@@ -87,6 +116,23 @@ class SiconfiApiClient:
 
                 if resp.status_code in (429, 500, 502, 503, 504):
                     last_exception = requests.HTTPError(f"HTTP {resp.status_code} da API SICONFI")
+                    retry_after = (
+                        parse_retry_after(resp.headers.get("Retry-After")) if resp.status_code in (429, 503) else None
+                    )
+                    if retry_after is not None:
+                        self.last_retry_after_seconds = retry_after
+                        if retry_after > MAX_RETRY_AFTER_SECONDS:
+                            raise RetryAfterExceededError(retry_after, descricao)
+                        logger.warning(
+                            "Status HTTP %s com Retry-After de %ss (tentativa %s/%s); esperando o indicado",
+                            resp.status_code,
+                            retry_after,
+                            attempt,
+                            self.max_retries,
+                        )
+                        if attempt < self.max_retries:
+                            time.sleep(retry_after)
+                        continue
                     logger.warning(
                         "Status HTTP %s retornado da STN (tentativa %s/%s). Aplicando backoff de %.1fs",
                         resp.status_code,

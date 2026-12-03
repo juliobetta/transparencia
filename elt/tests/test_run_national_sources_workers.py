@@ -102,12 +102,51 @@ def test_com_um_worker_nada_roda_em_paralelo(raw_runs_dir, log_path):
     assert runner.max_running == 1
 
 
+def test_siconfi_rgf_respeita_o_teto_de_tres_cidades_mesmo_com_mais_workers(raw_runs_dir, log_path, caplog):
+    runner = ConcurrentRunner(raw_runs_dir)
+
+    _run(raw_runs_dir, log_path, runner, sources=("siconfi_rgf",), workers=5)
+
+    assert 1 < runner.max_running <= rns.SICONFI_RGF_MAX_CONCURRENCY == 3
+    assert "acima do teto da fonte" in caplog.text
+
+
 def test_fonte_sem_observacao_de_limite_roda_uma_cidade_por_vez_mesmo_com_varios_workers(raw_runs_dir, log_path):
     runner = ConcurrentRunner(raw_runs_dir)
 
-    _run(raw_runs_dir, log_path, runner, sources=("siconfi_rgf",), workers=4)
+    _run(raw_runs_dir, log_path, runner, sources=("siconfi_msc",), workers=4)
 
     assert runner.max_running == 1
+
+
+def test_rgf_roda_em_delta_e_as_demais_fontes_nao_recebem_a_flag(raw_runs_dir, log_path):
+    runner = ConcurrentRunner(raw_runs_dir)
+
+    _run(raw_runs_dir, log_path, runner, sources=("siconfi_rgf", "siconfi_msc"))
+
+    extracts = {c[c.index("--only") + 1]: c for c in runner.commands if "--only" in c}
+    assert "--delta" in extracts["siconfi_rgf"]
+    assert "--delta" not in extracts["siconfi_msc"]
+
+
+def test_retry_after_acima_do_teto_pausa_a_fonte_e_deixa_as_cidades_pendentes(raw_runs_dir, log_path):
+    class Pausing(ConcurrentRunner):
+        def __call__(self, command):
+            result = super().__call__(command)
+            if command[command.index("python") + 1].endswith("extract/run.py"):
+                run_dir = Path(command[command.index("--run-dir") + 1])
+                (run_dir / "failed_requests.csv").write_text(
+                    "timestamp,listagem,empresa,year,error,fonte,erro_codigo\n"
+                    "t,siconfi_rgf,1,2026,retry_after=300s pedido pela API SICONFI,siconfi_rgf,x\n",
+                    encoding="utf-8",
+                )
+            return result
+
+    attempts = _run(raw_runs_dir, log_path, Pausing(raw_runs_dir), sources=("siconfi_rgf",))
+
+    pausadas = [a for a in attempts if a.retry_after == 300]
+    assert pausadas and all(a.status == rns.STATUS_PARTIAL for a in pausadas)
+    assert all(a.rows is None or a.rows == 0 for a in pausadas)
 
 
 def test_falha_de_uma_cidade_nao_derruba_as_outras_e_a_retomada_repete_so_ela(raw_runs_dir, log_path):

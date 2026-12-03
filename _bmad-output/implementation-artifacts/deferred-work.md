@@ -598,7 +598,7 @@ status: open
 
 - source_spec: `_bmad-output/implementation-artifacts/28-21-fontes-em-lote-uma-leitura-para-todas-as-cidades.md`
   summary: Story 28.21b: SICONFI só com o delta (RGF do período fechado, teto de paralelismo, `Retry-After`), sondagem do MSC com 3 a 5 simultâneas e do limite acima de 8, MSC opção 2 (`MONTHS`, 3 últimos meses), carga histórica única do MSC com custo medido, e lacunas de pesquisa (SIOPE Olinda, BNAFAR, ComprasGov x PNCP, PNCP por data).
-  evidence: decisão do Julio (2026-12-02) de dividir a 28.21 em a e b; a b depende de sondagem que pode mudar o desenho e roda na mesma branch.
+  evidence: decisão do Julio (2026-12-02) de dividir a 28.21 em a e b; a b depende de sondagem que pode mudar o desenho e roda na mesma branch. Andamento (2026-12-03): delta do RGF, teto de 3 workers, `Retry-After` e MSC opção 2 travada por teste implementados; ComprasGov x PNCP e PNCP por data baixados (API do PNCP saiu na 28.22); sondagem, SIOPE Olinda e BNAFAR aguardam aprovação do plano de pedidos.
 
 - source_spec: none
   summary: Pendências (b) duplicação de compras em `int_licitacoes` e (c) Porciúncula sem as 43 compras da Licitanet: resolvidas na story 28.22 (implementada e mesclada em `feature/epic28` em 2026-12-03; a pendência (b) fecha como "não é duplicata": amostra dos 12 grupos locais de número igual entre ComprasGov e lista, todos em Natividade 2026, mostrou objeto, modalidade e valor diferentes em cada par, ou seja, compras distintas que dividem o número da modalidade; chave normalizada de número+ano, usada só contra a lista municipal, e licitação derivada dos empenhos); a API do PNCP sai do pipeline na mesma story, e os alertas de preço (`desagio_extremo_inexequibilidade`, `desconto_nulo_pregao`) foram removidos (alertas de preço removidos, não mais vazios).
@@ -607,3 +607,7 @@ status: open
 - source_spec: 28-22-licitacao-derivada-dos-empenhos.md
   summary: Enriquecimento de `int_licitacoes` casa a lista municipal com o ComprasGov por `numero_compra = licitacao_numero` (ou processo/edital). O número do ComprasGov conta compras dentro da modalidade; o da lista municipal é o do processo. Se uma cidade futura tiver os dois iguais, a licitação real recebe o objeto de outra compra (`fonte_objeto = 'pncp'`). Salvaguarda possível: exigir `modalidade` compatível, ou valor e data próximos, quando o casamento for só por número.
   evidence: verificado no banco local em 2026-12-02: 0 licitações municipais enriquecidas pelo ComprasGov em Porciúncula e Natividade, por qualquer das três regras, então não há objeto errado hoje. Sem pares para calibrar a regra. A chave normalizada deixou de ser usada contra o ComprasGov na 28.22 (3 falsos positivos em Natividade); o anti-join da derivada contra o ComprasGov foi retirado.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-21b-siconfi-so-delta-e-sondagem-do-msc.md`
+  summary: Baixa das lacunas de pesquisa "ComprasGov x PNCP" e "PNCP por data" da 28.21b: perderam o sentido porque a API do PNCP saiu do pipeline na 28.22. Seguem abertas na 28.21b: SIOPE Olinda e BNAFAR.
+  evidence: 28.22 mesclada em `feature/epic28` em 2026-12-03; compras vêm do ComprasGov e da lista municipal, sem origem `api_pncp`.

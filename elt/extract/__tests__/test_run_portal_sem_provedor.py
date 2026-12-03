@@ -42,7 +42,7 @@ def harness(monkeypatch, tmp_path):
             return {"projetos": []}
 
     class FakeSiconfi:
-        def extract_ano(self, cod_ibge, year):
+        def extract_ano(self, cod_ibge, year, periodos_carregados=None):
             calls.append(f"siconfi:{cod_ibge}:{year}")
             return []
 
@@ -186,7 +186,7 @@ def test_months_extrai_so_os_meses_pedidos_da_msc_com_um_arquivo_por_mes(harness
             chamadas.extend((cod_ibge, ano, mes) for ano, mes in competencias)
             return [{"mes_referencia": competencias[0][1]}]
 
-        def extract_ano(self, cod_ibge, year):
+        def extract_ano(self, cod_ibge, year, periodos_carregados=None):
             raise AssertionError("com --months o ano inteiro não deve ser extraído")
 
     monkeypatch.setattr("elt.extract.siconfi_msc.SiconfiMscExtractor", FakeMsc)
