@@ -10,11 +10,18 @@ import { useCallback, useEffect, useState } from "react";
 export const TEXTO_EMPENHOS_DO_PROCESSO_DERIVADO =
   "Este valor é a soma dos empenhos abaixo: valores que a Prefeitura reservou para este processo. Não é o valor de um contrato nem de uma licitação homologada.";
 
+export const TEXTO_EMPENHOS_DO_PROCESSO_LICITACAO =
+  "Estes são os empenhos que a Prefeitura fez com o número deste processo, ou seja, o dinheiro que reservou para pagar a compra. O valor pago pode ser menor que o reservado.";
+
 export interface EmpenhosDoProcessoTableProps {
   portalSlug: string;
   licitacaoNumero: string;
   ano: number;
   empresaId: string;
+  /** `derivada`: o valor da compra é a soma dos empenhos. `licitacao`: licitação da lista, o bloco só aparece se houver empenhos. */
+  origem?: "derivada" | "licitacao";
+  /** Avisa quantos empenhos o processo tem, para a tela decidir o que mais exibir. */
+  onTotalCarregado?: (totalEmpenhos: number) => void;
 }
 
 type EstadoCarga = "carregando" | "pronto" | "erro";
@@ -24,6 +31,8 @@ export function EmpenhosDoProcessoTable({
   licitacaoNumero,
   ano,
   empresaId,
+  origem = "derivada",
+  onTotalCarregado,
 }: EmpenhosDoProcessoTableProps) {
   const [empenhos, setEmpenhos] = useState<EmpenhoDoProcessoDTO[]>([]);
   const [totais, setTotais] = useState<Omit<
@@ -70,12 +79,25 @@ export function EmpenhosDoProcessoTable({
     return () => controle.abort();
   }, [carregarPagina]);
 
+  useEffect(() => {
+    if (totais) onTotalCarregado?.(totais.totalEmpenhos);
+  }, [totais, onTotalCarregado]);
+
   const restantes = totais ? totais.totalEmpenhos - empenhos.length : 0;
+
+  const ehDerivada = origem === "derivada";
+  // licitação da lista sem empenho (ou ainda carregando a primeira página): não ocupa espaço no modal
+  if (!ehDerivada && estado !== "erro" && !(totais && totais.totalEmpenhos > 0))
+    return null;
 
   return (
     <section className="space-y-2.5" aria-labelledby="empenhos-do-processo">
       <h3 id="empenhos-do-processo">Empenhos do processo</h3>
-      <p className="caption">{TEXTO_EMPENHOS_DO_PROCESSO_DERIVADO}</p>
+      <p className="caption">
+        {ehDerivada
+          ? TEXTO_EMPENHOS_DO_PROCESSO_DERIVADO
+          : TEXTO_EMPENHOS_DO_PROCESSO_LICITACAO}
+      </p>
 
       {estado === "erro" && (
         <p role="alert">
@@ -161,7 +183,7 @@ export function EmpenhosDoProcessoTable({
         </>
       )}
 
-      {estado === "carregando" && (
+      {estado === "carregando" && ehDerivada && (
         <p className="caption">Carregando empenhos…</p>
       )}
 
@@ -175,7 +197,7 @@ export function EmpenhosDoProcessoTable({
         </Button>
       )}
 
-      {estado === "pronto" && totais?.totalEmpenhos === 0 && (
+      {ehDerivada && estado === "pronto" && totais?.totalEmpenhos === 0 && (
         <p>Nenhum empenho encontrado para este processo.</p>
       )}
     </section>

@@ -374,6 +374,84 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     );
   });
 
+  describe("empenhos na licitação da lista", () => {
+    const respostaEmpenhos = (totalEmpenhos: number) =>
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            empenhos:
+              totalEmpenhos === 0
+                ? []
+                : [
+                    {
+                      empenhoId: "e1",
+                      dataEmpenho: "2026-05-04",
+                      fornecedorNome: "Fornecedor Teste",
+                      descricao: "DRONE PROFISSIONAL COM CÂMERA",
+                      empenhadoLiquido: 1000,
+                      liquidado: 500,
+                      pago: 100,
+                    },
+                  ],
+            totalEmpenhos,
+            totalEmpenhado: totalEmpenhos * 1000,
+            totalLiquidado: totalEmpenhos * 500,
+            totalPago: totalEmpenhos * 100,
+          }),
+      });
+    const licitacaoReal: LicitacaoEmAndamentoDTO = {
+      ...sampleItems[0],
+      licitacaoNumero: "000480",
+      fonteObjeto: "municipal",
+    };
+    const abrir = () => {
+      render(
+        <LicitacoesEmAndamentoSection
+          licitacoes={[licitacaoReal]}
+          itensByLicitacao={{}}
+          portalSlug="portal-teste"
+          observarUrl={false}
+        />,
+      );
+      fireEvent.click(screen.getAllByRole("button", { name: "000480" })[0]);
+    };
+
+    it("mostra os empenhos do processo, sem o texto de valor derivado, no lugar dos itens vazios", async () => {
+      vi.stubGlobal("fetch", respostaEmpenhos(1));
+      abrir();
+
+      expect(
+        await screen.findByRole("heading", { name: "Empenhos do processo" }),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/o dinheiro que reservou/)).toBeInTheDocument();
+      expect(screen.queryByText(/soma dos empenhos abaixo/)).toBeNull();
+      expect(
+        screen.queryByText(
+          "Nenhum item individual cadastrado para este processo.",
+        ),
+      ).toBeNull();
+      vi.unstubAllGlobals();
+    });
+
+    it("sem empenhos, não mostra o bloco e mantém o aviso de itens vazios", async () => {
+      const buscar = respostaEmpenhos(0);
+      vi.stubGlobal("fetch", buscar);
+      abrir();
+
+      await waitFor(() => expect(buscar).toHaveBeenCalled());
+      expect(
+        screen.queryByRole("heading", { name: "Empenhos do processo" }),
+      ).toBeNull();
+      expect(
+        screen.getByText(
+          "Nenhum item individual cadastrado para este processo.",
+        ),
+      ).toBeInTheDocument();
+      vi.unstubAllGlobals();
+    });
+  });
+
   it("exibe valorHomologado e badge de economia quando homologado", () => {
     const itemHomologado: LicitacaoEmAndamentoDTO[] = [
       {

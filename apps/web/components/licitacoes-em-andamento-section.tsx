@@ -163,6 +163,18 @@ export function LicitacoesEmAndamentoSection({
 }: LicitacoesEmAndamentoSectionProps) {
   const [selectedLicitacaoForItens, setSelectedLicitacaoForItens] =
     useState<LicitacaoTableRow | null>(null);
+  const [empenhosDaSelecionada, setEmpenhosDaSelecionada] = useState<{
+    licitacaoId: string;
+    totalEmpenhos: number;
+  } | null>(null);
+  const selecionadaId = selectedLicitacaoForItens?.licitacaoId;
+  const registrarTotalEmpenhos = useCallback(
+    (totalEmpenhos: number) => {
+      if (selecionadaId)
+        setEmpenhosDaSelecionada({ licitacaoId: selecionadaId, totalEmpenhos });
+    },
+    [selecionadaId],
+  );
   const [openedFromSearch, setOpenedFromSearch] = useState(false);
   const [fromContrato, setFromContrato] = useState<FromContratoState | null>(
     null,
@@ -967,6 +979,10 @@ export function LicitacoesEmAndamentoSection({
             itensByLicitacao?.[selectedLicitacaoForItens.licitacaoNumero] ??
             [];
 
+          const temEmpenhos =
+            empenhosDaSelecionada?.licitacaoId ===
+              selectedLicitacaoForItens.licitacaoId &&
+            empenhosDaSelecionada.totalEmpenhos > 0;
           const ehDerivadaDosEmpenhos =
             selectedLicitacaoForItens.fonteObjeto === "empenhos_do_portal";
 
@@ -1179,18 +1195,42 @@ export function LicitacoesEmAndamentoSection({
                 })(),
               }}
             >
-              {ehDerivadaDosEmpenhos && portalSlug && (
-                <EmpenhosDoProcessoTable
-                  portalSlug={portalSlug}
-                  licitacaoNumero={selectedLicitacaoForItens.licitacaoNumero}
-                  ano={selectedLicitacaoForItens.ano}
-                  empresaId={selectedLicitacaoForItens.empresaId}
-                />
-              )}
+              {portalSlug &&
+                selectedLicitacaoForItens.licitacaoNumero &&
+                selectedLicitacaoForItens.empresaId && (
+                  <EmpenhosDoProcessoTable
+                    key={selectedLicitacaoForItens.licitacaoId}
+                    portalSlug={portalSlug}
+                    licitacaoNumero={selectedLicitacaoForItens.licitacaoNumero}
+                    ano={selectedLicitacaoForItens.ano}
+                    empresaId={selectedLicitacaoForItens.empresaId}
+                    origem={ehDerivadaDosEmpenhos ? "derivada" : "licitacao"}
+                    onTotalCarregado={registrarTotalEmpenhos}
+                  />
+                )}
               {!ehDerivadaDosEmpenhos && (
                 <div className="space-y-2.5">
-                  <h3>Itens Licitados</h3>
+                  {!(itens.length === 0 && temEmpenhos && !loadingDetails) && (
+                    <h3>Itens Licitados</h3>
+                  )}
                   {(() => {
+                    if (itens.length === 0 && temEmpenhos && !loadingDetails) {
+                      // os empenhos acima já mostram o que foi comprado; sobra só o caminho para o edital
+                      return selectedLicitacaoForItens.linkSistemaOrigem ? (
+                        <a
+                          href={selectedLicitacaoForItens.linkSistemaOrigem}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-brand-text inline-flex min-h-11 items-center gap-1 underline underline-offset-2"
+                        >
+                          Ver o edital na sala de disputa pública
+                          <ExternalLink
+                            className="h-3.5 w-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                        </a>
+                      ) : null;
+                    }
                     if (itens.length === 0) {
                       return (
                         <div className="border-line bg-page rounded-md border py-10 text-center">
