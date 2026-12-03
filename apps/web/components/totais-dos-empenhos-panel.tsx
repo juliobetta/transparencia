@@ -1,11 +1,11 @@
 import type { LicitacaoEmAndamentoDTO } from "@transparencia/db";
-import { fmtCompact } from "@transparencia/ui";
+import { fmtCompact, fmtCurrency } from "@transparencia/ui";
 
 export interface TotaisDosEmpenhosPanelProps {
   licitacoes: LicitacaoEmAndamentoDTO[];
 }
 
-/** Quanto foi empenhado, entregue e pago nas compras derivadas dos empenhos. */
+/** Soma dos empenhos destas compras (não de contrato): o valor abreviado vem com o valor exato logo abaixo. */
 export function TotaisDosEmpenhosPanel({
   licitacoes,
 }: TotaisDosEmpenhosPanelProps) {
@@ -28,16 +28,31 @@ export function TotaisDosEmpenhosPanel({
         <dd className="stat-value">{licitacoes.length}</dd>
       </div>
       <div>
-        <dt className="eyebrow">Empenhado</dt>
-        <dd className="stat-value">{fmtCompact(totais.empenhado)}</dd>
+        <dt className="eyebrow">Empenhado (soma dos empenhos)</dt>
+        <dd className="stat-value">
+          {fmtCompact(totais.empenhado)}
+          <span className="caption numeric block font-normal">
+            {fmtCurrency(totais.empenhado)}
+          </span>
+        </dd>
       </div>
       <div>
         <dt className="eyebrow">Entregue e conferido</dt>
-        <dd className="stat-value">{fmtCompact(totais.liquidado)}</dd>
+        <dd className="stat-value">
+          {fmtCompact(totais.liquidado)}
+          <span className="caption numeric block font-normal">
+            {fmtCurrency(totais.liquidado)}
+          </span>
+        </dd>
       </div>
       <div>
         <dt className="eyebrow">Pago</dt>
-        <dd className="stat-value">{fmtCompact(totais.pago)}</dd>
+        <dd className="stat-value">
+          {fmtCompact(totais.pago)}
+          <span className="caption numeric block font-normal">
+            {fmtCurrency(totais.pago)}
+          </span>
+        </dd>
       </div>
     </dl>
   );

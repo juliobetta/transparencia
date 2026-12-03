@@ -337,6 +337,28 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     vi.unstubAllGlobals();
   });
 
+  it("lista mista rotula a data da compra derivada como primeiro empenho", () => {
+    const derivada: LicitacaoEmAndamentoDTO = {
+      ...sampleItems[0],
+      licitacaoNumero: "000145",
+      dataAbertura: "2025-03-10",
+      fonteObjeto: "empenhos_do_portal",
+      valorEmpenhadoLiquido: 1000,
+      valorLiquidado: 500,
+      valorPago: 100,
+    };
+    render(
+      <LicitacoesEmAndamentoSection
+        licitacoes={[sampleItems[0], derivada]}
+        portalSlug="portal-teste"
+        observarUrl={false}
+      />,
+    );
+
+    expect(screen.getAllByText("Abertura").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("primeiro empenho").length).toBeGreaterThan(0);
+  });
+
   it("lista só de derivadas mostra primeiro empenho e accordion de pagamento", () => {
     const derivada: LicitacaoEmAndamentoDTO = {
       ...sampleItems[0],

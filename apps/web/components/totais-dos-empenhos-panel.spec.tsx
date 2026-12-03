@@ -15,7 +15,7 @@ const compra = (
   }) as LicitacaoEmAndamentoDTO;
 
 describe("TotaisDosEmpenhosPanel", () => {
-  it("soma empenhado, entregue e conferido e pago em valores abreviados", () => {
+  it("soma empenhado, entregue e conferido e pago em valor abreviado e exato", () => {
     render(
       <TotaisDosEmpenhosPanel
         licitacoes={[
@@ -29,8 +29,8 @@ describe("TotaisDosEmpenhosPanel", () => {
       "Total empenhado, entregue e pago nestas compras",
     );
     expect(painel).toHaveTextContent("Compras2");
-    expect(painel).toHaveTextContent("Empenhado");
+    expect(painel).toHaveTextContent("Empenhado (soma dos empenhos)");
     expect(painel).toHaveTextContent(/6,5/);
-    expect(painel).not.toHaveTextContent("6.500.000");
+    expect(painel).toHaveTextContent(/R\$\s*6\.500\.000,00/);
   });
 });
