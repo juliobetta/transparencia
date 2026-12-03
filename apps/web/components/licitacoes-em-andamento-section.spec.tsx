@@ -337,7 +337,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     vi.unstubAllGlobals();
   });
 
-  it("lista só de derivadas mostra painel de totais, primeiro empenho e accordion de pagamento", () => {
+  it("lista só de derivadas mostra primeiro empenho e accordion de pagamento", () => {
     const derivada: LicitacaoEmAndamentoDTO = {
       ...sampleItems[0],
       licitacaoNumero: "000145",
@@ -360,12 +360,6 @@ describe("LicitacoesEmAndamentoSection Component", () => {
       />,
     );
 
-    const painel = screen.getByLabelText(
-      "Total empenhado, entregue e pago nestas compras",
-    );
-    expect(painel).toHaveTextContent("R$ 216.451,76");
-    expect(painel).toHaveTextContent("R$ 200.000,00");
-    expect(painel).toHaveTextContent("R$ 100.000,00");
     expect(screen.getAllByText("Primeiro empenho").length).toBeGreaterThan(0);
     expect(screen.queryByText("Valor Est.")).toBeNull();
     expect(screen.queryByText("Abertura")).toBeNull();

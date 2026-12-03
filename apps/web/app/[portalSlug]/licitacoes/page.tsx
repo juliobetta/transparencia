@@ -22,6 +22,7 @@ import {
   cidadeSemProvedorMunicipal,
   SecaoIndisponivel,
 } from "@/components/secao-indisponivel";
+import { TotaisDosEmpenhosPanel } from "@/components/totais-dos-empenhos-panel";
 import { urlLegislacao } from "@/lib/constants/legislacao";
 import { createPortalMetadata } from "@/lib/metadata";
 import { ContratosTcePage } from "./contratos-tce-page";
@@ -370,6 +371,7 @@ export default async function LicitacoesPage({
               processo.
             </p>
           </div>
+          <TotaisDosEmpenhosPanel licitacoes={licitacoesDerivadasDosEmpenhos} />
           <DetalhesRecolhiveis>
             <LicitacoesEmAndamentoSection
               licitacoes={licitacoesDerivadasDosEmpenhos}

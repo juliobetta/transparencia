@@ -551,15 +551,6 @@ export function LicitacoesEmAndamentoSection({
     tableData.length > 0 &&
     tableData.every((item) => item.fonteObjeto === "empenhos_do_portal");
 
-  const totaisDosEmpenhos = tableData.reduce(
-    (acumulado, item) => ({
-      empenhado: acumulado.empenhado + (item.valorEmpenhadoLiquido ?? 0),
-      liquidado: acumulado.liquidado + (item.valorLiquidado ?? 0),
-      pago: acumulado.pago + (item.valorPago ?? 0),
-    }),
-    { empenhado: 0, liquidado: 0, pago: 0 },
-  );
-
   const columns: Column<LicitacaoTableRow>[] = [
     {
       header: "Processo",
@@ -926,35 +917,6 @@ export function LicitacoesEmAndamentoSection({
         </div>
       ) : (
         <div className="space-y-6">
-          {apenasDerivadasDosEmpenhos && (
-            <dl
-              aria-label="Total empenhado, entregue e pago nestas compras"
-              className="border-line grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-4 border-l-2 pl-4"
-            >
-              <div>
-                <dt className="eyebrow">Compras</dt>
-                <dd className="stat-value">{totalProcessos}</dd>
-              </div>
-              <div>
-                <dt className="eyebrow">Empenhado</dt>
-                <dd className="stat-value">
-                  {fmtCurrency(totaisDosEmpenhos.empenhado)}
-                </dd>
-              </div>
-              <div>
-                <dt className="eyebrow">Entregue e conferido</dt>
-                <dd className="stat-value">
-                  {fmtCurrency(totaisDosEmpenhos.liquidado)}
-                </dd>
-              </div>
-              <div>
-                <dt className="eyebrow">Pago</dt>
-                <dd className="stat-value">
-                  {fmtCurrency(totaisDosEmpenhos.pago)}
-                </dd>
-              </div>
-            </dl>
-          )}
           {/* Tabela Completa via DenseTable */}
           <div className="space-y-3">
             {hideHeader ? null : (
