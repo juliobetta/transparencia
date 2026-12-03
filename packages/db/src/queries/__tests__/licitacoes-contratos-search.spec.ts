@@ -7,6 +7,7 @@ import {
   seedLicitacao,
   seedLicitacaoItem,
 } from "../../../tests/fixtures/seed";
+import { db } from "../../client";
 import { searchLicitacoesEContratos } from "../licitacoes-contratos-search";
 
 const FIXTURE_PORTAL = createFixturePortalSlug();
@@ -700,5 +701,41 @@ describe("searchLicitacoesEContratos", () => {
     });
 
     expect(result.licitacoes.map((l) => l.numero)).toContain("000121");
+  });
+
+  it("acha a licitação sem itens pelo que o texto dos seus empenhos diz comprar (ex.: 'drone')", async () => {
+    await seedLicitacao({
+      portalSlug: FIXTURE_PORTAL,
+      ano: 2026,
+      licitacaoNumero: "000480",
+      objeto: "Aquisição de maquinários e equipamentos para a infraestrutura",
+      modalidade: "pregao_eletronico",
+      valor: 5000,
+    });
+    await db
+      .insertInto("fct_despesas")
+      .values({
+        despesa_id: "desp_busca_empenho_drone",
+        empenho_id: "emp_busca_empenho_drone",
+        portal_slug: FIXTURE_PORTAL,
+        empresa_id: "1",
+        ano: 2026,
+        fonte: "teste",
+        licitacao_numero: "000480/26",
+        descricao: "P. E. Nº016/2026 - DRONE PROFISSIONAL COM CÂMERA",
+        empenhado: 10,
+        empenhado_liquido: 10,
+        liquidado: 10,
+        pago: 10,
+      })
+      .execute();
+
+    const result = await searchLicitacoesEContratos({
+      portalSlug: FIXTURE_PORTAL,
+      termo: "drone",
+      tipo: "licitacao",
+    });
+
+    expect(result.licitacoes.map((l) => l.numero)).toContain("000480");
   });
 });

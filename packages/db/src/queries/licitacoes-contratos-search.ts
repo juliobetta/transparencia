@@ -129,7 +129,7 @@ export async function searchLicitacoesEContratos(
                 coalesce(desp.fonte_principal, '') || ' ' ||
                 coalesce(desp.fontes_recursos, '') || ' ' ||
                 coalesce(desp.principal_programa, '') || ' ' ||
-                coalesce(desp.principal_acao, '') || ' ' ||
+                coalesce(desp.descricoes_empenhos, '') || ' ' || coalesce(desp.principal_acao, '') || ' ' ||
                 regexp_replace(regexp_replace(coalesce(itens.fornecedor_nome, ''), '[-./]', ' ', 'g'), '[[:space:]]+', ' ', 'g')
               )),
               websearch_to_tsquery('portuguese', unaccent(${cleanTermo}))
@@ -145,7 +145,7 @@ export async function searchLicitacoesEContratos(
                 coalesce(desp.fonte_principal, '') || ' ' ||
                 coalesce(desp.fontes_recursos, '') || ' ' ||
                 coalesce(desp.principal_programa, '') || ' ' ||
-                coalesce(desp.principal_acao, '') || ' ' ||
+                coalesce(desp.descricoes_empenhos, '') || ' ' || coalesce(desp.principal_acao, '') || ' ' ||
                 regexp_replace(regexp_replace(coalesce(itens.fornecedor_nome, ''), '[-./]', ' ', 'g'), '[[:space:]]+', ' ', 'g')
               )),
               websearch_to_tsquery('portuguese', unaccent(${normTermo}))
@@ -174,7 +174,9 @@ export async function searchLicitacoesEContratos(
           (array_agg(fonte_recurso_desc ORDER BY empenhado_liquido DESC) FILTER (WHERE fonte_recurso_desc IS NOT NULL AND trim(fonte_recurso_desc) != ''))[1] AS fonte_principal,
           string_agg(DISTINCT fonte_recurso_desc, '; ') FILTER (WHERE fonte_recurso_desc IS NOT NULL AND trim(fonte_recurso_desc) != '') AS fontes_recursos,
           (array_agg(programa_nome ORDER BY empenhado_liquido DESC) FILTER (WHERE programa_nome IS NOT NULL))[1] AS principal_programa,
-          (array_agg(projeto_atividade_nome ORDER BY empenhado_liquido DESC) FILTER (WHERE projeto_atividade_nome IS NOT NULL))[1] AS principal_acao
+          (array_agg(projeto_atividade_nome ORDER BY empenhado_liquido DESC) FILTER (WHERE projeto_atividade_nome IS NOT NULL))[1] AS principal_acao,
+          -- texto dos empenhos do processo: onde aparece o que foi comprado quando a licitação não tem itens (ex.: "drone")
+          string_agg(DISTINCT regexp_replace(trim(descricao), '[[:space:]]+', ' ', 'g'), ' ') FILTER (WHERE descricao IS NOT NULL AND trim(descricao) != '') AS descricoes_empenhos
         FROM analytics.fct_despesas
         WHERE portal_slug = ${cleanSlug}
           AND licitacao_numero IS NOT NULL
@@ -210,7 +212,7 @@ export async function searchLicitacoesEContratos(
             coalesce(desp.fonte_principal, '') || ' ' ||
             coalesce(desp.fontes_recursos, '') || ' ' ||
             coalesce(desp.principal_programa, '') || ' ' ||
-            coalesce(desp.principal_acao, '') || ' ' ||
+            coalesce(desp.descricoes_empenhos, '') || ' ' || coalesce(desp.principal_acao, '') || ' ' ||
             regexp_replace(regexp_replace(coalesce(itens.fornecedor_nome, ''), '[-./]', ' ', 'g'), '[[:space:]]+', ' ', 'g')
           )) @@ websearch_to_tsquery('portuguese', unaccent(${cleanTermo}))
           OR to_tsvector('portuguese', unaccent(
@@ -223,7 +225,7 @@ export async function searchLicitacoesEContratos(
             coalesce(desp.fonte_principal, '') || ' ' ||
             coalesce(desp.fontes_recursos, '') || ' ' ||
             coalesce(desp.principal_programa, '') || ' ' ||
-            coalesce(desp.principal_acao, '') || ' ' ||
+            coalesce(desp.descricoes_empenhos, '') || ' ' || coalesce(desp.principal_acao, '') || ' ' ||
             regexp_replace(regexp_replace(coalesce(itens.fornecedor_nome, ''), '[-./]', ' ', 'g'), '[[:space:]]+', ' ', 'g')
           )) @@ websearch_to_tsquery('portuguese', unaccent(${normTermo}))
           OR unaccent(coalesce(l.licitacao_numero, '')) ILIKE ('%' || unaccent(${cleanTermo}) || '%')
@@ -237,6 +239,8 @@ export async function searchLicitacoesEContratos(
           OR unaccent(coalesce(desp.fontes_recursos, '')) ILIKE ('%' || unaccent(${cleanTermo}) || '%')
           OR unaccent(coalesce(desp.principal_programa, '')) ILIKE ('%' || unaccent(${cleanTermo}) || '%')
           OR unaccent(coalesce(desp.principal_acao, '')) ILIKE ('%' || unaccent(${cleanTermo}) || '%')
+          OR unaccent(coalesce(desp.descricoes_empenhos, '')) ILIKE ('%' || unaccent(${cleanTermo}) || '%')
+          OR unaccent(coalesce(desp.descricoes_empenhos, '')) ILIKE ('%' || unaccent(${normTermo}) || '%')
           OR regexp_replace(regexp_replace(unaccent(coalesce(itens.fornecedor_nome, '')), '[-./]', ' ', 'g'), '[[:space:]]+', ' ', 'g') ILIKE ('%' || unaccent(${normTermo}) || '%')
           ${hasDigitsDoc ? sql`OR regexp_replace(coalesce(itens.fornecedor_cpf_cnpj, ''), '[^0-9]', '', 'g') ILIKE ('%' || ${digitsTermo} || '%')` : sql``}
           ${
