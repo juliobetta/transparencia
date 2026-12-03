@@ -2,7 +2,8 @@
 title: 'Story 28.23: Empenhos do processo no modal da derivada e link do PNCP com município'
 type: 'feature'
 created: '2026-12-03'
-status: 'ready-for-dev'
+status: 'in-review'
+baseline_commit: '3c8d0742caa165371b2f0e6d41433bdfc1fc67ac'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -53,11 +54,11 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `licitacao-empenhos.ts` + índice -- query com totais e paginação; testes e fixtures
-- [ ] rota `licitacoes/empenhos/route.ts` -- com rate limit e validação de parâmetros
-- [ ] `EmpenhosDoProcessoTable` + ligação no modal -- tabela no padrão do portal, rodapé com total, "Mostrar mais", estados de carga e erro; título "Empenhos do processo" e texto de derivado revisados pelo editor-cidadao
-- [ ] `pncpSearchUrlByProcess`, seção e páginas -- município até o link, sem quebrar a saúde; specs ajustados
-- [ ] `make test/ts` e `pnpm typecheck` verdes; conferir no Docker local (5544) que o total da tabela de um processo derivado é igual ao cartão Empenhado
+- [x] `licitacao-empenhos.ts` + índice -- query com totais e paginação; testes e fixtures
+- [x] rota `licitacoes/empenhos/route.ts` -- com rate limit e validação de parâmetros
+- [x] `EmpenhosDoProcessoTable` + ligação no modal -- tabela no padrão do portal, rodapé com total, "Mostrar mais", estados de carga e erro; título "Empenhos do processo" e texto de derivado revisados pelo editor-cidadao
+- [x] `pncpSearchUrlByProcess`, seção e páginas -- município até o link, sem quebrar a saúde; specs ajustados
+- [x] `make test/ts` e `pnpm typecheck` verdes; conferir no Docker local (5544) que o total da tabela de um processo derivado é igual ao cartão Empenhado
 
 **Acceptance Criteria:**
 - Given uma derivada de Porciúncula com vários empenhos, when o modal abre, then a tabela lista data, fornecedor, descrição, empenhado, liquidado e pago, e o rodapé mostra o total do processo igual aos cartões.
@@ -90,3 +91,11 @@ Riscos: (1) divergência futura entre a regex do TS e a macro (teste de paridade
 **Commands:**
 - `pnpm test` / `make test/ts` e `pnpm typecheck` -- expected: verdes
 - consulta local (5544) comparando `sum(empenhado_liquido)` da query com `valor_empenhado_liquido` de `fct_licitacoes` para 3 derivadas (uma com mais de 50 empenhos) -- expected: iguais
+
+## Spec Change Log
+
+- **Filtro de ano (desvio do spec).** A query filtra pelo **ano do processo**, lido do sufixo do número (`/26` ou `/2026`), e não por `fct_despesas.ano` (ano do empenho). Motivo: `int_licitacoes` agrupa os empenhos pelo ano do sufixo; filtrando pelo ano do empenho, 471 de 487 derivadas fechavam com o cartão Empenhado, e com o ano do processo fecham 487 de 487 (conferido no 5544 chamando `getEmpenhosDoProcesso` para todas). Empenhos sem sufixo de ano não entram.
+- **Premissa dos 275 empenhos.** Por processo derivado (número + ano do processo + entidade), o máximo local é 4 empenhos; os 275 do spec vinham de contar só pelo número, entre anos. "Mostrar mais" não aparece com dado real local; paginação e rodapé cobertos por testes (query e componente).
+- A legenda da tabela repete em parte o aviso `aviso-licitacao-derivada` (28.22); mantidas as duas por ora.
+- Rótulos: "Reservado" (empenhado), "Entregue e conferido" (liquidado), "Pago", conforme o glossário.
+- Validação no navegador não feita (sem ferramenta do Chrome na sessão).
