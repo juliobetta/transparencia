@@ -16,6 +16,7 @@ import {
   fmtLicitacaoModalidade,
   fmtLicitacaoSituacao,
   fmtLicitacaoSituacaoCodigo,
+  fmtPercent,
 } from "@transparencia/ui";
 import {
   AlertCircle,
@@ -545,6 +546,20 @@ export function LicitacoesEmAndamentoSection({
     };
   }, [tableData, portalSlug, ano, observarUrl]);
 
+  // Lista só de compras derivadas dos empenhos: não há abertura nem valor estimado, só o que foi empenhado.
+  const apenasDerivadasDosEmpenhos =
+    tableData.length > 0 &&
+    tableData.every((item) => item.fonteObjeto === "empenhos_do_portal");
+
+  const totaisDosEmpenhos = tableData.reduce(
+    (acumulado, item) => ({
+      empenhado: acumulado.empenhado + (item.valorEmpenhadoLiquido ?? 0),
+      liquidado: acumulado.liquidado + (item.valorLiquidado ?? 0),
+      pago: acumulado.pago + (item.valorPago ?? 0),
+    }),
+    { empenhado: 0, liquidado: 0, pago: 0 },
+  );
+
   const columns: Column<LicitacaoTableRow>[] = [
     {
       header: "Processo",
@@ -584,7 +599,7 @@ export function LicitacoesEmAndamentoSection({
       className: "min-w-[7rem] max-w-[9rem] text-mute2",
     },
     {
-      header: "Abertura",
+      header: apenasDerivadasDosEmpenhos ? "Primeiro empenho" : "Abertura",
       accessorKey: "dataAbertura",
       sortable: true,
       className: "whitespace-nowrap numeric text-left text-mute2 tabular-nums",
@@ -592,7 +607,7 @@ export function LicitacoesEmAndamentoSection({
         row.dataAbertura ? fmtDate(row.dataAbertura) : "Não informada",
     },
     {
-      header: "Valor Est.",
+      header: apenasDerivadasDosEmpenhos ? "Empenhado" : "Valor Est.",
       accessorKey: "valorFinal",
       sortable: true,
       align: "right",
@@ -602,9 +617,10 @@ export function LicitacoesEmAndamentoSection({
           return (
             <span className="numeric text-ink text-left font-bold tabular-nums">
               {fmtCurrency(row.valorFinal)}
-              {row.fonteObjeto === "empenhos_do_portal" && (
-                <span className="caption ml-1 font-normal">empenhado</span>
-              )}
+              {row.fonteObjeto === "empenhos_do_portal" &&
+                !apenasDerivadasDosEmpenhos && (
+                  <span className="caption ml-1 font-normal">empenhado</span>
+                )}
             </span>
           );
         }
@@ -631,9 +647,88 @@ export function LicitacoesEmAndamentoSection({
     },
   ];
 
+  const renderDerivadaExpandedRow = (row: LicitacaoTableRow) => {
+    const empenhado = row.valorEmpenhadoLiquido ?? row.valorFinal ?? 0;
+    const pago = row.valorPago ?? 0;
+    const percentualPago =
+      empenhado > 0 ? Math.min(100, (pago / empenhado) * 100) : 0;
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="default">
+            {getFonteObjetoBadge("empenhos_do_portal")}
+          </Badge>
+        </div>
+        <p className="text-ink">{row.objeto || "—"}</p>
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <div>
+            <dt className="eyebrow">Processo</dt>
+            <dd className="numeric text-ink mt-1 text-left tabular-nums">
+              {row.licitacaoNumero || "S/N"}
+            </dd>
+          </div>
+          <div>
+            <dt className="eyebrow">Entregue e conferido</dt>
+            <dd className="text-ink mt-1 font-bold tabular-nums">
+              {fmtCurrency(row.valorLiquidado ?? 0)}
+            </dd>
+          </div>
+          <div>
+            <dt className="eyebrow">Pago</dt>
+            <dd className="text-ink mt-1 font-bold tabular-nums">
+              {fmtCurrency(pago)}
+            </dd>
+          </div>
+          <div>
+            <dt className="eyebrow">Falta pagar</dt>
+            <dd className="text-warn-text mt-1 font-bold tabular-nums">
+              {fmtCurrency(Math.max(empenhado - pago, 0))}
+            </dd>
+          </div>
+        </dl>
+        <div className="space-y-1.5">
+          <div
+            className="bg-line h-1 w-full overflow-hidden rounded-full"
+            role="progressbar"
+            aria-label="Percentual do empenhado já pago"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percentualPago}
+          >
+            <div
+              className="bg-brand-fill h-full"
+              style={{
+                width: `${percentualPago > 0 ? Math.max(percentualPago, 1) : 0}%`,
+              }}
+            />
+          </div>
+          <p className="caption tabular-nums">
+            {fmtPercent(percentualPago)} do empenhado foi pago
+          </p>
+        </div>
+        {row.entidadeNome && (
+          <p className="caption uppercase">{row.entidadeNome}</p>
+        )}
+        <div>
+          <button
+            type="button"
+            onClick={() => handleOpenRowDetails(row)}
+            className="text-brand-text inline-flex min-h-11 cursor-pointer items-center underline underline-offset-2"
+            title="Visualizar detalhes da licitação"
+          >
+            Ver detalhes
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   const renderLicitacaoExpandedRow = (row: LicitacaoTableRow) => {
     const valorEst = row.valorEstimado ?? row.valorFinal;
     const fonteBadge = getFonteObjetoBadge(row.fonteObjeto);
+    if (row.fonteObjeto === "empenhos_do_portal") {
+      return renderDerivadaExpandedRow(row);
+    }
     return (
       <div className="space-y-4">
         <p className="text-ink">{row.objeto || "—"}</p>
@@ -831,6 +926,35 @@ export function LicitacoesEmAndamentoSection({
         </div>
       ) : (
         <div className="space-y-6">
+          {apenasDerivadasDosEmpenhos && (
+            <dl
+              aria-label="Total empenhado, entregue e pago nestas compras"
+              className="border-line grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-4 border-l-2 pl-4"
+            >
+              <div>
+                <dt className="eyebrow">Compras</dt>
+                <dd className="stat-value">{totalProcessos}</dd>
+              </div>
+              <div>
+                <dt className="eyebrow">Empenhado</dt>
+                <dd className="stat-value">
+                  {fmtCurrency(totaisDosEmpenhos.empenhado)}
+                </dd>
+              </div>
+              <div>
+                <dt className="eyebrow">Entregue e conferido</dt>
+                <dd className="stat-value">
+                  {fmtCurrency(totaisDosEmpenhos.liquidado)}
+                </dd>
+              </div>
+              <div>
+                <dt className="eyebrow">Pago</dt>
+                <dd className="stat-value">
+                  {fmtCurrency(totaisDosEmpenhos.pago)}
+                </dd>
+              </div>
+            </dl>
+          )}
           {/* Tabela Completa via DenseTable */}
           <div className="space-y-3">
             {hideHeader ? null : (

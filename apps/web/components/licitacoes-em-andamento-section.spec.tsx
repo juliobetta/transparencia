@@ -315,7 +315,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     expect(screen.getByTestId("aviso-licitacao-derivada")).toHaveTextContent(
       "soma desses empenhos",
     );
-    expect(screen.getByText("Empenhado")).toBeInTheDocument();
+    expect(screen.getAllByText("Empenhado").length).toBeGreaterThan(0);
     expect(
       screen.queryByRole("heading", { name: /Itens Licitados/i }),
     ).toBeNull();
@@ -335,6 +335,49 @@ describe("LicitacoesEmAndamentoSection Component", () => {
       screen.getByRole("heading", { name: "Empenhos do processo" }),
     ).toBeInTheDocument();
     vi.unstubAllGlobals();
+  });
+
+  it("lista só de derivadas mostra painel de totais, primeiro empenho e accordion de pagamento", () => {
+    const derivada: LicitacaoEmAndamentoDTO = {
+      ...sampleItems[0],
+      licitacaoNumero: "000145",
+      objeto: "Serviços médicos complementares",
+      situacao: "",
+      situacaoCodigo: "nao_informada",
+      valor: 216451.76,
+      valorEstimado: null,
+      dataAbertura: "2025-03-10",
+      fonteObjeto: "empenhos_do_portal",
+      valorEmpenhadoLiquido: 216451.76,
+      valorLiquidado: 200000,
+      valorPago: 100000,
+    };
+    render(
+      <LicitacoesEmAndamentoSection
+        licitacoes={[derivada]}
+        portalSlug="portal-teste"
+        observarUrl={false}
+      />,
+    );
+
+    const painel = screen.getByLabelText(
+      "Total empenhado, entregue e pago nestas compras",
+    );
+    expect(painel).toHaveTextContent("R$ 216.451,76");
+    expect(painel).toHaveTextContent("R$ 200.000,00");
+    expect(painel).toHaveTextContent("R$ 100.000,00");
+    expect(screen.getAllByText("Primeiro empenho").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Valor Est.")).toBeNull();
+    expect(screen.queryByText("Abertura")).toBeNull();
+
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Expandir detalhes da linha" })[0],
+    );
+    expect(screen.getAllByText("Falta pagar").length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("progressbar").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/do empenhado foi pago/).length).toBeGreaterThan(
+      0,
+    );
   });
 
   it("exibe valorHomologado e badge de economia quando homologado", () => {
