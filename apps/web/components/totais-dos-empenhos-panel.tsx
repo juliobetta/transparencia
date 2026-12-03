@@ -31,7 +31,7 @@ export function TotaisDosEmpenhosPanel({
         <dt className="eyebrow">Empenhado (soma dos empenhos)</dt>
         <dd className="stat-value">
           {fmtCompact(totais.empenhado)}
-          <span className="caption numeric block font-normal">
+          <span className="caption numeric block text-left font-normal">
             {fmtCurrency(totais.empenhado)}
           </span>
         </dd>
@@ -40,7 +40,7 @@ export function TotaisDosEmpenhosPanel({
         <dt className="eyebrow">Entregue e conferido</dt>
         <dd className="stat-value">
           {fmtCompact(totais.liquidado)}
-          <span className="caption numeric block font-normal">
+          <span className="caption numeric block text-left font-normal">
             {fmtCurrency(totais.liquidado)}
           </span>
         </dd>
@@ -49,7 +49,7 @@ export function TotaisDosEmpenhosPanel({
         <dt className="eyebrow">Pago</dt>
         <dd className="stat-value">
           {fmtCompact(totais.pago)}
-          <span className="caption numeric block font-normal">
+          <span className="caption numeric block text-left font-normal">
             {fmtCurrency(totais.pago)}
           </span>
         </dd>

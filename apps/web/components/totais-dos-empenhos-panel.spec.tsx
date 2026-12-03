@@ -33,4 +33,16 @@ describe("TotaisDosEmpenhosPanel", () => {
     expect(painel).toHaveTextContent(/6,5/);
     expect(painel).toHaveTextContent(/R\$\s*6\.500\.000,00/);
   });
+
+  it("valor exato alinhado à esquerda, na mesma coluna do rótulo", () => {
+    render(
+      <TotaisDosEmpenhosPanel
+        licitacoes={[compra(4_000_000, 3_000_000, 2_000_000)]}
+      />,
+    );
+
+    const exatos = screen.getAllByText(/R\$\s*[0-9.]+,00/);
+    expect(exatos).toHaveLength(3);
+    for (const exato of exatos) expect(exato).toHaveClass("text-left");
+  });
 });
