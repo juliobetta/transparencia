@@ -2,7 +2,7 @@
 title: 'Story 28.23: Empenhos do processo no modal da derivada e link do PNCP com município'
 type: 'feature'
 created: '2026-12-03'
-status: 'in-review'
+status: 'done'
 baseline_commit: '3c8d0742caa165371b2f0e6d41433bdfc1fc67ac'
 route: 'dispatch'
 review_loop_iteration: 0
