@@ -26,10 +26,10 @@ const totais = {
   totalPago: 60,
 };
 
-function respostaJson(corpo: unknown, ok = true) {
+function respostaJson(corpo: unknown, ok = true, status = ok ? 200 : 500) {
   return Promise.resolve({
     ok,
-    status: ok ? 200 : 429,
+    status,
     json: () => Promise.resolve(corpo),
   } as Response);
 }
@@ -83,8 +83,11 @@ describe("EmpenhosDoProcessoTable", () => {
     expect(screen.queryByText("Mostrar mais")).toBeNull();
   });
 
-  it("falha da rota mostra mensagem neutra", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockReturnValue(respostaJson({}, false)));
+  it("falha do servidor (500) mostra mensagem neutra com Tentar de novo", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockReturnValue(respostaJson({}, false, 500)),
+    );
 
     render(<EmpenhosDoProcessoTable {...propriedades} />);
 
@@ -93,6 +96,64 @@ describe("EmpenhosDoProcessoTable", () => {
         screen.getByText(/Não foi possível carregar os empenhos/),
       ).toBeTruthy(),
     );
+    expect(screen.getByText("Tentar de novo")).toBeTruthy();
+  });
+
+  it("limite de requisições (429) pede para aguardar", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockReturnValue(respostaJson({}, false, 429)),
+    );
+
+    render(<EmpenhosDoProcessoTable {...propriedades} />);
+
+    expect(await screen.findByText(/Muitas consultas seguidas/)).toBeTruthy();
+    expect(screen.queryByText(/Não foi possível carregar/)).toBeNull();
+  });
+
+  it("erro na segunda página mantém as linhas e Tentar de novo pede a mesma página", async () => {
+    const fetchSimulado = vi
+      .fn()
+      .mockReturnValueOnce(
+        respostaJson({ empenhos: [linha(1), linha(2)], ...totais }),
+      )
+      .mockReturnValueOnce(respostaJson({}, false, 500))
+      .mockReturnValueOnce(respostaJson({ empenhos: [linha(3)], ...totais }));
+    vi.stubGlobal("fetch", fetchSimulado);
+
+    render(<EmpenhosDoProcessoTable {...propriedades} />);
+    fireEvent.click(await screen.findByText("Mostrar mais"));
+    fireEvent.click(await screen.findByText("Tentar de novo"));
+
+    expect((await screen.findAllByText("Fornecedor 3")).length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getAllByText("Fornecedor 1").length).toBeGreaterThan(0);
+    expect(String(fetchSimulado.mock.calls[2][0])).toContain("pagina=2");
+  });
+
+  it("trocar de processo cancela a carga anterior e ignora a resposta atrasada", async () => {
+    let sinalDoPrimeiro: AbortSignal | undefined;
+    const fetchSimulado = vi
+      .fn()
+      .mockImplementationOnce((_url: string, opcoes: RequestInit) => {
+        sinalDoPrimeiro = opcoes.signal as AbortSignal;
+        return new Promise<Response>(() => {});
+      })
+      .mockReturnValueOnce(
+        respostaJson({ empenhos: [linha(9)], ...totais, totalEmpenhos: 1 }),
+      );
+    vi.stubGlobal("fetch", fetchSimulado);
+
+    const { rerender } = render(<EmpenhosDoProcessoTable {...propriedades} />);
+    rerender(
+      <EmpenhosDoProcessoTable {...propriedades} licitacaoNumero="000122/26" />,
+    );
+
+    expect((await screen.findAllByText("Fornecedor 9")).length).toBeGreaterThan(
+      0,
+    );
+    expect(sinalDoPrimeiro?.aborted).toBe(true);
   });
 
   it("o resumo mobile não traz entregue e pago; a linha aberta traz os dois e a descrição", async () => {

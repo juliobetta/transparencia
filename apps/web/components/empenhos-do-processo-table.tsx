@@ -5,7 +5,7 @@ import type {
   EmpenhosDoProcessoDTO,
 } from "@transparencia/db";
 import { Button, DenseTable, fmtCurrency, fmtDate } from "@transparencia/ui";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export const TEXTO_EMPENHOS_DO_PROCESSO_DERIVADO =
   "Este valor é a soma dos empenhos abaixo: valores que a Prefeitura reservou para este processo. Não é o valor de um contrato nem de uma licitação homologada.";
@@ -26,6 +26,14 @@ export interface EmpenhosDoProcessoTableProps {
 
 type EstadoCarga = "carregando" | "pronto" | "erro";
 
+const STATUS_LIMITE_DE_REQUISICOES = 429;
+
+class ErroDaRota extends Error {
+  constructor(readonly status: number) {
+    super(String(status));
+  }
+}
+
 export function EmpenhosDoProcessoTable({
   portalSlug,
   licitacaoNumero,
@@ -42,9 +50,19 @@ export function EmpenhosDoProcessoTable({
   const [pagina, setPagina] = useState(1);
   const [estado, setEstado] = useState<EstadoCarga>("carregando");
 
+  const [erro, setErro] = useState<{ status: number; pagina: number } | null>(
+    null,
+  );
+  const controleRef = useRef<AbortController | null>(null);
+
+  // Uma carga por vez: pedir outra página (ou trocar de processo) cancela a que ainda está no ar.
   const carregarPagina = useCallback(
-    async (alvo: number, sinal?: AbortSignal) => {
+    async (alvo: number) => {
+      controleRef.current?.abort();
+      const controle = new AbortController();
+      controleRef.current = controle;
       setEstado("carregando");
+      setErro(null);
       try {
         const parametros = new URLSearchParams({
           numero: licitacaoNumero,
@@ -54,17 +72,22 @@ export function EmpenhosDoProcessoTable({
         });
         const resposta = await fetch(
           `/api/${encodeURIComponent(portalSlug)}/licitacoes/empenhos?${parametros}`,
-          { signal: sinal },
+          { signal: controle.signal },
         );
-        if (!resposta.ok) throw new Error(String(resposta.status));
+        if (!resposta.ok) throw new ErroDaRota(resposta.status);
         const { empenhos: novos, ...novosTotais }: EmpenhosDoProcessoDTO =
           await resposta.json();
+        if (controle.signal.aborted) return;
         setEmpenhos((atuais) => (alvo === 1 ? novos : [...atuais, ...novos]));
         setTotais(novosTotais);
         setPagina(alvo);
         setEstado("pronto");
-      } catch {
-        if (sinal?.aborted) return;
+      } catch (falha) {
+        if (controle.signal.aborted) return;
+        setErro({
+          status: falha instanceof ErroDaRota ? falha.status : 0,
+          pagina: alvo,
+        });
         setEstado("erro");
       }
     },
@@ -72,11 +95,11 @@ export function EmpenhosDoProcessoTable({
   );
 
   useEffect(() => {
-    const controle = new AbortController();
     setEmpenhos([]);
     setTotais(null);
-    carregarPagina(1, controle.signal);
-    return () => controle.abort();
+    setPagina(1);
+    carregarPagina(1);
+    return () => controleRef.current?.abort();
   }, [carregarPagina]);
 
   useEffect(() => {
@@ -99,10 +122,20 @@ export function EmpenhosDoProcessoTable({
           : TEXTO_EMPENHOS_DO_PROCESSO_LICITACAO}
       </p>
 
-      {estado === "erro" && (
-        <p role="alert">
-          Não foi possível carregar os empenhos. Tente de novo em instantes.
-        </p>
+      {estado === "erro" && erro && (
+        <>
+          <p role="alert">
+            {erro.status === STATUS_LIMITE_DE_REQUISICOES
+              ? "Muitas consultas seguidas. Aguarde um instante e tente de novo."
+              : "Não foi possível carregar os empenhos. Tente de novo em instantes."}
+          </p>
+          <Button
+            variant="secondary"
+            onClick={() => carregarPagina(erro.pagina)}
+          >
+            Tentar de novo
+          </Button>
+        </>
       )}
 
       {totais && empenhos.length > 0 && (
@@ -193,7 +226,7 @@ export function EmpenhosDoProcessoTable({
         <p className="caption">Carregando empenhos…</p>
       )}
 
-      {estado !== "carregando" && restantes > 0 && (
+      {estado === "pronto" && restantes > 0 && (
         <Button
           variant="secondary"
           onClick={() => carregarPagina(pagina + 1)}
