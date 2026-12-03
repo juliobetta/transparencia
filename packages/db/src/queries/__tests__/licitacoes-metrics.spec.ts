@@ -81,6 +81,44 @@ describe("licitacoes-metrics", () => {
       ).toEqual([]);
     });
 
+    it("somenteDerivadasDosEmpenhos lista só as derivadas, fora da lista de andamento", async () => {
+      await seedLicitacao({
+        portalSlug: FIXTURE_PORTAL,
+        ano: 2026,
+        empresaId: "1",
+        licitacaoNumero: "000480",
+        modalidade: "pregao_eletronico",
+        objeto: "Aquisição de equipamentos",
+        situacao: "",
+        situacaoCodigo: "nao_informada",
+        fonteObjeto: "empenhos_do_portal",
+        valorEmpenhadoLiquido: 100,
+      });
+      await seedLicitacao({
+        portalSlug: FIXTURE_PORTAL,
+        ano: 2026,
+        empresaId: "1",
+        licitacaoNumero: "000481",
+        modalidade: "pregao_eletronico",
+        objeto: "Locação de veículos",
+        situacao: "Em Andamento",
+        situacaoCodigo: "em_andamento",
+        fonteObjeto: "municipal",
+      });
+
+      const derivadas = await getLicitacoesEmAndamentoMetrics(FIXTURE_PORTAL, {
+        ano: 2026,
+        somenteDerivadasDosEmpenhos: true,
+      });
+      const emAndamento = await getLicitacoesEmAndamentoMetrics(
+        FIXTURE_PORTAL,
+        { ano: 2026 },
+      );
+
+      expect(derivadas.map((l) => l.licitacaoNumero)).toEqual(["000480"]);
+      expect(emAndamento.map((l) => l.licitacaoNumero)).toEqual(["000481"]);
+    });
+
     it("deve filtrar apenas licitações em andamento/abertas e ignorar concluídas", async () => {
       await seedLicitacao({
         portalSlug: FIXTURE_PORTAL,

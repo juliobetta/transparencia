@@ -598,6 +598,8 @@ export interface GetLicitacoesEmAndamentoOptions {
   empresaId?: string | null;
   entidade?: string | null;
   limite?: number;
+  /** Só as licitações derivadas dos empenhos (`fonte_objeto = empenhos_do_portal`), em vez das abertas e em andamento. */
+  somenteDerivadasDosEmpenhos?: boolean;
 }
 
 const toNullableNumber = (valor: unknown): number | null =>
@@ -738,7 +740,9 @@ export async function getLicitacoesEmAndamentoMetrics(
     ])
     .where("l.portal_slug", "=", cleanSlug)
     .where(
-      sql<boolean>`(
+      options.somenteDerivadasDosEmpenhos
+        ? sql<boolean>`l.fonte_objeto = 'empenhos_do_portal'`
+        : sql<boolean>`(
         l.situacao_codigo = 'em_andamento'
         or (
           l.fonte_objeto = 'pncp'

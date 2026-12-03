@@ -41,6 +41,10 @@ export interface LicitacoesEmAndamentoSectionProps {
   ano?: number;
   /** Município do portal ativo (da camada de dados); sem ele o link do PNCP busca só pelo número. */
   municipio?: { nome: string; uf: string; codIbge?: number };
+  /** Id do elemento raiz; mude quando houver duas seções na mesma página. */
+  sectionId?: string;
+  /** Abre o modal a partir de `?numero=` e dos eventos de busca; só uma seção da página deve fazer isso. */
+  observarUrl?: boolean;
   /** Oculta o cabeçalho próprio quando a página já apresenta a seção. */
   hideHeader?: boolean;
   /** Oculta a busca da tabela; a página de licitações já filtra por fora. */
@@ -150,6 +154,8 @@ export function LicitacoesEmAndamentoSection({
   portalSlug,
   ano,
   municipio,
+  sectionId = "licitacoes-em-andamento",
+  observarUrl = true,
   hideHeader = false,
   hideSearch = true,
   className,
@@ -310,6 +316,7 @@ export function LicitacoesEmAndamentoSection({
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (!observarUrl) return;
     if (tableData.length === 0) return;
 
     const checkAndOpenLicitacao = async (
@@ -536,7 +543,7 @@ export function LicitacoesEmAndamentoSection({
       window.removeEventListener("licitacao:selected", handleCustomSelect);
       window.removeEventListener("popstate", handlePopState);
     };
-  }, [tableData, portalSlug, ano]);
+  }, [tableData, portalSlug, ano, observarUrl]);
 
   const columns: Column<LicitacaoTableRow>[] = [
     {
@@ -760,7 +767,7 @@ export function LicitacoesEmAndamentoSection({
 
   return (
     <section
-      id="licitacoes-em-andamento"
+      id={sectionId}
       aria-labelledby="licitacoes-em-andamento-heading"
       className={cn("scroll-mt-6 space-y-6", className)}
     >
