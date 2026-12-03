@@ -55,7 +55,7 @@ context:
 - `elt/transform/models/marts/metrics/fct_licitacoes_metricas.sql` (`licitacoes_proprias`, filtros `%adesa%`) e `fct_licitacoes_modalidades_metricas.sql` (hoje só `fct_contratos`) -- conferir efeito; snake_case da modalidade derivada continua casando com `%adesa%`.
 - `packages/db/src/queries/licitacoes-metrics.ts` (~l.700-960, filtro `fonte_objeto = 'pncp'`) e `licitacoes-contratos-search.ts` (~l.125-175, tsvector sobre `objeto`/`discriminacao`) -- expor `fonteObjeto` e os valores; a busca precisa achar a descrição concatenada.
 - `packages/db/tests/fixtures/seed.ts` (~l.1004-1056) e `elt/tests/test_db.py` -- fixtures e paridade das colunas novas.
-- `apps/web/app/[portalSlug]/licitacoes/` e componentes em `packages/ui` que usam `fonteObjeto` -- texto "derivado da soma dos empenhos" e rótulo "empenhado". Sem link do PNCP pelo número do processo: a derivada existe porque o processo não está na lista nem no PNCP, e um link de busca genérica levaria a um resultado vazio (decisão da revisão). O bloco "Itens Licitados" não aparece na derivada, que não tem itens.
+- `apps/web/app/[portalSlug]/licitacoes/` e componentes em `packages/ui` que usam `fonteObjeto` -- texto "derivado da soma dos empenhos" e rótulo "empenhado". Link "Consultar no PNCP" pelo número do processo e ano (`pncpSearchUrlByProcess`, busca `?q=NNN/AAAA`, sem zeros à esquerda). O bloco "Itens Licitados" não aparece na derivada, que não tem itens.
 
 ## Tasks & Acceptance
 
@@ -83,6 +83,8 @@ context:
 ## Implementation Notes
 
 Desvios aprovados pelo Julio na revisão da 28.22:
+- Link do PNCP na derivada: decisão explícita do Julio de continuar exibindo o link para o PNCP pelo número do processo licitatório; se a busca não achar o processo, ele aceita ("paciência"). A derivada não tem CNPJ nem sequencial, então o link é a busca do PNCP por `número/ano` (a busca acrescida do nome do município estreitaria o resultado, mas exige levar o nome até a seção; não feito). Isso substitui a decisão anterior de não implementar o link.
+- Selo do cabeçalho do modal da derivada: "Derivada dos empenhos" no lugar de "Não informada" (dado derivado diz que é derivado, Regra 27).
 - `elt/tests/test_pncp_orgaos_por_cnpj.py` foi apagado: ele testava o `stg_pncp__compras` resolvendo a cidade pelo CNPJ, e o staging agora resolve por `cod_ibge`. A macro `pncp_orgaos_por_cnpj` segue no repositório e o teste singular `assert_cnpj_prefeitura_unico_e_sem_colisao_com_orgaos` cobre a unicidade do CNPJ.
 - `raw_pncp` segue declarado em `models/staging/pncp/_sources.yml` (nenhum modelo dbt o lê), porque `test_copiar_raw` e os testes de extração dependem dele.
 - Removidos além do spec, por só existirem por causa da API: `anomaliaDesconto` (DTO, query e modal da compra), o estado de cobertura `pncp_completo` e a lacuna `compras_pncp_e_comprasgov` do `seed_lacunas_conhecidas`.
