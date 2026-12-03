@@ -159,7 +159,6 @@ licitacoes_enriched as (
                 and p.ano_compra = l.ano
                 and (
                     p.numero_compra = l.licitacao_numero
-                    or {{ chave_numero_licitacao('p.numero_compra') }} = {{ chave_numero_licitacao('l.licitacao_numero') }}
                     or (l.processo is not null and p.processo = l.processo)
                     or (l.edital_numero is not null and p.numero_compra like l.edital_numero || '/%')
                 )
@@ -198,7 +197,6 @@ pncp_exclusivas as (
        and l.ano = c.ano_compra
        and (
            l.licitacao_numero = c.numero_compra
-           or {{ chave_numero_licitacao('l.licitacao_numero') }} = {{ chave_numero_licitacao('c.numero_compra') }}
            or (c.processo is not null and l.processo = c.processo)
            or (l.edital_numero is not null and c.numero_compra like l.edital_numero || '/%')
        )
@@ -267,7 +265,8 @@ descricoes_concatenadas as (
 ),
 
 empenhos_derivados as (
-    -- licitacao derivada: processo com empenho que a lista nao traz (nem a municipal nem o ComprasGov). Sem valor
+    -- licitacao derivada: processo com empenho que a lista municipal nao traz. O ComprasGov nao entra no anti-join: o numero
+    -- da compra la e da modalidade, nao do processo, e o cruzamento por numero casou objetos diferentes. Sem valor
     -- estimado ou homologado: o valor e a soma dos empenhos liquidos, e a situacao e desconhecida.
     select
         e.portal_slug,
@@ -297,20 +296,13 @@ empenhos_derivados as (
        and d.empresa_id = e.empresa_id
        and d.ano = e.ano
        and d.licitacao_numero = e.licitacao_numero
+    -- sem empresa_id: o processo e do municipio e os empenhos vem de varias entidades (fundos) da mesma cidade
     where not exists (
             select 1
             from licitacoes_municipais l
             where l.portal_slug = e.portal_slug
               and l.ano = e.ano
               and {{ chave_numero_licitacao('l.licitacao_numero') }} = {{ chave_numero_licitacao('e.licitacao_numero') }}
-        )
-      and not exists (
-            select 1
-            from pncp_exclusivas p
-            where p.dedupe_rn = 1
-              and p.portal_slug = e.portal_slug
-              and p.ano = e.ano
-              and {{ chave_numero_licitacao('p.licitacao_numero') }} = {{ chave_numero_licitacao('e.licitacao_numero') }}
         )
 ),
 
