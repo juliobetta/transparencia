@@ -159,6 +159,7 @@ licitacoes_enriched as (
                 and p.ano_compra = l.ano
                 and (
                     p.numero_compra = l.licitacao_numero
+                    or {{ chave_numero_licitacao('p.numero_compra') }} = {{ chave_numero_licitacao('l.licitacao_numero') }}
                     or (l.processo is not null and p.processo = l.processo)
                     or (l.edital_numero is not null and p.numero_compra like l.edital_numero || '/%')
                 )
@@ -197,6 +198,7 @@ pncp_exclusivas as (
        and l.ano = c.ano_compra
        and (
            l.licitacao_numero = c.numero_compra
+           or {{ chave_numero_licitacao('l.licitacao_numero') }} = {{ chave_numero_licitacao('c.numero_compra') }}
            or (c.processo is not null and l.processo = c.processo)
            or (l.edital_numero is not null and c.numero_compra like l.edital_numero || '/%')
        )
@@ -204,6 +206,112 @@ pncp_exclusivas as (
       and l.licitacao_numero is null
       and c.objeto_compra is not null
       and c.portal_slug is not null
+),
+
+empenhos_por_processo as (
+    -- processo 'NNNNNN/YY' dos empenhos: o ano do processo e 2000+YY e o numero fica como na lista ('NNNNNN')
+    select
+        portal_slug,
+        empresa_id,
+        2000 + split_part(licitacao_numero, '/', 2)::integer as ano,
+        split_part(licitacao_numero, '/', 1) as licitacao_numero,
+        min(nullif(trim(licitacao_modalidade), '')) as modalidade_origem,
+        sum(empenhado_liquido) as valor_empenhado_liquido,
+        sum(liquidado) as valor_liquidado,
+        sum(pago) as valor_pago
+    from {{ ref('fct_despesas') }}
+    where licitacao_numero ~ '^[0-9]{6}/[0-9]{2}$'
+      and 2000 + split_part(licitacao_numero, '/', 2)::integer >= {{ var('ano_inicial_historico', 2021) }}
+    group by 1, 2, 3, 4
+),
+
+descricoes_empenhos as (
+    select
+        portal_slug,
+        empresa_id,
+        2000 + split_part(licitacao_numero, '/', 2)::integer as ano,
+        split_part(licitacao_numero, '/', 1) as licitacao_numero,
+        regexp_replace(trim(descricao), '\s+', ' ', 'g') as descricao,
+        min(data_empenho) as data_primeiro_empenho
+    from {{ ref('fct_despesas') }}
+    where licitacao_numero ~ '^[0-9]{6}/[0-9]{2}$'
+      and nullif(trim(descricao), '') is not null
+    group by 1, 2, 3, 4, 5
+),
+
+descricoes_acumuladas as (
+    select
+        *,
+        row_number() over (
+            partition by portal_slug, empresa_id, ano, licitacao_numero
+            order by data_primeiro_empenho asc, descricao asc
+        ) as ordem,
+        sum(length(descricao) + 2) over (
+            partition by portal_slug, empresa_id, ano, licitacao_numero
+            order by data_primeiro_empenho asc, descricao asc
+        ) as tamanho_acumulado
+    from descricoes_empenhos
+),
+
+descricoes_concatenadas as (
+    -- distintas por data de empenho, ate 2.000 caracteres, cortando so na fronteira de uma descricao
+    select
+        portal_slug,
+        empresa_id,
+        ano,
+        licitacao_numero,
+        left(string_agg(descricao, '; ' order by ordem), 2000) as objeto
+    from descricoes_acumuladas
+    where ordem = 1 or tamanho_acumulado - 2 <= 2000
+    group by 1, 2, 3, 4
+),
+
+empenhos_derivados as (
+    -- licitacao derivada: processo com empenho que a lista nao traz (nem a municipal nem o ComprasGov). Sem valor
+    -- estimado ou homologado: o valor e a soma dos empenhos liquidos, e a situacao e desconhecida.
+    select
+        e.portal_slug,
+        e.ano,
+        e.empresa_id,
+        e.licitacao_numero,
+        coalesce(
+            nullif(regexp_replace(lower({{ target.schema }}.unaccent(e.modalidade_origem)), '[^a-z0-9]+', '_', 'g'), ''),
+            'nao_informada'
+        ) as modalidade,
+        coalesce(d.objeto, e.licitacao_numero) as objeto,
+        cast(null as text) as discriminacao,
+        e.valor_empenhado_liquido as valor,
+        cast(null as numeric) as valor_estimado,
+        cast(null as numeric) as valor_homologado,
+        cast(null as text) as situacao,
+        cast(null as date) as data_abertura,
+        cast(null as text) as carona,
+        'empenhos_do_portal' as fonte_objeto,
+        cast(null as text) as link_sistema_origem,
+        e.valor_empenhado_liquido,
+        e.valor_liquidado,
+        e.valor_pago
+    from empenhos_por_processo e
+    left join descricoes_concatenadas d
+        on d.portal_slug = e.portal_slug
+       and d.empresa_id = e.empresa_id
+       and d.ano = e.ano
+       and d.licitacao_numero = e.licitacao_numero
+    where not exists (
+            select 1
+            from licitacoes_municipais l
+            where l.portal_slug = e.portal_slug
+              and l.ano = e.ano
+              and {{ chave_numero_licitacao('l.licitacao_numero') }} = {{ chave_numero_licitacao('e.licitacao_numero') }}
+        )
+      and not exists (
+            select 1
+            from pncp_exclusivas p
+            where p.dedupe_rn = 1
+              and p.portal_slug = e.portal_slug
+              and p.ano = e.ano
+              and {{ chave_numero_licitacao('p.licitacao_numero') }} = {{ chave_numero_licitacao('e.licitacao_numero') }}
+        )
 ),
 
 licitacoes_unificadas as (
@@ -222,7 +330,10 @@ licitacoes_unificadas as (
         data_abertura,
         carona,
         fonte_objeto,
-        link_sistema_origem
+        link_sistema_origem,
+        cast(null as numeric) as valor_empenhado_liquido,
+        cast(null as numeric) as valor_liquidado,
+        cast(null as numeric) as valor_pago
     from licitacoes_enriched
     where dedupe_rn = 1
 
@@ -243,9 +354,35 @@ licitacoes_unificadas as (
         data_abertura,
         carona,
         fonte_objeto,
-        link_sistema_origem
+        link_sistema_origem,
+        cast(null as numeric) as valor_empenhado_liquido,
+        cast(null as numeric) as valor_liquidado,
+        cast(null as numeric) as valor_pago
     from pncp_exclusivas
     where dedupe_rn = 1
+
+    union all
+
+    select
+        portal_slug,
+        ano,
+        empresa_id,
+        licitacao_numero,
+        modalidade,
+        objeto,
+        discriminacao,
+        valor,
+        valor_estimado,
+        valor_homologado,
+        situacao,
+        data_abertura,
+        carona,
+        fonte_objeto,
+        link_sistema_origem,
+        valor_empenhado_liquido,
+        valor_liquidado,
+        valor_pago
+    from empenhos_derivados
 ),
 
 licitacoes_com_situacao as (
@@ -285,5 +422,8 @@ select
     data_abertura,
     carona,
     fonte_objeto,
-    link_sistema_origem
+    link_sistema_origem,
+    valor_empenhado_liquido,
+    valor_liquidado,
+    valor_pago
 from licitacoes_com_situacao

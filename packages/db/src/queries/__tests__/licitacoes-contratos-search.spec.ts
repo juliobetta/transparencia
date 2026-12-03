@@ -677,4 +677,28 @@ describe("searchLicitacoesEContratos", () => {
       expect(contrato0443.fontePrincipal).toBe("PNAE");
     }
   });
+
+  it("acha a licitação derivada dos empenhos por palavra da descrição de um empenho", async () => {
+    await seedLicitacao({
+      portalSlug: FIXTURE_PORTAL,
+      ano: 2026,
+      licitacaoNumero: "000121",
+      objeto: "Aquisição de ambulância; Manutenção de bomba hidráulica",
+      modalidade: "dispensa",
+      valor: 5000,
+      valorEstimado: null,
+      situacao: "",
+      situacaoCodigo: "nao_informada",
+      fonteObjeto: "empenhos_do_portal",
+      valorEmpenhadoLiquido: 5000,
+    });
+
+    const result = await searchLicitacoesEContratos({
+      portalSlug: FIXTURE_PORTAL,
+      termo: "hidraulica",
+      tipo: "licitacao",
+    });
+
+    expect(result.licitacoes.map((l) => l.numero)).toContain("000121");
+  });
 });

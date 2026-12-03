@@ -30,6 +30,26 @@ describe("LicitacaoDetalheModal", () => {
     expect(screen.getByText("bloco de itens")).toBeInTheDocument();
   });
 
+  it("licitação derivada dos empenhos mostra empenhado, liquidado e pago, sem estimado nem homologado", () => {
+    render(
+      <LicitacaoDetalheModal
+        {...base}
+        cartoes={{ valorEstimado: null, valorHomologado: null, economia: null }}
+        valoresEmpenhados={{
+          valorEmpenhado: 143721.96,
+          valorLiquidado: 96200,
+          valorPago: 0,
+        }}
+      />,
+    );
+    expect(screen.getByText("Empenhado")).toBeInTheDocument();
+    expect(screen.getByText("Liquidado")).toBeInTheDocument();
+    expect(screen.getByText("Pago")).toBeInTheDocument();
+    expect(screen.queryByText("Valor Homologado")).toBeNull();
+    expect(screen.queryByText("Valor Estimado")).toBeNull();
+    expect(screen.queryByText(/homologado/i)).toBeNull();
+  });
+
   it("sem economia vinda da camada de dados: só dois cartões, sem buraco", () => {
     render(
       <LicitacaoDetalheModal

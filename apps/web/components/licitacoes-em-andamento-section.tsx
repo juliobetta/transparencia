@@ -65,6 +65,9 @@ const SITUACAO_BADGE_VARIANT: Record<
   cancelada: "default",
 };
 
+const AVISO_LICITACAO_DERIVADA =
+  "Este processo não está na lista de licitações publicada pela Prefeitura. Montamos a ficha a partir dos empenhos (valores reservados para pagar a compra) que citam o processo. O valor é a soma desses empenhos, já descontados os cancelamentos. Não é o valor da licitação nem o homologado.";
+
 const SEM_VALOR_HOMOLOGADO_TEXTO: Record<LicitacaoSituacaoCodigo, string> = {
   em_andamento: "ainda não homologada",
   classificada: "ainda não homologada",
@@ -127,6 +130,7 @@ function calcularEconomia(
 function getFonteObjetoBadge(fonteObjeto?: string | null): string | undefined {
   if (fonteObjeto === "pncp") return "PNCP";
   if (fonteObjeto === "contrato_local") return "Contrato Local";
+  if (fonteObjeto === "empenhos_do_portal") return "Derivada dos empenhos";
   return undefined;
 }
 
@@ -586,6 +590,9 @@ export function LicitacoesEmAndamentoSection({
           return (
             <span className="numeric text-ink text-left font-bold tabular-nums">
               {fmtCurrency(row.valorFinal)}
+              {row.fonteObjeto === "empenhos_do_portal" && (
+                <span className="caption ml-1 font-normal">empenhado</span>
+              )}
             </span>
           );
         }
@@ -708,6 +715,9 @@ export function LicitacoesEmAndamentoSection({
             </button>
             <span className="numeric text-ink shrink-0 text-left text-sm font-bold tabular-nums">
               {valorEst ? fmtCurrency(valorEst) : "Não divulgado"}
+              {row.fonteObjeto === "empenhos_do_portal" && valorEst && (
+                <span className="caption ml-1 font-normal">empenhado</span>
+              )}
             </span>
           </div>
           <p className="text-ink line-clamp-2 text-xs leading-snug">
@@ -913,31 +923,42 @@ export function LicitacoesEmAndamentoSection({
                 ) : undefined
               }
               notice={
-                selectedLicitacaoForItens.ano &&
-                ano &&
-                selectedLicitacaoForItens.ano !== ano && (
-                  <div className="border-warn-text/30 bg-warn-fill/10 text-warn-text flex flex-wrap items-center justify-between gap-3 rounded-md border px-4 py-3 text-xs">
-                    <div className="flex items-center gap-2">
-                      <AlertCircle className="text-warn-text h-4 w-4 shrink-0" />
-                      <span>
-                        Este processo pertence ao exercício de{" "}
-                        <strong className="font-semibold">
-                          {selectedLicitacaoForItens.ano}
-                        </strong>{" "}
-                        (você está navegando no painel de{" "}
-                        <strong className="font-semibold">{ano}</strong>).
-                      </span>
-                    </div>
-                    <Link
-                      href={`/${portalSlug || "portal"}/licitacoes?ano=${selectedLicitacaoForItens.ano}&numero=${encodeURIComponent(selectedLicitacaoForItens.licitacaoNumero || "")}#licitacoes-em-andamento`}
-                      className="text-warn-text decoration-warn-text/40 hover:text-ink inline-flex items-center gap-1 font-semibold underline underline-offset-2 transition-colors"
+                <>
+                  {selectedLicitacaoForItens.fonteObjeto ===
+                    "empenhos_do_portal" && (
+                    <p
+                      className="border-line bg-line2 text-ink rounded-md border px-4 py-3 text-xs"
+                      data-testid="aviso-licitacao-derivada"
                     >
-                      <span>
-                        Mudar painel para {selectedLicitacaoForItens.ano}
-                      </span>
-                    </Link>
-                  </div>
-                )
+                      {AVISO_LICITACAO_DERIVADA}
+                    </p>
+                  )}
+                  {selectedLicitacaoForItens.ano &&
+                    ano &&
+                    selectedLicitacaoForItens.ano !== ano && (
+                      <div className="border-warn-text/30 bg-warn-fill/10 text-warn-text flex flex-wrap items-center justify-between gap-3 rounded-md border px-4 py-3 text-xs">
+                        <div className="flex items-center gap-2">
+                          <AlertCircle className="text-warn-text h-4 w-4 shrink-0" />
+                          <span>
+                            Este processo pertence ao exercício de{" "}
+                            <strong className="font-semibold">
+                              {selectedLicitacaoForItens.ano}
+                            </strong>{" "}
+                            (você está navegando no painel de{" "}
+                            <strong className="font-semibold">{ano}</strong>).
+                          </span>
+                        </div>
+                        <Link
+                          href={`/${portalSlug || "portal"}/licitacoes?ano=${selectedLicitacaoForItens.ano}&numero=${encodeURIComponent(selectedLicitacaoForItens.licitacaoNumero || "")}#licitacoes-em-andamento`}
+                          className="text-warn-text decoration-warn-text/40 hover:text-ink inline-flex items-center gap-1 font-semibold underline underline-offset-2 transition-colors"
+                        >
+                          <span>
+                            Mudar painel para {selectedLicitacaoForItens.ano}
+                          </span>
+                        </Link>
+                      </div>
+                    )}
+                </>
               }
               metadados={[
                 {
@@ -1002,6 +1023,19 @@ export function LicitacoesEmAndamentoSection({
               }
               objeto={selectedLicitacaoForItens.objeto}
               complemento={selectedLicitacaoForItens.discriminacao}
+              valoresEmpenhados={(() => {
+                if (
+                  selectedLicitacaoForItens.fonteObjeto !== "empenhos_do_portal"
+                )
+                  return undefined;
+                return {
+                  valorEmpenhado:
+                    selectedLicitacaoForItens.valorEmpenhadoLiquido ?? null,
+                  valorLiquidado:
+                    selectedLicitacaoForItens.valorLiquidado ?? null,
+                  valorPago: selectedLicitacaoForItens.valorPago ?? null,
+                };
+              })()}
               cartoes={{
                 valorEstimado: (() => {
                   const estimado =

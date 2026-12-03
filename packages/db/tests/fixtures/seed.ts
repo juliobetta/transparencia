@@ -967,6 +967,9 @@ export interface LicitacaoRow {
   carona?: string | null;
   fonteObjeto?: string | null;
   linkSistemaOrigem?: string | null;
+  valorEmpenhadoLiquido?: number | null;
+  valorLiquidado?: number | null;
+  valorPago?: number | null;
 }
 
 export interface LicitacaoItemRow {
@@ -1055,6 +1058,9 @@ export async function seedLicitacao(row: LicitacaoRow): Promise<void> {
       carona: row.carona ?? null,
       fonte_objeto: row.fonteObjeto ?? "municipal",
       link_sistema_origem: row.linkSistemaOrigem ?? null,
+      valor_empenhado_liquido: row.valorEmpenhadoLiquido ?? null,
+      valor_liquidado: row.valorLiquidado ?? null,
+      valor_pago: row.valorPago ?? null,
     })
     .execute();
 }

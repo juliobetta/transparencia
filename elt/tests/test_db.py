@@ -184,6 +184,21 @@ def test_fct_licitacoes_enrichment_columns(conn):
     assert enriched_row[2] == "https://pncp.gov.br/app/editais/28920999000106/2025/99"
 
 
+def test_fct_licitacoes_colunas_da_licitacao_derivada(conn):
+    from sqlalchemy import text
+
+    colunas = {
+        r[0]: r[1]
+        for r in conn.execute(
+            text(
+                "SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = 'analytics' AND table_name = 'fct_licitacoes'"
+            )
+        )
+    }
+    for coluna in ("valor_empenhado_liquido", "valor_liquidado", "valor_pago"):
+        assert colunas[coluna] == "numeric"
+
+
 def test_fct_licitacoes_situacao_codigo(conn):
     from sqlalchemy import text
 
