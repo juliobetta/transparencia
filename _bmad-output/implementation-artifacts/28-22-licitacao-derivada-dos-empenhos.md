@@ -17,7 +17,7 @@ context:
 
 **Problem:** com a API do PNCP desligada, a lista `fct_licitacoes` não cobre todo processo que recebeu empenho (Porciúncula: 456 de 1.731 processos, R$ 7,4 mi; Natividade: 31 de 766, R$ 3,0 mi). O cidadão não encontra a compra na tela nem na busca global. Além disso, `int_licitacoes` ainda duplica compras do ComprasGov quando a numeração difere do portal (`10` contra `000010`; 13 grupos em Natividade e Porciúncula no banco local, pendência b). A API do PNCP foi lenta e o Julio decidiu removê-la do pipeline.
 
-**Approach:** (1) tirar a API do PNCP dos modelos dbt, do TS, dos testes e do cadence, deixando como únicas origens `raw_comprasgov`, o portal e `empenhos_do_portal`; (2) criar em `int_licitacoes` uma licitação derivada para cada (`portal_slug`, ano, processo) com empenho e sem registro na lista, origem `empenhos_do_portal`, valor somado dos empenhos e texto na tela dizendo que é derivado, não homologado; (3) uma chave normalizada de número+ano (sem zeros à esquerda, `NNNNNN/YY` vira ano 2000+YY) serve ao cruzamento e ao anti-join do ComprasGov.
+**Approach:** (1) tirar a API do PNCP dos modelos dbt, do TS, dos testes e do cadence, deixando como únicas origens `raw_comprasgov`, o portal e `empenhos_do_portal`; (2) criar em `int_licitacoes` uma licitação derivada para cada (`portal_slug`, ano, processo) com empenho e sem registro na lista, origem `empenhos_do_portal`, valor somado dos empenhos e texto na tela dizendo que é derivado, não homologado; (3) uma chave normalizada de número+ano (sem zeros à esquerda, `NNNNNN/YY` vira ano 2000+YY) serve só ao anti-join da derivada contra a lista municipal; o `numero_compra` do ComprasGov é o número da modalidade, não do processo, e cruzar por ele deu falso positivo, então o ComprasGov fica fora da chave (revisão da 28.22, aprovada pelo Julio).
 
 ## Boundaries & Constraints
 
@@ -63,7 +63,7 @@ context:
 - [ ] macros, staging, marts, métricas, TS, testes e fixtures listados no Code Map -- remover `api_pncp` e `usar_api_pncp`; ComprasGov vira o único caminho; sem DDL/DML destrutivo e sem tocar em `raw_pncp*`
 - [ ] `fct_anomalias_fiscais_metricas.sql`, ymls, `radar-civico-alertas.ts`, `view-model.tsx` -- remover os alertas `desagio_extremo_inexequibilidade` e `desconto_nulo_pregao`
 - [ ] `elt/core/cadence.py` e docs -- conforme Code Map
-- [ ] `elt/transform/models/intermediate/int_licitacoes.sql` -- CTE de derivadas (grão `portal_slug`, ano, `empresa_id`, número; anti-join por `portal_slug`+ano+número normalizado, sem `empresa_id`); aplicar a chave normalizada também no anti-join das compras exclusivas do ComprasGov e no enriquecimento (hoje só `numero_compra = licitacao_numero`, processo ou edital) -- fecha a lacuna e encolhe a duplicação (pendência b, 13 grupos locais) a zero
+- [x] `elt/transform/models/intermediate/int_licitacoes.sql` -- CTE de derivadas (grão `portal_slug`, ano, `empresa_id`, número; anti-join contra a lista municipal por `portal_slug`+ano+número normalizado, sem `empresa_id`, porque os empenhos vêm de várias entidades da mesma cidade); a chave normalizada NÃO se aplica ao ComprasGov (enriquecimento, compras exclusivas e anti-join da derivada seguem como antes) -- fecha a lacuna; a duplicação ComprasGov × portal por numeração (pendência b) segue registrada no `deferred-work.md`
 - [ ] `elt/transform/models/intermediate/_int_licitacoes.yml`, `marts/fct_licitacoes.sql`, `marts/_fct_licitacoes.yml` -- colunas novas e testes (`accepted_values` de `fonte_objeto`, unicidade de `licitacao_id`)
 - [ ] `elt/transform/models/marts/metrics/fct_licitacoes_metricas.sql` -- derivada entra em `licitacoes_proprias` com `licitacao_valor` = empenhado líquido; modalidade em snake_case
 - [ ] `packages/db/src/queries/licitacoes-metrics.ts`, `licitacoes-contratos-search.ts` -- DTOs com nomes explícitos, busca pela descrição
@@ -73,7 +73,7 @@ context:
 
 **Acceptance Criteria:**
 - Given o pipeline dbt sem a var `usar_api_pncp`, when roda no Docker local, then nenhum modelo, teste ou fixture referencia `api_pncp` ou `raw_pncp`, `raw_pncp*` continua intacto no banco e `grep -r "api_pncp\|usar_api_pncp"` nos modelos, TS e testes não acha nada.
-- Given `int_licitacoes` após a mudança, when se agrupa por `portal_slug`, ano e número normalizado entre portal e ComprasGov, then não há grupo com origem `pncp` e municipal juntas (hoje 13).
+- Given `int_licitacoes` após a mudança, when se agrupa por `portal_slug`, ano e número normalizado, then nenhuma derivada repete processo da lista municipal (Natividade 31 derivadas, R$ 2.870.441,84; Porciúncula 456, R$ 7.436.774,25). A duplicação com o ComprasGov por numeração diferente não é tratada aqui (12 grupos locais de número igual, que podem ser compras distintas).
 - Given o radar cívico, when carrega, then não lista os alertas de preço e nenhum teste espera `api_pncp`.
 - Given Porciúncula e Natividade no banco local, when `int_licitacoes` roda, then não há processo com empenho `NNNNNN/YY` sem linha em `fct_licitacoes`, e o total das derivadas fecha com a soma de `empenhado_liquido` por processo.
 - Given `000121/26` nas duas cidades, when consultado, then cada portal mostra só os próprios valores (Porciúncula R$ 143.721,96 empenhado líquido, 96.200,00 liquidado, 0 pago).
@@ -81,6 +81,11 @@ context:
 - Given qualquer portal de outro estado ou ano 2017/2027, when o modelo roda, then nada depende de literal de cidade, UF ou ano.
 
 ## Implementation Notes
+
+Desvios aprovados pelo Julio na revisão da 28.22:
+- `elt/tests/test_pncp_orgaos_por_cnpj.py` foi apagado: ele testava o `stg_pncp__compras` resolvendo a cidade pelo CNPJ, e o staging agora resolve por `cod_ibge`. A macro `pncp_orgaos_por_cnpj` segue no repositório e o teste singular `assert_cnpj_prefeitura_unico_e_sem_colisao_com_orgaos` cobre a unicidade do CNPJ.
+- `raw_pncp` segue declarado em `models/staging/pncp/_sources.yml` (nenhum modelo dbt o lê), porque `test_copiar_raw` e os testes de extração dependem dele.
+- Removidos além do spec, por só existirem por causa da API: `anomaliaDesconto` (DTO, query e modal da compra), o estado de cobertura `pncp_completo` e a lacuna `compras_pncp_e_comprasgov` do `seed_lacunas_conhecidas`.
 
 ## Design Notes
 
