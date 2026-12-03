@@ -89,6 +89,8 @@ Total até o passo 3: 55 pedidos; com o 4, 121 + 6. **Parada imediata e definiti
 
 ## Implementation Notes
 
+**Sondagem 2026-12-03, passos 0 e 1 (limpos, sem parada).** Script `elt/scripts/sondar_siconfi.py`, log em `data/rodadas/sondagem-siconfi-20261203.jsonl` (fora do git). Passo 0: 3 GETs (docs 200, `tt/` 404, open-api-catalog 200); nenhum cabeçalho de limite de taxa nem `Retry-After` em nenhuma resposta. Passo 1: cidade IBGE 3300100 (primeira com raw MSC), 12 meses fechados (2025-12 a 2026-11), serial, pausa de 2 s, 1 página por mês (nenhum `hasMore`), 12 pedidos, todos 200. Custo: latência média 1,76 s (máx. 2,02 s) por cidade-mês; 2.934 linhas no total (245 a 285 por mês, ~100 a 115 KB por resposta); 43,2 s de relógio para os 12 pedidos com pausa. O mês 2026-11 veio vazio (ainda não publicado). Projeção serial só de latência: ~21 s por cidade-ano; 5.569 municípios x 12 meses x 1,76 s ~ 32 h (com pausa de 2 s, ~70 h), abaixo da estimativa anterior (~155 h). Passos 2 a 5 não executados (aguardam aval do Julio).
+
 ## Spec Change Log
 
 ## Review Triage Log
