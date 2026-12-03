@@ -2,7 +2,7 @@
 title: 'Story 28.22: Licitação derivada dos empenhos para processos fora da lista'
 type: 'feature'
 created: '2026-12-02'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:

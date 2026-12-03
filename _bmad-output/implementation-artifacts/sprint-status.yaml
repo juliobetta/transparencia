@@ -330,6 +330,7 @@ development_status:
   28-19-compras-do-comprasgov-nas-cidades-sem-portal: done
   28-20-atualizacao-das-fontes-nacionais-e-copia-raw-para-producao: done
   28-21-fontes-em-lote-uma-leitura-para-todas-as-cidades: done
+  28-22-licitacao-derivada-dos-empenhos: done
   epic-28-retrospective: optional
 
   td-backlog: in-progress
