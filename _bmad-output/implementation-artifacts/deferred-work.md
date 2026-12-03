@@ -601,5 +601,5 @@ status: open
   evidence: decisão do Julio (2026-12-02) de dividir a 28.21 em a e b; a b depende de sondagem que pode mudar o desenho e roda na mesma branch.
 
 - source_spec: none
-  summary: Com a API do PNCP desligada (`usar_api_pncp: false`): (b) corrigir a duplicação de compras em `int_licitacoes`; (c) Porciúncula segue sem as 43 compras da Licitanet. Story própria.
+  summary: Pendências (b) duplicação de compras em `int_licitacoes` e (c) Porciúncula sem as 43 compras da Licitanet: absorvidas pela story 28.22 (chave normalizada de número+ano e licitação derivada dos empenhos); a API do PNCP sai do pipeline na mesma story, e os alertas de preço (`desagio_extremo_inexequibilidade`, `desconto_nulo_pregao`) são removidos.
   evidence: decisão do Julio (2026-12-02) de desligar o PNCP; conferido em leitura do código pelo orquestrador da epic 28. Descartados na mesma conferência: aviso ao cidadão (os textos de estado vazio da home e do radar não citam preço nem licitações) e soma de itens/anomalia de desconto (`compras-pncp.ts` filtra `origem = api_pncp`, então ficam vazias sem perda de tela). Alertas de preço vazios já registrados em `docs/atualizacao-de-fontes-e-copia-raw.md`.
