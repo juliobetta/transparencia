@@ -96,7 +96,7 @@ export function EmpenhosDoProcessoTable({
                 header: "Data",
                 accessorKey: "dataEmpenho",
                 format: "date",
-                footer: `Total do processo (${totais.totalEmpenhos} ${totais.totalEmpenhos === 1 ? "empenho" : "empenhos"})`,
+                footer: "Total",
               },
               { header: "Fornecedor", accessorKey: "fornecedorNome" },
               {
@@ -106,6 +106,20 @@ export function EmpenhosDoProcessoTable({
                 format: "currency",
                 footer: fmtCurrency(totais.totalEmpenhado),
               },
+              {
+                header: "Entregue e conferido",
+                accessorKey: "liquidado",
+                align: "right",
+                format: "currency",
+                footer: fmtCurrency(totais.totalLiquidado),
+              },
+              {
+                header: "Pago",
+                accessorKey: "pago",
+                align: "right",
+                format: "currency",
+                footer: fmtCurrency(totais.totalPago),
+              },
             ]}
             renderMobileRow={(empenho) => ({
               resumo: (
@@ -114,34 +128,35 @@ export function EmpenhosDoProcessoTable({
                   <span className="caption block">
                     {empenho.dataEmpenho ? fmtDate(empenho.dataEmpenho) : "—"}
                   </span>
-                  <span className="numeric block">
-                    {fmtCurrency(empenho.empenhadoLiquido)} reservado
-                  </span>
+                  <dl className="grid grid-cols-3 gap-2">
+                    <div>
+                      <dt className="eyebrow">Reservado</dt>
+                      <dd className="numeric">
+                        {fmtCurrency(empenho.empenhadoLiquido)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="eyebrow">Entregue e conferido</dt>
+                      <dd className="numeric">
+                        {fmtCurrency(empenho.liquidado)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="eyebrow">Pago</dt>
+                      <dd className="numeric">{fmtCurrency(empenho.pago)}</dd>
+                    </div>
+                  </dl>
                 </div>
               ),
               detalhes: null,
             })}
             renderExpandedRow={(empenho) => (
-              <div className="space-y-4">
-                <p>{empenho.descricao ?? "Sem descrição informada."}</p>
-                <dl className="grid grid-cols-2 gap-4">
-                  <div>
-                    <dt className="eyebrow">Entregue e conferido</dt>
-                    <dd className="numeric">
-                      {fmtCurrency(empenho.liquidado)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="eyebrow">Pago</dt>
-                    <dd className="numeric">{fmtCurrency(empenho.pago)}</dd>
-                  </div>
-                </dl>
-              </div>
+              <p>{empenho.descricao ?? "Sem descrição informada."}</p>
             )}
           />
           <p className="caption">
-            No processo todo: {fmtCurrency(totais.totalLiquidado)} entregue e
-            conferido e {fmtCurrency(totais.totalPago)} pago.
+            Total do processo inteiro: {totais.totalEmpenhos}{" "}
+            {totais.totalEmpenhos === 1 ? "empenho" : "empenhos"}.
           </p>
         </>
       )}

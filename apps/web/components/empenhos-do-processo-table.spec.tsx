@@ -50,7 +50,9 @@ describe("EmpenhosDoProcessoTable", () => {
     expect((await screen.findAllByText("Fornecedor 1")).length).toBeGreaterThan(
       0,
     );
-    expect(screen.getByText(/Total do processo \(3 empenhos\)/)).toBeTruthy();
+    expect(
+      screen.getByText(/Total do processo inteiro: 3 empenhos/),
+    ).toBeTruthy();
     expect(screen.queryByText("Mostrar mais")).toBeNull();
     const url = String(fetchSimulado.mock.calls[0][0]);
     expect(url).toContain("/api/portal-teste/licitacoes/empenhos?");
@@ -75,7 +77,9 @@ describe("EmpenhosDoProcessoTable", () => {
       0,
     );
     expect(String(fetchSimulado.mock.calls[1][0])).toContain("pagina=2");
-    expect(screen.getByText(/Total do processo \(3 empenhos\)/)).toBeTruthy();
+    expect(
+      screen.getByText(/Total do processo inteiro: 3 empenhos/),
+    ).toBeTruthy();
     expect(screen.queryByText("Mostrar mais")).toBeNull();
   });
 
@@ -91,7 +95,7 @@ describe("EmpenhosDoProcessoTable", () => {
     );
   });
 
-  it("a descrição fica na linha aberta, com entregue e conferido e pago", async () => {
+  it("a linha mostra os três valores e a descrição fica só na linha aberta", async () => {
     vi.stubGlobal(
       "fetch",
       vi
@@ -109,7 +113,7 @@ describe("EmpenhosDoProcessoTable", () => {
     expect(screen.getAllByText("Entregue e conferido").length).toBeGreaterThan(
       0,
     );
-    expect(screen.getByText(/No processo todo/)).toBeTruthy();
+    expect(screen.getByText(/Total do processo inteiro/)).toBeTruthy();
   });
 
   it("diz que o valor é a soma dos empenhos, nunca homologado", async () => {
