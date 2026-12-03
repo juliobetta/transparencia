@@ -145,35 +145,41 @@ export function EmpenhosDoProcessoTable({
             ]}
             renderMobileRow={(empenho) => ({
               resumo: (
-                <div>
-                  <strong>{empenho.fornecedorNome ?? "—"}</strong>
+                <div className="min-w-0">
+                  <strong className="break-words">
+                    {empenho.fornecedorNome ?? "—"}
+                  </strong>
                   <span className="caption block">
                     {empenho.dataEmpenho ? fmtDate(empenho.dataEmpenho) : "—"}
                   </span>
-                  <dl className="grid grid-cols-3 gap-2">
-                    <div>
-                      <dt className="eyebrow">Reservado</dt>
-                      <dd className="numeric">
-                        {fmtCurrency(empenho.empenhadoLiquido)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="eyebrow">Entregue e conferido</dt>
-                      <dd className="numeric">
-                        {fmtCurrency(empenho.liquidado)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="eyebrow">Pago</dt>
-                      <dd className="numeric">{fmtCurrency(empenho.pago)}</dd>
-                    </div>
-                  </dl>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="eyebrow">Reservado</span>
+                    <span className="numeric text-right">
+                      {fmtCurrency(empenho.empenhadoLiquido)}
+                    </span>
+                  </div>
                 </div>
               ),
               detalhes: null,
             })}
             renderExpandedRow={(empenho) => (
-              <p>{empenho.descricao ?? "Sem descrição informada."}</p>
+              <div className="space-y-2">
+                <dl className="space-y-1 pr-3 sm:hidden">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <dt className="eyebrow">Entregue e conferido</dt>
+                    <dd className="numeric text-right">
+                      {fmtCurrency(empenho.liquidado)}
+                    </dd>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <dt className="eyebrow">Pago</dt>
+                    <dd className="numeric text-right">
+                      {fmtCurrency(empenho.pago)}
+                    </dd>
+                  </div>
+                </dl>
+                <p>{empenho.descricao ?? "Sem descrição informada."}</p>
+              </div>
             )}
           />
           <p className="caption">

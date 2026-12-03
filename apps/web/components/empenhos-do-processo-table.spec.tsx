@@ -95,7 +95,7 @@ describe("EmpenhosDoProcessoTable", () => {
     );
   });
 
-  it("a linha mostra os três valores e a descrição fica só na linha aberta", async () => {
+  it("o resumo mobile não traz entregue e pago; a linha aberta traz os dois e a descrição", async () => {
     vi.stubGlobal(
       "fetch",
       vi
@@ -106,13 +106,15 @@ describe("EmpenhosDoProcessoTable", () => {
     render(<EmpenhosDoProcessoTable {...propriedades} />);
     await screen.findAllByText("Fornecedor 1");
     expect(screen.queryByText("Compra 1")).toBeNull();
+    expect(screen.queryAllByText("Pago")).toHaveLength(1);
 
     fireEvent.click(screen.getAllByRole("button", { expanded: false })[0]);
 
     expect((await screen.findAllByText("Compra 1")).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Entregue e conferido").length).toBeGreaterThan(
-      0,
+      1,
     );
+    expect(screen.getAllByText("Pago").length).toBeGreaterThan(1);
     expect(screen.getByText(/Total do processo inteiro/)).toBeTruthy();
   });
 
