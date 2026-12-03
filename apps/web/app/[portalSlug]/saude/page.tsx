@@ -3,6 +3,7 @@ import {
   getComparacaoReceitaEstadual,
   getEmendasEstaduais,
   getFontesEmendas,
+  getPortalConfig,
   resumirFiscalizacaoSaude,
 } from "@transparencia/db";
 import {
@@ -87,6 +88,7 @@ export default async function SaudePage({
     if (resposta) return resposta;
   }
   const rawData = await loadSaudeData(portalSlug, resolvedSearchParams);
+  const portalConfig = await getPortalConfig(portalSlug);
   const viewModel = buildSaudeViewModel(rawData);
   const {
     selectedYear,
@@ -267,6 +269,15 @@ export default async function SaudePage({
             licitacoesEmAndamento={saude.licitacoesEmAndamento}
             itensByLicitacao={saude.itensByLicitacao}
             resumo={resumoContratacao}
+            municipio={
+              portalConfig
+                ? {
+                    nome: portalConfig.displayName,
+                    uf: portalConfig.uf,
+                    codIbge: portalConfig.codIbge,
+                  }
+                : undefined
+            }
             defaultOpen={Boolean(resolvedSearchParams.numero)}
           />
 

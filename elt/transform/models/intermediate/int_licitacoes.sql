@@ -216,7 +216,8 @@ empenhos_por_processo as (
         min(nullif(trim(licitacao_modalidade), '')) as modalidade_origem,
         sum(empenhado_liquido) as valor_empenhado_liquido,
         sum(liquidado) as valor_liquidado,
-        sum(pago) as valor_pago
+        sum(pago) as valor_pago,
+        min(data_empenho) as data_primeiro_empenho
     from {{ ref('fct_despesas') }}
     where licitacao_numero ~ '^[0-9]{6}/[0-9]{2}$'
       and 2000 + split_part(licitacao_numero, '/', 2)::integer >= {{ var('ano_inicial_historico', 2021) }}
@@ -283,7 +284,7 @@ empenhos_derivados as (
         cast(null as numeric) as valor_estimado,
         cast(null as numeric) as valor_homologado,
         cast(null as text) as situacao,
-        cast(null as date) as data_abertura,
+        e.data_primeiro_empenho as data_abertura,
         cast(null as text) as carona,
         'empenhos_do_portal' as fonte_objeto,
         cast(null as text) as link_sistema_origem,

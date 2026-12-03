@@ -28,6 +28,8 @@ export interface SaudeContratacaoSectionProps {
   licitacoesSaude: SaudeContratacaoLicitacoesProps;
   licitacoesEmAndamento?: LicitacaoEmAndamentoDTO[];
   itensByLicitacao?: Record<string, LicitacaoItemDTO[]>;
+  /** Município do portal ativo; leva o filtro da cidade ao link do PNCP. */
+  municipio?: { nome: string; uf: string; codIbge?: number };
   /** Resumo numérico visível com a seção recolhida. */
   resumo?: React.ReactNode;
   /** Abre a seção quando a URL aponta para uma licitação (`?numero=`). */
@@ -73,6 +75,7 @@ export function SaudeContratacaoSection({
   licitacoesSaude,
   licitacoesEmAndamento = [],
   itensByLicitacao,
+  municipio,
   resumo,
   defaultOpen,
 }: SaudeContratacaoSectionProps) {
@@ -185,6 +188,7 @@ export function SaudeContratacaoSection({
             itensByLicitacao={itensByLicitacao}
             portalSlug={portalSlug}
             ano={ano}
+            municipio={municipio}
             hideHeader
             hideSearch={false}
           />

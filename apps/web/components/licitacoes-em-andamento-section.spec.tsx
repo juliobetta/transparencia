@@ -286,14 +286,36 @@ describe("LicitacoesEmAndamentoSection Component", () => {
       valorLiquidado: 216451.76,
       valorPago: 100,
     };
-    render(<LicitacoesEmAndamentoSection licitacoes={[derivada]} />);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockReturnValue(
+        Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              empenhos: [],
+              totalEmpenhos: 0,
+              totalEmpenhado: 0,
+              totalLiquidado: 0,
+              totalPago: 0,
+            }),
+        }),
+      ),
+    );
+    render(
+      <LicitacoesEmAndamentoSection
+        licitacoes={[derivada]}
+        portalSlug="portal-teste"
+        municipio={{ nome: "Cidade Teste", uf: "UF", codIbge: 1234567 }}
+      />,
+    );
 
     fireEvent.click(screen.getAllByRole("button", { name: "000145" })[0]);
 
     expect(screen.getByTestId("aviso-licitacao-derivada")).toHaveTextContent(
       "soma desses empenhos",
     );
-    expect(screen.getByText("Empenhado")).toBeInTheDocument();
+    expect(screen.getAllByText("Empenhado").length).toBeGreaterThan(0);
     expect(
       screen.queryByRole("heading", { name: /Itens Licitados/i }),
     ).toBeNull();
@@ -302,13 +324,132 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     const link = screen.getByRole("link", { name: /Consultar no PNCP/i });
     expect(link).toHaveAttribute(
       "href",
-      "https://pncp.gov.br/app/editais?q=145%2F2025",
+      "https://pncp.gov.br/app/editais?q=000145%2F2025&ufs=UF&municipios=1234567&pagina=1&status=todos",
     );
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.getAllByText("Derivada dos empenhos").length).toBeGreaterThan(
       0,
     );
+    expect(
+      screen.getByRole("heading", { name: "Empenhos do processo" }),
+    ).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("lista só de derivadas mostra primeiro empenho e accordion de pagamento", () => {
+    const derivada: LicitacaoEmAndamentoDTO = {
+      ...sampleItems[0],
+      licitacaoNumero: "000145",
+      objeto: "Serviços médicos complementares",
+      situacao: "",
+      situacaoCodigo: "nao_informada",
+      valor: 216451.76,
+      valorEstimado: null,
+      dataAbertura: "2025-03-10",
+      fonteObjeto: "empenhos_do_portal",
+      valorEmpenhadoLiquido: 216451.76,
+      valorLiquidado: 200000,
+      valorPago: 100000,
+    };
+    render(
+      <LicitacoesEmAndamentoSection
+        licitacoes={[derivada]}
+        portalSlug="portal-teste"
+        observarUrl={false}
+      />,
+    );
+
+    expect(screen.getAllByText("Primeiro empenho").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Valor Est.")).toBeNull();
+    expect(screen.queryByText("Abertura")).toBeNull();
+
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Expandir detalhes da linha" })[0],
+    );
+    expect(screen.getAllByText("Falta pagar").length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("progressbar").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/do empenhado foi pago/).length).toBeGreaterThan(
+      0,
+    );
+  });
+
+  describe("empenhos na licitação da lista", () => {
+    const respostaEmpenhos = (totalEmpenhos: number) =>
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            empenhos:
+              totalEmpenhos === 0
+                ? []
+                : [
+                    {
+                      empenhoId: "e1",
+                      dataEmpenho: "2026-05-04",
+                      fornecedorNome: "Fornecedor Teste",
+                      descricao: "DRONE PROFISSIONAL COM CÂMERA",
+                      empenhadoLiquido: 1000,
+                      liquidado: 500,
+                      pago: 100,
+                    },
+                  ],
+            totalEmpenhos,
+            totalEmpenhado: totalEmpenhos * 1000,
+            totalLiquidado: totalEmpenhos * 500,
+            totalPago: totalEmpenhos * 100,
+          }),
+      });
+    const licitacaoReal: LicitacaoEmAndamentoDTO = {
+      ...sampleItems[0],
+      licitacaoNumero: "000480",
+      fonteObjeto: "municipal",
+    };
+    const abrir = () => {
+      render(
+        <LicitacoesEmAndamentoSection
+          licitacoes={[licitacaoReal]}
+          itensByLicitacao={{}}
+          portalSlug="portal-teste"
+          observarUrl={false}
+        />,
+      );
+      fireEvent.click(screen.getAllByRole("button", { name: "000480" })[0]);
+    };
+
+    it("mostra os empenhos do processo, sem o texto de valor derivado, no lugar dos itens vazios", async () => {
+      vi.stubGlobal("fetch", respostaEmpenhos(1));
+      abrir();
+
+      expect(
+        await screen.findByRole("heading", { name: "Empenhos do processo" }),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/o dinheiro que reservou/)).toBeInTheDocument();
+      expect(screen.queryByText(/soma dos empenhos abaixo/)).toBeNull();
+      expect(
+        screen.queryByText(
+          "Nenhum item individual cadastrado para este processo.",
+        ),
+      ).toBeNull();
+      vi.unstubAllGlobals();
+    });
+
+    it("sem empenhos, não mostra o bloco e mantém o aviso de itens vazios", async () => {
+      const buscar = respostaEmpenhos(0);
+      vi.stubGlobal("fetch", buscar);
+      abrir();
+
+      await waitFor(() => expect(buscar).toHaveBeenCalled());
+      expect(
+        screen.queryByRole("heading", { name: "Empenhos do processo" }),
+      ).toBeNull();
+      expect(
+        screen.getByText(
+          "Nenhum item individual cadastrado para este processo.",
+        ),
+      ).toBeInTheDocument();
+      vi.unstubAllGlobals();
+    });
   });
 
   it("exibe valorHomologado e badge de economia quando homologado", () => {

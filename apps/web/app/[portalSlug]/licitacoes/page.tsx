@@ -1,3 +1,4 @@
+import { getPortalConfig } from "@transparencia/db";
 import {
   AlertBox,
   fmtCompact,
@@ -10,6 +11,7 @@ import {
 import { ChevronDown, ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import { ContratosServicosVigentesSection } from "@/components/contratos-servicos-vigentes-section";
+import { DetalhesRecolhiveis } from "@/components/detalhes-recolhiveis";
 import { HeroDoisValores } from "@/components/hero-dois-valores";
 import { LicitacoesEmAndamentoSection } from "@/components/licitacoes-em-andamento-section";
 import { LicitacoesSearchBar } from "@/components/licitacoes-search-bar";
@@ -20,6 +22,7 @@ import {
   cidadeSemProvedorMunicipal,
   SecaoIndisponivel,
 } from "@/components/secao-indisponivel";
+import { TotaisDosEmpenhosPanel } from "@/components/totais-dos-empenhos-panel";
 import { urlLegislacao } from "@/lib/constants/legislacao";
 import { createPortalMetadata } from "@/lib/metadata";
 import { ContratosTcePage } from "./contratos-tce-page";
@@ -89,6 +92,7 @@ export default async function LicitacoesPage({
     );
   }
   const rawData = await loadLicitacoesData(portalSlug, resolvedSearchParams);
+  const portalConfig = await getPortalConfig(portalSlug);
   const termoBruto = Array.isArray(resolvedSearchParams.q)
     ? resolvedSearchParams.q[0]
     : resolvedSearchParams.q;
@@ -108,6 +112,7 @@ export default async function LicitacoesPage({
     numCasosFracionamento,
     contratosServicosVigentes,
     licitacoesEmAndamento,
+    licitacoesDerivadasDosEmpenhos,
     itensByLicitacao,
     alertaDispensa,
     taxaContratacaoDireta,
@@ -302,6 +307,15 @@ export default async function LicitacoesPage({
         itensByLicitacao={itensByLicitacao}
         portalSlug={portalSlug}
         ano={selectedYear}
+        municipio={
+          portalConfig
+            ? {
+                nome: portalConfig.displayName,
+                uf: portalConfig.uf,
+                codIbge: portalConfig.codIbge,
+              }
+            : undefined
+        }
       />
 
       {/* Section: Contratos de Serviços Vigentes */}
@@ -334,6 +348,51 @@ export default async function LicitacoesPage({
           fracionamentoVendors={fracionamentoVendorsMap}
         />
       </section>
+
+      {/* Section 3 (especialista): processos que só aparecem nos empenhos */}
+      {licitacoesDerivadasDosEmpenhos.length > 0 && (
+        <section
+          className="space-y-4"
+          aria-labelledby="compras-so-nos-empenhos-heading"
+        >
+          <div className="border-ink border-t-2 pt-8">
+            <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-baseline">
+              <h2 id="compras-so-nos-empenhos-heading">
+                Compras que só aparecem nos empenhos
+              </h2>
+              <span className="text-mute3 text-xs font-medium">
+                {licitacoesDerivadasDosEmpenhos.length} processos
+              </span>
+            </div>
+            <p className="text-mute2 text-xs leading-relaxed sm:text-sm">
+              A Prefeitura pagou compras de processos que não estão na lista de
+              licitações publicada. Montamos a ficha de cada um a partir dos
+              empenhos. Pode ser só uma falha de publicação; vale consultar o
+              processo.
+            </p>
+          </div>
+          <TotaisDosEmpenhosPanel licitacoes={licitacoesDerivadasDosEmpenhos} />
+          <DetalhesRecolhiveis>
+            <LicitacoesEmAndamentoSection
+              licitacoes={licitacoesDerivadasDosEmpenhos}
+              portalSlug={portalSlug}
+              ano={selectedYear}
+              sectionId="compras-so-nos-empenhos"
+              observarUrl={false}
+              hideHeader
+              municipio={
+                portalConfig
+                  ? {
+                      nome: portalConfig.displayName,
+                      uf: portalConfig.uf,
+                      codIbge: portalConfig.codIbge,
+                    }
+                  : undefined
+              }
+            />
+          </DetalhesRecolhiveis>
+        </section>
+      )}
     </div>
   );
 }

@@ -1922,6 +1922,10 @@ export async function seedSaudeProducaoSus(
 /** Remove tudo que os `seed*` acima inseriram para o `portalSlug` dado. */
 export async function cleanupFixtures(portalSlug: string): Promise<void> {
   await db
+    .deleteFrom("fct_licitacoes_busca")
+    .where("portal_slug", "=", portalSlug)
+    .execute();
+  await db
     .deleteFrom("fct_licitacoes_metricas")
     .where("portal_slug", "=", portalSlug)
     .execute();
