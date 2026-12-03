@@ -2,7 +2,7 @@
 title: 'Story 28.22: Licitação derivada dos empenhos para processos fora da lista'
 type: 'feature'
 created: '2026-12-02'
-status: 'draft'
+status: 'ready-for-dev'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -23,6 +23,8 @@ context:
 
 **Always:** `portal_slug` em todo join e group by (Regra 23), sem literal de cidade/UF; códigos em lowercase snake_case (Regra 10) e rótulos só na UI; nomes de métrica explícitos (Regra 9); texto da tela passa pelo editor-cidadao (Regra 27); somente banco local (Regra 15); só processos no formato `NNNNNN/YY`, ignorando o resíduo vazio.
 
+**Decisões (Julio, 2026-12-02):** a derivada entra nos totais de `fct_licitacoes_metricas` (tipo `licitacao_propria`) com o valor empenhado líquido, rotulado como "empenhado"; dispensas e inexigibilidades também entram como licitação derivada.
+
 **Never:** inventar valor estimado ou homologado para a derivada; rotular o valor como "homologado"; reativar a API do PNCP; mexer na 28.21b; cruzar só por número sem `portal_slug` e ano.
 
 ## I/O & Edge-Case Matrix
@@ -37,11 +39,6 @@ context:
 | Resíduo | `      /` ou vazio | ignorado | N/A |
 
 </frozen-after-approval>
-
-## Open Questions
-
-1. Os totais de `fct_licitacoes_metricas` (tipo `licitacao_propria`) devem incluir a derivada? — options: incluir com `licitacao_valor` = empenhado líquido (recomendado: a lacuna de R$ 10,4 mi aparece nos totais; o rótulo da tela explica que é empenhado) / excluir e mostrar a derivada só na lista e na busca (totais seguem só com o que a lista registra, mas ficam abaixo da realidade).
-2. Processos de `dispensa` e `inexigibilidade` (maioria dos 456 de Porciúncula) entram na lista como licitação derivada? — options: sim, como a lista já traz dispensas (recomendado: coerente com o que existe) / não, só modalidades com disputa (lista fica menor, dispensas sem empenho ficam fora da busca).
 
 ## Code Map
 
@@ -58,7 +55,7 @@ context:
 **Execution:**
 - [ ] `elt/transform/models/intermediate/int_licitacoes.sql` -- CTE de derivadas (grão `portal_slug`, ano, `empresa_id`, número; anti-join por `portal_slug`+ano+número normalizado, sem `empresa_id`); aplicar a chave normalizada também em `pncp_exclusivas` -- fecha a lacuna e a duplicação
 - [ ] `elt/transform/models/intermediate/_int_licitacoes.yml`, `marts/fct_licitacoes.sql`, `marts/_fct_licitacoes.yml` -- colunas novas e testes (`accepted_values` de `fonte_objeto`, unicidade de `licitacao_id`)
-- [ ] `elt/transform/models/marts/metrics/fct_licitacoes_metricas.sql` -- decisão da Open Question 1; modalidade em snake_case
+- [ ] `elt/transform/models/marts/metrics/fct_licitacoes_metricas.sql` -- derivada entra em `licitacoes_proprias` com `licitacao_valor` = empenhado líquido; modalidade em snake_case
 - [ ] `packages/db/src/queries/licitacoes-metrics.ts`, `licitacoes-contratos-search.ts` -- DTOs com nomes explícitos, busca pela descrição
 - [ ] `packages/db/tests/fixtures/seed.ts`, `elt/tests/test_db.py` e testes de query -- cenários da matriz (inclui tenant duplicado e numeração diferente)
 - [ ] `apps/web/app/[portalSlug]/licitacoes/*` e `packages/ui` -- texto de estimativa pelo editor-cidadao, rótulo "empenhado", mapeamento do código de modalidade para rótulo
