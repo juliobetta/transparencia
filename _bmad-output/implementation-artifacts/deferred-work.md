@@ -607,3 +607,7 @@ status: open
 - source_spec: 28-22-licitacao-derivada-dos-empenhos.md
   summary: Enriquecimento de `int_licitacoes` casa a lista municipal com o ComprasGov por `numero_compra = licitacao_numero` (ou processo/edital). O número do ComprasGov conta compras dentro da modalidade; o da lista municipal é o do processo. Se uma cidade futura tiver os dois iguais, a licitação real recebe o objeto de outra compra (`fonte_objeto = 'pncp'`). Salvaguarda possível: exigir `modalidade` compatível, ou valor e data próximos, quando o casamento for só por número.
   evidence: verificado no banco local em 2026-12-02: 0 licitações municipais enriquecidas pelo ComprasGov em Porciúncula e Natividade, por qualquer das três regras, então não há objeto errado hoje. Sem pares para calibrar a regra. A chave normalizada deixou de ser usada contra o ComprasGov na 28.22 (3 falsos positivos em Natividade); o anti-join da derivada contra o ComprasGov foi retirado.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-21b-siconfi-so-delta-e-sondagem-do-msc.md`
+  summary: Baixa das lacunas de pesquisa "ComprasGov x PNCP" e "PNCP por data" da 28.21b: perderam o sentido porque a API do PNCP saiu do pipeline na 28.22. Seguem abertas na 28.21b: SIOPE Olinda e BNAFAR.
+  evidence: 28.22 mesclada em `feature/epic28` em 2026-12-03; compras vêm do ComprasGov e da lista municipal, sem origem `api_pncp`.
