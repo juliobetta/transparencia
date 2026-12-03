@@ -55,7 +55,7 @@ context:
 - `elt/transform/models/marts/metrics/fct_licitacoes_metricas.sql` (`licitacoes_proprias`, filtros `%adesa%`) e `fct_licitacoes_modalidades_metricas.sql` (hoje só `fct_contratos`) -- conferir efeito; snake_case da modalidade derivada continua casando com `%adesa%`.
 - `packages/db/src/queries/licitacoes-metrics.ts` (~l.700-960, filtro `fonte_objeto = 'pncp'`) e `licitacoes-contratos-search.ts` (~l.125-175, tsvector sobre `objeto`/`discriminacao`) -- expor `fonteObjeto` e os valores; a busca precisa achar a descrição concatenada.
 - `packages/db/tests/fixtures/seed.ts` (~l.1004-1056) e `elt/tests/test_db.py` -- fixtures e paridade das colunas novas.
-- `apps/web/app/[portalSlug]/licitacoes/` e componentes em `packages/ui` que usam `fonteObjeto` -- texto "derivado da soma dos empenhos" e rótulo "empenhado"; link PNCP pelo número do processo.
+- `apps/web/app/[portalSlug]/licitacoes/` e componentes em `packages/ui` que usam `fonteObjeto` -- texto "derivado da soma dos empenhos" e rótulo "empenhado". Sem link do PNCP pelo número do processo: a derivada existe porque o processo não está na lista nem no PNCP, e um link de busca genérica levaria a um resultado vazio (decisão da revisão). O bloco "Itens Licitados" não aparece na derivada, que não tem itens.
 
 ## Tasks & Acceptance
 
