@@ -14,6 +14,11 @@ const compileModel = (): string =>
     .replace(/\{\{\s*config\(.*?\)\s*\}\}/s, "")
     .replace(/\{\{\s*ref\('([^']+)'\)\s*\}\}/g, "analytics.$1")
     .replace(/\{\{\s*target\.schema\s*\}\}/g, "analytics")
+    .replace(
+      /\{\{\s*chave_modalidade_licitacao\('([^']+)'\)\s*\}\}/g,
+      (_, expressao: string) =>
+        `nullif(regexp_replace(lower(analytics.unaccent(trim(${expressao}))), '[^a-z0-9]+', '', 'g'), '')`,
+    )
     // mesma expansão da macro chave_numero_licitacao (elt/transform/macros)
     .replace(
       /\{\{\s*chave_numero_licitacao\('([^']+)'\)\s*\}\}/g,

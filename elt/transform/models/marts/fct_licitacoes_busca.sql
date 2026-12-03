@@ -35,6 +35,7 @@ empenhos_por_processo as (
         empresa_id,
         {{ chave_numero_licitacao('licitacao_numero') }} as chave_numero,
         2000 + split_part(licitacao_numero, '/', 2)::int as ano_processo,
+        {{ chave_modalidade_licitacao('licitacao_modalidade') }} as chave_modalidade,
         (array_agg(fonte_recurso_desc order by empenhado_liquido desc) filter (where fonte_recurso_desc is not null and trim(fonte_recurso_desc) != ''))[1] as fonte_principal,
         string_agg(distinct fonte_recurso_desc, '; ') filter (where fonte_recurso_desc is not null and trim(fonte_recurso_desc) != '') as fontes_recursos,
         (array_agg(programa_nome order by empenhado_liquido desc) filter (where programa_nome is not null))[1] as principal_programa,
@@ -42,10 +43,10 @@ empenhos_por_processo as (
         string_agg(distinct regexp_replace(trim(descricao), '[[:space:]]+', ' ', 'g'), ' ') filter (where descricao is not null and trim(descricao) != '') as descricoes_empenhos
     from {{ ref('fct_despesas') }}
     where licitacao_numero ~ '^[0-9]{6}/[0-9]{2}$'
-    group by 1, 2, 3, 4
+    group by 1, 2, 3, 4, 5
 ),
 
-base as (
+base_com_empenhos as (
     select
         l.licitacao_id,
         l.portal_slug,
@@ -60,7 +61,13 @@ base as (
         e.principal_acao,
         e.descricoes_empenhos,
         coalesce(l.objeto, '') as objeto,
-        coalesce(l.discriminacao, '') as discriminacao
+        coalesce(l.discriminacao, '') as discriminacao,
+        -- mesmo numero em modalidades diferentes e outro processo: vale o grupo da mesma modalidade; modalidade vazia de
+        -- um dos lados casa so pelo numero, e a mesma modalidade tem preferencia sobre o grupo sem modalidade
+        row_number() over (
+            partition by l.licitacao_id
+            order by (e.chave_modalidade is not null) desc
+        ) as ordem_empenhos
     from {{ ref('fct_licitacoes') }} l
     left join {{ ref('dim_orgao') }} o
         on o.portal_slug = l.portal_slug
@@ -74,6 +81,15 @@ base as (
        and e.empresa_id = l.empresa_id
        and e.chave_numero = {{ chave_numero_licitacao('l.licitacao_numero') }}
        and e.ano_processo = l.ano
+       and (
+           e.chave_modalidade is null
+           or {{ chave_modalidade_licitacao('l.modalidade') }} is null
+           or e.chave_modalidade = {{ chave_modalidade_licitacao('l.modalidade') }}
+       )
+),
+
+base as (
+    select * from base_com_empenhos where ordem_empenhos = 1
 )
 
 select

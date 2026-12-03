@@ -25,6 +25,8 @@ export interface FiltroEmpenhosDoProcesso {
   ano: number;
   licitacaoNumero: string;
   empresaId: string;
+  /** Modalidade da licitação aberta; vazia ou nula casa só pelo número. */
+  modalidade?: string | null;
   limite?: number;
   deslocamento?: number;
 }
@@ -33,6 +35,18 @@ export interface FiltroEmpenhosDoProcesso {
 // (elt/transform/macros/chave_numero_licitacao.sql): só o número, sem zeros à esquerda e sem o ano.
 // Qualquer mudança aqui precisa ser espelhada na macro; o teste de paridade cobre os dois lados.
 const PADRAO_CHAVE_NUMERO_LICITACAO = "^0*([0-9]+)(?:/[0-9]{2,4})?$";
+
+// Mesma regra da macro dbt `chave_modalidade_licitacao`
+// (elt/transform/macros/chave_modalidade_licitacao.sql): sem acento, minúscula e sem pontuação, hífen ou espaço.
+// Qualquer mudança aqui precisa ser espelhada na macro; o teste de paridade cobre os dois lados.
+const PADRAO_SEPARADORES_MODALIDADE = "[^a-z0-9]+";
+
+export const chaveModalidadeLicitacaoSql = (
+  expressao: ReturnType<typeof sql>,
+) =>
+  sql<
+    string | null
+  >`nullif(regexp_replace(lower(unaccent(trim(${expressao}))), ${PADRAO_SEPARADORES_MODALIDADE}, '', 'g'), '')`;
 
 // Único formato de empenho que o int_licitacoes agrupa em licitação derivada ('NNNNNN/YY'); fora dele o empenho não
 // entra no card e, para o rodapé fechar com o card, também não entra na tabela.
@@ -75,6 +89,14 @@ export async function getEmpenhosDoProcesso(
       .where(anoProcessoLicitacaoSql(sql`licitacao_numero`), "=", filtro.ano)
       .where("empresa_id", "=", filtro.empresaId)
       .where(sql<boolean>`licitacao_numero ~ ${PADRAO_PROCESSO_DERIVADO}`)
+      // mesmo número em modalidades diferentes é outro processo; modalidade vazia de um dos lados casa só pelo número
+      .where(
+        sql<boolean>`(
+          ${chaveModalidadeLicitacaoSql(sql`licitacao_modalidade`)} is null
+          or ${chaveModalidadeLicitacaoSql(sql`${filtro.modalidade ?? ""}::text`)} is null
+          or ${chaveModalidadeLicitacaoSql(sql`licitacao_modalidade`)} = ${chaveModalidadeLicitacaoSql(sql`${filtro.modalidade ?? ""}::text`)}
+        )`,
+      )
       .where(
         chaveNumeroLicitacaoSql(sql`licitacao_numero`),
         "=",
