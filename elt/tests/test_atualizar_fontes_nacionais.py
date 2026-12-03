@@ -119,3 +119,24 @@ def test_fonte_de_comando_unico_mostra_a_soma_uma_vez_so():
     rows = atualizacao.report_rows([], extra, {}, lambda _source, _slug: 5, PORTALS)
     assert len(rows) == 1
     assert (rows[0].portal_slug, rows[0].rows_after, rows[0].duration_seconds) == ("(todas)", 10, 3.0)
+
+
+def test_msc_so_dos_ultimos_tres_meses_fechados_para_quem_ja_tem_raw_e_serial(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    runner = FakeRunner()
+    atualizacao.run_update(
+        PORTALS,
+        ("siconfi_msc",),
+        window=atualizacao.compute_window(date(2026, 12, 1)),
+        log_path=tmp_path / "msc.jsonl",
+        runner=runner,
+        counter=lambda _source, _slug: 0,
+        has_raw=lambda _source, _slug: True,
+        workers=3,
+    )
+    extracts = [c for c in runner.commands if "extract/run.py" in " ".join(c)]
+    assert extracts and all(
+        c[c.index("--months") + 1 : c.index("--months") + 4] == ["202609", "202610", "202611"] for c in extracts
+    )
+    assert atualizacao.DEFAULT_MSC_MONTHS == 3
+    assert next(s for s in atualizacao.national.SOURCES if s.key == "siconfi_msc").max_concurrency == 1

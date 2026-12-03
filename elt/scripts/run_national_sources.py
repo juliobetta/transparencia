@@ -18,6 +18,7 @@ import csv
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -77,8 +78,11 @@ class Source:
     supports_incremental: bool = False
     # A fonte consulta por município: sem `cod_ibge` no cadastro a cidade não roda.
     requires_ibge_code: bool = False
+    # Aceita `--delta` em `extract/run.py` (só o que o extrato lista e o raw ainda não tem); a rodada sempre liga.
+    supports_delta: bool = False
     # Quantas cidades dessa fonte podem rodar ao mesmo tempo. `None`: sem limite próprio. Todas ficam em 1 (o PNCP
-    # recusou 4 requisições em voo no spike) e `--workers` não se aplica a elas.
+    # recusou 4 requisições em voo no spike) e `--workers` não se aplica a elas. O RGF sobe para 3 (teto da decisão de
+    # 2026-12-03; só passa de 3 depois de sondagem limpa e nova decisão).
     max_concurrency: int | None = 1
     # O script de escopo UF imprime, na última linha, o resultado de cada cidade (`siops_por_cidade`): a falha de uma
     # não derruba as demais e cada uma ganha o seu status no log.
@@ -87,6 +91,8 @@ class Source:
 
 # Teto de cidades em paralelo: cada worker abre conexões com o Postgres local (limite padrão de 100 conexões).
 MAX_WORKERS = 8
+# Teto de cidades do RGF ao mesmo tempo, mesmo com `--workers` maior.
+SICONFI_RGF_MAX_CONCURRENCY = 3
 
 SCOPE_CITY = "city"
 SCOPE_STATE = "state"
@@ -115,7 +121,7 @@ SOURCES = [
     # Um TABNET por ano para todas as cidades da UF (por cidade seriam ~3 min cada); falha e "tudo ou nada" por cidade.
     Source("siops", script="elt/extract/siops_lote.py", scope=SCOPE_STATE, reports_per_city=True),
     Source("siope", extract_key="siope"),
-    Source("siconfi_rgf", extract_key="siconfi_rgf"),
+    Source("siconfi_rgf", extract_key="siconfi_rgf", supports_delta=True, max_concurrency=SICONFI_RGF_MAX_CONCURRENCY),
     Source("tce_estadual", extract_key="tce_estadual"),
     Source(
         "pncp",
@@ -323,6 +329,12 @@ def first_extractor_error(run_dir: Path) -> str | None:
     return f"{row.get('fonte') or row.get('listagem')}: {row.get('error')}" if row else None
 
 
+def _siconfi_retry_after(error: str | None) -> int | None:
+    """Segundos de `retry_after=NNNs` na falha da extração (espera do SICONFI acima do teto); None se não houver."""
+    match = re.search(r"retry_after=(\d+)s", error or "")
+    return int(match.group(1)) if match else None
+
+
 def _tail(result: CommandResult) -> str:
     text = (result.stderr or result.stdout or "").strip().splitlines()
     return text[-1] if text else f"código de saída {result.returncode}"
@@ -402,6 +414,7 @@ def run_source(
         # Pasta própria por (cidade, fonte): achar "a pasta mais nova" erra quando fontes da mesma cidade rodam juntas.
         run_dir = raw_runs_dir / portal_slug / f"{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}_{source.key}"
         incremental_args = ["--incremental"] if incremental and source.supports_incremental else []
+        delta_args = ["--delta"] if source.supports_delta else []
         extract = runner(
             python_command(
                 "elt/extract/run.py",
@@ -413,12 +426,17 @@ def run_source(
                 str(source.extract_key),
                 *year_args,
                 *incremental_args,
+                *delta_args,
             )
         )
         if extract.returncode != 0 or not run_dir.is_dir():
             return finish(STATUS_FAILED, error=_tail(extract) if extract.returncode != 0 else "extração sem diretório")
         rows_by_table = count_rows_by_table(run_dir, source.row_files)
         extractor_error = first_extractor_error(run_dir)
+        siconfi_pause = _siconfi_retry_after(extractor_error) if source.key.startswith("siconfi") else None
+        if siconfi_pause is not None:
+            # O SICONFI pediu espera acima do teto: nada foi carregado, a cidade fica pendente e a fonte pausa.
+            return finish(STATUS_PARTIAL, {}, f"HTTP 429: rodada pausada ({extractor_error})", None, siconfi_pause)
         requests_log = read_requests_log(run_dir) if source.key == "pncp" else None
         if requests_log and requests_log.get("error"):
             # Resposta incompleta ou requisição que não passou: a cidade não vale como carregada e repete na retomada.
@@ -624,6 +642,15 @@ def run_round(
         for _, source in city_tasks
         if source.max_concurrency is not None
     }
+
+    for _, capped in {(source.key, source) for _, source in city_tasks if source.max_concurrency is not None}:
+        if capped.max_concurrency and workers > capped.max_concurrency > 1:
+            logger.warning(
+                "%s: --workers %d acima do teto da fonte; usando %d cidades ao mesmo tempo",
+                capped.key,
+                workers,
+                capped.max_concurrency,
+            )
 
     paused_sources: set[str] = set()
 

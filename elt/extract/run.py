@@ -62,6 +62,11 @@ def main() -> None:
         help="PNCP: não consulta de novo as compras já carregadas e encerradas (sem --incremental, carga completa)",
     )
     parser.add_argument(
+        "--delta",
+        action="store_true",
+        help="SICONFI RGF: baixa só os períodos que o extrato de entregas lista e o raw ainda não tem",
+    )
+    parser.add_argument(
         "--run-dir",
         type=Path,
         help="Pasta da rodada (default: data/raw_runs/<portal>/<timestamp>); o orquestrador passa uma própria por fonte",
@@ -197,13 +202,17 @@ def main() -> None:
                 _log_failed(run_dir, "siconfi_msc_patrimonial", str(portal.cod_ibge), year, exc, fonte="siconfi_msc")
 
     if not only or only & siconfi_rgf_keys:
-        from elt.extract.siconfi_rgf import SiconfiRgfExtractor
+        from elt.extract.siconfi_rgf import SiconfiRgfExtractor, read_periodos_carregados
 
         logger.info("Extracting SICONFI RGF (Anexos 01, 02 e 06) for IBGE %s...", portal.cod_ibge)
         rgf_extractor = SiconfiRgfExtractor()
         for year in years:
             try:
-                rgf_rows = rgf_extractor.extract_ano(portal.cod_ibge, year)
+                rgf_rows = rgf_extractor.extract_ano(
+                    portal.cod_ibge,
+                    year,
+                    periodos_carregados=read_periodos_carregados(portal.slug, year) if args.delta else None,
+                )
                 out = run_dir / "siconfi_rgf" / f"{portal.cod_ibge}_{year}.json"
                 out.parent.mkdir(parents=True, exist_ok=True)
                 out.write_text(json.dumps(rgf_rows, ensure_ascii=False, indent=2))
