@@ -286,7 +286,29 @@ describe("LicitacoesEmAndamentoSection Component", () => {
       valorLiquidado: 216451.76,
       valorPago: 100,
     };
-    render(<LicitacoesEmAndamentoSection licitacoes={[derivada]} />);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockReturnValue(
+        Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              empenhos: [],
+              totalEmpenhos: 0,
+              totalEmpenhado: 0,
+              totalLiquidado: 0,
+              totalPago: 0,
+            }),
+        }),
+      ),
+    );
+    render(
+      <LicitacoesEmAndamentoSection
+        licitacoes={[derivada]}
+        portalSlug="portal-teste"
+        municipio={{ nome: "Cidade Teste", uf: "UF", codIbge: 1234567 }}
+      />,
+    );
 
     fireEvent.click(screen.getAllByRole("button", { name: "000145" })[0]);
 
@@ -302,13 +324,17 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     const link = screen.getByRole("link", { name: /Consultar no PNCP/i });
     expect(link).toHaveAttribute(
       "href",
-      "https://pncp.gov.br/app/editais?q=145%2F2025",
+      "https://pncp.gov.br/app/editais?q=000145%2F2025&ufs=UF&municipios=1234567&pagina=1&status=todos",
     );
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.getAllByText("Derivada dos empenhos").length).toBeGreaterThan(
       0,
     );
+    expect(
+      screen.getByRole("heading", { name: "Empenhos do processo" }),
+    ).toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 
   it("exibe valorHomologado e badge de economia quando homologado", () => {

@@ -1,3 +1,4 @@
+import { getPortalConfig } from "@transparencia/db";
 import {
   AlertBox,
   fmtCompact,
@@ -89,6 +90,7 @@ export default async function LicitacoesPage({
     );
   }
   const rawData = await loadLicitacoesData(portalSlug, resolvedSearchParams);
+  const portalConfig = await getPortalConfig(portalSlug);
   const termoBruto = Array.isArray(resolvedSearchParams.q)
     ? resolvedSearchParams.q[0]
     : resolvedSearchParams.q;
@@ -302,6 +304,15 @@ export default async function LicitacoesPage({
         itensByLicitacao={itensByLicitacao}
         portalSlug={portalSlug}
         ano={selectedYear}
+        municipio={
+          portalConfig
+            ? {
+                nome: portalConfig.displayName,
+                uf: portalConfig.uf,
+                codIbge: portalConfig.codIbge,
+              }
+            : undefined
+        }
       />
 
       {/* Section: Contratos de Serviços Vigentes */}

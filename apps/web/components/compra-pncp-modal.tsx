@@ -8,16 +8,32 @@ import { LicitacaoDetalheModal } from "./licitacao-detalhe-modal";
 /** Busca de compras do PNCP, sem município: o link de cada compra vem do número de controle (`linkPncp`). */
 export const PNCP_SEARCH_URL = "https://pncp.gov.br/app/editais";
 
+/** Município do portal ativo, vindo de `getPortalConfig`: filtra a busca do PNCP pelo código IBGE. */
+export interface MunicipioBuscaPncp {
+  uf: string;
+  codIbge?: number;
+}
+
 /**
- * Busca do PNCP pelo número do processo e pelo ano ("145/2026"), sem zeros à esquerda como o PNCP publica.
+ * Busca do PNCP pelo número do processo, como o empenho o declara (com zeros), e pelo ano ("000145/2026").
+ * Com `codIbge`, filtra pelo município e pela UF; sem ele, só pelo número (o resultado pode vir de todo o país).
  * Serve à licitação derivada dos empenhos, que não tem CNPJ nem sequencial; o processo pode não estar no PNCP.
  */
 export function pncpSearchUrlByProcess(
   numeroProcesso: string,
   ano: number,
+  municipio?: MunicipioBuscaPncp,
 ): string {
-  const numero = numeroProcesso.trim().replace(/^0+(?=\d)/, "");
-  return `${PNCP_SEARCH_URL}?q=${encodeURIComponent(`${numero}/${ano}`)}`;
+  const parametros = new URLSearchParams({
+    q: `${numeroProcesso.trim()}/${ano}`,
+  });
+  if (municipio?.codIbge !== undefined) {
+    parametros.set("ufs", municipio.uf);
+    parametros.set("municipios", String(municipio.codIbge));
+  }
+  parametros.set("pagina", "1");
+  parametros.set("status", "todos");
+  return `${PNCP_SEARCH_URL}?${parametros.toString().replace(/\+/g, "%20")}`;
 }
 
 export const NO_VALUE = "—";

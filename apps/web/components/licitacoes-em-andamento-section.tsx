@@ -27,6 +27,7 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pncpSearchUrlByProcess } from "@/components/compra-pncp-modal";
+import { EmpenhosDoProcessoTable } from "@/components/empenhos-do-processo-table";
 import { LicitacaoDetalheModal } from "@/components/licitacao-detalhe-modal";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
@@ -38,6 +39,8 @@ export interface LicitacoesEmAndamentoSectionProps {
   itensByLicitacao?: Record<string, LicitacaoItemDTO[]>;
   portalSlug?: string;
   ano?: number;
+  /** Município do portal ativo (da camada de dados); sem ele o link do PNCP busca só pelo número. */
+  municipio?: { nome: string; uf: string; codIbge?: number };
   /** Oculta o cabeçalho próprio quando a página já apresenta a seção. */
   hideHeader?: boolean;
   /** Oculta a busca da tabela; a página de licitações já filtra por fora. */
@@ -146,6 +149,7 @@ export function LicitacoesEmAndamentoSection({
   itensByLicitacao,
   portalSlug,
   ano,
+  municipio,
   hideHeader = false,
   hideSearch = true,
   className,
@@ -917,10 +921,11 @@ export function LicitacoesEmAndamentoSection({
                         href={pncpSearchUrlByProcess(
                           selectedLicitacaoForItens.licitacaoNumero,
                           selectedLicitacaoForItens.ano,
+                          municipio,
                         )}
                         target="_blank"
                         rel="noopener noreferrer"
-                        title="Busca pelo número do processo; ele pode não estar no PNCP"
+                        title={`Busca pelo número do processo${municipio ? ` em ${municipio.nome}` : ""}; ele pode não estar no PNCP`}
                         className="text-brand hover:text-ink inline-flex items-center gap-1 font-medium hover:underline"
                       >
                         <span>Consultar no PNCP</span>
@@ -1081,6 +1086,14 @@ export function LicitacoesEmAndamentoSection({
                 })(),
               }}
             >
+              {ehDerivadaDosEmpenhos && portalSlug && (
+                <EmpenhosDoProcessoTable
+                  portalSlug={portalSlug}
+                  licitacaoNumero={selectedLicitacaoForItens.licitacaoNumero}
+                  ano={selectedLicitacaoForItens.ano}
+                  empresaId={selectedLicitacaoForItens.empresaId}
+                />
+              )}
               {!ehDerivadaDosEmpenhos && (
                 <div className="space-y-2.5">
                   <h3>Itens Licitados</h3>
