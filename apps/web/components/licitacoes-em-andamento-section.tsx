@@ -1232,6 +1232,7 @@ export function LicitacoesEmAndamentoSection({
                     licitacaoNumero={selectedLicitacaoForItens.licitacaoNumero}
                     ano={selectedLicitacaoForItens.ano}
                     empresaId={selectedLicitacaoForItens.empresaId}
+                    modalidade={selectedLicitacaoForItens.modalidade}
                     origem={ehDerivadaDosEmpenhos ? "derivada" : "licitacao"}
                     onTotalCarregado={registrarTotalEmpenhos}
                   />

@@ -49,6 +49,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   const { searchParams } = new URL(req.url);
   const numero = searchParams.get("numero")?.trim();
   const empresaId = searchParams.get("empresaId")?.trim();
+  const modalidade = searchParams.get("modalidade")?.trim() || null;
   const ano = inteiroEstrito(searchParams.get("ano"));
   const pagina = inteiroEstrito(searchParams.get("pagina") ?? "1");
 
@@ -66,7 +67,8 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   }
   if (
     numero.length > TAMANHO_MAXIMO_TEXTO ||
-    empresaId.length > TAMANHO_MAXIMO_TEXTO
+    empresaId.length > TAMANHO_MAXIMO_TEXTO ||
+    (modalidade?.length ?? 0) > TAMANHO_MAXIMO_TEXTO
   ) {
     return NextResponse.json(
       { error: "Número ou entidade grande demais." },
@@ -90,6 +92,7 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       ano,
       licitacaoNumero: numero,
       empresaId,
+      modalidade,
       limite: TAMANHO_PAGINA_EMPENHOS_PROCESSO,
       deslocamento: (pagina - 1) * TAMANHO_PAGINA_EMPENHOS_PROCESSO,
     });

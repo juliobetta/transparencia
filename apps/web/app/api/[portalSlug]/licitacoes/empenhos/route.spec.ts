@@ -84,9 +84,20 @@ describe("GET /api/[portalSlug]/licitacoes/empenhos", () => {
       ano: 2026,
       licitacaoNumero: "000121/26",
       empresaId: "1",
+      modalidade: null,
       limite: 50,
       deslocamento: 100,
     });
+  });
+
+  it("repassa a modalidade para a consulta e aceita a falta dela", async () => {
+    await chamar(`${VALIDA}&modalidade=Pregão - Eletrônico`);
+    await chamar(VALIDA);
+
+    expect(getEmpenhosDoProcesso.mock.calls[0][1].modalidade).toBe(
+      "Pregão - Eletrônico",
+    );
+    expect(getEmpenhosDoProcesso.mock.calls[1][1].modalidade).toBeNull();
   });
 
   it("primeira página por padrão", async () => {

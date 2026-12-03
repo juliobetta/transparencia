@@ -83,6 +83,28 @@ describe("EmpenhosDoProcessoTable", () => {
     expect(screen.queryByText("Mostrar mais")).toBeNull();
   });
 
+  it("envia a modalidade da licitação para a rota", async () => {
+    const fetchSimulado = vi
+      .fn()
+      .mockReturnValue(respostaJson({ empenhos: [linha(1)], ...totais }));
+    vi.stubGlobal("fetch", fetchSimulado);
+
+    render(
+      <EmpenhosDoProcessoTable
+        {...propriedades}
+        modalidade="Pregão - Eletrônico"
+      />,
+    );
+
+    await screen.findAllByText("Fornecedor 1");
+    expect(
+      new URL(
+        String(fetchSimulado.mock.calls[0][0]),
+        "http://x",
+      ).searchParams.get("modalidade"),
+    ).toBe("Pregão - Eletrônico");
+  });
+
   it("falha do servidor (500) mostra mensagem neutra com Tentar de novo", async () => {
     vi.stubGlobal(
       "fetch",

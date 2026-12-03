@@ -18,6 +18,8 @@ export interface EmpenhosDoProcessoTableProps {
   licitacaoNumero: string;
   ano: number;
   empresaId: string;
+  /** Modalidade da licitação: o mesmo número em outra modalidade é outro processo e não traz os empenhos daqui. */
+  modalidade?: string | null;
   /** `derivada`: o valor da compra é a soma dos empenhos. `licitacao`: licitação da lista, o bloco só aparece se houver empenhos. */
   origem?: "derivada" | "licitacao";
   /** Avisa quantos empenhos o processo tem, para a tela decidir o que mais exibir. */
@@ -39,6 +41,7 @@ export function EmpenhosDoProcessoTable({
   licitacaoNumero,
   ano,
   empresaId,
+  modalidade,
   origem = "derivada",
   onTotalCarregado,
 }: EmpenhosDoProcessoTableProps) {
@@ -70,6 +73,7 @@ export function EmpenhosDoProcessoTable({
           empresaId,
           pagina: String(alvo),
         });
+        if (modalidade) parametros.set("modalidade", modalidade);
         const resposta = await fetch(
           `/api/${encodeURIComponent(portalSlug)}/licitacoes/empenhos?${parametros}`,
           { signal: controle.signal },
@@ -91,7 +95,7 @@ export function EmpenhosDoProcessoTable({
         setEstado("erro");
       }
     },
-    [portalSlug, licitacaoNumero, ano, empresaId],
+    [portalSlug, licitacaoNumero, ano, empresaId, modalidade],
   );
 
   useEffect(() => {
