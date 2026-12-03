@@ -34,6 +34,10 @@ export interface FiltroEmpenhosDoProcesso {
 // Qualquer mudança aqui precisa ser espelhada na macro; o teste de paridade cobre os dois lados.
 const PADRAO_CHAVE_NUMERO_LICITACAO = "^0*([0-9]+)(?:/[0-9]{2,4})?$";
 
+// Único formato de empenho que o int_licitacoes agrupa em licitação derivada ('NNNNNN/YY'); fora dele o empenho não
+// entra no card e, para o rodapé fechar com o card, também não entra na tabela.
+const PADRAO_PROCESSO_DERIVADO = "^[0-9]{6}/[0-9]{2}$";
+
 export const chaveNumeroLicitacaoSql = (expressao: ReturnType<typeof sql>) =>
   sql<
     string | null
@@ -70,6 +74,7 @@ export async function getEmpenhosDoProcesso(
       .where("portal_slug", "=", portalSlug)
       .where(anoProcessoLicitacaoSql(sql`licitacao_numero`), "=", filtro.ano)
       .where("empresa_id", "=", filtro.empresaId)
+      .where(sql<boolean>`licitacao_numero ~ ${PADRAO_PROCESSO_DERIVADO}`)
       .where(
         chaveNumeroLicitacaoSql(sql`licitacao_numero`),
         "=",
