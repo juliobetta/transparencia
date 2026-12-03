@@ -39,9 +39,23 @@ export const chaveNumeroLicitacaoSql = (expressao: ReturnType<typeof sql>) =>
     string | null
   >`(regexp_match(trim(${expressao}), ${PADRAO_CHAVE_NUMERO_LICITACAO}))[1]`;
 
+// Ano do processo, lido do sufixo do número ('000121/26' e '121/2026' viram 2026). Nulo sem sufixo.
+// O modelo int_licitacoes agrupa os empenhos por este ano, não por `fct_despesas.ano` (ano do empenho):
+// um processo de 2023 recebe empenhos em 2024 e continua sendo a mesma licitação derivada.
+const PADRAO_ANO_NUMERO_LICITACAO = "^[^/]*/([0-9]{2}|[0-9]{4})$";
+
+export const anoProcessoLicitacaoSql = (expressao: ReturnType<typeof sql>) =>
+  sql<number | null>`(
+    case
+      when trim(${expressao}) ~ ${PADRAO_ANO_NUMERO_LICITACAO}
+      then (case when length((regexp_match(trim(${expressao}), ${PADRAO_ANO_NUMERO_LICITACAO}))[1]) = 2 then 2000 else 0 end)
+        + (regexp_match(trim(${expressao}), ${PADRAO_ANO_NUMERO_LICITACAO}))[1]::integer
+    end
+  )`;
+
 /**
- * Empenhos que formam a licitação derivada dos empenhos do portal. Filtra por `portal_slug`, `ano`,
- * `empresa_id` e pela chave normalizada do número. Os totais cobrem o processo inteiro, nunca só a página.
+ * Empenhos que formam a licitação derivada dos empenhos do portal. Filtra por `portal_slug`, `empresa_id`,
+ * pela chave normalizada do número e pelo ano do processo (`ano`, o da licitação, não o do empenho). Os totais cobrem o processo inteiro, nunca só a página.
  */
 export async function getEmpenhosDoProcesso(
   portalSlug: string,
@@ -54,7 +68,7 @@ export async function getEmpenhosDoProcesso(
     db
       .selectFrom("fct_despesas")
       .where("portal_slug", "=", portalSlug)
-      .where("ano", "=", filtro.ano)
+      .where(anoProcessoLicitacaoSql(sql`licitacao_numero`), "=", filtro.ano)
       .where("empresa_id", "=", filtro.empresaId)
       .where(
         chaveNumeroLicitacaoSql(sql`licitacao_numero`),
