@@ -4,7 +4,7 @@ import type {
   EmpenhoDoProcessoDTO,
   EmpenhosDoProcessoDTO,
 } from "@transparencia/db";
-import { Button, fmtCurrency, fmtDate } from "@transparencia/ui";
+import { Button, DenseTable, fmtCurrency, fmtDate } from "@transparencia/ui";
 import { useCallback, useEffect, useState } from "react";
 
 export const TEXTO_EMPENHOS_DO_PROCESSO_DERIVADO =
@@ -84,61 +84,66 @@ export function EmpenhosDoProcessoTable({
       )}
 
       {totais && empenhos.length > 0 && (
-        <div className="overflow-x-auto">
-          <table>
-            <thead>
-              <tr>
-                <th>Data</th>
-                <th>Fornecedor</th>
-                <th>Descrição</th>
-                <th className="text-right">Reservado</th>
-                <th className="text-right">Entregue e conferido</th>
-                <th className="text-right">Pago</th>
-              </tr>
-            </thead>
-            <tbody>
-              {empenhos.map((empenho) => (
-                <tr key={empenho.empenhoId}>
-                  <td className="numeric">
+        <>
+          <DenseTable
+            data={empenhos}
+            rowKey="empenhoId"
+            enableExportCsv={false}
+            hideSearch
+            recordLabel="empenhos"
+            columns={[
+              {
+                header: "Data",
+                accessorKey: "dataEmpenho",
+                format: "date",
+                footer: `Total do processo (${totais.totalEmpenhos} ${totais.totalEmpenhos === 1 ? "empenho" : "empenhos"})`,
+              },
+              { header: "Fornecedor", accessorKey: "fornecedorNome" },
+              {
+                header: "Reservado",
+                accessorKey: "empenhadoLiquido",
+                align: "right",
+                format: "currency",
+                footer: fmtCurrency(totais.totalEmpenhado),
+              },
+            ]}
+            renderMobileRow={(empenho) => ({
+              resumo: (
+                <div>
+                  <strong>{empenho.fornecedorNome ?? "—"}</strong>
+                  <span className="caption block">
                     {empenho.dataEmpenho ? fmtDate(empenho.dataEmpenho) : "—"}
-                  </td>
-                  <td>{empenho.fornecedorNome ?? "—"}</td>
-                  <td title={empenho.descricao ?? undefined}>
-                    <span className="line-clamp-2">
-                      {empenho.descricao ?? "—"}
-                    </span>
-                  </td>
-                  <td className="numeric text-right">
-                    {fmtCurrency(empenho.empenhadoLiquido)}
-                  </td>
-                  <td className="numeric text-right">
-                    {fmtCurrency(empenho.liquidado)}
-                  </td>
-                  <td className="numeric text-right">
-                    {fmtCurrency(empenho.pago)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan={3}>
-                  Total do processo ({totais.totalEmpenhos}{" "}
-                  {totais.totalEmpenhos === 1 ? "empenho" : "empenhos"})
-                </td>
-                <td className="numeric text-right">
-                  {fmtCurrency(totais.totalEmpenhado)}
-                </td>
-                <td className="numeric text-right">
-                  {fmtCurrency(totais.totalLiquidado)}
-                </td>
-                <td className="numeric text-right">
-                  {fmtCurrency(totais.totalPago)}
-                </td>
-              </tr>
-            </tfoot>
-          </table>
-        </div>
+                  </span>
+                  <span className="numeric block">
+                    {fmtCurrency(empenho.empenhadoLiquido)} reservado
+                  </span>
+                </div>
+              ),
+              detalhes: null,
+            })}
+            renderExpandedRow={(empenho) => (
+              <div className="space-y-4">
+                <p>{empenho.descricao ?? "Sem descrição informada."}</p>
+                <dl className="grid grid-cols-2 gap-4">
+                  <div>
+                    <dt className="eyebrow">Entregue e conferido</dt>
+                    <dd className="numeric">
+                      {fmtCurrency(empenho.liquidado)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="eyebrow">Pago</dt>
+                    <dd className="numeric">{fmtCurrency(empenho.pago)}</dd>
+                  </div>
+                </dl>
+              </div>
+            )}
+          />
+          <p className="caption">
+            No processo todo: {fmtCurrency(totais.totalLiquidado)} entregue e
+            conferido e {fmtCurrency(totais.totalPago)} pago.
+          </p>
+        </>
       )}
 
       {estado === "carregando" && (

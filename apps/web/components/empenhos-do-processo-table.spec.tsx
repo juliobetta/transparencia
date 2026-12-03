@@ -47,7 +47,9 @@ describe("EmpenhosDoProcessoTable", () => {
 
     render(<EmpenhosDoProcessoTable {...propriedades} />);
 
-    expect(await screen.findByText("Fornecedor 1")).toBeTruthy();
+    expect((await screen.findAllByText("Fornecedor 1")).length).toBeGreaterThan(
+      0,
+    );
     expect(screen.getByText(/Total do processo \(3 empenhos\)/)).toBeTruthy();
     expect(screen.queryByText("Mostrar mais")).toBeNull();
     const url = String(fetchSimulado.mock.calls[0][0]);
@@ -69,7 +71,9 @@ describe("EmpenhosDoProcessoTable", () => {
     render(<EmpenhosDoProcessoTable {...propriedades} />);
     fireEvent.click(await screen.findByText("Mostrar mais"));
 
-    expect(await screen.findByText("Fornecedor 3")).toBeTruthy();
+    expect((await screen.findAllByText("Fornecedor 3")).length).toBeGreaterThan(
+      0,
+    );
     expect(String(fetchSimulado.mock.calls[1][0])).toContain("pagina=2");
     expect(screen.getByText(/Total do processo \(3 empenhos\)/)).toBeTruthy();
     expect(screen.queryByText("Mostrar mais")).toBeNull();
@@ -85,6 +89,27 @@ describe("EmpenhosDoProcessoTable", () => {
         screen.getByText(/Não foi possível carregar os empenhos/),
       ).toBeTruthy(),
     );
+  });
+
+  it("a descrição fica na linha aberta, com entregue e conferido e pago", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockReturnValue(respostaJson({ empenhos: [linha(1)], ...totais })),
+    );
+
+    render(<EmpenhosDoProcessoTable {...propriedades} />);
+    await screen.findAllByText("Fornecedor 1");
+    expect(screen.queryByText("Compra 1")).toBeNull();
+
+    fireEvent.click(screen.getAllByRole("button", { expanded: false })[0]);
+
+    expect((await screen.findAllByText("Compra 1")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Entregue e conferido").length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getByText(/No processo todo/)).toBeTruthy();
   });
 
   it("diz que o valor é a soma dos empenhos, nunca homologado", async () => {
