@@ -562,6 +562,10 @@ export interface LicitacaoEmAndamentoDTO {
   fonteObjeto?: string | null;
   linkSistemaOrigem?: string | null;
   fontesRecursos?: string | null;
+  /** Soma dos empenhos do processo; só na licitação derivada dos empenhos (`fonteObjeto = empenhos_do_portal`). */
+  valorEmpenhadoLiquido?: number | null;
+  valorLiquidado?: number | null;
+  valorPago?: number | null;
 }
 
 export interface LicitacaoItemDTO {
@@ -595,6 +599,9 @@ export interface GetLicitacoesEmAndamentoOptions {
   entidade?: string | null;
   limite?: number;
 }
+
+const toNullableNumber = (valor: unknown): number | null =>
+  valor == null ? null : parseFloat(String(valor));
 
 export function toIsoDateString(val: unknown): string | null {
   if (!val) return null;
@@ -724,6 +731,9 @@ export async function getLicitacoesEmAndamentoMetrics(
       "l.carona",
       "l.fonte_objeto",
       "l.link_sistema_origem",
+      "l.valor_empenhado_liquido",
+      "l.valor_liquidado",
+      "l.valor_pago",
       "fd.fontes_recursos",
     ])
     .where("l.portal_slug", "=", cleanSlug)
@@ -801,6 +811,9 @@ export async function getLicitacoesEmAndamentoMetrics(
         ? String(r.link_sistema_origem)
         : null,
       fontesRecursos: r.fontes_recursos ? String(r.fontes_recursos) : null,
+      valorEmpenhadoLiquido: toNullableNumber(r.valor_empenhado_liquido),
+      valorLiquidado: toNullableNumber(r.valor_liquidado),
+      valorPago: toNullableNumber(r.valor_pago),
     };
   });
 }
@@ -897,6 +910,9 @@ export async function getLicitacaoByNumero(
       "l.carona",
       "l.fonte_objeto",
       "l.link_sistema_origem",
+      "l.valor_empenhado_liquido",
+      "l.valor_liquidado",
+      "l.valor_pago",
       "fd.fontes_recursos",
     ])
     .where("l.portal_slug", "=", cleanSlug)
@@ -961,6 +977,9 @@ export async function getLicitacaoByNumero(
       ? String(r.link_sistema_origem)
       : null,
     fontesRecursos: r.fontes_recursos ? String(r.fontes_recursos) : null,
+    valorEmpenhadoLiquido: toNullableNumber(r.valor_empenhado_liquido),
+    valorLiquidado: toNullableNumber(r.valor_liquidado),
+    valorPago: toNullableNumber(r.valor_pago),
   };
 }
 

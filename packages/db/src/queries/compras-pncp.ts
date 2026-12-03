@@ -2,13 +2,10 @@ import { sql } from "kysely";
 import { db } from "../client";
 
 /** De onde a compra veio: API do PNCP (só a Prefeitura) ou repositório do ComprasGov (Prefeitura e órgãos municipais). */
-export type OrigemDadoCompraPncp = "api_pncp" | "repositorio_comprasgov";
+export type OrigemDadoCompraPncp = "repositorio_comprasgov";
 
-/** `portal_proprio` = cidade com portal municipal (a lista do PNCP não é exibida); `pncp_completo` = há compras vindas da API do PNCP; `somente_comprasgov` = só o repositório do ComprasGov, lista possivelmente incompleta. */
-export type CoberturaComprasPncp =
-  | "portal_proprio"
-  | "pncp_completo"
-  | "somente_comprasgov";
+/** `portal_proprio` = cidade com portal municipal (a lista do PNCP não é exibida); `somente_comprasgov` = só o repositório do ComprasGov, lista possivelmente incompleta. */
+export type CoberturaComprasPncp = "portal_proprio" | "somente_comprasgov";
 
 export interface CompraPncpDTO {
   numeroControlePncp: string;
@@ -41,7 +38,6 @@ export interface CompraPncpDTO {
   linkPncp: string | null;
   /** Sala de disputa em outro sistema; nulo quando o link aponta para o próprio PNCP. */
   linkSistemaOrigem: string | null;
-  anomaliaDesconto: AnomaliaDescontoCompraPncpDTO;
 }
 
 export interface OrgaoCompraPncpDTO {
@@ -66,16 +62,6 @@ export interface EconomiaCompraPncpDTO {
   percentual: number;
 }
 
-export type AnomaliaDescontoCompraPncpDTO =
-  | { situacao: "nao_avaliada" }
-  | {
-      situacao: "avaliada";
-      /** Base do cálculo: soma dos itens registrados com valor homologado. */
-      somaEstimadaItens: number;
-      somaHomologadaItens: number;
-      percentualDesconto: number | null;
-    };
-
 /**
  * Em `somente_comprasgov` a lista é um subconjunto das compras da cidade: `valorEstimado` e `valorHomologado` não podem
  * ser exibidos (somariam só parte do que a Prefeitura comprou); a tela mostra apenas `quantidadeCompras`.
@@ -98,7 +84,7 @@ export interface ComprasPncpDTO {
   /** Maior ano com compras do município; só preenchido quando o ano pedido vem vazio. */
   ultimoAnoComCompras: number | null;
   coberturaCompras: CoberturaComprasPncp;
-  /** Texto ao cidadão da lacuna de cobertura vigente (só ComprasGov ou PNCP mais ComprasGov); nulo com portal próprio. */
+  /** Texto ao cidadão da lacuna de cobertura vigente (só ComprasGov); nulo com portal próprio. */
   avisoCoberturaCompras: string | null;
 }
 
@@ -223,80 +209,6 @@ const economiaDaCompra = (
       }
     : null;
 
-interface SomaItensLicitacao {
-  estimado: number;
-  homologado: number;
-}
-
-const chaveItens = (ano: number, numero: string): string => `${ano}|${numero}`;
-
-/** Desconto pela soma dos itens só vale para compra homologada e fora de registro de preços. */
-const anomaliaDaCompra = (
-  somas: Map<string, SomaItensLicitacao>,
-  ano: number,
-  identificadores: (string | null)[],
-): AnomaliaDescontoCompraPncpDTO => {
-  const soma = identificadores
-    .filter((id): id is string => id !== null && id !== "")
-    .map((id) => somas.get(chaveItens(ano, id)))
-    .find((encontrada) => encontrada !== undefined);
-  if (!soma) return { situacao: "nao_avaliada" };
-  return {
-    situacao: "avaliada",
-    somaEstimadaItens: soma.estimado,
-    somaHomologadaItens: soma.homologado,
-    percentualDesconto:
-      soma.estimado > 0
-        ? ((soma.estimado - soma.homologado) / soma.estimado) * 100
-        : null,
-  };
-};
-
-/** Soma dos itens registrados (com valor homologado) por (ano, número da licitação) do município. */
-async function somarItensDasCompras(
-  portalSlug: string,
-  compras: {
-    ano: number | string;
-    numero_compra: string | null;
-    processo: string | null;
-  }[],
-): Promise<Map<string, SomaItensLicitacao>> {
-  const numeros = [
-    ...new Set(
-      compras
-        .flatMap((compra) => [compra.numero_compra, compra.processo])
-        .filter((numero): numero is string => !!numero),
-    ),
-  ];
-  if (numeros.length === 0) return new Map();
-  const anos = [...new Set(compras.map((compra) => Number(compra.ano)))];
-  const linhas = await db
-    .selectFrom("fct_licitacoes_itens")
-    .where("portal_slug", "=", portalSlug)
-    // itens do ComprasGov (outros órgãos, mesmo número de licitação) nunca entram na soma de uma compra da API
-    .where("origem_dado", "=", "api_pncp")
-    .where("ano", "in", anos)
-    .where("licitacao_numero", "in", numeros)
-    .where("valor_total_homologado", "is not", null)
-    .select([
-      "ano",
-      "licitacao_numero",
-      sql<NumericValue>`sum(valor_total_estimado)`.as("estimado"),
-      sql<NumericValue>`sum(valor_total_homologado)`.as("homologado"),
-    ])
-    .groupBy(["ano", "licitacao_numero"])
-    .execute();
-  return new Map(
-    linhas.map((linha) => [
-      chaveItens(Number(linha.ano), linha.licitacao_numero),
-      {
-        estimado: toNumber(linha.estimado),
-        homologado: toNumber(linha.homologado),
-      },
-    ]),
-  );
-}
-
 /** Fornecedores dos itens de cada compra (nomes distintos, em ordem alfabética), por número de controle do PNCP. */
 async function fornecedoresDasCompras(
   portalSlug: string,
@@ -343,10 +255,7 @@ async function avisoDeCoberturaDasCompras(
   const linha = await db
     .selectFrom("fct_lacunas_conhecidas")
     .where("portal_slug", "=", portalSlug)
-    .where("codigo", "in", [
-      "compras_somente_comprasgov",
-      "compras_pncp_e_comprasgov",
-    ])
+    .where("codigo", "=", "compras_somente_comprasgov")
     .where("vigencia_inicio", "<=", sql<Date>`current_date`)
     .where((eb) =>
       eb.or([
@@ -431,28 +340,22 @@ export async function getComprasPncp({
 
   const quantidadeCompras = Number(totais?.quantidade ?? 0);
 
-  const [
-    ultimoAno,
-    itensPorCompra,
-    fornecedoresPorCompra,
-    cobertura,
-    avisoCoberturaCompras,
-  ] = await Promise.all([
-    quantidadeCompras === 0
-      ? db
-          .selectFrom("fct_pncp_compras")
-          .where("portal_slug", "=", portalSlug)
-          .select(sql<number | null>`max(ano)`.as("ultimo_ano"))
-          .executeTakeFirst()
-      : Promise.resolve(undefined),
-    somarItensDasCompras(portalSlug, compras),
-    fornecedoresDasCompras(
-      portalSlug,
-      compras.map((linha) => linha.numero_controle_pncp),
-    ),
-    coberturaDasCompras(portalSlug),
-    avisoDeCoberturaDasCompras(portalSlug),
-  ]);
+  const [ultimoAno, fornecedoresPorCompra, cobertura, avisoCoberturaCompras] =
+    await Promise.all([
+      quantidadeCompras === 0
+        ? db
+            .selectFrom("fct_pncp_compras")
+            .where("portal_slug", "=", portalSlug)
+            .select(sql<number | null>`max(ano)`.as("ultimo_ano"))
+            .executeTakeFirst()
+        : Promise.resolve(undefined),
+      fornecedoresDasCompras(
+        portalSlug,
+        compras.map((linha) => linha.numero_controle_pncp),
+      ),
+      coberturaDasCompras(portalSlug),
+      avisoDeCoberturaDasCompras(portalSlug),
+    ]);
 
   return {
     fonte: "pncp",
@@ -499,16 +402,6 @@ export async function getComprasPncp({
           valorHomologadoSituacao,
           valorEstimado,
           valorHomologado,
-        ),
-        // só compras da API são avaliadas: o repositório do ComprasGov é subconjunto e não sustenta alerta
-        anomaliaDesconto: anomaliaDaCompra(
-          itensPorCompra,
-          Number(linha.ano),
-          linha.origem_dado === "api_pncp" &&
-            linha.situacao_compra === SITUACAO_HOMOLOGADA &&
-            registroDePrecos === false
-            ? [linha.numero_compra, linha.processo]
-            : [],
         ),
       };
     }),

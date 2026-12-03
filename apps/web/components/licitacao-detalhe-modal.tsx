@@ -8,6 +8,8 @@ import {
   type LicitacaoMetadadoItem,
   LicitacaoMetadados,
   LicitacaoObjetoIntegral,
+  LicitacaoValoresEmpenhados,
+  type LicitacaoValoresEmpenhadosProps,
 } from "@/components/licitacao-detalhe-blocos";
 
 export interface LicitacaoDetalheModalProps {
@@ -28,6 +30,8 @@ export interface LicitacaoDetalheModalProps {
   objeto: string | null | undefined;
   complemento?: string | null;
   cartoes: LicitacaoCartoesValorProps;
+  /** Licitação derivada dos empenhos: no lugar dos cartões de estimado e homologado, que ela não tem. */
+  valoresEmpenhados?: LicitacaoValoresEmpenhadosProps;
   /** Bloco de itens, ou a frase que aponta o PNCP quando a compra não tem itens. */
   children?: ReactNode;
 }
@@ -49,6 +53,7 @@ export function LicitacaoDetalheModal({
   objeto,
   complemento,
   cartoes,
+  valoresEmpenhados,
   children,
 }: LicitacaoDetalheModalProps) {
   return (
@@ -69,7 +74,11 @@ export function LicitacaoDetalheModal({
         <LicitacaoMetadados itens={metadados} />
         {beforeObject}
         <LicitacaoObjetoIntegral objeto={objeto} complemento={complemento} />
-        <LicitacaoCartoesValor {...cartoes} />
+        {valoresEmpenhados ? (
+          <LicitacaoValoresEmpenhados {...valoresEmpenhados} />
+        ) : (
+          <LicitacaoCartoesValor {...cartoes} />
+        )}
         {children}
       </div>
     </ModalDialog>

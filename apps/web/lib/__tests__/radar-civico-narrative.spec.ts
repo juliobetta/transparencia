@@ -277,40 +277,6 @@ describe("radar-civico-narrative", () => {
       );
     });
 
-    it("formats desconto_nulo_pregao with observed discount and expected margin", () => {
-      const narrative = formatFactualNarrative(
-        {
-          tipoAnomalia: "desconto_nulo_pregao",
-          ano: 2026,
-          valorObservado: 0.0,
-          valorEsperado: 10.0,
-          desvioPercentual: 10.0,
-          dimensaoReferencia: "licitacao_000517",
-        },
-        2026,
-      );
-      expect(narrative).toBe(
-        "Em 2026, o certame licitatório registrou desconto homologado de apenas 0%, indicando ausência de competitividade efetiva em relação à margem prudencial esperada (10%).",
-      );
-    });
-
-    it("formats desagio_extremo_inexequibilidade with observed discount and threshold", () => {
-      const narrative = formatFactualNarrative(
-        {
-          tipoAnomalia: "desagio_extremo_inexequibilidade",
-          ano: 2026,
-          valorObservado: 72.37,
-          valorEsperado: 50.0,
-          desvioPercentual: 22.37,
-          dimensaoReferencia: "licitacao_000290",
-        },
-        2026,
-      );
-      expect(narrative).toBe(
-        "Em 2026, a compra foi fechada por um preço muito abaixo do estimado (72.4% a menos; o portal passa a chamar atenção a partir de 50%). Merece atenção: vale conferir os valores na fonte.",
-      );
-    });
-
     it("formats inconsistencia_vinculo_pessoal with observed count (plural)", () => {
       const narrative = formatFactualNarrative(
         {

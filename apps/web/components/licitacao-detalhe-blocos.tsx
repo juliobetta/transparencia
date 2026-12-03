@@ -167,3 +167,46 @@ export function LicitacaoCartoesValor({
     </div>
   );
 }
+
+export interface LicitacaoValoresEmpenhadosProps {
+  valorEmpenhado: number | null;
+  valorLiquidado: number | null;
+  valorPago: number | null;
+}
+
+/** Valores da licitação derivada dos empenhos: o que foi reservado, entregue e conferido, e pago. */
+export function LicitacaoValoresEmpenhados({
+  valorEmpenhado,
+  valorLiquidado,
+  valorPago,
+}: LicitacaoValoresEmpenhadosProps) {
+  const cartoes = [
+    {
+      rotulo: "Empenhado",
+      explicacao: "Reservado para a compra, já descontados os cancelamentos.",
+      valor: valorEmpenhado,
+    },
+    {
+      rotulo: "Liquidado",
+      explicacao: "Entregue e conferido.",
+      valor: valorLiquidado,
+    },
+    { rotulo: "Pago", explicacao: "Já saiu do caixa.", valor: valorPago },
+  ];
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+      {cartoes.map((cartao) => (
+        <div
+          key={cartao.rotulo}
+          className="border-line bg-page min-w-0 rounded-md border p-3.5"
+        >
+          <span className="caption">{cartao.rotulo}</span>
+          <p className="numeric text-ink mt-1 text-left text-base font-semibold tabular-nums sm:text-lg">
+            {fmtCurrency(cartao.valor ?? 0)}
+          </p>
+          <p className="caption mt-1">{cartao.explicacao}</p>
+        </div>
+      ))}
+    </div>
+  );
+}

@@ -121,15 +121,6 @@ export function LicitacoesPncpSection({
             inexigibilidades não têm disputa, e por isso mostramos a data em que
             a compra foi publicada.
           </p>
-          {pncp.coberturaCompras === "pncp_completo" &&
-            avisoCoberturaCompras !== null && (
-              <p
-                className="caption"
-                data-testid="aviso-compras-pncp-e-comprasgov"
-              >
-                {avisoCoberturaCompras}
-              </p>
-            )}
           <p className="caption" data-testid="rodape-fonte-compras">
             {somenteComprasgov
               ? "Dados publicados pelos órgãos municipais no ComprasGov, que os envia ao Portal Nacional de Contratações Públicas (PNCP); este site não os confere. "

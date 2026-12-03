@@ -4,8 +4,8 @@
 -- Entradas com condicao_de_aplicacao = 'sempre' valem para todo portal; 'rgf_carregado_e_vencido' so para a cidade em que
 -- fct_qualidade_por_cidade.rgf_carregado_e_vencido e verdadeiro (a vigencia comeca no fim do ultimo periodo do RGF);
 -- 'tce_estadual_sem_registros' so para a cidade em que fct_qualidade_por_cidade.tce_estadual_sem_registros e verdadeiro;
--- 'compras_somente_comprasgov' e 'compras_pncp_e_comprasgov' so para a cidade em que fct_pncp_cobertura_compras e
--- somente_comprasgov e pncp_completo, respectivamente (cidade com portal municipal e 'portal_proprio': nenhum aviso).
+-- 'compras_somente_comprasgov' so para a cidade em que fct_pncp_cobertura_compras e somente_comprasgov
+-- (cidade com portal municipal e 'portal_proprio': nenhum aviso).
 {{ config(
     materialized = 'view' if var('test_mode', false) else 'table'
 ) }}
@@ -71,8 +71,7 @@ lacunas_de_cobertura_de_compras as (
     inner join {{ ref('fct_pncp_cobertura_compras') }} c
         on c.portal_slug = p.portal_slug
     cross join {{ ref('seed_lacunas_conhecidas') }} l
-    where (l.condicao_de_aplicacao = 'compras_somente_comprasgov' and c.cobertura_compras = 'somente_comprasgov')
-        or (l.condicao_de_aplicacao = 'compras_pncp_e_comprasgov' and c.cobertura_compras = 'pncp_completo')
+    where l.condicao_de_aplicacao = 'compras_somente_comprasgov' and c.cobertura_compras = 'somente_comprasgov'
 )
 
 select * from lacunas_do_catalogo

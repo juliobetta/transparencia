@@ -853,14 +853,6 @@ export function getBadgeMetodologia(
     return "Fluxo em Aberto";
   }
 
-  if (alerta.tipoAnomalia === "desconto_nulo_pregao") {
-    return "Competitividade PNCP";
-  }
-
-  if (alerta.tipoAnomalia === "desagio_extremo_inexequibilidade") {
-    return "Preço muito abaixo do estimado";
-  }
-
   if (alerta.tipoAnomalia === "inconsistencia_vinculo_pessoal") {
     return "Harmonização Cadastral";
   }
@@ -925,12 +917,6 @@ export function getCardTitulo(
   if (alerta.tipoAnomalia === "retencao_patronal_rpps") {
     return "Retenção de Contribuição Patronal (RPPS)";
   }
-  if (alerta.tipoAnomalia === "desconto_nulo_pregao") {
-    return "Desconto Nulo em Pregão";
-  }
-  if (alerta.tipoAnomalia === "desagio_extremo_inexequibilidade") {
-    return "Preço muito abaixo do estimado";
-  }
   if (alerta.tipoAnomalia === "inconsistencia_vinculo_pessoal") {
     return "Inconsistência em Vínculos de Pessoal";
   }
@@ -974,12 +960,6 @@ export function getCardCtaLabel(
   if (alerta.tipoAnomalia === "retencao_patronal_rpps") {
     return "Verificar Repasse Patronal";
   }
-  if (alerta.tipoAnomalia === "desconto_nulo_pregao") {
-    return "Ver esta compra";
-  }
-  if (alerta.tipoAnomalia === "desagio_extremo_inexequibilidade") {
-    return "Ver esta compra";
-  }
   if (alerta.tipoAnomalia === "inconsistencia_vinculo_pessoal") {
     return "Auditar Vínculos Cadastrais";
   }
@@ -1007,7 +987,6 @@ export function getCardCtaUrl(
     portalSlug: alerta.portalSlug || portalSlug,
     tipoAnomalia: alerta.tipoAnomalia,
     ano: alerta.ano || anoContexto,
-    numeroControlePncp: alerta.numeroControlePncp,
   });
 }
 
@@ -1093,12 +1072,6 @@ export function buildRadarCivicoCards(
       if (alerta.tipoAnomalia === "retencao_patronal_rpps") {
         return "Passivo Tolerado";
       }
-      if (alerta.tipoAnomalia === "desconto_nulo_pregao") {
-        return "Margem Esperada";
-      }
-      if (alerta.tipoAnomalia === "desagio_extremo_inexequibilidade") {
-        return "Limite para Atenção";
-      }
       if (alerta.tipoAnomalia === "inconsistencia_vinculo_pessoal") {
         return "Padrão Constitucional";
       }
@@ -1124,12 +1097,6 @@ export function buildRadarCivicoCards(
         return {
           label: "Art. 40 da CF/88",
           url: urlLegislacao("constituicao", "art40"),
-        };
-      }
-      if (alerta.tipoAnomalia === "desconto_nulo_pregao") {
-        return {
-          label: "Art. 5º da Lei nº 14.133/2021",
-          url: urlLegislacao("lei14133", "art5"),
         };
       }
       if (alerta.tipoAnomalia === "inconsistencia_vinculo_pessoal") {
@@ -1170,7 +1137,6 @@ export function buildRadarCivicoCards(
         portalSlug: alerta.portalSlug || portalSlug,
         tipoAnomalia: alerta.tipoAnomalia,
         ano: alerta.ano || anoContexto,
-        numeroControlePncp: alerta.numeroControlePncp,
       },
       {
         entidade,
@@ -1194,7 +1160,6 @@ export function buildRadarCivicoCards(
       if (
         alerta.tipoAnomalia === "rombo_caixa" ||
         alerta.tipoAnomalia === "inadimplencia_aporte_rpps" ||
-        alerta.tipoAnomalia === "desconto_nulo_pregao" ||
         alerta.tipoAnomalia === "dependencia_transferencias" ||
         alerta.tipoAnomalia === "desidratacao_patrimonio_rpps"
       ) {
@@ -1214,8 +1179,6 @@ export function buildRadarCivicoCards(
       if (
         alerta.tipoAnomalia === "concentracao_dispensa" ||
         alerta.tipoAnomalia === "opacidade_gastos_genericos" ||
-        alerta.tipoAnomalia === "desconto_nulo_pregao" ||
-        alerta.tipoAnomalia === "desagio_extremo_inexequibilidade" ||
         alerta.tipoAnomalia === "dependencia_transferencias" ||
         alerta.tipoAnomalia === "despesa_pessoal_limite_lrf"
       ) {
@@ -1234,8 +1197,6 @@ export function buildRadarCivicoCards(
       if (
         alerta.tipoAnomalia === "concentracao_dispensa" ||
         alerta.tipoAnomalia === "opacidade_gastos_genericos" ||
-        alerta.tipoAnomalia === "desconto_nulo_pregao" ||
-        alerta.tipoAnomalia === "desagio_extremo_inexequibilidade" ||
         alerta.tipoAnomalia === "dependencia_transferencias" ||
         alerta.tipoAnomalia === "despesa_pessoal_limite_lrf"
       ) {

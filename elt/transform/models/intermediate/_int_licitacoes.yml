@@ -42,3 +42,50 @@ models:
         data_type: text
       - name: link_sistema_origem
         data_type: text
+      - name: valor_empenhado_liquido
+        data_type: numeric
+      - name: valor_liquidado
+        data_type: numeric
+      - name: valor_pago
+        data_type: numeric
+
+unit_tests:
+  - name: test_int_licitacoes_derivada_dos_empenhos
+    description: "Processo com empenho e sem registro na lista vira licitacao derivada por portal; numeracao diferente na propria lista (000010 contra 10/2026) nao duplica; o ComprasGov nao suprime a derivada; residuo vazio e ignorado"
+    model: int_licitacoes
+    overrides:
+      vars:
+        ano_inicial_historico: 2021
+    given:
+      - input: ref('stg_fiorilli__licitacoes')
+        rows:
+          - { portal_slug: "cidade-a", ano: 2026, empresa_id: "2", licitacao_numero: "000050", modalidade: "DISPENSA", objeto: "Lista municipal", situacao: "Homologado" }
+          - { portal_slug: "cidade-a", ano: 2026, empresa_id: "2", licitacao_numero: "000010", modalidade: "DISPENSA", objeto: "Dez", situacao: "Homologado" }
+      - input: ref('stg_fiorilli__contratos')
+        rows: []
+      - input: ref('seed_pncp_licitacoes_mapeamento')
+        rows: []
+      - input: ref('stg_pncp__compras')
+        rows:
+          - { portal_slug: "cidade-a", empresa_id: "2", ano_compra: 2026, sequencial_compra: 121, numero_compra: "121/2026", objeto_compra: "Compra do ComprasGov", modalidade_nome: "Pregao", situacao_compra_nome: "Divulgada no PNCP" }
+          - { portal_slug: "cidade-a", empresa_id: "2", ano_compra: 2026, sequencial_compra: 10, numero_compra: "10", objeto_compra: "Dez no ComprasGov", modalidade_nome: "Dispensa", situacao_compra_nome: "Divulgada no PNCP" }
+      - input: ref('fct_despesas')
+        rows:
+          - { portal_slug: "cidade-a", empresa_id: "2", licitacao_numero: "000300/26", licitacao_modalidade: "PREGÃO ELETRÔNICO", descricao: "Segundo empenho", data_empenho: "2026-03-02", empenhado_liquido: 200.00, liquidado: 100.00, pago: 0.00 }
+          - { portal_slug: "cidade-a", empresa_id: "2", licitacao_numero: "000300/26", licitacao_modalidade: "PREGÃO ELETRÔNICO", descricao: "Primeiro empenho", data_empenho: "2026-03-01", empenhado_liquido: 300.00, liquidado: 300.00, pago: 50.00 }
+          - { portal_slug: "cidade-a", empresa_id: "2", licitacao_numero: "000300/26", licitacao_modalidade: "PREGÃO ELETRÔNICO", descricao: "Primeiro empenho", data_empenho: "2026-03-05", empenhado_liquido: 10.00, liquidado: 0.00, pago: 0.00 }
+          - { portal_slug: "cidade-b", empresa_id: "1", licitacao_numero: "000300/26", licitacao_modalidade: "DISPENSA", descricao: "Outra cidade", data_empenho: "2026-04-01", empenhado_liquido: 77.00, liquidado: 7.00, pago: 1.00 }
+          - { portal_slug: "cidade-a", empresa_id: "2", licitacao_numero: "000050/26", licitacao_modalidade: "DISPENSA", descricao: "Ja esta na lista", data_empenho: "2026-03-01", empenhado_liquido: 5.00, liquidado: 5.00, pago: 5.00 }
+          - { portal_slug: "cidade-a", empresa_id: "2", licitacao_numero: "000121/26", licitacao_modalidade: "PREGÃO", descricao: "Ja esta no ComprasGov", data_empenho: "2026-03-01", empenhado_liquido: 6.00, liquidado: 6.00, pago: 6.00 }
+          - { portal_slug: "cidade-a", empresa_id: "2", licitacao_numero: "000010/26", licitacao_modalidade: "DISPENSA", descricao: "Dez", data_empenho: "2026-03-01", empenhado_liquido: 8.00, liquidado: 8.00, pago: 8.00 }
+          - { portal_slug: "cidade-a", empresa_id: "2", licitacao_numero: "      /", licitacao_modalidade: "", descricao: "Residuo", data_empenho: "2026-03-01", empenhado_liquido: 9.00, liquidado: 9.00, pago: 9.00 }
+          - { portal_slug: "cidade-a", empresa_id: "2", licitacao_numero: "", licitacao_modalidade: "", descricao: "Sem processo", data_empenho: "2026-03-01", empenhado_liquido: 9.00, liquidado: 9.00, pago: 9.00 }
+    expect:
+      rows:
+        - { portal_slug: "cidade-a", ano: 2026, empresa_id: "2", licitacao_numero: "000050", modalidade: "DISPENSA", objeto: "Lista municipal", valor_empenhado_liquido: null, fonte_objeto: "municipal" }
+        - { portal_slug: "cidade-a", ano: 2026, empresa_id: "2", licitacao_numero: "000010", modalidade: "DISPENSA", objeto: "Dez", valor_empenhado_liquido: null, fonte_objeto: "municipal" }
+        - { portal_slug: "cidade-a", ano: 2026, empresa_id: "2", licitacao_numero: "121/2026", modalidade: "Pregao", objeto: "Compra do ComprasGov", valor_empenhado_liquido: null, fonte_objeto: "pncp" }
+        - { portal_slug: "cidade-a", ano: 2026, empresa_id: "2", licitacao_numero: "10", modalidade: "Dispensa", objeto: "Dez no ComprasGov", valor_empenhado_liquido: null, fonte_objeto: "pncp" }
+        - { portal_slug: "cidade-a", ano: 2026, empresa_id: "2", licitacao_numero: "000121", modalidade: "pregao", objeto: "Ja esta no ComprasGov", valor_empenhado_liquido: "6.00", fonte_objeto: "empenhos_do_portal" }
+        - { portal_slug: "cidade-a", ano: 2026, empresa_id: "2", licitacao_numero: "000300", modalidade: "pregao_eletronico", objeto: "Primeiro empenho; Segundo empenho", valor_empenhado_liquido: "510.00", fonte_objeto: "empenhos_do_portal" }
+        - { portal_slug: "cidade-b", ano: 2026, empresa_id: "1", licitacao_numero: "000300", modalidade: "dispensa", objeto: "Outra cidade", valor_empenhado_liquido: "77.00", fonte_objeto: "empenhos_do_portal" }

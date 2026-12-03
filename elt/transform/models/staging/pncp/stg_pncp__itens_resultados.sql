@@ -2,21 +2,7 @@
 -- Casts text → numeric/integer/date e padroniza fornecedores e valores homologados.
 
 with source as (
-    select * from (
-        {{ pncp_origens('itens_resultados', ['numero_controle_pncp', 'cnpj_orgao', 'ano_compra', 'sequencial_compra', 'numero_item', 'sequencial_resultado', 'fornecedor_cnpj_cpf', 'fornecedor_nome', 'valor_unitario_homologado', 'valor_total_homologado', 'percentual_desconto', 'situacao_resultado', 'data_resultado', 'data_extracao']) }}
-    ) origens
-    where origem_dado = 'api_pncp'
-        or not exists (
-            select 1
-            from ({{ pncp_compras_da_api() }}) api
-            where api.cnpj_clean = regexp_replace(coalesce(origens.cnpj_orgao, ''), '[^0-9]', '', 'g')
-                and api.ano_compra = nullif(trim(origens.ano_compra), '')
-                and api.sequencial_compra = nullif(trim(origens.sequencial_compra), '')
-        )
-),
-
-orgaos_dedup as (
-    {{ pncp_orgaos_por_cnpj() }}
+    {{ pncp_origens('itens_resultados', ['numero_controle_pncp', 'cnpj_orgao', 'ano_compra', 'sequencial_compra', 'numero_item', 'sequencial_resultado', 'fornecedor_cnpj_cpf', 'fornecedor_nome', 'valor_unitario_homologado', 'valor_total_homologado', 'percentual_desconto', 'situacao_resultado', 'data_resultado', 'data_extracao']) }}
 ),
 
 portais_ibge as (
@@ -63,7 +49,7 @@ renamed as (
 select
     r.numero_controle_pncp,
     r.cnpj_orgao,
-    coalesce(o.portal_slug, pt.portal_slug) as portal_slug,
+    pt.portal_slug as portal_slug,
     r.ano_compra,
     r.sequencial_compra,
     r.numero_item,
@@ -77,9 +63,5 @@ select
     r.data_resultado,
     r.origem_dado
 from renamed r
-left join orgaos_dedup o
-    on r.origem_dado = 'api_pncp'
-    and o.cnpj_clean = regexp_replace(coalesce(r.cnpj_orgao, ''), '[^0-9]', '', 'g')
 left join portais_ibge pt
-    on r.origem_dado = 'repositorio_comprasgov'
-    and pt.cod_ibge = r.cod_ibge
+    on pt.cod_ibge = r.cod_ibge

@@ -6,15 +6,11 @@ export interface BuildAlertaUrlOptions {
 }
 
 export type AlertaUrlInput = Pick<RadarCivicoAlertaDTO, "tipoAnomalia"> &
-  Partial<
-    Pick<RadarCivicoAlertaDTO, "portalSlug" | "ano" | "numeroControlePncp">
-  >;
+  Partial<Pick<RadarCivicoAlertaDTO, "portalSlug" | "ano">>;
 
 interface AnomalyRouteConfig {
   path: string;
   anchor?: string;
-  /** Alerta que aponta uma compra: abre o modal dela via `?compra=`. */
-  isCompra?: boolean;
 }
 
 function getAnomalyRouteConfig(tipoAnomalia: TipoAnomalia): AnomalyRouteConfig {
@@ -41,10 +37,6 @@ function getAnomalyRouteConfig(tipoAnomalia: TipoAnomalia): AnomalyRouteConfig {
       return { path: "/previdencia", anchor: "#patrimonio" };
     case "concentracao_dispensa":
       return { path: "/licitacoes" };
-    case "desconto_nulo_pregao":
-      return { path: "/licitacoes", isCompra: true };
-    case "desagio_extremo_inexequibilidade":
-      return { path: "/licitacoes", isCompra: true };
     default:
       return { path: "" };
   }
@@ -81,13 +73,6 @@ export function buildAlertaUrl(
     alerta.ano > 0
   ) {
     queryParams.push(`ano=${alerta.ano}`);
-  }
-
-  if (config.isCompra) {
-    const cleanCompra = alerta.numeroControlePncp?.trim();
-    if (cleanCompra) {
-      queryParams.push(`compra=${encodeURIComponent(cleanCompra)}`);
-    }
   }
 
   const cleanEntidade = opts?.entidade?.trim();

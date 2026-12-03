@@ -9,7 +9,7 @@ models:
     columns:
       - name: origem_dado
         data_type: text
-        description: "Origem da compra: api_pncp ou repositorio_comprasgov."
+        description: "Origem da compra: repositorio_comprasgov."
       - name: item_id
         data_type: text
         constraints:

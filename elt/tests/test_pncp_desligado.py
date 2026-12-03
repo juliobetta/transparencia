@@ -1,4 +1,4 @@
-"""Com a API do PNCP desligada (padrão), as compras vêm só do repositório do ComprasGov."""
+"""A API do PNCP saiu do pipeline: as compras vêm só do repositório do ComprasGov."""
 
 import json
 from pathlib import Path
@@ -10,7 +10,7 @@ from elt.conftest import _run_dbt
 STAGING_MODELS = ("stg_pncp__compras", "stg_pncp__itens", "stg_pncp__itens_resultados")
 
 
-def _compiled(pg, target_path: Path, model: str, **variables: bool) -> str:
+def _compiled(pg, target_path: Path, model: str) -> str:
     _run_dbt(
         pg.url(),
         "compile",
@@ -19,26 +19,17 @@ def _compiled(pg, target_path: Path, model: str, **variables: bool) -> str:
         "--target-path",
         str(target_path),
         "--vars",
-        json.dumps({"test_mode": True, **variables}),
+        json.dumps({"test_mode": True}),
     )
     return next(target_path.rglob(f"{model}.sql")).read_text(encoding="utf-8")
 
 
 @pytest.mark.usefixtures("engine")
 @pytest.mark.parametrize("model", STAGING_MODELS)
-def test_default_staging_never_reads_raw_pncp(pg, tmp_path, model):
+def test_staging_never_reads_raw_pncp(pg, tmp_path, model):
     sql = _compiled(pg, tmp_path, model)
 
     assert "raw_pncp" not in sql
-    assert "raw_comprasgov" in sql
-
-
-@pytest.mark.usefixtures("engine")
-@pytest.mark.parametrize("model", STAGING_MODELS)
-def test_turning_the_api_on_brings_raw_pncp_back(pg, tmp_path, model):
-    sql = _compiled(pg, tmp_path, model, usar_api_pncp=True)
-
-    assert "raw_pncp" in sql
     assert "raw_comprasgov" in sql
 
 

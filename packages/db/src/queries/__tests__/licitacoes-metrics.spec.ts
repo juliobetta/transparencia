@@ -699,4 +699,59 @@ describe("licitacoes-metrics", () => {
       expect(lic?.objeto).toBe("Aquisição de medicamentos");
     });
   });
+
+  describe("licitação derivada dos empenhos", () => {
+    it("devolve os valores somados dos empenhos, fora de 'em andamento', e isola por portal (Regra 23)", async () => {
+      const OTHER_PORTAL = createFixturePortalSlug();
+      try {
+        const derivada = {
+          ano: 2026,
+          licitacaoNumero: "000121",
+          modalidade: "pregao_eletronico",
+          situacao: "",
+          situacaoCodigo: "nao_informada",
+          fonteObjeto: "empenhos_do_portal",
+        };
+        await seedLicitacao({
+          ...derivada,
+          portalSlug: FIXTURE_PORTAL,
+          objeto: "Aquisição de merenda; Entrega de gás",
+          valor: 143721.96,
+          valorEstimado: null,
+          valorEmpenhadoLiquido: 143721.96,
+          valorLiquidado: 96200,
+          valorPago: 0,
+        });
+        await seedLicitacao({
+          ...derivada,
+          portalSlug: OTHER_PORTAL,
+          objeto: "Outro município",
+          valor: 10,
+          valorEstimado: null,
+          valorEmpenhadoLiquido: 10,
+          valorLiquidado: 10,
+          valorPago: 10,
+        });
+
+        const detalhe = await getLicitacaoByNumero(
+          FIXTURE_PORTAL,
+          "000121",
+          2026,
+        );
+        expect(detalhe?.fonteObjeto).toBe("empenhos_do_portal");
+        expect(detalhe?.valorEmpenhadoLiquido).toBe(143721.96);
+        expect(detalhe?.valorLiquidado).toBe(96200);
+        expect(detalhe?.valorPago).toBe(0);
+        expect(detalhe?.valorHomologado).toBeNull();
+
+        const emAndamento = await getLicitacoesEmAndamentoMetrics(
+          FIXTURE_PORTAL,
+          { ano: 2026 },
+        );
+        expect(emAndamento).toEqual([]);
+      } finally {
+        await cleanupFixtures(OTHER_PORTAL);
+      }
+    });
+  });
 });

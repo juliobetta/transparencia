@@ -272,6 +272,45 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("licitação derivada dos empenhos não mostra o bloco de itens e avisa que o valor vem dos empenhos", () => {
+    const derivada: LicitacaoEmAndamentoDTO = {
+      ...sampleItems[0],
+      licitacaoNumero: "000145",
+      objeto: "Serviços médicos complementares",
+      situacao: "",
+      situacaoCodigo: "nao_informada",
+      valor: 216451.76,
+      valorEstimado: null,
+      fonteObjeto: "empenhos_do_portal",
+      valorEmpenhadoLiquido: 216451.76,
+      valorLiquidado: 216451.76,
+      valorPago: 100,
+    };
+    render(<LicitacoesEmAndamentoSection licitacoes={[derivada]} />);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "000145" })[0]);
+
+    expect(screen.getByTestId("aviso-licitacao-derivada")).toHaveTextContent(
+      "soma desses empenhos",
+    );
+    expect(screen.getByText("Empenhado")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: /Itens Licitados/i }),
+    ).toBeNull();
+    expect(screen.queryByText(/itens listados/i)).toBeNull();
+
+    const link = screen.getByRole("link", { name: /Consultar no PNCP/i });
+    expect(link).toHaveAttribute(
+      "href",
+      "https://pncp.gov.br/app/editais?q=145%2F2025",
+    );
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getAllByText("Derivada dos empenhos").length).toBeGreaterThan(
+      0,
+    );
+  });
+
   it("exibe valorHomologado e badge de economia quando homologado", () => {
     const itemHomologado: LicitacaoEmAndamentoDTO[] = [
       {

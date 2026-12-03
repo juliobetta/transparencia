@@ -20,12 +20,12 @@ function compra(dados: {
   unidade?: string | null;
   razaoSocial?: string | null;
   linkSistemaOrigem?: string | null;
-  origemDado?: "api_pncp" | "repositorio_comprasgov";
+  origemDado?: "repositorio_comprasgov";
 }) {
   return {
     portal_slug: dados.portalSlug,
     numero_controle_pncp: dados.controle,
-    origem_dado: dados.origemDado ?? "api_pncp",
+    origem_dado: dados.origemDado ?? "repositorio_comprasgov",
     ano: dados.ano ?? 2031,
     modalidade: "pregao_eletronico",
     situacao_compra: dados.situacao ?? "divulgada_no_pncp",
@@ -217,47 +217,6 @@ describe("getComprasPncp", () => {
           }),
         ])
         .execute();
-      await db
-        .insertInto("fct_licitacoes_itens")
-        .values([
-          {
-            portal_slug: PORTAL_RICO,
-            ano: 2032,
-            origem_dado: "api_pncp",
-            item_id: "teste-rico-9",
-            numero_controle_pncp: "teste-rico-9",
-            modalidade: "pregao_eletronico",
-            licitacao_numero: "9",
-            numero_item: 1,
-            valor_total_estimado: 100,
-            valor_total_homologado: 70,
-          },
-          {
-            portal_slug: PORTAL_RICO,
-            ano: 2032,
-            origem_dado: "repositorio_comprasgov",
-            item_id: "teste-rico-cg-9",
-            numero_controle_pncp: "teste-rico-cg-9",
-            modalidade: "pregao_eletronico",
-            licitacao_numero: "9",
-            numero_item: 1,
-            valor_total_estimado: 5000,
-            valor_total_homologado: 4000,
-          },
-          {
-            portal_slug: OUTRO_PORTAL,
-            ano: 2032,
-            origem_dado: "api_pncp",
-            item_id: "teste-outro-7",
-            numero_controle_pncp: "teste-outro-7",
-            modalidade: "pregao_eletronico",
-            licitacao_numero: "7",
-            numero_item: 1,
-            valor_total_estimado: 100,
-            valor_total_homologado: 1,
-          },
-        ])
-        .execute();
     });
 
     it("normaliza a caixa do órgão sem restaurar acentos e preserva siglas", async () => {
@@ -324,7 +283,6 @@ describe("getComprasPncp", () => {
       expect(igual.valorHomologadoSituacao).toBe("nao_informado");
       expect(menor.valorHomologadoSituacao).toBe("nao_informado");
       expect(menor.economia).toBeNull();
-      expect(menor.anomaliaDesconto).toEqual({ situacao: "nao_avaliada" });
     });
 
     it("monta o link do PNCP só quando o número de controle tem o formato esperado", async () => {
@@ -341,28 +299,6 @@ describe("getComprasPncp", () => {
       expect((await buscar("com-itens")).linkSistemaOrigem).toBe(
         "https://www.portaldecompraspublicas.com.br/x",
       );
-    });
-
-    it("marca a anomalia como não avaliada sem itens e usa a soma dos itens do próprio município", async () => {
-      expect((await buscar("srp")).anomaliaDesconto).toEqual({
-        situacao: "nao_avaliada",
-      });
-      expect(
-        (await buscar("11111111000111-1-000007/2032")).anomaliaDesconto,
-      ).toEqual({
-        situacao: "nao_avaliada",
-      });
-      // compra do ComprasGov nunca é avaliada, e seus itens não entram na soma da compra da API de mesmo número
-      expect((await buscar("so-comprasgov-9")).anomaliaDesconto).toEqual({
-        situacao: "nao_avaliada",
-      });
-      const comItens = await buscar("com-itens");
-      expect(comItens.anomaliaDesconto).toEqual({
-        situacao: "avaliada",
-        somaEstimadaItens: 100,
-        somaHomologadaItens: 70,
-        percentualDesconto: 30,
-      });
     });
   });
 
@@ -433,17 +369,18 @@ describe("getComprasPncp", () => {
         .values([
           {
             portal_slug: PORTAL_TESTE,
-            cobertura_compras: "pncp_completo",
-            total_compras_api_pncp: 2,
+            cobertura_compras: "portal_proprio",
             total_compras_repositorio_comprasgov: 0,
           },
         ])
         .execute();
       const resultado = await getComprasPncp({ portalSlug: PORTAL_TESTE });
-      expect(resultado.coberturaCompras).toBe("pncp_completo");
+      expect(resultado.coberturaCompras).toBe("portal_proprio");
       expect(resultado.avisoCoberturaCompras).toBeNull();
       expect(
-        resultado.compras.every((item) => item.origemDado === "api_pncp"),
+        resultado.compras.every(
+          (item) => item.origemDado === "repositorio_comprasgov",
+        ),
       ).toBe(true);
     });
 
@@ -453,7 +390,6 @@ describe("getComprasPncp", () => {
         .values({
           portal_slug: OUTRO_PORTAL,
           cobertura_compras: "somente_comprasgov",
-          total_compras_api_pncp: 0,
           total_compras_repositorio_comprasgov: 1,
         })
         .execute();

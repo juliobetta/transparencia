@@ -305,110 +305,6 @@ caprem_patronal_anomalias as (
       and ano >= {{ var('ano_inicial_historico', 2021) }}
 ),
 
-parametros_desconto as (
-    select
-        max(valor_num) filter (where chave = 'desconto_esperado_pregao_percentual') as desconto_esperado_pregao_percentual,
-        max(valor_num) filter (where chave = 'desagio_extremo_percentual') as desagio_extremo_percentual,
-        max(valor_num) filter (where chave = 'valor_minimo_licitacao_anomalia_reais') as valor_minimo_licitacao_anomalia_reais,
-        max(valor_num) filter (where chave = 'valor_unitario_homologado_simbolico_reais') as valor_unitario_homologado_simbolico_reais,
-        max(valor_num) filter (where chave = 'percentual_homologado_simbolico_minimo') as percentual_homologado_simbolico_minimo
-    from {{ ref('seed_constantes_fiscais') }}
-    where dominio = 'qualidade_dado'
-),
-
-licitacoes_itens_agrupadas as (
-    select
-        i.portal_slug,
-        i.numero_controle_pncp,
-        min(i.ano) as ano,
-        min(i.licitacao_numero) as licitacao_numero,
-        -- desconto nulo: todos os itens homologados da compra (inclusive os de valor simbolico)
-        sum(i.valor_total_estimado) as total_estimado,
-        sum(i.valor_total_homologado) as total_homologado,
-        case
-            when sum(i.valor_total_estimado) > 0
-            then round(((sum(i.valor_total_estimado) - sum(i.valor_total_homologado)) / sum(i.valor_total_estimado) * 100.0)::numeric, 2)
-            else 0.00
-        end as desconto_global,
-        -- desagio: so itens comparaveis (quantidade, preco estimado e preco homologado acima do simbolico)
-        sum(i.valor_total_estimado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0 and coalesce(i.valor_unitario_homologado, 0) > pd.valor_unitario_homologado_simbolico_reais) as total_estimado_comparavel,
-        sum(i.valor_total_homologado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0 and coalesce(i.valor_unitario_homologado, 0) > pd.valor_unitario_homologado_simbolico_reais) as total_homologado_comparavel,
-        -- desagio pelo preco unitario, ponderado pela quantidade estimada: homologar so parte da
-        -- quantidade nao e desconto de preco; nulo quando nao ha como calcular
-        case
-            when sum(i.quantidade * i.valor_unitario_estimado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0 and coalesce(i.valor_unitario_homologado, 0) > pd.valor_unitario_homologado_simbolico_reais) > 0
-            then round(((sum(i.quantidade * i.valor_unitario_estimado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0 and coalesce(i.valor_unitario_homologado, 0) > pd.valor_unitario_homologado_simbolico_reais) - sum(i.quantidade * i.valor_unitario_homologado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0 and coalesce(i.valor_unitario_homologado, 0) > pd.valor_unitario_homologado_simbolico_reais)) / sum(i.quantidade * i.valor_unitario_estimado) filter (where i.quantidade > 0 and i.valor_unitario_estimado > 0 and coalesce(i.valor_unitario_homologado, 0) > pd.valor_unitario_homologado_simbolico_reais) * 100.0)::numeric, 2)
-        end as desagio_preco_unitario,
-        -- credenciamento e registro de precos nao tem um preco unico a comparar com o estimado
-        coalesce(bool_or(i.modalidade = 'credenciamento' or i.registro_de_precos), false) as sem_preco_unico,
-        -- registro de precos ou modalidade desconhecidos (coleta antiga sem esses campos) nao permitem afirmar
-        -- que ha um preco unico: sem alerta de desagio ate a recarga
-        coalesce(bool_or(i.registro_de_precos is null or (i.modalidade = 'nao_informada' and i.modalidade_id is null)), false) as modalidade_ou_registro_desconhecido,
-        -- so modalidades em que o preco disputa contra a estimativa (pregao, concorrencia); contratacao direta
-        -- (dispensa, inexigibilidade) nunca gera alerta de desagio
-        coalesce(bool_or(m.disputa_de_preco), false) as disputa_de_preco,
-        -- a modalidade vem da propria compra: o numero da licitacao pode repetir entre modalidades
-        coalesce(bool_or(i.modalidade like '%pregao%'), false) as eh_pregao,
-        -- item com preco fora de escala (unidade ou valor trocado na origem) nao e desconto nulo
-        coalesce(bool_or(i.preco_inconsistente), false) as tem_preco_inconsistente
-    from {{ ref('fct_licitacoes_itens') }} i
-    left join {{ ref('seed_pncp_modalidades') }} m
-        on m.modalidade = i.modalidade
-    cross join parametros_desconto pd
-    -- so compras da API do PNCP: o repositorio do ComprasGov e um subconjunto e nao sustenta suspeita de preco
-    -- com a API do PNCP desligada (var usar_api_pncp) nao ha origem aqui e os alertas de preco ficam vazios, de proposito
-    where i.origem_dado = 'api_pncp'
-      and i.valor_total_homologado is not null
-      and i.ano >= {{ var('ano_inicial_historico', 2021) }}
-    group by i.portal_slug, i.numero_controle_pncp
-),
-
-desconto_nulo_anomalias as (
-    select
-        i.portal_slug,
-        i.ano,
-        'desconto_nulo_pregao'::text as tipo_anomalia,
-        ('compra_' || lower(regexp_replace(trim(i.numero_controle_pncp), '[^a-zA-Z0-9]+', '_', 'g')))::text as dimensao_referencia,
-        i.desconto_global::numeric as valor_observado,
-        pd.desconto_esperado_pregao_percentual::numeric as valor_esperado,
-        round((pd.desconto_esperado_pregao_percentual - i.desconto_global)::numeric, 2) as desvio_percentual,
-        1::integer as mes_inicial,
-        12::integer as mes_final,
-        i.licitacao_numero::text as licitacao_numero,
-        i.numero_controle_pncp::text as numero_controle_pncp,
-        'limite_competitividade_pregao'::text as metodo_deteccao
-    from licitacoes_itens_agrupadas i
-    cross join parametros_desconto pd
-    where i.eh_pregao
-      and not i.tem_preco_inconsistente
-      and i.desconto_global < 1.00
-      and i.total_homologado >= pd.valor_minimo_licitacao_anomalia_reais
-),
-
-desagio_extremo_anomalias as (
-    select
-        portal_slug,
-        ano,
-        'desagio_extremo_inexequibilidade'::text as tipo_anomalia,
-        ('compra_' || lower(regexp_replace(trim(numero_controle_pncp), '[^a-zA-Z0-9]+', '_', 'g')))::text as dimensao_referencia,
-        desagio_preco_unitario::numeric as valor_observado,
-        pd.desagio_extremo_percentual::numeric as valor_esperado,
-        round((desagio_preco_unitario - pd.desagio_extremo_percentual)::numeric, 2) as desvio_percentual,
-        1::integer as mes_inicial,
-        12::integer as mes_final,
-        licitacao_numero::text as licitacao_numero,
-        numero_controle_pncp::text as numero_controle_pncp,
-        'limite_desagio_extremo'::text as metodo_deteccao
-    from licitacoes_itens_agrupadas
-    cross join parametros_desconto pd
-    where desagio_preco_unitario >= pd.desagio_extremo_percentual
-      and total_estimado_comparavel >= pd.valor_minimo_licitacao_anomalia_reais
-      and disputa_de_preco
-      and not sem_preco_unico
-      and not modalidade_ou_registro_desconhecido
-      and total_homologado_comparavel >= total_estimado_comparavel * pd.percentual_homologado_simbolico_minimo / 100.0
-),
-
 pessoal_filtrado as (
     select
         portal_slug,
@@ -593,10 +489,6 @@ todas_anomalias as (
     union all
     select * from caprem_patronal_anomalias
     union all
-    select * from desconto_nulo_anomalias
-    union all
-    select * from desagio_extremo_anomalias
-    union all
     select * from pessoal_divergencias_anomalias
     union all
     select * from dependencia_transferencias_anomalias
@@ -617,16 +509,6 @@ select
         when tipo_anomalia = 'inadimplencia_aporte_rpps' then
             case
                 when desvio_percentual > 30.0 then 'critico'
-                else 'alto'
-            end
-        when tipo_anomalia = 'desconto_nulo_pregao' then
-            case
-                when valor_observado <= 0.20 or desvio_percentual >= 9.80 then 'critico'
-                else 'alto'
-            end
-        when tipo_anomalia = 'desagio_extremo_inexequibilidade' then
-            case
-                when valor_observado >= 65.00 then 'critico'
                 else 'alto'
             end
         when tipo_anomalia = 'inconsistencia_vinculo_pessoal' then

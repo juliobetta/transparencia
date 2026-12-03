@@ -190,9 +190,7 @@ def engine(pg):
     # dbt cria staging/intermediate (views) em public e marts (views em test_mode) em analytics
     _run_dbt(pg_url, "deps")
     _run_dbt(pg_url, "seed")
-    # A suíte cobre a união completa (API + repositório); o padrão de produção, com a API desligada, tem teste de
-    # compilação próprio em elt/tests/test_pncp_desligado.py.
-    _run_dbt(pg_url, "run", "--vars", '{"test_mode": true, "usar_api_pncp": true}')
+    _run_dbt(pg_url, "run", "--vars", '{"test_mode": true}')
     return eng
 
 

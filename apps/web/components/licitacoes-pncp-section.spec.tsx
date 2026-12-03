@@ -207,32 +207,6 @@ describe("LicitacoesPncpSection", () => {
     expect(container.textContent).not.toMatch(/inexequ/i);
   });
 
-  it.each([
-    [true, /em registro de preços, o valor homologado não é o que foi gasto/],
-    [null, /não informou se a compra é registro de preços/],
-    [false, /não é homologada ou não tem itens registrados/],
-  ])(
-    "modal: desconto não avaliado com registro de preços %s",
-    (registroDePrecos, texto) => {
-      desenhar({
-        pncp: pncpComUma(),
-        searchParams: { compra: "rp" },
-        destaque: makeCompra({
-          numeroControlePncp: "rp",
-          registroDePrecos,
-          anomaliaDesconto: { situacao: "nao_avaliada" },
-        }),
-      });
-      const frase = within(screen.getByRole("dialog")).getByText(
-        /Desconto nos itens não avaliado/,
-      );
-      expect(frase).toHaveTextContent(texto);
-      if (registroDePrecos === null) {
-        expect(frase).not.toHaveTextContent(/em registro de preços/);
-      }
-    },
-  );
-
   it("compra inexistente: avisa, não abre modal e limpa o parâmetro da URL", async () => {
     const onUrlUpdate = vi.fn();
     desenhar({
@@ -410,20 +384,6 @@ describe("LicitacoesPncpSection", () => {
   describe("cobertura das compras", () => {
     const aviso = "Aqui aparecem as compras publicadas pelo ComprasGov.";
 
-    it("cidade com a API do PNCP mostra o aviso da lacuna: demais órgãos só aparecem pelo ComprasGov", () => {
-      desenhar({
-        pncp: {
-          ...pncpComUma(),
-          avisoCoberturaCompras:
-            "Dos demais órgãos municipais, aparecem só as publicadas pelo ComprasGov.",
-        },
-      });
-      expect(
-        screen.getByTestId("aviso-compras-pncp-e-comprasgov"),
-      ).toHaveTextContent("só as publicadas pelo ComprasGov");
-      expect(screen.queryByTestId("aviso-somente-comprasgov")).toBeNull();
-    });
-
     it("cidade só com ComprasGov e com compras mostra o aviso acima da lista, sem o aviso de série do PNCP", () => {
       const pncp = {
         ...pncpComUma(),
@@ -435,9 +395,6 @@ describe("LicitacoesPncpSection", () => {
         aviso,
       );
       expect(screen.queryByTestId("aviso-cobertura-pncp")).toBeNull();
-      expect(
-        screen.queryByTestId("aviso-compras-pncp-e-comprasgov"),
-      ).toBeNull();
     });
 
     it("cidade só com ComprasGov usa descrição e rodapé próprios, sem 'declarados pela Prefeitura', e não soma valores em reais", () => {

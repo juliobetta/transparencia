@@ -23,7 +23,7 @@ describe("radar-civico-alertas", () => {
       await seedAnomaliaFiscal({
         portalSlug: PORTAL,
         ano: 2025,
-        tipoAnomalia: "desagio_extremo_inexequibilidade",
+        tipoAnomalia: "concentracao_dispensa",
         dimensaoReferencia: "compra_chave_teste",
         grauSeveridade: "alto",
         numeroControlePncp: "00000000000100-1-000001/2025",
@@ -39,9 +39,8 @@ describe("radar-civico-alertas", () => {
       const alertas = await getRadarCivicoAlertas(PORTAL);
 
       expect(
-        alertas.find(
-          (a) => a.tipoAnomalia === "desagio_extremo_inexequibilidade",
-        )?.numeroControlePncp,
+        alertas.find((a) => a.tipoAnomalia === "concentracao_dispensa")
+          ?.numeroControlePncp,
       ).toBe("00000000000100-1-000001/2025");
       expect(
         alertas.find((a) => a.tipoAnomalia === "rombo_caixa")
@@ -341,67 +340,6 @@ describe("radar-civico-alertas", () => {
       expect(patronal?.valorEsperado).toBe(0);
       expect(patronal?.licitacaoNumero).toBeNull();
       expect(patronal?.metodoDeteccao).toBe("fluxo_patronal_em_aberto");
-    });
-
-    it("deve carregar e mapear corretamente anomalias de compras públicas do PNCP (desconto nulo e deságio extremo)", async () => {
-      await seedAnomaliaFiscal({
-        portalSlug: PORTAL,
-        ano: 2026,
-        tipoAnomalia: "desconto_nulo_pregao",
-        dimensaoReferencia: "licitacao_000517",
-        grauSeveridade: "critico",
-        desvioPercentual: 10.0,
-        valorObservado: 0.0,
-        valorEsperado: 10.0,
-        mesInicial: 1,
-        mesFinal: 12,
-        licitacaoNumero: "000517",
-        metodoDeteccao: "limite_competitividade_pregao",
-      });
-
-      await seedAnomaliaFiscal({
-        portalSlug: PORTAL,
-        ano: 2026,
-        tipoAnomalia: "desagio_extremo_inexequibilidade",
-        dimensaoReferencia: "licitacao_000290",
-        grauSeveridade: "critico",
-        desvioPercentual: 22.37,
-        valorObservado: 72.37,
-        valorEsperado: 50.0,
-        mesInicial: 1,
-        mesFinal: 12,
-        licitacaoNumero: "000290",
-        metodoDeteccao: "limite_desagio_extremo",
-      });
-
-      const alertas = await getRadarCivicoAlertas(PORTAL);
-      expect(alertas).toHaveLength(2);
-
-      const descontoNulo = alertas.find(
-        (a) => a.tipoAnomalia === "desconto_nulo_pregao",
-      );
-      expect(descontoNulo).toBeDefined();
-      expect(descontoNulo?.dimensaoReferencia).toBe("licitacao_000517");
-      expect(descontoNulo?.grauSeveridade).toBe("critico");
-      expect(descontoNulo?.desvioPercentual).toBe(10.0);
-      expect(descontoNulo?.valorObservado).toBe(0.0);
-      expect(descontoNulo?.valorEsperado).toBe(10.0);
-      expect(descontoNulo?.licitacaoNumero).toBe("000517");
-      expect(descontoNulo?.metodoDeteccao).toBe(
-        "limite_competitividade_pregao",
-      );
-
-      const desagioExtremo = alertas.find(
-        (a) => a.tipoAnomalia === "desagio_extremo_inexequibilidade",
-      );
-      expect(desagioExtremo).toBeDefined();
-      expect(desagioExtremo?.dimensaoReferencia).toBe("licitacao_000290");
-      expect(desagioExtremo?.grauSeveridade).toBe("critico");
-      expect(desagioExtremo?.desvioPercentual).toBe(22.37);
-      expect(desagioExtremo?.valorObservado).toBe(72.37);
-      expect(desagioExtremo?.valorEsperado).toBe(50.0);
-      expect(desagioExtremo?.licitacaoNumero).toBe("000290");
-      expect(desagioExtremo?.metodoDeteccao).toBe("limite_desagio_extremo");
     });
 
     it("deve carregar e mapear corretamente anomalia de inconsistência de vínculos de pessoal", async () => {
