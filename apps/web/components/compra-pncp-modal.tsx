@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, fmtCurrency, fmtDate, fmtPercent } from "@transparencia/ui";
+import { Badge, fmtCurrency, fmtDate } from "@transparencia/ui";
 import { ExternalLink } from "lucide-react";
 import type { CompraPncpLinha } from "@/app/[portalSlug]/licitacoes/view-model-tce";
 import { LicitacaoDetalheModal } from "./licitacao-detalhe-modal";
@@ -92,29 +92,6 @@ export function ExternalAnchor({
 }
 
 /** Registro de preços desconhecido (`null`) nunca vira "é registro de preços": o texto diz que não dá para saber. */
-const unevaluatedDiscountReason = (
-  registroDePrecos: boolean | null,
-): string => {
-  if (registroDePrecos === true) {
-    return "Desconto nos itens não avaliado: em registro de preços, o valor homologado não é o que foi gasto.";
-  }
-  if (registroDePrecos === null) {
-    return "Desconto nos itens não avaliado: a Prefeitura não informou se a compra é registro de preços.";
-  }
-  return "Desconto nos itens não avaliado: a compra não é homologada ou não tem itens registrados.";
-};
-
-const discountNote = (compra: CompraPncpLinha): string => {
-  const { anomaliaDesconto } = compra;
-  if (anomaliaDesconto.situacao === "nao_avaliada") {
-    return unevaluatedDiscountReason(compra.registroDePrecos);
-  }
-  const desconto = anomaliaDesconto.percentualDesconto;
-  return desconto === null
-    ? "Calculado pela soma dos itens registrados; sem base para o desconto."
-    : `Desconto de ${fmtPercent(desconto, 1)} sobre o estimado. Calculado pela soma dos itens registrados.`;
-};
-
 const UNKNOWN_MODALITY_NOTE =
   "A Prefeitura não informou a modalidade desta compra ao PNCP.";
 
@@ -169,7 +146,6 @@ export function CompraPncpModal({ compra, onClose }: CompraPncpModalProps) {
       {compra.modalidade === "nao_informada" && (
         <p className="caption">{UNKNOWN_MODALITY_NOTE}</p>
       )}
-      <p className="caption">{discountNote(compra)}</p>
       <p className="caption">
         A lista de itens desta compra está no PNCP. Os dados são declarados pela
         Prefeitura; este site não os confere.

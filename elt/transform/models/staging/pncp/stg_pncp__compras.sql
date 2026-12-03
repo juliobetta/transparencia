@@ -5,10 +5,6 @@ with source as (
     {{ pncp_origens('compras', ['numero_controle_pncp', 'cnpj_orgao', 'ano_compra', 'sequencial_compra', 'numero_compra', 'processo', 'objeto_compra', 'link_sistema_origem', 'modalidade_id', 'modalidade_nome', 'situacao_compra_id', 'situacao_compra_nome', 'data_publicacao_pncp', 'data_abertura_proposta', 'valor_total_estimado', 'valor_total_homologado', 'informacao_complementar', 'srp', 'razao_social_orgao', 'nome_unidade_orgao', 'data_atualizacao_global', 'data_extracao']) }}
 ),
 
-orgaos_dedup as (
-    {{ pncp_orgaos_por_cnpj() }}
-),
-
 portais_ibge as (
     {{ pncp_portais_por_ibge() }}
 ),
@@ -55,17 +51,16 @@ renamed as (
         nullif(trim(nome_unidade_orgao::text), '') as nome_unidade_orgao,
         nullif(trim(data_atualizacao_global::text), '') as data_atualizacao_global,
         origem_dado,
-        prioridade_origem,
         lpad(nullif(trim(cod_ibge::text), ''), 7, '0') as cod_ibge
     from source
 )
 
--- a API vence o repositório na mesma compra do mesmo município; o portal vem do CNPJ (API) ou do cod_ibge (repositório)
-select distinct on (coalesce(o.portal_slug, pt.portal_slug), r.numero_controle_pncp)
+-- o portal vem do cod_ibge do repositório
+select distinct on (pt.portal_slug, r.numero_controle_pncp)
     r.numero_controle_pncp,
     r.cnpj_orgao,
-    coalesce(o.portal_slug, pt.portal_slug) as portal_slug,
-    coalesce(o.empresa_id, pt.empresa_id) as empresa_id,
+    pt.portal_slug as portal_slug,
+    pt.empresa_id as empresa_id,
     r.origem_dado,
     r.ano_compra,
     r.sequencial_compra,
@@ -90,10 +85,6 @@ select distinct on (coalesce(o.portal_slug, pt.portal_slug), r.numero_controle_p
 from renamed r
 left join {{ ref('seed_pncp_modalidades') }} m
     on m.modalidade_id = r.modalidade_id
-left join orgaos_dedup o
-    on r.origem_dado = 'api_pncp'
-    and o.cnpj_clean = regexp_replace(coalesce(r.cnpj_orgao, ''), '[^0-9]', '', 'g')
 left join portais_ibge pt
-    on r.origem_dado = 'repositorio_comprasgov'
-    and pt.cod_ibge = r.cod_ibge
-order by coalesce(o.portal_slug, pt.portal_slug), r.numero_controle_pncp, r.prioridade_origem
+    on pt.cod_ibge = r.cod_ibge
+order by pt.portal_slug, r.numero_controle_pncp

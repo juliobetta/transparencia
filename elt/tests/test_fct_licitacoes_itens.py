@@ -4,11 +4,12 @@ import pytest
 from sqlalchemy import text
 
 NATIVIDADE_CNPJ = "28920304000196"
+NATIVIDADE_IBGE = "3303104"
 
 
 @pytest.fixture
 def raw(conn):
-    tables = "raw_pncp.compras, raw_pncp.itens, raw_pncp.itens_resultados"
+    tables = "raw_comprasgov.compras, raw_comprasgov.itens, raw_comprasgov.itens_resultados"
 
     def wipe():
         conn.execute(text(f"TRUNCATE {tables}"))
@@ -17,7 +18,7 @@ def raw(conn):
     wipe()
 
     def insert(table, row):
-        columns = {"data_extracao": "2026-11-19", **row}
+        columns = {"data_extracao": "2026-11-19", "arquivo_origem": "2025_03", "cod_ibge": NATIVIDADE_IBGE, **row}
         conn.execute(
             text(f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({', '.join(':' + c for c in columns)})"),
             columns,
@@ -30,7 +31,7 @@ def raw(conn):
 
 def _purchase(raw, control):
     raw(
-        "raw_pncp.compras",
+        "raw_comprasgov.compras",
         {
             "numero_controle_pncp": control,
             "cnpj_orgao": NATIVIDADE_CNPJ,
@@ -50,11 +51,11 @@ def _item(raw, number, estimated, approved, control="c-1"):
         "numero_item": number,
     }
     raw(
-        "raw_pncp.itens",
+        "raw_comprasgov.itens",
         {**key, "quantidade": "1", "valor_unitario_estimado": estimated, "valor_total_estimado": estimated},
     )
     raw(
-        "raw_pncp.itens_resultados",
+        "raw_comprasgov.itens_resultados",
         {**key, "sequencial_resultado": "1", "valor_unitario_homologado": approved, "valor_total_homologado": approved},
     )
 
@@ -86,20 +87,3 @@ def test_approved_twenty_times_the_estimate_keeps_the_item_and_nulls_the_discoun
     # 10x the estimate is -900%: still inside what numeric(5, 2) holds
     assert float(rows[3].percentual_desconto) == -900.00
     assert rows[3].preco_inconsistente is False
-
-
-def test_item_with_inconsistent_price_is_not_a_null_discount_alert(conn, raw):
-    _purchase(raw, "c-1")
-    _purchase(raw, "c-2")
-    _item(raw, "1", "30000.00", "30000.00", control="c-1")
-    _item(raw, "1", "10.00", "50000.00", control="c-2")
-    alerted = {
-        row.numero_controle_pncp
-        for row in conn.execute(
-            text(
-                "SELECT numero_controle_pncp FROM analytics.fct_anomalias_fiscais_metricas "
-                "WHERE tipo_anomalia = 'desconto_nulo_pregao'"
-            )
-        )
-    }
-    assert alerted == {"c-1"}

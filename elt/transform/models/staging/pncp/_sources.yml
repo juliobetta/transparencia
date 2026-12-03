@@ -3,7 +3,7 @@ version: 2
 sources:
   - name: raw_pncp
     schema: raw_pncp
-    description: "Dados brutos extraídos da API do Portal Nacional de Contratações Públicas (PNCP)"
+    description: "Dados brutos extraídos da API do Portal Nacional de Contratações Públicas (PNCP). Nenhum modelo dbt lê esta fonte desde que a API saiu do pipeline; as tabelas ficam para a extração (make elt/pncp) e para a cópia do raw."
     tables:
       - name: compras
         description: "Contratações e compras públicas publicadas no PNCP"

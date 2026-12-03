@@ -161,8 +161,8 @@ def test_fct_licitacoes_enrichment_columns(conn):
     conn.execute(
         text(
             """
-            INSERT INTO "raw_pncp"."compras" (numero_controle_pncp, cnpj_orgao, ano_compra, sequencial_compra, numero_compra, objeto_compra, link_sistema_origem)
-            VALUES ('28920999000106-1-99/2025', '28920999000106', '2025', '99', 'PE 099/2025', 'Objeto completo enriquecido via PNCP oficial', 'https://pncp.gov.br/app/editais/28920999000106/2025/99')
+            INSERT INTO "raw_comprasgov"."compras" (cod_ibge, arquivo_origem, numero_controle_pncp, cnpj_orgao, ano_compra, sequencial_compra, numero_compra, objeto_compra, link_sistema_origem)
+            VALUES ('3304102', '2025_03', '28920999000106-1-99/2025', '28920999000106', '2025', '99', 'PE 099/2025', 'Objeto completo enriquecido via PNCP oficial', 'https://pncp.gov.br/app/editais/28920999000106/2025/99')
             ON CONFLICT (numero_controle_pncp) DO UPDATE SET objeto_compra = EXCLUDED.objeto_compra;
             """
         )
@@ -227,8 +227,8 @@ def test_fct_licitacoes_situacao_codigo(conn):
         conn.execute(
             text(
                 """
-                INSERT INTO "raw_pncp"."compras" (numero_controle_pncp, cnpj_orgao, ano_compra, sequencial_compra, numero_compra, objeto_compra, valor_total_homologado)
-                VALUES ('28920999000106-1-201/2025', '28920999000106', '2025', '201', 'PE 201/2025', 'Objeto homologado no PNCP', 900.00)
+                INSERT INTO "raw_comprasgov"."compras" (cod_ibge, arquivo_origem, numero_controle_pncp, cnpj_orgao, ano_compra, sequencial_compra, numero_compra, objeto_compra, valor_total_homologado)
+                VALUES ('3304102', '2025_03', '28920999000106-1-201/2025', '28920999000106', '2025', '201', 'PE 201/2025', 'Objeto homologado no PNCP', 900.00)
                 ON CONFLICT (numero_controle_pncp) DO UPDATE SET valor_total_homologado = EXCLUDED.valor_total_homologado;
                 """
             )
@@ -236,8 +236,8 @@ def test_fct_licitacoes_situacao_codigo(conn):
         conn.execute(
             text(
                 """
-                INSERT INTO "raw_pncp"."compras" (numero_controle_pncp, cnpj_orgao, ano_compra, sequencial_compra, numero_compra, objeto_compra, valor_total_homologado, situacao_compra_nome)
-                VALUES ('28920999000106-1-211/2025', '28920999000106', '2025', '211', 'PE 211/2025', 'Compra só do PNCP', 500.00, 'Divulgada no PNCP')
+                INSERT INTO "raw_comprasgov"."compras" (cod_ibge, arquivo_origem, numero_controle_pncp, cnpj_orgao, ano_compra, sequencial_compra, numero_compra, objeto_compra, valor_total_homologado, situacao_compra_nome)
+                VALUES ('3304102', '2025_03', '28920999000106-1-211/2025', '28920999000106', '2025', '211', 'PE 211/2025', 'Compra só do PNCP', 500.00, 'Divulgada no PNCP')
                 ON CONFLICT (numero_controle_pncp) DO UPDATE SET valor_total_homologado = EXCLUDED.valor_total_homologado;
                 """
             )
@@ -263,7 +263,7 @@ def test_fct_licitacoes_situacao_codigo(conn):
         )
         conn.execute(
             text(
-                """DELETE FROM "raw_pncp"."compras" WHERE numero_controle_pncp IN ('28920999000106-1-201/2025', '28920999000106-1-211/2025')"""
+                """DELETE FROM "raw_comprasgov"."compras" WHERE numero_controle_pncp IN ('28920999000106-1-201/2025', '28920999000106-1-211/2025')"""
             )
         )
 

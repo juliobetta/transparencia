@@ -147,10 +147,7 @@ def test_tce_estadual_sem_registros_nasce_so_para_cidade_sem_provedor_e_sem_cont
 
 
 def test_lacunas_de_cobertura_das_compras_nascem_conforme_a_cobertura_e_nunca_com_portal_proprio(conn):
-    por_cobertura = {
-        "somente_comprasgov": "compras_somente_comprasgov",
-        "pncp_completo": "compras_pncp_e_comprasgov",
-    }
+    por_cobertura = {"somente_comprasgov": "compras_somente_comprasgov"}
     cobertura = dict(
         conn.execute(text("SELECT portal_slug, cobertura_compras FROM analytics.fct_pncp_cobertura_compras")).fetchall()
     )
@@ -158,7 +155,7 @@ def test_lacunas_de_cobertura_das_compras_nascem_conforme_a_cobertura_e_nunca_co
         text(
             "SELECT portal_slug, codigo, fonte, tipo, vigencia_fim, texto_cidadao "
             "FROM analytics.fct_lacunas_conhecidas "
-            "WHERE codigo IN ('compras_somente_comprasgov', 'compras_pncp_e_comprasgov')"
+            "WHERE codigo = 'compras_somente_comprasgov'"
         )
     ).fetchall()
 

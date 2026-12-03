@@ -12,11 +12,11 @@ models:
       - name: numero_controle_pncp
         tests: [not_null]
       - name: origem_dado
-        description: "Origem da compra: api_pncp (API do PNCP, só a Prefeitura) ou repositorio_comprasgov (repositório do ComprasGov, Prefeitura e órgãos municipais). Na mesma compra a api_pncp vence."
+        description: "Origem da compra: repositorio_comprasgov (repositório do ComprasGov, Prefeitura e órgãos municipais)."
         tests:
           - not_null
           - accepted_values:
-              values: ['api_pncp', 'repositorio_comprasgov']
+              values: ['repositorio_comprasgov']
       - name: ano
         tests: [not_null]
       - name: modalidade
@@ -38,11 +38,10 @@ models:
       - name: portal_slug
         tests: [not_null, unique]
       - name: cobertura_compras
-        description: "portal_proprio = a cidade tem provedor municipal (base_host preenchido; a lista do PNCP não é exibida); pncp_completo = há compra vinda da API do PNCP (CNPJ da Prefeitura); somente_comprasgov = só o repositório do ComprasGov, a lista pode estar incompleta."
+        description: "portal_proprio = a cidade tem provedor municipal (base_host preenchido; a lista do PNCP não é exibida); somente_comprasgov = só o repositório do ComprasGov, a lista pode estar incompleta."
         tests:
           - not_null
           - accepted_values:
-              values: ['portal_proprio', 'pncp_completo', 'somente_comprasgov']
-      - name: total_compras_api_pncp
+              values: ['portal_proprio', 'somente_comprasgov']
       - name: total_compras_repositorio_comprasgov
       - name: ultima_publicacao_repositorio_comprasgov
