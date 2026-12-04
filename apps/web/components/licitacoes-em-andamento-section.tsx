@@ -599,7 +599,7 @@ export function LicitacoesEmAndamentoSection({
       accessorKey: "objeto",
       sortable: true,
       className: totaisDosEmpenhos
-        ? "min-w-[140px] max-w-[200px] text-ink"
+        ? "min-w-[120px] max-w-[150px] text-ink"
         : "min-w-[160px] max-w-[240px] text-ink",
       renderCell: (row) => (
         <p
@@ -666,7 +666,7 @@ export function LicitacoesEmAndamentoSection({
     ...(totaisDosEmpenhos
       ? [
           {
-            header: "Entregue e conferido",
+            header: "Liquidado",
             accessorKey: "valorLiquidado" as const,
             sortable: true,
             align: "right" as const,
