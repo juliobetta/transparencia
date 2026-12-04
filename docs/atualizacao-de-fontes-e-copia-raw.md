@@ -10,7 +10,7 @@ make elt/atualizar-fontes [PORTAIS="a-rj b-rj"] [FONTES="siope msc"] [WORKERS=3]
 ```
 
 - Cidades: as sem provedor municipal (Porciúncula e Natividade ficam fora). Janela: ano anterior e corrente; MSC dos 3 últimos meses fechados para quem já tem raw (`--meses-msc`).
-- Fases: baratas por cidade, por UF (siops, saude_datasus, emendas estaduais), ComprasGov (incremental pelo controle de arquivos), MSC serial. O PNCP (API) fica desligado por padrão e só roda com `FONTES=pncp`; as compras vêm do ComprasGov em todas as cidades. `inep_censo` só com `FONTES=inep_censo`.
+- Fases: baratas por cidade, por UF (siops, saude_datasus, emendas estaduais), ComprasGov (incremental pelo controle de arquivos), MSC até 3 cidades ao mesmo tempo. O PNCP (API) fica desligado por padrão e só roda com `FONTES=pncp`; as compras vêm do ComprasGov em todas as cidades. `inep_censo` só com `FONTES=inep_censo`.
 - **Alertas de preço em licitações (deságio e desconto nulo) foram removidos** junto com a API do PNCP (decisão de 2026-12-02): só compras dessa origem geravam alerta, porque o ComprasGov é um subconjunto e não sustenta suspeita de preço. O código fica no histórico do git.
 - Log por dia, `data/rodadas/atualizacao-AAAAMMDD.jsonl`: mesmo comando no mesmo dia retoma; no dia seguinte atualiza de novo. Relatório ao lado (`.md`): linhas antes e depois por fonte e cidade; `ok` sem diferença vira `sem_novidade`.
 - ComprasGov e emendas estaduais são chamados direto (extratores sem `--portal`); o ComprasGov cobre o cadastro inteiro por `cod_ibge`.

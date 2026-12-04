@@ -165,7 +165,7 @@ Os intervalos extremos vêm da incerteza sobre a latência. Nenhum número acima
 - Processos antigos já em execução (iniciados antes desta mudança) não usam o limitador e mantêm o intervalo de 0,5 s; a soma deles com os novos pode passar do total desejado.
 - Fontes fora do PNCP: teto de cidades ao mesmo tempo por fonte (`max_concurrency`): RGF 5, MSC 3 (ambos observados em sondagem limpa) e uma por vez nas demais, porque não há observação do que cada servidor aguenta. A MSC nunca roda junto com outra fonte.
 
-**(e) N seguro, por observação.** PNCP: `--workers 3` e intervalo de 0,25 s (nenhum 429 em ~90 requisições a 4 a 5 por segundo; o limite oficial NÃO VERIFICADO). Se aparecer 429 ou "Todas as tentativas falharam" no log, voltar a `PNCP_MIN_INTERVAL_SECONDS=0.5` e `--workers 1`. Demais fontes: `--workers` só mistura fontes diferentes; limite por fonte 1, NÃO observado para mais.
+**(e) N seguro, por observação.** PNCP: `--workers 3` e intervalo de 0,25 s (nenhum 429 em ~90 requisições a 4 a 5 por segundo; o limite oficial NÃO VERIFICADO). Se aparecer 429 ou "Todas as tentativas falharam" no log, voltar a `PNCP_MIN_INTERVAL_SECONDS=0.5` e `--workers 1`. Demais fontes: `--workers` só mistura fontes diferentes; teto por fonte: RGF 5 e MSC 3 (observados em sondagem limpa); as demais 1, NÃO observado para mais.
 
 ## 8. Medição: cabeçalhos pela consulta por município e os 4 `no_data`
 

@@ -149,8 +149,9 @@ def test_msc_so_dos_ultimos_tres_meses_fechados_para_quem_ja_tem_raw_e_limitada_
 class SourceTrackingRunner(FakeRunner):
     """Registra, a cada extração em voo, a fonte (`--only`) e o maior número de extrações da MSC ao mesmo tempo."""
 
-    def __init__(self):
+    def __init__(self, barrier: threading.Barrier | None = None):
         super().__init__()
+        self.barrier = barrier
         self.in_flight: list[str] = []
         self.coexisting: list[frozenset[str]] = []
         self.max_msc_running = 0
@@ -164,6 +165,13 @@ class SourceTrackingRunner(FakeRunner):
             self.coexisting.append(frozenset(self.in_flight))
             self.max_msc_running = max(self.max_msc_running, self.in_flight.count("siconfi_msc"))
         try:
+            if self.barrier is not None:
+                try:
+                    self.barrier.wait(
+                        timeout=5
+                    )  # só passa com 3 extrações em voo; se o repasse quebrar, estoura o prazo
+                except threading.BrokenBarrierError:
+                    pass
             return super().__call__(command)
         finally:
             with self.lock:
@@ -174,8 +182,8 @@ def test_run_update_repassa_workers_a_msc(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     portals = [f"cidade{n}-zz" for n in range(6)]
 
-    def run(workers, name):
-        runner = SourceTrackingRunner()
+    def run(workers, name, barrier=None):
+        runner = SourceTrackingRunner(barrier)
         atualizacao.run_update(
             portals,
             ("siconfi_msc",),
@@ -188,7 +196,7 @@ def test_run_update_repassa_workers_a_msc(tmp_path, monkeypatch):
         )
         return runner.max_msc_running
 
-    assert 1 < run(3, "a.jsonl") <= 3
+    assert run(3, "a.jsonl", threading.Barrier(3)) == 3
     assert run(1, "b.jsonl") == 1
 
 

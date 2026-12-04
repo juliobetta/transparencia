@@ -685,8 +685,9 @@ def run_round(
                 attempt = Attempt(
                     portal_slug, source.key, STATUS_FAILED, now, now, 0.0, None, {}, f"{type(err).__name__}: {err}"
                 )
-        if attempt.retry_after is not None:
-            paused_sources.add(source.key)
+            if attempt.retry_after is not None:
+                # Ainda com o slot: quem espera o semáforo confere `paused_sources` só depois de pegá-lo.
+                paused_sources.add(source.key)
         record(attempt)
         return attempt
 
