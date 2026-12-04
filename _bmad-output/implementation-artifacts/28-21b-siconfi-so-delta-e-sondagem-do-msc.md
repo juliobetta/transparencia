@@ -2,7 +2,7 @@
 title: 'Story 28.21b: SICONFI só com o Delta e Sondagem do MSC'
 type: 'feature'
 created: '2026-12-03'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:

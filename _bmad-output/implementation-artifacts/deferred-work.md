@@ -643,3 +643,11 @@ status: open
 - source_spec: `_bmad-output/implementation-artifacts/28-23-empenhos-do-processo-e-link-pncp-com-municipio.md`
   summary: Hipótese: mesmo número e ano em modalidades diferentes na mesma empresa viram uma derivada só.
   evidence: revisão da 28.23 (2026-12-03), adiado por decisão do Julio; verificar no dado real; o agrupamento de `int_licitacoes` não usa modalidade.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-21c-teto-rgf-e-msc-concorrente.md`
+  summary: Os tetos 3 e 5 estão escritos à mão nos textos de `--workers` (`atualizar_fontes_nacionais.py` e `run_national_sources.py`), em `plan_phases` e no docstring; derivar das constantes `SICONFI_RGF_MAX_CONCURRENCY` e `SICONFI_MSC_MAX_CONCURRENCY`.
+  evidence: revisão da 28.21c (2026-12-04), adiado; trocar a constante deixa esses textos defasados.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-21c-teto-rgf-e-msc-concorrente.md`
+  summary: `test_msc_nunca_roda_junto_com_outra_fonte` só rastreia comandos com `--only`; estender às fases de ComprasGov, UF e PNCP.
+  evidence: revisão da 28.21c (2026-12-04), adiado; hoje o teste pega a MSC misturada com fontes por cidade, mas não com essas três fases.
