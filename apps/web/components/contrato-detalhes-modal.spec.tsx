@@ -63,4 +63,27 @@ describe("ContratoDetalhesModal com contrato de fonte oficial", () => {
     expect(screen.getByText("Em Execução")).toBeInTheDocument();
     expect(screen.getByText("CNPJ/CPF:", { exact: false })).toBeInTheDocument();
   });
+  it("valores grandes ficam dentro dos cards: grade de 1 coluna no celular e cards sem estouro", () => {
+    abrir({
+      ...base,
+      valorContrato: 12345678.9,
+      totalEmpenhado: 7212150.07,
+      totalLiquidado: 6466183.07,
+      totalPago: 6460071.64,
+      saldoPendente: 752078.43,
+    });
+    const valores = [
+      "R$ 7.212.150,07",
+      "R$ 6.466.183,07",
+      "R$ 6.460.071,64",
+      "R$ 752.078,43",
+    ].map((texto) => screen.getByText(texto));
+    valores.forEach((valor) => {
+      const card = valor.parentElement as HTMLElement;
+      expect(card).toHaveClass("min-w-0");
+      expect(card.parentElement).toHaveClass("grid-cols-1");
+      expect(card.parentElement).not.toHaveClass("sm:grid-cols-4");
+    });
+    expect(screen.getByText("R$ 12.345.678,90")).toBeInTheDocument();
+  });
 });
