@@ -598,7 +598,9 @@ export function LicitacoesEmAndamentoSection({
       header: "Objeto",
       accessorKey: "objeto",
       sortable: true,
-      className: "min-w-[160px] max-w-[240px] text-ink",
+      className: totaisDosEmpenhos
+        ? "min-w-[140px] max-w-[200px] text-ink"
+        : "min-w-[160px] max-w-[240px] text-ink",
       renderCell: (row) => (
         <p
           className="text-ink line-clamp-2 text-xs leading-relaxed"
@@ -1044,11 +1046,7 @@ export function LicitacoesEmAndamentoSection({
               exportFilename="licitacoes_em_andamento.csv"
               recordLabel="licitações"
               rowKey="licitacaoId"
-              footerLabel={
-                totaisDosEmpenhos
-                  ? `Total dos ${tableData.length} processos (soma dos empenhos)`
-                  : undefined
-              }
+              footerLabel={totaisDosEmpenhos ? "Total da lista" : undefined}
               footerSummary={
                 totaisDosEmpenhos && (
                   <dl

@@ -388,9 +388,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     expect(rodape).toHaveTextContent(/R\$\s*6\.000,00/);
     expect(rodape).toHaveTextContent(/R\$\s*3\.000,00/);
     expect(resumo).toHaveClass("sm:hidden");
-    expect(
-      screen.getByText("Total dos 12 processos (soma dos empenhos)"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Total da lista")).toBeInTheDocument();
   });
 
   it("lista com licitações reais não mostra linha de total no rodapé", () => {
