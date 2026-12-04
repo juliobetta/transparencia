@@ -1,3 +1,4 @@
+import threading
 from datetime import date
 
 import pytest
@@ -78,3 +79,56 @@ def test_passo_1_faz_12_pedidos_com_pausa_de_2s_e_resume_o_custo(tmp_path, monke
     summary = prober.step_msc_serial(3300100, probe.closed_months(date(2026, 12, 3), 12))
     assert len(calls) == 12 and sleeps == [2] * 11
     assert summary["rows"] == 36 and summary["requests"] == 12
+
+
+def _concurrent_prober(tmp_path, monkeypatch, status_by_city):
+    lock = threading.Lock()
+    calls = []
+
+    def fake_get(_url, params=None, **_kwargs):
+        with lock:
+            calls.append(params["id_ente"])
+        return Response(status_by_city.get(params["id_ente"], 200))
+
+    monkeypatch.setattr(probe.requests, "get", fake_get)
+    sleeps = []
+    return probe.Prober(tmp_path / "log.jsonl", sleep=sleeps.append), calls, sleeps
+
+
+def test_plano_nao_repete_cidade_mes_e_exige_cidades_suficientes():
+    months = probe.closed_months(date(2026, 12, 3), 12)
+    plan = probe.plan_city_months(list(range(100, 140)), months, 25)
+    assert len(plan) == 25 and len({(c, y, m) for c, y, m in plan}) == 25
+    assert len({city for city, _, _ in plan}) == 25
+    with pytest.raises(ValueError):
+        probe.plan_city_months([1, 2], months, 5)
+
+
+def test_passo_concorrente_limpo_faz_todas_as_rodadas_com_pausa_de_5s(tmp_path, monkeypatch):
+    prober, calls, sleeps = _concurrent_prober(tmp_path, monkeypatch, {})
+    plan = probe.plan_city_months(list(range(100, 115)), probe.closed_months(date(2026, 12, 3), 12), 15)
+    summary = prober.step_msc_concurrent("2", plan, 3)
+    assert sorted(calls) == list(range(100, 115)) and sleeps == [5] * 4 and summary["requests"] == 15
+
+
+def test_429_no_meio_da_rodada_conclui_a_rodada_e_nao_envia_a_proxima(tmp_path, monkeypatch):
+    prober, calls, sleeps = _concurrent_prober(tmp_path, monkeypatch, {101: 429})
+    plan = probe.plan_city_months(list(range(100, 115)), probe.closed_months(date(2026, 12, 3), 12), 15)
+    with pytest.raises(probe.ProbeStopped, match="429"):
+        prober.step_msc_concurrent("2", plan, 3)
+    assert set(calls) == {100, 101, 102} and sleeps == []
+    assert prober.stop_reason == "HTTP 429"
+    with pytest.raises(probe.ProbeStopped):
+        prober.get("u")
+    assert len(calls) == 3
+
+
+def test_marcador_de_parada_bloqueia_nova_rodada(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    marker = tmp_path / "data/rodadas" / f"sondagem-siconfi-{date.today():%Y%m%d}.parada"
+    marker.parent.mkdir(parents=True)
+    marker.write_text("passo 2: HTTP 429\n")
+    called = []
+    monkeypatch.setattr(probe.requests, "get", lambda *_args, **_kwargs: called.append(1))
+    assert probe.main(["x", "--cidades", "1,2", "--passos", "2"]) == 3
+    assert called == []
