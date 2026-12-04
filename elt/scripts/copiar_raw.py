@@ -702,7 +702,7 @@ def photo(conn, spec: TableSpec, where: sql.Composable) -> list:
 
 def latest_entries(log_path: Path) -> dict[str, dict]:
     """Última entrada de cada unidade no log (o status mais recente vale)."""
-    entries = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    entries = [json.loads(line) for line in log_path.read_text(encoding="utf-8").split("\n") if line.strip()]
     return {entry["unit"]: entry for entry in entries}
 
 

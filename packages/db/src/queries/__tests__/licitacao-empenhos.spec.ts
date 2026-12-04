@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "../../client";
 import {
   anoProcessoLicitacaoSql,
+  chaveModalidadeLicitacaoSql,
   chaveNumeroLicitacaoSql,
   getEmpenhosDoProcesso,
 } from "../licitacao-empenhos";
@@ -23,6 +24,7 @@ function empenho(dados: {
   empresaId?: string;
   ano?: number;
   licitacaoNumero: string | null;
+  licitacaoModalidade?: string | null;
   dataEmpenho: string | null;
   empenhado?: number;
   liquidado?: number;
@@ -37,6 +39,7 @@ function empenho(dados: {
     ano: dados.ano ?? ANO,
     fonte: "teste",
     licitacao_numero: dados.licitacaoNumero,
+    licitacao_modalidade: dados.licitacaoModalidade ?? null,
     data_empenho: dados.dataEmpenho,
     fornecedor_nome: `Fornecedor ${sequencia}`,
     descricao: `Descrição ${sequencia}`,
@@ -69,12 +72,13 @@ describe("getEmpenhosDoProcesso", () => {
       .insertInto("fct_despesas")
       .values([
         ...empenhosDoProcesso,
-        // numeração diferente do mesmo processo
+        // fora do formato 'NNNNNN/YY' do int_licitacoes: não entra na licitação derivada, nem no card nem na tabela
         empenho({
           licitacaoNumero: "121/2026",
           dataEmpenho: "2026-12-20",
           empenhado: 100,
         }),
+        empenho({ licitacaoNumero: "000121", dataEmpenho: "2026-12-21" }),
         // outra entidade, mesmo número
         empenho({
           empresaId: OUTRA_ENTIDADE,
@@ -125,11 +129,11 @@ describe("getEmpenhosDoProcesso", () => {
   it("totais cobrem o processo inteiro, não só a página", async () => {
     const resultado = await getEmpenhosDoProcesso(PORTAL_TESTE, processo);
 
-    // 120 empenhos "000121/26" + 1 "121/2026" (numeração diferente, 100) + 1 feito no ano seguinte
-    expect(resultado.totalEmpenhos).toBe(122);
-    expect(resultado.totalEmpenhado).toBe(121 * 10 + 100);
-    expect(resultado.totalLiquidado).toBe(122 * 5);
-    expect(resultado.totalPago).toBe(122 * 2);
+    // 120 empenhos "000121/26" + 1 feito no ano seguinte; "121/2026" e "000121" ficam fora (formato do card)
+    expect(resultado.totalEmpenhos).toBe(121);
+    expect(resultado.totalEmpenhado).toBe(121 * 10);
+    expect(resultado.totalLiquidado).toBe(121 * 5);
+    expect(resultado.totalPago).toBe(121 * 2);
   });
 
   it("a página seguinte traz os próximos e o total não muda", async () => {
@@ -144,21 +148,21 @@ describe("getEmpenhosDoProcesso", () => {
     });
 
     expect(segunda.empenhos).toHaveLength(50);
-    expect(ultima.empenhos).toHaveLength(22);
+    expect(ultima.empenhos).toHaveLength(21);
     expect(segunda.empenhos[0]).not.toEqual(primeira.empenhos[0]);
     expect(segunda.totalEmpenhado).toBe(primeira.totalEmpenhado);
     expect(ultima.totalEmpenhos).toBe(primeira.totalEmpenhos);
   });
 
-  it("casa numerações diferentes pela chave normalizada", async () => {
+  it("casa o número informado em outra numeração pela chave normalizada", async () => {
     const resultado = await getEmpenhosDoProcesso(PORTAL_TESTE, {
       ...processo,
       licitacaoNumero: "121/2026",
       limite: 200,
     });
 
-    expect(resultado.totalEmpenhos).toBe(122);
-    expect(resultado.empenhos).toHaveLength(122);
+    expect(resultado.totalEmpenhos).toBe(121);
+    expect(resultado.empenhos).toHaveLength(121);
   });
 
   it("processo pequeno: todas as linhas e o total do processo", async () => {
@@ -167,8 +171,8 @@ describe("getEmpenhosDoProcesso", () => {
       licitacaoNumero: "000007/26",
     });
 
-    expect(resultado.empenhos).toHaveLength(2);
-    expect(resultado.totalEmpenhado).toBe(20);
+    expect(resultado.empenhos).toHaveLength(1);
+    expect(resultado.totalEmpenhado).toBe(10);
   });
 
   it("filtra pela entidade da linha aberta", async () => {
@@ -252,5 +256,125 @@ describe("anoProcessoLicitacaoSql", () => {
     );
 
     expect(rows[0].ano).toBe(esperado);
+  });
+});
+
+describe("getEmpenhosDoProcesso com o mesmo número em modalidades diferentes", () => {
+  const PORTAL_MODALIDADES = "portal_empenhos_modalidade_teste";
+  const base = { portalSlug: PORTAL_MODALIDADES, ano: ANO };
+  const processo = {
+    ano: ANO,
+    licitacaoNumero: "000005/26",
+    empresaId: ENTIDADE,
+  };
+
+  const limparModalidades = () =>
+    db
+      .deleteFrom("fct_despesas")
+      .where("portal_slug", "=", PORTAL_MODALIDADES)
+      .execute();
+
+  beforeAll(async () => {
+    await limparModalidades();
+    await db
+      .insertInto("fct_despesas")
+      .values([
+        // caso real: o empenho é da Concorrência, não do Pregão de mesmo número
+        empenho({
+          ...base,
+          licitacaoNumero: "000005/26",
+          licitacaoModalidade: "CONCORRÊNCIA ELETRÔNICA",
+          dataEmpenho: "2026-03-01",
+          empenhado: 2795000,
+        }),
+        empenho({
+          ...base,
+          licitacaoNumero: "000005/26",
+          licitacaoModalidade: "Pregão - Eletrônico",
+          dataEmpenho: "2026-03-02",
+          empenhado: 70,
+        }),
+        // empenho sem modalidade casa só pelo número
+        empenho({
+          ...base,
+          licitacaoNumero: "000005/26",
+          licitacaoModalidade: null,
+          dataEmpenho: "2026-03-03",
+          empenhado: 5,
+        }),
+      ])
+      .execute();
+  });
+
+  afterAll(limparModalidades);
+
+  it("o Pregão não traz o empenho da Concorrência, só o seu e o sem modalidade", async () => {
+    const resultado = await getEmpenhosDoProcesso(PORTAL_MODALIDADES, {
+      ...processo,
+      modalidade: "Pregão - Eletrônico",
+    });
+
+    expect(resultado.totalEmpenhos).toBe(2);
+    expect(resultado.totalEmpenhado).toBe(75);
+  });
+
+  it("a Concorrência traz o seu empenho, escrito de outro jeito, e o sem modalidade", async () => {
+    const resultado = await getEmpenhosDoProcesso(PORTAL_MODALIDADES, {
+      ...processo,
+      modalidade: "concorrencia eletronica",
+    });
+
+    expect(resultado.totalEmpenhos).toBe(2);
+    expect(resultado.totalEmpenhado).toBe(2795005);
+  });
+
+  it("modalidade da licitação vazia casa só pelo número", async () => {
+    const resultado = await getEmpenhosDoProcesso(PORTAL_MODALIDADES, {
+      ...processo,
+      modalidade: null,
+    });
+
+    expect(resultado.totalEmpenhos).toBe(3);
+  });
+
+  it("o código snake_case da derivada casa com a modalidade do empenho", async () => {
+    const resultado = await getEmpenhosDoProcesso(PORTAL_MODALIDADES, {
+      ...processo,
+      modalidade: "pregao_eletronico",
+    });
+
+    expect(resultado.totalEmpenhado).toBe(75);
+  });
+});
+
+describe("chaveModalidadeLicitacaoSql", () => {
+  it("mantém o mesmo padrão da macro dbt chave_modalidade_licitacao", () => {
+    const macro = readFileSync(
+      path.resolve(
+        __dirname,
+        "../../../../../elt/transform/macros/chave_modalidade_licitacao.sql",
+      ),
+      "utf8",
+    );
+
+    expect(macro).toContain("'[^a-z0-9]+', '', 'g'");
+    expect(macro).toContain("lower(");
+    expect(macro).toContain("unaccent(trim(");
+  });
+
+  it.each<[string, string | null]>([
+    ["Pregão - Eletrônico", "pregaoeletronico"],
+    ["PREGÃO ELETRÔNICO", "pregaoeletronico"],
+    ["pregao_eletronico", "pregaoeletronico"],
+    ["CONCORRÊNCIA ELETRÔNICA", "concorrenciaeletronica"],
+    ["  ", null],
+  ])("normaliza %s para %s", async (entrada, esperado) => {
+    const { rows } = await sql<{
+      chave: string | null;
+    }>`select ${chaveModalidadeLicitacaoSql(sql`${entrada}::text`)} as chave`.execute(
+      db,
+    );
+
+    expect(rows[0].chave).toBe(esperado);
   });
 });

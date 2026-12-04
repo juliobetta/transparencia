@@ -611,3 +611,35 @@ status: open
 - source_spec: `_bmad-output/implementation-artifacts/28-21b-siconfi-so-delta-e-sondagem-do-msc.md`
   summary: Baixa das lacunas de pesquisa "ComprasGov x PNCP" e "PNCP por data" da 28.21b: perderam o sentido porque a API do PNCP saiu do pipeline na 28.22. Seguem abertas na 28.21b: SIOPE Olinda e BNAFAR.
   evidence: 28.22 mesclada em `feature/epic28` em 2026-12-03; compras vêm do ComprasGov e da lista municipal, sem origem `api_pncp`.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-23-empenhos-do-processo-e-link-pncp-com-municipio.md`
+  summary: Consulta de empenhos do processo usa regex em toda `fct_despesas` a cada abertura do modal.
+  evidence: revisão da 28.23 (2026-12-03), adiado por decisão do Julio; coluna pré-calculada (chave e ano do processo) em `fct_despesas` evitaria o regex; medir antes.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-23-empenhos-do-processo-e-link-pncp-com-municipio.md`
+  summary: Custo do mart `fct_licitacoes_busca` no full-refresh.
+  evidence: revisão da 28.23 (2026-12-03), adiado por decisão do Julio; filtrar `ano >= 2021` e pôr teto no `string_agg` das descrições; medir o build antes de mudar.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-23-empenhos-do-processo-e-link-pncp-com-municipio.md`
+  summary: Nome da coluna `busca_fts` abrevia a métrica (Regra 9).
+  evidence: revisão da 28.23 (2026-12-03), adiado por decisão do Julio; renomear para nome explícito em story própria.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-23-empenhos-do-processo-e-link-pncp-com-municipio.md`
+  summary: Mapeamento de portal triplicado nas rotas e loaders de licitações.
+  evidence: revisão da 28.23 (2026-12-03), adiado por decisão do Julio; centralizar em um helper da camada de dados.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-23-empenhos-do-processo-e-link-pncp-com-municipio.md`
+  summary: Singular "1 processos" e estado vazio da seção de compras derivadas.
+  evidence: revisão da 28.23 (2026-12-03), adiado por decisão do Julio; ajustar plural e texto do estado vazio.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-23-empenhos-do-processo-e-link-pncp-com-municipio.md`
+  summary: `onTotalCarregado` de `EmpenhosDoProcessoTable` não é estável (depende do chamador memoizar).
+  evidence: revisão da 28.23 (2026-12-03), adiado por decisão do Julio; estabilizar com ref ou exigir `useCallback`.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-23-empenhos-do-processo-e-link-pncp-com-municipio.md`
+  summary: Falta teste de `observarUrl={false}` em `LicitacoesEmAndamentoSection`.
+  evidence: revisão da 28.23 (2026-12-03), adiado por decisão do Julio; cobrir que a URL não muda quando desligado.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-23-empenhos-do-processo-e-link-pncp-com-municipio.md`
+  summary: Hipótese: mesmo número e ano em modalidades diferentes na mesma empresa viram uma derivada só.
+  evidence: revisão da 28.23 (2026-12-03), adiado por decisão do Julio; verificar no dado real; o agrupamento de `int_licitacoes` não usa modalidade.

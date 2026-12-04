@@ -132,7 +132,7 @@ export async function searchLicitacoesEContratos(
           )
         ) AS rank
       FROM analytics.fct_licitacoes l
-      LEFT JOIN analytics.fct_licitacoes_busca b ON b.licitacao_id = l.licitacao_id
+      LEFT JOIN analytics.fct_licitacoes_busca b ON b.portal_slug = l.portal_slug AND b.licitacao_id = l.licitacao_id
       WHERE l.portal_slug = ${cleanSlug}
         ${filterAno !== null ? sql`AND l.ano = ${filterAno}` : sql``}
         AND (

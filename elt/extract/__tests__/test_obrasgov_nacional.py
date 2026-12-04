@@ -132,6 +132,23 @@ def test_changing_the_city_set_or_the_day_restarts_the_scan(tmp_path):
     assert [path.name for path in tmp_path.iterdir()] == ["obrasgov_2026-12-03"]
 
 
+@pytest.mark.parametrize("separator", ["\u2028", "\u2029", "\x85"])
+def test_text_with_unicode_line_separators_survives_the_saved_scan(tmp_path, separator):
+    class SeparatorExtractor(FakeExtractor):
+        def _items(self, endpoint: str, page: int) -> list[dict[str, Any]]:
+            items = super()._items(endpoint, page)
+            return [
+                {**item, "desc_nome": f"Obra{separator}com quebra"} if "desc_nome" in item else item for item in items
+            ]
+
+    rows = scan_national(_cities(3), extractor=SeparatorExtractor(3), state_root=tmp_path, today=TODAY)
+
+    assert rows is not None
+    assert all(city["projetos"][0]["desc_nome"] == f"Obra{separator}com quebra" for city in rows.values())
+    saved = (tmp_path / f"obrasgov_{TODAY.isoformat()}" / "projeto-investimento.jsonl").read_text(encoding="utf-8")
+    assert separator in saved
+
+
 def test_batch_writes_the_same_layout_as_the_per_city_extractor_and_marks_empty_cities(tmp_path):
     from types import SimpleNamespace
 

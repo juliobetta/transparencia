@@ -88,6 +88,13 @@ const SEM_VALOR_HOMOLOGADO_TEXTO: Record<LicitacaoSituacaoCodigo, string> = {
   cancelada: "—",
 };
 
+/** A compra derivada dos empenhos não tem abertura: a data dela é a do primeiro empenho. */
+function rotuloDataAbertura(item: { fonteObjeto?: string | null }) {
+  return item.fonteObjeto === "empenhos_do_portal"
+    ? "Primeiro empenho"
+    : "Abertura";
+}
+
 function situacaoBadgeVariant(codigo?: LicitacaoSituacaoCodigo | null) {
   return SITUACAO_BADGE_VARIANT[codigo ?? "nao_informada"];
 }
@@ -606,8 +613,20 @@ export function LicitacoesEmAndamentoSection({
       accessorKey: "dataAbertura",
       sortable: true,
       className: "whitespace-nowrap numeric text-left text-mute2 tabular-nums",
-      renderCell: (row) =>
-        row.dataAbertura ? fmtDate(row.dataAbertura) : "Não informada",
+      renderCell: (row) => {
+        if (!row.dataAbertura) return "Não informada";
+        return (
+          <>
+            {fmtDate(row.dataAbertura)}
+            {row.fonteObjeto === "empenhos_do_portal" &&
+              !apenasDerivadasDosEmpenhos && (
+                <span className="caption ml-1 font-normal">
+                  primeiro empenho
+                </span>
+              )}
+          </>
+        );
+      },
     },
     {
       header: apenasDerivadasDosEmpenhos ? "Empenhado" : "Valor Est.",
@@ -741,7 +760,7 @@ export function LicitacoesEmAndamentoSection({
             <dd className="text-ink mt-1">{row.modalidadeFormatada}</dd>
           </div>
           <div>
-            <dt className="eyebrow">Abertura</dt>
+            <dt className="eyebrow">{rotuloDataAbertura(row)}</dt>
             <dd className="numeric text-ink mt-1 text-left tabular-nums">
               {row.dataAbertura ? fmtDate(row.dataAbertura) : "Não informada"}
             </dd>
@@ -842,6 +861,11 @@ export function LicitacoesEmAndamentoSection({
             </span>
             <span className="numeric text-left tabular-nums">
               {row.dataAbertura ? fmtDate(row.dataAbertura) : "Não informada"}
+              {row.dataAbertura && row.fonteObjeto === "empenhos_do_portal" && (
+                <span className="caption ml-1 font-normal">
+                  primeiro empenho
+                </span>
+              )}
             </span>
           </div>
         </div>
@@ -1109,7 +1133,11 @@ export function LicitacoesEmAndamentoSection({
                     ),
                 },
                 {
-                  rotulo: "Data de Abertura",
+                  rotulo:
+                    selectedLicitacaoForItens.fonteObjeto ===
+                    "empenhos_do_portal"
+                      ? "Primeiro empenho"
+                      : "Data de Abertura",
                   valor: selectedLicitacaoForItens.dataAbertura
                     ? fmtDate(selectedLicitacaoForItens.dataAbertura)
                     : "Não informada",
@@ -1204,6 +1232,7 @@ export function LicitacoesEmAndamentoSection({
                     licitacaoNumero={selectedLicitacaoForItens.licitacaoNumero}
                     ano={selectedLicitacaoForItens.ano}
                     empresaId={selectedLicitacaoForItens.empresaId}
+                    modalidade={selectedLicitacaoForItens.modalidade}
                     origem={ehDerivadaDosEmpenhos ? "derivada" : "licitacao"}
                     onTotalCarregado={registrarTotalEmpenhos}
                   />

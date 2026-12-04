@@ -304,6 +304,12 @@ empenhos_derivados as (
             where l.portal_slug = e.portal_slug
               and l.ano = e.ano
               and {{ chave_numero_licitacao('l.licitacao_numero') }} = {{ chave_numero_licitacao('e.licitacao_numero') }}
+              -- mesmo numero em modalidades diferentes e outro processo; modalidade vazia de um dos lados casa so pelo numero
+              and (
+                  {{ chave_modalidade_licitacao('l.modalidade') }} is null
+                  or {{ chave_modalidade_licitacao('e.modalidade_origem') }} is null
+                  or {{ chave_modalidade_licitacao('l.modalidade') }} = {{ chave_modalidade_licitacao('e.modalidade_origem') }}
+              )
         )
 ),
 

@@ -124,6 +124,32 @@ describe("LicitacoesPage", () => {
     expect(screen.queryByText(/de possível/)).not.toBeInTheDocument();
   });
 
+  it("a seção de contratos acima do limite só aparece quando há contratos", async () => {
+    loadLicitacoesDataMock.mockResolvedValue(makeRaw());
+    const vazia = render(await LicitacoesPage(props));
+    expect(
+      screen.queryByText("Contratos acima do limite, sem licitação"),
+    ).not.toBeInTheDocument();
+    vazia.unmount();
+
+    loadLicitacoesDataMock.mockResolvedValue(
+      makeRaw({
+        gaps: [
+          {
+            acimaLimite: true,
+            fornecedor: "Fornecedor X",
+            valorContrato: 100000,
+            periodo: "01/2024",
+          },
+        ],
+      }),
+    );
+    render(await LicitacoesPage(props));
+    expect(
+      screen.getByText("Contratos acima do limite, sem licitação"),
+    ).toBeInTheDocument();
+  });
+
   it("exibe alerta de fracionamento quando há dados", async () => {
     loadLicitacoesDataMock.mockResolvedValue(
       makeRaw({

@@ -264,7 +264,7 @@ def _read_log_entries(log_path: Path) -> list[dict]:
     if not log_path.exists():
         return []
     entries: list[dict] = []
-    for number, line in enumerate(log_path.read_text(encoding="utf-8").splitlines(), start=1):
+    for number, line in enumerate(log_path.read_text(encoding="utf-8").split("\n"), start=1):
         if not line.strip():
             continue
         try:

@@ -28,29 +28,25 @@ with itens_por_licitacao as (
 ),
 
 empenhos_por_processo as (
-    -- o ano do processo vem do sufixo do numero ('000480/26' e '480/2026' viram 2026); sem sufixo vale o ano do empenho
+    -- mesmo criterio do int_licitacoes: so empenho com processo 'NNNNNN/YY' (ano = 2000+YY, sem fallback para o ano do
+    -- empenho) e chave numerica normalizada; numero que nao e so numero ('PE 099/2025') nao casa com nada
     select
         portal_slug,
         empresa_id,
-        split_part(licitacao_numero, '/', 1) as licitacao_numero_limpo,
-        coalesce(
-            case
-                when split_part(licitacao_numero, '/', 2) ~ '^[0-9]{2}$' then 2000 + split_part(licitacao_numero, '/', 2)::int
-                when split_part(licitacao_numero, '/', 2) ~ '^[0-9]{4}$' then split_part(licitacao_numero, '/', 2)::int
-            end,
-            ano
-        ) as ano_processo,
+        {{ chave_numero_licitacao('licitacao_numero') }} as chave_numero,
+        2000 + split_part(licitacao_numero, '/', 2)::int as ano_processo,
+        {{ chave_modalidade_licitacao('licitacao_modalidade') }} as chave_modalidade,
         (array_agg(fonte_recurso_desc order by empenhado_liquido desc) filter (where fonte_recurso_desc is not null and trim(fonte_recurso_desc) != ''))[1] as fonte_principal,
         string_agg(distinct fonte_recurso_desc, '; ') filter (where fonte_recurso_desc is not null and trim(fonte_recurso_desc) != '') as fontes_recursos,
         (array_agg(programa_nome order by empenhado_liquido desc) filter (where programa_nome is not null))[1] as principal_programa,
         (array_agg(projeto_atividade_nome order by empenhado_liquido desc) filter (where projeto_atividade_nome is not null))[1] as principal_acao,
         string_agg(distinct regexp_replace(trim(descricao), '[[:space:]]+', ' ', 'g'), ' ') filter (where descricao is not null and trim(descricao) != '') as descricoes_empenhos
     from {{ ref('fct_despesas') }}
-    where licitacao_numero is not null
-    group by 1, 2, 3, 4
+    where licitacao_numero ~ '^[0-9]{6}/[0-9]{2}$'
+    group by 1, 2, 3, 4, 5
 ),
 
-base as (
+base_com_empenhos as (
     select
         l.licitacao_id,
         l.portal_slug,
@@ -65,7 +61,13 @@ base as (
         e.principal_acao,
         e.descricoes_empenhos,
         coalesce(l.objeto, '') as objeto,
-        coalesce(l.discriminacao, '') as discriminacao
+        coalesce(l.discriminacao, '') as discriminacao,
+        -- mesmo numero em modalidades diferentes e outro processo: vale o grupo da mesma modalidade; modalidade vazia de
+        -- um dos lados casa so pelo numero, e a mesma modalidade tem preferencia sobre o grupo sem modalidade
+        row_number() over (
+            partition by l.licitacao_id
+            order by (e.chave_modalidade is not null) desc
+        ) as ordem_empenhos
     from {{ ref('fct_licitacoes') }} l
     left join {{ ref('dim_orgao') }} o
         on o.portal_slug = l.portal_slug
@@ -77,8 +79,17 @@ base as (
     left join empenhos_por_processo e
         on e.portal_slug = l.portal_slug
        and e.empresa_id = l.empresa_id
-       and e.licitacao_numero_limpo = split_part(l.licitacao_numero, '/', 1)
+       and e.chave_numero = {{ chave_numero_licitacao('l.licitacao_numero') }}
        and e.ano_processo = l.ano
+       and (
+           e.chave_modalidade is null
+           or {{ chave_modalidade_licitacao('l.modalidade') }} is null
+           or e.chave_modalidade = {{ chave_modalidade_licitacao('l.modalidade') }}
+       )
+),
+
+base as (
+    select * from base_com_empenhos where ordem_empenhos = 1
 )
 
 select

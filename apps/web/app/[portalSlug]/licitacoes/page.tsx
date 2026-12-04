@@ -326,28 +326,30 @@ export default async function LicitacoesPage({
       />
 
       {/* Section 2: Contratos acima do limite, sem licitação */}
-      <section className="space-y-4">
-        <div className="border-ink border-t-2 pt-8">
-          <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-baseline">
-            <h2>Contratos acima do limite, sem licitação</h2>
-            <span className="text-mute3 text-xs font-medium">
-              {acimaLimiteGaps.length} contratos · exige justificativa formal
-            </span>
+      {acimaLimiteGaps.length > 0 && (
+        <section className="space-y-4">
+          <div className="border-ink border-t-2 pt-8">
+            <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-baseline">
+              <h2>Contratos acima do limite, sem licitação</h2>
+              <span className="text-mute3 text-xs font-medium">
+                {acimaLimiteGaps.length} contratos · exige justificativa formal
+              </span>
+            </div>
+
+            <p className="text-mute2 mb-4 text-xs leading-relaxed sm:text-sm">
+              Cada linha merece análise da justificativa oficial. Quando o mesmo
+              fornecedor aparece várias vezes com valores próximos ao teto de{" "}
+              {fmtCurrency(limiteDispensaComprasServicos)}, pode indicar{" "}
+              <strong className="text-ink font-semibold">fracionamento</strong>.
+            </p>
           </div>
 
-          <p className="text-mute2 mb-4 text-xs leading-relaxed sm:text-sm">
-            Cada linha merece análise da justificativa oficial. Quando o mesmo
-            fornecedor aparece várias vezes com valores próximos ao teto de{" "}
-            {fmtCurrency(limiteDispensaComprasServicos)}, pode indicar{" "}
-            <strong className="text-ink font-semibold">fracionamento</strong>.
-          </p>
-        </div>
-
-        <LicitacoesTable
-          data={acimaLimiteGaps}
-          fracionamentoVendors={fracionamentoVendorsMap}
-        />
-      </section>
+          <LicitacoesTable
+            data={acimaLimiteGaps}
+            fracionamentoVendors={fracionamentoVendorsMap}
+          />
+        </section>
+      )}
 
       {/* Section 3 (especialista): processos que só aparecem nos empenhos */}
       {licitacoesDerivadasDosEmpenhos.length > 0 && (
