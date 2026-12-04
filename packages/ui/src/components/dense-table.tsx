@@ -78,6 +78,8 @@ export interface DenseTableProps<T> {
   rowClassName?: (row: T, index: number) => string | undefined;
   onFilteredDataChange?: (rows: T[]) => void;
   footerLabel?: string;
+  /** Resumo abaixo de "Mostrando N de M", visível também no celular; não depende da página nem da ordenação. */
+  footerSummary?: React.ReactNode;
 }
 
 function getAriaSort(
@@ -134,6 +136,7 @@ export function DenseTable<T extends Record<string, any>>({
   rowClassName,
   onFilteredDataChange,
   footerLabel = "Total",
+  footerSummary,
 }: DenseTableProps<T>) {
   const containerRef = useRef<HTMLDivElement>(null);
   const sortSelectId = useId();
@@ -819,7 +822,7 @@ export function DenseTable<T extends Record<string, any>>({
       </div>
 
       {pageSize && (
-        <div className="border-line text-mute2 flex flex-col items-center justify-between gap-3 border-t py-3 text-xs sm:flex-row">
+        <div className="border-line text-mute2 flex flex-col items-center justify-between gap-3 border-t py-3 text-xs sm:flex-row sm:flex-wrap">
           <div>
             Mostrando{" "}
             <span className="text-ink font-semibold">
@@ -831,6 +834,10 @@ export function DenseTable<T extends Record<string, any>>({
             </span>{" "}
             {recordLabel}
           </div>
+
+          {footerSummary && (
+            <div className="w-full sm:order-last">{footerSummary}</div>
+          )}
 
           {totalPages > 1 && (
             <div className="flex flex-wrap items-center gap-1.5">

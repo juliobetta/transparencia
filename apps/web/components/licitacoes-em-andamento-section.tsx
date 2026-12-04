@@ -30,6 +30,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pncpSearchUrlByProcess } from "@/components/compra-pncp-modal";
 import { EmpenhosDoProcessoTable } from "@/components/empenhos-do-processo-table";
 import { LicitacaoDetalheModal } from "@/components/licitacao-detalhe-modal";
+import { somarTotaisDosEmpenhos } from "@/components/totais-dos-empenhos-panel";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
 
@@ -570,13 +571,18 @@ export function LicitacoesEmAndamentoSection({
     tableData.length > 0 &&
     tableData.every((item) => item.fonteObjeto === "empenhos_do_portal");
 
+  // Totais da lista inteira (não da página), só quando todas as compras vêm dos empenhos.
+  const totaisDosEmpenhos = apenasDerivadasDosEmpenhos
+    ? somarTotaisDosEmpenhos(tableData)
+    : null;
+
   const columns: Column<LicitacaoTableRow>[] = [
     {
       header: "Processo",
       accessorKey: "licitacaoNumero",
       sortable: true,
       className:
-        "whitespace-nowrap font-bold numeric text-left text-ink tabular-nums",
+        "w-px whitespace-nowrap font-bold numeric text-left text-ink tabular-nums",
       renderCell: (row) => (
         <button
           type="button"
@@ -592,7 +598,9 @@ export function LicitacoesEmAndamentoSection({
       header: "Objeto",
       accessorKey: "objeto",
       sortable: true,
-      className: "min-w-[160px] max-w-[240px] text-ink",
+      className: totaisDosEmpenhos
+        ? "min-w-[120px] max-w-[150px] text-ink"
+        : "min-w-[160px] max-w-[240px] text-ink",
       renderCell: (row) => (
         <p
           className="text-ink line-clamp-2 text-xs leading-relaxed"
@@ -634,6 +642,11 @@ export function LicitacoesEmAndamentoSection({
       sortable: true,
       align: "right",
       className: "whitespace-nowrap",
+      footer: totaisDosEmpenhos ? (
+        <span className="numeric text-ink font-bold">
+          {fmtCurrency(totaisDosEmpenhos.empenhado)}
+        </span>
+      ) : undefined,
       renderCell: (row) => {
         if (typeof row.valorFinal === "number" && row.valorFinal > 0) {
           return (
@@ -650,6 +663,50 @@ export function LicitacoesEmAndamentoSection({
       },
       exportValue: (row) => (row.valorFinal !== null ? row.valorFinal : ""),
     },
+    ...(totaisDosEmpenhos
+      ? [
+          {
+            header: "Liquidado",
+            accessorKey: "valorLiquidado" as const,
+            sortable: true,
+            align: "right" as const,
+            className: "whitespace-nowrap",
+            footer: (
+              <span className="numeric text-ink font-bold">
+                {fmtCurrency(totaisDosEmpenhos.liquidado)}
+              </span>
+            ),
+            renderCell: (row: LicitacaoTableRow) => (
+              <span className="numeric text-ink text-left tabular-nums">
+                {fmtCurrency(row.valorLiquidado ?? 0)}
+              </span>
+            ),
+            exportValue: (row: LicitacaoTableRow) => row.valorLiquidado ?? "",
+          },
+        ]
+      : []),
+    ...(totaisDosEmpenhos
+      ? [
+          {
+            header: "Pago",
+            accessorKey: "valorPago" as const,
+            sortable: true,
+            align: "right" as const,
+            className: "whitespace-nowrap",
+            footer: (
+              <span className="numeric text-ink font-bold">
+                {fmtCurrency(totaisDosEmpenhos.pago)}
+              </span>
+            ),
+            renderCell: (row: LicitacaoTableRow) => (
+              <span className="numeric text-ink text-left tabular-nums">
+                {fmtCurrency(row.valorPago ?? 0)}
+              </span>
+            ),
+            exportValue: (row: LicitacaoTableRow) => row.valorPago ?? "",
+          },
+        ]
+      : []),
     {
       header: "Órgão",
       accessorKey: "entidadeNome",
@@ -989,6 +1046,34 @@ export function LicitacoesEmAndamentoSection({
               exportFilename="licitacoes_em_andamento.csv"
               recordLabel="licitações"
               rowKey="licitacaoId"
+              footerLabel={totaisDosEmpenhos ? "Total da lista" : undefined}
+              footerSummary={
+                totaisDosEmpenhos && (
+                  <dl
+                    aria-label="Soma exata dos empenhos de todos os processos da lista"
+                    className="text-mute2 flex flex-wrap gap-x-6 gap-y-1 sm:hidden"
+                  >
+                    <div className="flex gap-1.5">
+                      <dt>Empenhado:</dt>
+                      <dd className="numeric text-ink text-left font-semibold">
+                        {fmtCurrency(totaisDosEmpenhos.empenhado)}
+                      </dd>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <dt>Entregue e conferido:</dt>
+                      <dd className="numeric text-ink text-left font-semibold">
+                        {fmtCurrency(totaisDosEmpenhos.liquidado)}
+                      </dd>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <dt>Pago:</dt>
+                      <dd className="numeric text-ink text-left font-semibold">
+                        {fmtCurrency(totaisDosEmpenhos.pago)}
+                      </dd>
+                    </div>
+                  </dl>
+                )
+              }
             />
           </div>
         </div>
