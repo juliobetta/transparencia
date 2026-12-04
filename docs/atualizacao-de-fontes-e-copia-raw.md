@@ -18,7 +18,7 @@ make elt/atualizar-fontes [PORTAIS="a-rj b-rj"] [FONTES="siope msc"] [WORKERS=3]
 - **Teto do RGF:** no máximo 3 cidades ao mesmo tempo (`SICONFI_RGF_MAX_CONCURRENCY`), mesmo com `--workers` maior (a rodada avisa). Só sobe para 5 depois de sondagem limpa e nova decisão. A MSC segue serial.
 - **`Retry-After` do SICONFI:** 429/503 com o cabeçalho (segundos ou data HTTP) esperam o indicado, até 120 s, e tentam de novo; acima do teto a cidade volta como `partial` com a espera sugerida e a rodada da fonte pausa, como no 429 do PNCP. Sem o cabeçalho, vale o recuo fixo.
 - **MSC (opção 2):** últimos 3 meses fechados para quem já tem raw, histórico completo para quem não tem; travado por teste.
-- **SIOPE Olinda e BNAFAR:** só documentação e metadados (sem sondagem de volume e sem carga em lote do BNAFAR, que troca para o e-SUS AF por volta de 15/12/2026). Resultado registrado em `_bmad-output/implementation-artifacts/28-21b-siconfi-so-delta-e-sondagem-do-msc.md` quando a sondagem rodar.
+- **SIOPE Olinda e BNAFAR:** só documentação e metadados (sem sondagem de volume e sem carga em lote do BNAFAR, que troca para o e-SUS AF por volta de 15/12/2026). Resultado registrado em `_bmad-output/implementation-artifacts/28-21b-siconfi-so-delta-e-sondagem-do-msc.md` quando a sondagem rodar. Em 2026-12-03 a MSC com 3 e com 5 simultâneas passou limpa (40 pedidos, sem cabeçalho de limite); o passo 5 parou no 2º HTTP 500 do `$metadata` do SIOPE e o BNAFAR ficou sem sondar.
 
 ## 2. Copiar o raw local para outro banco
 
