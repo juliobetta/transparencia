@@ -684,7 +684,7 @@ export async function getLicitacoesEmAndamentoMetrics(
             "fontes_recursos",
           ),
         ])
-        .where("licitacao_numero", "is not", null)
+        .where("licitacao_numero_base", "is not", null)
         .where("fonte_recurso_desc", "is not", null)
         .groupBy([
           "portal_slug",
@@ -855,7 +855,7 @@ export async function getLicitacaoByNumero(
             "fontes_recursos",
           ),
         ])
-        .where("licitacao_numero", "is not", null)
+        .where("licitacao_numero_base", "is not", null)
         .where("fonte_recurso_desc", "is not", null)
         .groupBy([
           "portal_slug",

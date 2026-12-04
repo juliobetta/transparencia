@@ -327,6 +327,9 @@ unit_tests:
           - {portal_slug: 'porciuncula-rj', fonte: 'exercicio', ano: 2026, empresa_id: '2', empenho_id: '503', pk_empenho: '503', tipo_empenho: 'OR', licitacao_numero: '55', empenhado: 100.00, liquidado: 100.00, pago: 100.00}
           - {portal_slug: 'porciuncula-rj', fonte: 'exercicio', ano: 2026, empresa_id: '2', empenho_id: '504', pk_empenho: '504', tipo_empenho: 'OR', licitacao_numero: '9/ABC', empenhado: 100.00, liquidado: 100.00, pago: 100.00}
           - {portal_slug: 'porciuncula-rj', fonte: 'exercicio', ano: 2026, empresa_id: '2', empenho_id: '505', pk_empenho: '505', tipo_empenho: 'OR', licitacao_numero: null, empenhado: 100.00, liquidado: 100.00, pago: 100.00}
+          - {portal_slug: 'porciuncula-rj', fonte: 'exercicio', ano: 2026, empresa_id: '2', empenho_id: '506', pk_empenho: '506', tipo_empenho: 'OR', licitacao_numero: '', empenhado: 100.00, liquidado: 100.00, pago: 100.00}
+          - {portal_slug: 'porciuncula-rj', fonte: 'exercicio', ano: 2026, empresa_id: '2', empenho_id: '507', pk_empenho: '507', tipo_empenho: 'OR', licitacao_numero: '   /', empenhado: 100.00, liquidado: 100.00, pago: 100.00}
+          - {portal_slug: 'porciuncula-rj', fonte: 'exercicio', ano: 2026, empresa_id: '2', empenho_id: '508', pk_empenho: '508', tipo_empenho: 'OR', licitacao_numero: ' 12 /23', empenhado: 100.00, liquidado: 100.00, pago: 100.00}
     expect:
       rows:
         - {empenho_id: '501', licitacao_numero_base: '12', licitacao_ano: 2023}
@@ -334,3 +337,6 @@ unit_tests:
         - {empenho_id: '503', licitacao_numero_base: '55', licitacao_ano: 2026}
         - {empenho_id: '504', licitacao_numero_base: '9', licitacao_ano: 2026}
         - {empenho_id: '505', licitacao_numero_base: null, licitacao_ano: 2026}
+        - {empenho_id: '506', licitacao_numero_base: null, licitacao_ano: 2026}
+        - {empenho_id: '507', licitacao_numero_base: null, licitacao_ano: 2026}
+        - {empenho_id: '508', licitacao_numero_base: '12', licitacao_ano: 2023}

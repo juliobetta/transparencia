@@ -207,7 +207,7 @@ select
     fornecedor_nome,
     fornecedor_cpf_cnpj,
     licitacao_numero,
-    split_part(licitacao_numero, '/', 1) as licitacao_numero_base,
+    nullif(btrim(split_part(licitacao_numero, '/', 1)), '') as licitacao_numero_base,
     case
         when split_part(licitacao_numero, '/', 2) ~ '^[0-9]{2}$' then 2000 + split_part(licitacao_numero, '/', 2)::int
         when split_part(licitacao_numero, '/', 2) ~ '^[0-9]{4}$' then split_part(licitacao_numero, '/', 2)::int
