@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   cleanupFixtures,
   createFixturePortalSlug,
+  seedDespesa,
   seedDimOrgao,
   seedLicitacao,
   seedLicitacaoItem,
@@ -787,6 +788,103 @@ describe("licitacoes-metrics", () => {
           { ano: 2026 },
         );
         expect(emAndamento).toEqual([]);
+      } finally {
+        await cleanupFixtures(OTHER_PORTAL);
+      }
+    });
+  });
+
+  describe("fontesRecursos derivado das despesas", () => {
+    it("deve agregar as fontes de recurso casando número base e ano do sufixo (2 e 4 dígitos)", async () => {
+      await seedLicitacao({
+        portalSlug: FIXTURE_PORTAL,
+        licitacaoId: "lic-fontes-1",
+        ano: 2024,
+        licitacaoNumero: "15/2024",
+        objeto: "Objeto com fontes",
+      });
+      await seedLicitacao({
+        portalSlug: FIXTURE_PORTAL,
+        licitacaoId: "lic-fontes-2",
+        ano: 2023,
+        licitacaoNumero: "20/2023",
+        objeto: "Objeto sem fontes do mesmo ano",
+      });
+      const despesaBase = {
+        portalSlug: FIXTURE_PORTAL,
+        empresaId: "1",
+        ano: 2024,
+        fonte: "exercicio",
+      };
+      await seedDespesa({
+        ...despesaBase,
+        licitacaoNumero: "15/24",
+        fonteRecursoDesc: "MDE 25%",
+      });
+      await seedDespesa({
+        ...despesaBase,
+        licitacaoNumero: "15/2024",
+        fonteRecursoDesc: "FUNDEB 70%",
+      });
+      // ano do sufixo diferente do da licitação: não pode vazar para ela
+      await seedDespesa({
+        ...despesaBase,
+        licitacaoNumero: "20/2024",
+        fonteRecursoDesc: "Recurso de outro ano",
+      });
+      // sem número de licitação: fora da agregação
+      await seedDespesa({
+        ...despesaBase,
+        licitacaoNumero: "",
+        fonteRecursoDesc: "Sem licitação",
+      });
+
+      const emAndamento = await getLicitacoesEmAndamentoMetrics(
+        FIXTURE_PORTAL,
+        { ano: 2024 },
+      );
+      expect(emAndamento).toHaveLength(1);
+      expect(emAndamento[0]?.fontesRecursos).toBe("FUNDEB 70%; MDE 25%");
+
+      const semFontes = await getLicitacoesEmAndamentoMetrics(FIXTURE_PORTAL, {
+        ano: 2023,
+      });
+      expect(semFontes).toHaveLength(1);
+      expect(semFontes[0]?.fontesRecursos).toBeNull();
+
+      const porNumero = await getLicitacaoByNumero(
+        FIXTURE_PORTAL,
+        "15/2024",
+        2024,
+      );
+      expect(porNumero?.fontesRecursos).toBe("FUNDEB 70%; MDE 25%");
+    });
+
+    it("não deve misturar fontes de outro portal com o mesmo número e entidade", async () => {
+      const OTHER_PORTAL = createFixturePortalSlug();
+      try {
+        await seedLicitacao({
+          portalSlug: FIXTURE_PORTAL,
+          licitacaoId: "lic-fontes-3",
+          ano: 2024,
+          licitacaoNumero: "30/2024",
+          objeto: "Objeto isolado",
+        });
+        await seedDespesa({
+          portalSlug: OTHER_PORTAL,
+          empresaId: "1",
+          ano: 2024,
+          fonte: "exercicio",
+          licitacaoNumero: "30/2024",
+          fonteRecursoDesc: "Fonte de outro portal",
+        });
+
+        const resultado = await getLicitacoesEmAndamentoMetrics(
+          FIXTURE_PORTAL,
+          { ano: 2024 },
+        );
+        expect(resultado).toHaveLength(1);
+        expect(resultado[0]?.fontesRecursos).toBeNull();
       } finally {
         await cleanupFixtures(OTHER_PORTAL);
       }

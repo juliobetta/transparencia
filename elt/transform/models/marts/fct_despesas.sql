@@ -7,6 +7,7 @@
     indexes=[
         {'columns': ['portal_slug', 'ano']},
         {'columns': ['portal_slug', 'ano', 'empresa_id']},
+        {'columns': ['portal_slug', 'licitacao_ano', 'empresa_id']},
         {'columns': ['categoria_gasto_sensivel']},
         {'columns': ['fonte']},
         {'columns': ['fornecedor_cpf_cnpj']},
@@ -206,6 +207,12 @@ select
     fornecedor_nome,
     fornecedor_cpf_cnpj,
     licitacao_numero,
+    nullif(btrim(split_part(licitacao_numero, '/', 1)), '') as licitacao_numero_base,
+    case
+        when split_part(licitacao_numero, '/', 2) ~ '^[0-9]{2}$' then 2000 + split_part(licitacao_numero, '/', 2)::int
+        when split_part(licitacao_numero, '/', 2) ~ '^[0-9]{4}$' then split_part(licitacao_numero, '/', 2)::int
+        else ano
+    end as licitacao_ano,
     licitacao_modalidade,
     fonte_recurso_desc,
     coalesce(produ, descricao) as descricao,

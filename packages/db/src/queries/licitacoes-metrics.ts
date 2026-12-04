@@ -678,29 +678,19 @@ export async function getLicitacoesEmAndamentoMetrics(
         .select([
           "portal_slug",
           "empresa_id",
-          sql<string>`split_part(licitacao_numero, '/', 1)`.as(
-            "licitacao_clean",
-          ),
-          sql<number>`case 
-            when split_part(licitacao_numero, '/', 2) ~ '^[0-9]{2}$' then 2000 + split_part(licitacao_numero, '/', 2)::int
-            when split_part(licitacao_numero, '/', 2) ~ '^[0-9]{4}$' then split_part(licitacao_numero, '/', 2)::int
-            else ano 
-          end`.as("licitacao_ano"),
+          "licitacao_numero_base",
+          "licitacao_ano",
           sql<string>`string_agg(distinct fonte_recurso_desc, '; ') filter (where fonte_recurso_desc is not null and trim(fonte_recurso_desc) != '')`.as(
             "fontes_recursos",
           ),
         ])
-        .where("licitacao_numero", "is not", null)
+        .where("licitacao_numero_base", "is not", null)
         .where("fonte_recurso_desc", "is not", null)
         .groupBy([
           "portal_slug",
           "empresa_id",
-          sql`split_part(licitacao_numero, '/', 1)`,
-          sql`case 
-            when split_part(licitacao_numero, '/', 2) ~ '^[0-9]{2}$' then 2000 + split_part(licitacao_numero, '/', 2)::int
-            when split_part(licitacao_numero, '/', 2) ~ '^[0-9]{4}$' then split_part(licitacao_numero, '/', 2)::int
-            else ano 
-          end`,
+          "licitacao_numero_base",
+          "licitacao_ano",
         ])
         .as("fd"),
       (join) =>
@@ -708,7 +698,7 @@ export async function getLicitacoesEmAndamentoMetrics(
           .onRef("fd.portal_slug", "=", "l.portal_slug")
           .onRef("fd.empresa_id", "=", "l.empresa_id")
           .onRef(
-            sql`fd.licitacao_clean`,
+            "fd.licitacao_numero_base",
             "=",
             sql`split_part(l.licitacao_numero, '/', 1)`,
           )
@@ -859,29 +849,19 @@ export async function getLicitacaoByNumero(
         .select([
           "portal_slug",
           "empresa_id",
-          sql<string>`split_part(licitacao_numero, '/', 1)`.as(
-            "licitacao_clean",
-          ),
-          sql<number>`case 
-            when split_part(licitacao_numero, '/', 2) ~ '^[0-9]{2}$' then 2000 + split_part(licitacao_numero, '/', 2)::int
-            when split_part(licitacao_numero, '/', 2) ~ '^[0-9]{4}$' then split_part(licitacao_numero, '/', 2)::int
-            else ano 
-          end`.as("licitacao_ano"),
+          "licitacao_numero_base",
+          "licitacao_ano",
           sql<string>`string_agg(distinct fonte_recurso_desc, '; ') filter (where fonte_recurso_desc is not null and trim(fonte_recurso_desc) != '')`.as(
             "fontes_recursos",
           ),
         ])
-        .where("licitacao_numero", "is not", null)
+        .where("licitacao_numero_base", "is not", null)
         .where("fonte_recurso_desc", "is not", null)
         .groupBy([
           "portal_slug",
           "empresa_id",
-          sql`split_part(licitacao_numero, '/', 1)`,
-          sql`case 
-            when split_part(licitacao_numero, '/', 2) ~ '^[0-9]{2}$' then 2000 + split_part(licitacao_numero, '/', 2)::int
-            when split_part(licitacao_numero, '/', 2) ~ '^[0-9]{4}$' then split_part(licitacao_numero, '/', 2)::int
-            else ano 
-          end`,
+          "licitacao_numero_base",
+          "licitacao_ano",
         ])
         .as("fd"),
       (join) =>
@@ -889,7 +869,7 @@ export async function getLicitacaoByNumero(
           .onRef("fd.portal_slug", "=", "l.portal_slug")
           .onRef("fd.empresa_id", "=", "l.empresa_id")
           .onRef(
-            sql`fd.licitacao_clean`,
+            "fd.licitacao_numero_base",
             "=",
             sql`split_part(l.licitacao_numero, '/', 1)`,
           )

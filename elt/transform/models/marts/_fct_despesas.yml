@@ -96,6 +96,12 @@ models:
         data_type: text
       - name: licitacao_numero
         data_type: text
+      - name: licitacao_numero_base
+        data_type: text
+        description: "Número da licitação sem o sufixo de ano (parte antes da barra)."
+      - name: licitacao_ano
+        data_type: integer
+        description: "Ano da licitação extraído do sufixo do número (2 ou 4 dígitos); se não houver sufixo válido, usa o ano da despesa."
       - name: licitacao_modalidade
         data_type: text
       - name: fonte_recurso_desc
@@ -309,3 +315,28 @@ unit_tests:
         - {empenho_id: '402', categoria_gasto_sensivel: 'combustivel_frota'}
         - {empenho_id: '403', categoria_gasto_sensivel: 'locacao_maquinas_veiculos'}
         - {empenho_id: '404', categoria_gasto_sensivel: null}
+
+  - name: test_fct_despesas_licitacao_ano_e_numero_base
+    description: "Extrai o número base e o ano da licitação do sufixo do número (2 ou 4 dígitos); sem sufixo válido, usa o ano da despesa"
+    model: fct_despesas
+    given:
+      - input: ref('int_despesas_reclassificadas')
+        rows:
+          - {portal_slug: 'porciuncula-rj', fonte: 'exercicio', ano: 2026, empresa_id: '2', empenho_id: '501', pk_empenho: '501', tipo_empenho: 'OR', licitacao_numero: '12/23', empenhado: 100.00, liquidado: 100.00, pago: 100.00}
+          - {portal_slug: 'porciuncula-rj', fonte: 'exercicio', ano: 2026, empresa_id: '2', empenho_id: '502', pk_empenho: '502', tipo_empenho: 'OR', licitacao_numero: '7/2024', empenhado: 100.00, liquidado: 100.00, pago: 100.00}
+          - {portal_slug: 'porciuncula-rj', fonte: 'exercicio', ano: 2026, empresa_id: '2', empenho_id: '503', pk_empenho: '503', tipo_empenho: 'OR', licitacao_numero: '55', empenhado: 100.00, liquidado: 100.00, pago: 100.00}
+          - {portal_slug: 'porciuncula-rj', fonte: 'exercicio', ano: 2026, empresa_id: '2', empenho_id: '504', pk_empenho: '504', tipo_empenho: 'OR', licitacao_numero: '9/ABC', empenhado: 100.00, liquidado: 100.00, pago: 100.00}
+          - {portal_slug: 'porciuncula-rj', fonte: 'exercicio', ano: 2026, empresa_id: '2', empenho_id: '505', pk_empenho: '505', tipo_empenho: 'OR', licitacao_numero: null, empenhado: 100.00, liquidado: 100.00, pago: 100.00}
+          - {portal_slug: 'porciuncula-rj', fonte: 'exercicio', ano: 2026, empresa_id: '2', empenho_id: '506', pk_empenho: '506', tipo_empenho: 'OR', licitacao_numero: '', empenhado: 100.00, liquidado: 100.00, pago: 100.00}
+          - {portal_slug: 'porciuncula-rj', fonte: 'exercicio', ano: 2026, empresa_id: '2', empenho_id: '507', pk_empenho: '507', tipo_empenho: 'OR', licitacao_numero: '   /', empenhado: 100.00, liquidado: 100.00, pago: 100.00}
+          - {portal_slug: 'porciuncula-rj', fonte: 'exercicio', ano: 2026, empresa_id: '2', empenho_id: '508', pk_empenho: '508', tipo_empenho: 'OR', licitacao_numero: ' 12 /23', empenhado: 100.00, liquidado: 100.00, pago: 100.00}
+    expect:
+      rows:
+        - {empenho_id: '501', licitacao_numero_base: '12', licitacao_ano: 2023}
+        - {empenho_id: '502', licitacao_numero_base: '7', licitacao_ano: 2024}
+        - {empenho_id: '503', licitacao_numero_base: '55', licitacao_ano: 2026}
+        - {empenho_id: '504', licitacao_numero_base: '9', licitacao_ano: 2026}
+        - {empenho_id: '505', licitacao_numero_base: null, licitacao_ano: 2026}
+        - {empenho_id: '506', licitacao_numero_base: null, licitacao_ano: 2026}
+        - {empenho_id: '507', licitacao_numero_base: null, licitacao_ano: 2026}
+        - {empenho_id: '508', licitacao_numero_base: '12', licitacao_ano: 2023}
