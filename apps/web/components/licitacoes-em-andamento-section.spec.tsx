@@ -383,7 +383,11 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     );
     expect(resumo).toHaveTextContent(/R\$\s*6\.000,00/);
     expect(resumo).toHaveTextContent(/R\$\s*3\.000,00/);
-    expect(screen.getAllByText(/R\$\s*12\.000,00/).length).toBeGreaterThan(0);
+    const rodape = document.querySelector("tfoot") as HTMLElement;
+    expect(rodape).toHaveTextContent(/R\$\s*12\.000,00/);
+    expect(rodape).toHaveTextContent(/R\$\s*6\.000,00/);
+    expect(rodape).toHaveTextContent(/R\$\s*3\.000,00/);
+    expect(resumo).toHaveClass("sm:hidden");
     expect(
       screen.getByText("Total dos 12 processos (soma dos empenhos)"),
     ).toBeInTheDocument();

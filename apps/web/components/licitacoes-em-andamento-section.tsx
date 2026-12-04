@@ -582,7 +582,7 @@ export function LicitacoesEmAndamentoSection({
       accessorKey: "licitacaoNumero",
       sortable: true,
       className:
-        "whitespace-nowrap font-bold numeric text-left text-ink tabular-nums",
+        "w-px whitespace-nowrap font-bold numeric text-left text-ink tabular-nums",
       renderCell: (row) => (
         <button
           type="button"
@@ -661,6 +661,50 @@ export function LicitacoesEmAndamentoSection({
       },
       exportValue: (row) => (row.valorFinal !== null ? row.valorFinal : ""),
     },
+    ...(totaisDosEmpenhos
+      ? [
+          {
+            header: "Entregue e conferido",
+            accessorKey: "valorLiquidado" as const,
+            sortable: true,
+            align: "right" as const,
+            className: "whitespace-nowrap",
+            footer: (
+              <span className="numeric text-ink font-bold">
+                {fmtCurrency(totaisDosEmpenhos.liquidado)}
+              </span>
+            ),
+            renderCell: (row: LicitacaoTableRow) => (
+              <span className="numeric text-ink text-left tabular-nums">
+                {fmtCurrency(row.valorLiquidado ?? 0)}
+              </span>
+            ),
+            exportValue: (row: LicitacaoTableRow) => row.valorLiquidado ?? "",
+          },
+        ]
+      : []),
+    ...(totaisDosEmpenhos
+      ? [
+          {
+            header: "Pago",
+            accessorKey: "valorPago" as const,
+            sortable: true,
+            align: "right" as const,
+            className: "whitespace-nowrap",
+            footer: (
+              <span className="numeric text-ink font-bold">
+                {fmtCurrency(totaisDosEmpenhos.pago)}
+              </span>
+            ),
+            renderCell: (row: LicitacaoTableRow) => (
+              <span className="numeric text-ink text-left tabular-nums">
+                {fmtCurrency(row.valorPago ?? 0)}
+              </span>
+            ),
+            exportValue: (row: LicitacaoTableRow) => row.valorPago ?? "",
+          },
+        ]
+      : []),
     {
       header: "Órgão",
       accessorKey: "entidadeNome",
@@ -1009,9 +1053,9 @@ export function LicitacoesEmAndamentoSection({
                 totaisDosEmpenhos && (
                   <dl
                     aria-label="Soma exata dos empenhos de todos os processos da lista"
-                    className="text-mute2 flex flex-wrap gap-x-6 gap-y-1"
+                    className="text-mute2 flex flex-wrap gap-x-6 gap-y-1 sm:hidden"
                   >
-                    <div className="flex gap-1.5 sm:hidden">
+                    <div className="flex gap-1.5">
                       <dt>Empenhado:</dt>
                       <dd className="numeric text-ink text-left font-semibold">
                         {fmtCurrency(totaisDosEmpenhos.empenhado)}
