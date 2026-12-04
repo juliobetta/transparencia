@@ -1,0 +1,26 @@
+slug: natividade-rj
+display_name: Prefeitura de Natividade
+uf: RJ
+cod_ibge: 3303104
+portal_url: https://portal-pm-natividade.transpgp.com.br/transparencia
+base_host: https://portal-pm-natividade.transpgp.com.br
+cidade_clean: NATIVIDADE
+ano_inicial: 2021
+empresa_padrao: "1"
+github_url: https://github.com/maistransparencia/transparencia
+provider: fiorilli
+cnpj_prefeitura: "28920304000196"
+rpps:
+  sigla: NATPREVI
+  nome: Instituto de Previdência dos Servidores Públicos do Município de Natividade - NATPREVI
+assets:
+  brasao: assets/brasao-natividade.png
+# Nomes que o portal usou antes de 2026; o seed guarda o nome atual.
+entidades_alternativas:
+  "5":
+    - FUNDO MUNICIPAL DE EDUCAÇÃO
+# Apelidos antigos da URL; fonte única da resolução de slug (espelha seed_portais.slugs_legados).
+slugs_legados:
+  - natividade
+  - natividade-prefeitura
+  - natividade_prefeitura

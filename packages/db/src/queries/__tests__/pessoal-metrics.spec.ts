@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   cleanupFixtures,
   createFixturePortalSlug,
+  seedAnoRecente,
   seedFontesReceita,
   seedPessoalDecimoTerceiroMensal,
   seedPessoalDepartamento,
@@ -16,6 +17,7 @@ import {
   getFolhaVsServicosMetrics,
   getLimiteMaximoLrfPessoal,
   getPercentualChefiasEfetivasMetrics,
+  getRgfPessoalPorAno,
 } from "../pessoal-metrics";
 
 const PORTAL = createFixturePortalSlug();
@@ -222,6 +224,46 @@ describe("pessoal-metrics", () => {
     expect(metrics.rgfAnoAnteriorMesmoPeriodo?.statusLrf).toBe("alerta");
   });
 
+  it("deve devolver o RGF de pessoal sem folha nem receita do portal municipal", async () => {
+    await seedPessoalRgf({
+      portalSlug: PORTAL,
+      ano: 2024,
+      periodo: 3,
+      despesaPessoal12Meses: 54_000_000,
+      receitaCorrenteLiquidaAjustada: 100_000_000,
+      percentualDespesaPessoal: 54,
+    });
+
+    const porAno = await getRgfPessoalPorAno({
+      years: [2024, 2025],
+      portalSlug: PORTAL,
+    });
+
+    expect(porAno.get(2024)?.rgf?.percentualDespesaPessoal).toBe(54);
+    expect(porAno.get(2024)?.rgf?.statusLrf).toBe("prudencial");
+    expect(porAno.get(2025)?.rgf).toBeNull();
+  });
+
+  it("deve tirar o veredito do RGF de pessoal quando o dado é a conferir", async () => {
+    await seedPessoalRgf({
+      portalSlug: PORTAL,
+      ano: 2024,
+      periodo: 3,
+      despesaPessoal12Meses: 256_000_000,
+      receitaCorrenteLiquidaAjustada: 189_000_000,
+      percentualDespesaPessoal: 135.21,
+      qualidadeDado: "dado_a_conferir",
+    });
+
+    const rgf = (
+      await getRgfPessoalPorAno({ years: [2024], portalSlug: PORTAL })
+    ).get(2024)?.rgf;
+
+    expect(rgf?.percentualDespesaPessoal).toBe(135.21);
+    expect(rgf?.dadoAConferir).toBe(true);
+    expect(rgf?.statusLrf).toBeNull();
+  });
+
   it("deve omitir a comparação anual quando o ano anterior não tem o mesmo período", async () => {
     await seedPessoalRgf({
       portalSlug: PORTAL,
@@ -261,5 +303,38 @@ describe("pessoal-metrics", () => {
       portalSlug: `${PORTAL}_outro`,
     });
     expect(outro.rgf).toBeNull();
+  });
+
+  it("oculta o RGF marcado dado_a_conferir de ano anterior ao recente e mantém o do ano recente", async () => {
+    await seedAnoRecente(PORTAL, 2025);
+    const rgf = (
+      ano: number,
+      qualidadeDado: "consistente" | "dado_a_conferir",
+    ) =>
+      seedPessoalRgf({
+        portalSlug: PORTAL,
+        ano,
+        periodo: 3,
+        despesaPessoal12Meses: 40_000_000,
+        receitaCorrenteLiquidaAjustada: 100_000_000,
+        percentualDespesaPessoal: 40,
+        qualidadeDado,
+      });
+    await rgf(2023, "consistente");
+    await rgf(2024, "dado_a_conferir");
+    await rgf(2025, "dado_a_conferir");
+
+    const porAno = await getRgfPessoalPorAno({
+      years: [2023, 2024, 2025],
+      portalSlug: PORTAL,
+    });
+
+    expect(porAno.get(2024)?.rgf).toMatchObject({
+      dadoAConferir: true,
+      ocultoPorAnoAnterior: true,
+      motivoOcultacao: "valores_inconsistentes_entre_si",
+    });
+    expect(porAno.get(2025)?.rgf?.ocultoPorAnoAnterior).toBe(false);
+    expect(porAno.get(2023)?.rgf?.ocultoPorAnoAnterior).toBe(false);
   });
 });

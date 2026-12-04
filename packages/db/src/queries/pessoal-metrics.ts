@@ -1,4 +1,10 @@
 import { db } from "../client";
+import {
+  getAnoRecenteInicial,
+  type OcultacaoPorAnoAnteriorDTO,
+  ocultacaoPorAnoAnterior,
+} from "./ano-recente";
+import { ultimoPeriodoDoAno } from "./rgf-periodo";
 
 export type StatusLrfPessoal = "normal" | "alerta" | "prudencial" | "excedido";
 
@@ -6,14 +12,16 @@ export type StatusLrfPessoal = "normal" | "alerta" | "prudencial" | "excedido";
  * Número oficial do RGF Anexo 01 (SICONFI): despesa de 12 meses, RCL ajustada e percentual
  * saem todos do mesmo período publicado. Só este bloco recebe veredito.
  */
-export interface PessoalRgfDTO {
+export interface PessoalRgfDTO extends OcultacaoPorAnoAnteriorDTO {
   periodicidade: "quadrimestral" | "semestral";
   periodo: number;
   despesaPessoal12Meses: number;
   receitaCorrenteLiquidaAjustada: number;
   percentualDespesaPessoal: number;
-  /** Comparação com os limites do seed; `null` quando o ano não tem os três limites cadastrados. */
+  /** Comparação com os limites do seed; `null` quando o ano não tem os três limites cadastrados ou quando o dado é a conferir. */
   statusLrf: StatusLrfPessoal | null;
+  /** A RCL ajustada foge dos períodos vizinhos ou o gasto passa do teto de plausibilidade da receita (indício de erro do ente na fonte): sem veredito e sem barra. */
+  dadoAConferir: boolean;
 }
 
 export interface FolhaVsServicosMetricsDTO {
@@ -153,6 +161,125 @@ async function getLimitesLrfPessoalPorAno(
   );
 }
 
+/** Anos (do mais recente ao mais antigo) em que o portal tem RGF de despesa com pessoal publicado. */
+export async function getAnosComRgfPessoal(
+  portalSlug: string,
+): Promise<number[]> {
+  if (!portalSlug) return [];
+  const rows = await db
+    .selectFrom("fct_pessoal_rgf_metricas")
+    .select("ano")
+    .distinct()
+    .where("portal_slug", "=", portalSlug)
+    .orderBy("ano", "desc")
+    .execute();
+  return rows.map((r) => Number(r.ano));
+}
+
+/** Ano mais recente com RGF de pessoal do portal; `null` quando a cidade não tem nenhum. */
+export async function anoMaisRecenteComRgf(
+  portalSlug: string,
+): Promise<number | null> {
+  return (await getAnosComRgfPessoal(portalSlug))[0] ?? null;
+}
+
+export interface RgfPessoalAnoDTO {
+  ano: number;
+  rgf: PessoalRgfDTO | null;
+  rgfAnoAnteriorMesmoPeriodo: PessoalRgfDTO | null;
+  limitesLrf: LimitesLrfPessoal | null;
+}
+
+/**
+ * Retorna, por ano, o último RGF de despesa com pessoal e o do mesmo período do ano anterior,
+ * a partir do mart `fct_pessoal_rgf_metricas`. Não depende de folha nem de portal municipal.
+ */
+export async function getRgfPessoalPorAno({
+  years,
+  portalSlug,
+}: {
+  years: number[];
+  portalSlug: string;
+}): Promise<Map<number, RgfPessoalAnoDTO>> {
+  const validYears = years.filter(
+    (y) => typeof y === "number" && !Number.isNaN(y) && y > 1900,
+  );
+  if (!portalSlug || validYears.length === 0) return new Map();
+
+  const anosRgf = [...new Set(validYears.flatMap((y) => [y, y - 1]))];
+
+  const [limitesPorAno, rgfRows, anoRecenteInicial] = await Promise.all([
+    getLimitesLrfPessoalPorAno(anosRgf),
+    db
+      .selectFrom("fct_pessoal_rgf_metricas")
+      .select([
+        "ano",
+        "periodicidade",
+        "periodo",
+        "despesa_pessoal_12_meses",
+        "receita_corrente_liquida_ajustada",
+        "percentual_despesa_pessoal",
+        "qualidade_dado",
+      ])
+      .where("portal_slug", "=", portalSlug)
+      .where("ano", "in", anosRgf)
+      .execute(),
+    getAnoRecenteInicial(portalSlug),
+  ]);
+
+  const paraRgfDto = (
+    r: (typeof rgfRows)[number],
+    limites: LimitesLrfPessoal | null,
+  ): PessoalRgfDTO => {
+    const percentualDespesaPessoal = parseFloat(r.percentual_despesa_pessoal);
+    const dadoAConferir = r.qualidade_dado === "dado_a_conferir";
+    return {
+      periodicidade: r.periodicidade as PessoalRgfDTO["periodicidade"],
+      periodo: Number(r.periodo),
+      despesaPessoal12Meses: parseFloat(r.despesa_pessoal_12_meses),
+      receitaCorrenteLiquidaAjustada: parseFloat(
+        r.receita_corrente_liquida_ajustada,
+      ),
+      percentualDespesaPessoal,
+      statusLrf: dadoAConferir
+        ? null
+        : classificarStatusLrfPessoal(percentualDespesaPessoal, limites),
+      dadoAConferir,
+      ...ocultacaoPorAnoAnterior({
+        ano: Number(r.ano),
+        marcado: dadoAConferir,
+        anoRecenteInicial,
+      }),
+    };
+  };
+
+  return new Map(
+    validYears.map((year) => {
+      const limites = limitesPorAno.get(year) ?? null;
+      const rgfDoAno = ultimoPeriodoDoAno(rgfRows, year);
+      const rgfAnterior = rgfDoAno
+        ? rgfRows.find(
+            (r) =>
+              Number(r.ano) === year - 1 &&
+              r.periodicidade === rgfDoAno.periodicidade &&
+              Number(r.periodo) === Number(rgfDoAno.periodo),
+          )
+        : undefined;
+      return [
+        year,
+        {
+          ano: year,
+          rgf: rgfDoAno ? paraRgfDto(rgfDoAno, limites) : null,
+          rgfAnoAnteriorMesmoPeriodo: rgfAnterior
+            ? paraRgfDto(rgfAnterior, limitesPorAno.get(year - 1) ?? null)
+            : null,
+          limitesLrf: limites,
+        },
+      ] as const;
+    }),
+  );
+}
+
 /**
  * Retorna folha vs serviços (comprometimento da LRF) a partir do mart atômico `fct_pessoal_folha_metricas`.
  */
@@ -191,9 +318,7 @@ export async function getFolhaVsServicosMetrics({
     query = query.where("empresa_id", "in", empresaIds);
   }
 
-  const anosRgf = [...new Set(validYears.flatMap((y) => [y, y - 1]))];
-
-  const [rows, rclRows, limitesPorAno, rgfRows] = await Promise.all([
+  const [rows, rclRows, rgfPorAno] = await Promise.all([
     query.groupBy("ano").execute(),
     db
       .selectFrom("fct_fontes_receita_metricas")
@@ -208,20 +333,7 @@ export async function getFolhaVsServicosMetrics({
       .where("ano", "in", validYears)
       .groupBy("ano")
       .execute(),
-    getLimitesLrfPessoalPorAno(anosRgf),
-    db
-      .selectFrom("fct_pessoal_rgf_metricas")
-      .select([
-        "ano",
-        "periodicidade",
-        "periodo",
-        "despesa_pessoal_12_meses",
-        "receita_corrente_liquida_ajustada",
-        "percentual_despesa_pessoal",
-      ])
-      .where("portal_slug", "=", portalSlug)
-      .where("ano", "in", anosRgf)
-      .execute(),
+    getRgfPessoalPorAno({ years: validYears, portalSlug }),
   ]);
 
   const folhaMap = new Map(
@@ -242,45 +354,6 @@ export async function getFolhaVsServicosMetrics({
     ]),
   );
 
-  const periodosPorPeriodicidade = { quadrimestral: 3, semestral: 2 } as const;
-  const andamentoDoAno = (r: {
-    periodicidade: string;
-    periodo: number | string;
-  }) =>
-    Number(r.periodo) /
-    (periodosPorPeriodicidade[
-      r.periodicidade as keyof typeof periodosPorPeriodicidade
-    ] ?? Number.POSITIVE_INFINITY);
-
-  const paraRgfDto = (
-    r: (typeof rgfRows)[number],
-    limites: LimitesLrfPessoal | null,
-  ): PessoalRgfDTO => {
-    const percentualDespesaPessoal = parseFloat(r.percentual_despesa_pessoal);
-    return {
-      periodicidade: r.periodicidade as PessoalRgfDTO["periodicidade"],
-      periodo: Number(r.periodo),
-      despesaPessoal12Meses: parseFloat(r.despesa_pessoal_12_meses),
-      receitaCorrenteLiquidaAjustada: parseFloat(
-        r.receita_corrente_liquida_ajustada,
-      ),
-      percentualDespesaPessoal,
-      statusLrf: classificarStatusLrfPessoal(percentualDespesaPessoal, limites),
-    };
-  };
-
-  // O ente publica em uma só periodicidade por ano; Q3 e S2 empatariam em 1,0, então a ordem só importa se ele trocar no meio do ano.
-  const ultimoRgfDoAno = (ano: number) =>
-    rgfRows
-      .filter((r) => Number(r.ano) === ano)
-      .reduce<(typeof rgfRows)[number] | null>(
-        (maisRecente, r) =>
-          !maisRecente || andamentoDoAno(r) > andamentoDoAno(maisRecente)
-            ? r
-            : maisRecente,
-        null,
-      );
-
   return validYears.map((year) => {
     const data = folhaMap.get(year) ?? {
       totalFolha: 0,
@@ -297,16 +370,7 @@ export async function getFolhaVsServicosMetrics({
           )
         : 0;
 
-    const limites = limitesPorAno.get(year) ?? null;
-    const rgfDoAno = ultimoRgfDoAno(year);
-    const rgfAnterior = rgfDoAno
-      ? rgfRows.find(
-          (r) =>
-            Number(r.ano) === year - 1 &&
-            r.periodicidade === rgfDoAno.periodicidade &&
-            Number(r.periodo) === Number(rgfDoAno.periodo),
-        )
-      : undefined;
+    const rgfDoAno = rgfPorAno.get(year);
 
     return {
       ano: year,
@@ -315,11 +379,9 @@ export async function getFolhaVsServicosMetrics({
       despesaPessoalLrf: data.despesaPessoalLrf,
       receitaCorrenteLiquida,
       percentualFolha,
-      rgf: rgfDoAno ? paraRgfDto(rgfDoAno, limites) : null,
-      rgfAnoAnteriorMesmoPeriodo: rgfAnterior
-        ? paraRgfDto(rgfAnterior, limitesPorAno.get(year - 1) ?? null)
-        : null,
-      limitesLrf: limites,
+      rgf: rgfDoAno?.rgf ?? null,
+      rgfAnoAnteriorMesmoPeriodo: rgfDoAno?.rgfAnoAnteriorMesmoPeriodo ?? null,
+      limitesLrf: rgfDoAno?.limitesLrf ?? null,
     };
   });
 }

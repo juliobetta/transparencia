@@ -1,0 +1,17 @@
+version: 2
+
+models:
+  - name: stg_tcerj__contratos
+    description: "Contratos declarados ao TCE-RJ, sem linha idêntica repetida"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [portal_slug, ano, id_registro]
+    columns:
+      - name: portal_slug
+        tests: [not_null]
+      - name: ano
+        tests: [not_null]
+      - name: id_registro
+        tests: [not_null]
+      - name: modalidade
+        tests: [not_null]

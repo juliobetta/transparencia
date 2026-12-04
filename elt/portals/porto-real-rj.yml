@@ -1,0 +1,13 @@
+slug: porto-real-rj
+display_name: Prefeitura de Porto Real
+uf: RJ
+cod_ibge: 3304110
+portal_url: ''
+base_host: ''
+cidade_clean: PORTO REAL
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/porto-real-rj.jpg
+cnpj_prefeitura: '01612355000102'

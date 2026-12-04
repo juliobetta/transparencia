@@ -1,0 +1,13 @@
+slug: campos-dos-goytacazes-rj
+display_name: Prefeitura de Campos dos Goytacazes
+uf: RJ
+cod_ibge: 3301009
+portal_url: ''
+base_host: ''
+cidade_clean: CAMPOS DOS GOYTACAZES
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/campos-dos-goytacazes-rj.png
+cnpj_prefeitura: '29116894000161'

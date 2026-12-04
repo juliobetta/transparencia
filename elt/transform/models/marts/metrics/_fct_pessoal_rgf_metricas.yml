@@ -39,6 +39,17 @@ models:
         description: Percentual da DTP sobre a RCL ajustada, pronto na API do SICONFI (não recalculado).
         tests:
           - not_null
+      - name: motivo_dado_a_conferir
+        description: "Por que o período é dado_a_conferir; nulo quando é consistente. receita_destoa_dos_vizinhos: a RCL ajustada foge, além da tolerância do seed (qualidade_dado), dos dois períodos vizinhos da mesma série. despesa_pessoal_acima_do_plausivel: o percentual da despesa com pessoal passa do teto de plausibilidade do seed (percentual_pessoal_maximo_plausivel, 100%: gastar mais que a própria receita), erro que pode durar vários períodos e que a regra dos vizinhos não enxerga. vizinhos_a_conferir: o período não foi marcado pelas regras acima, mas os seus dois vizinhos imediatos foram (valor isolado entre dois erros; uma passada, sem cascata; não vale para as pontas, para série com menos de 3 períodos nem com lacuna). Com mais de um motivo, vale o primeiro da lista."
+        tests:
+          - accepted_values:
+              values: ['receita_destoa_dos_vizinhos', 'despesa_pessoal_acima_do_plausivel', 'vizinhos_a_conferir']
+      - name: qualidade_dado
+        description: consistente, ou dado_a_conferir quando há motivo_dado_a_conferir (RCL ajustada fora dos dois períodos vizinhos, ou despesa com pessoal acima do teto de plausibilidade da receita); indício de erro de lançamento do ente na fonte. O percentual continua oficial, mas a tela não dá veredito nem mostra barra. Os parâmetros são metodológicos do portal, não limites legais.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['consistente', 'dado_a_conferir']
 
 unit_tests:
   - name: test_pessoal_rgf_metricas_sem_cruzar_portais
@@ -57,7 +68,169 @@ unit_tests:
         rows:
           - { portal_slug: portal_a, cod_ibge: 1 }
           - { portal_slug: portal_b, cod_ibge: 2 }
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: qualidade_dado, chave: variacao_maxima_receita_vizinhos_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 30 }
+          - { dominio: qualidade_dado, chave: periodos_minimos_serie_vizinhos, ano_inicio: null, ano_fim: 2099, valor_num: 3 }
     expect:
       rows:
         - { portal_slug: portal_a, ano: 2024, periodicidade: quadrimestral, periodo: 3, despesa_pessoal_12_meses: 70, receita_corrente_liquida_ajustada: 140, percentual_despesa_pessoal: 50 }
         - { portal_slug: portal_b, ano: 2024, periodicidade: semestral, periodo: 2, despesa_pessoal_12_meses: 30, receita_corrente_liquida_ajustada: 150, percentual_despesa_pessoal: 20 }
+  - name: test_pessoal_rgf_metricas_marca_receita_que_foge_dos_vizinhos
+    description: A RCL que destoa dos dois períodos vizinhos vira dado_a_conferir; as pontas da série e a série com crescimento normal ficam consistentes, sem misturar portais.
+    model: fct_pessoal_rgf_metricas
+    given:
+      - input: ref('stg_siconfi__rgf')
+        rows:
+          - { portal_slug: portal_a, ano: 2022, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 195 }
+          - { portal_slug: portal_a, ano: 2022, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 42 }
+          - { portal_slug: portal_a, ano: 2022, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 465 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 200 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 42 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 470 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 225 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 150 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 150 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 230 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 70 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 330 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 240 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 47 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 510 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 250 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 44 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 570 }
+          - { portal_slug: portal_b, ano: 2023, cod_ibge: 2, periodicidade: semestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 50 }
+          - { portal_slug: portal_b, ano: 2023, cod_ibge: 2, periodicidade: semestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 50 }
+          - { portal_slug: portal_b, ano: 2023, cod_ibge: 2, periodicidade: semestral, periodo: 1, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+          - { portal_slug: portal_b, ano: 2023, cod_ibge: 2, periodicidade: semestral, periodo: 2, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 55 }
+          - { portal_slug: portal_b, ano: 2023, cod_ibge: 2, periodicidade: semestral, periodo: 2, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 50 }
+          - { portal_slug: portal_b, ano: 2023, cod_ibge: 2, periodicidade: semestral, periodo: 2, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 110 }
+      - input: ref('dim_portais')
+        rows:
+          - { portal_slug: portal_a, cod_ibge: 1 }
+          - { portal_slug: portal_b, cod_ibge: 2 }
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: qualidade_dado, chave: variacao_maxima_receita_vizinhos_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 30 }
+          - { dominio: qualidade_dado, chave: periodos_minimos_serie_vizinhos, ano_inicio: null, ano_fim: 2099, valor_num: 3 }
+    expect:
+      rows:
+        - { portal_slug: portal_a, ano: 2022, periodo: 3, qualidade_dado: consistente }
+        - { portal_slug: portal_a, ano: 2023, periodo: 1, qualidade_dado: consistente }
+        - { portal_slug: portal_a, ano: 2023, periodo: 2, qualidade_dado: dado_a_conferir }
+        - { portal_slug: portal_a, ano: 2023, periodo: 3, qualidade_dado: dado_a_conferir }
+        - { portal_slug: portal_a, ano: 2024, periodo: 1, qualidade_dado: consistente }
+        - { portal_slug: portal_a, ano: 2024, periodo: 2, qualidade_dado: consistente }
+        - { portal_slug: portal_b, ano: 2023, periodo: 1, qualidade_dado: consistente }
+        - { portal_slug: portal_b, ano: 2023, periodo: 2, qualidade_dado: consistente }
+  - name: test_pessoal_rgf_marca_despesa_acima_do_plausivel
+    description: Despesa com pessoal acima de 100% da RCL (parâmetro do seed) vira dado_a_conferir mesmo sem a RCL destoar dos vizinhos, inclusive em períodos seguidos; 100% exato e 54% ficam consistentes; período sem RCL não aparece; com os dois motivos vale o dos vizinhos.
+    model: fct_pessoal_rgf_metricas
+    given:
+      - input: ref('stg_siconfi__rgf')
+        rows:
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 366 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 366.1 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 303 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 303.1 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 100 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 100 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 54 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 54 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 90 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 500 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 24 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 120 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 20 }
+          - { portal_slug: portal_a, ano: 2025, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 50 }
+          - { portal_slug: portal_a, ano: 2025, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 50 }
+          - { portal_slug: portal_a, ano: 2025, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+          - { portal_slug: portal_a, ano: 2025, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 50 }
+          - { portal_slug: portal_a, ano: 2025, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 50 }
+          - { portal_slug: portal_a, ano: 2025, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+      - input: ref('dim_portais')
+        rows:
+          - { portal_slug: portal_a, cod_ibge: 1 }
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: qualidade_dado, chave: variacao_maxima_receita_vizinhos_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 30 }
+          - { dominio: qualidade_dado, chave: periodos_minimos_serie_vizinhos, ano_inicio: null, ano_fim: 2099, valor_num: 3 }
+          - { dominio: qualidade_dado, chave: percentual_pessoal_maximo_plausivel, ano_inicio: null, ano_fim: 2099, valor_num: 100 }
+    expect:
+      rows:
+        - { portal_slug: portal_a, ano: 2023, periodo: 1, qualidade_dado: dado_a_conferir, motivo_dado_a_conferir: despesa_pessoal_acima_do_plausivel }
+        - { portal_slug: portal_a, ano: 2023, periodo: 2, qualidade_dado: dado_a_conferir, motivo_dado_a_conferir: despesa_pessoal_acima_do_plausivel }
+        - { portal_slug: portal_a, ano: 2023, periodo: 3, qualidade_dado: consistente, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_a, ano: 2024, periodo: 1, qualidade_dado: consistente, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_a, ano: 2024, periodo: 3, qualidade_dado: dado_a_conferir, motivo_dado_a_conferir: receita_destoa_dos_vizinhos }
+        - { portal_slug: portal_a, ano: 2025, periodo: 1, qualidade_dado: consistente, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_a, ano: 2025, periodo: 2, qualidade_dado: consistente, motivo_dado_a_conferir: null }
+  - name: test_pessoal_rgf_marca_periodo_entre_dois_vizinhos_marcados
+    description: O período cujos dois vizinhos imediatos já foram marcados pelas regras primárias vira dado_a_conferir com motivo vizinhos_a_conferir, em uma passada; a ponta da série (um só vizinho) e o período com lacuna entre os vizinhos não mudam.
+    model: fct_pessoal_rgf_metricas
+    given:
+      - input: ref('stg_siconfi__rgf')
+        rows:
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 150 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 150 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 80 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 80 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 2, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 150 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 150 }
+          - { portal_slug: portal_a, ano: 2024, cod_ibge: 1, periodicidade: quadrimestral, periodo: 3, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+          - { portal_slug: portal_a, ano: 2025, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 60 }
+          - { portal_slug: portal_a, ano: 2025, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 60 }
+          - { portal_slug: portal_a, ano: 2025, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+          - { portal_slug: portal_b, ano: 2024, cod_ibge: 2, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 150 }
+          - { portal_slug: portal_b, ano: 2024, cod_ibge: 2, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 150 }
+          - { portal_slug: portal_b, ano: 2024, cod_ibge: 2, periodicidade: quadrimestral, periodo: 1, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+          - { portal_slug: portal_b, ano: 2024, cod_ibge: 2, periodicidade: quadrimestral, periodo: 3, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 80 }
+          - { portal_slug: portal_b, ano: 2024, cod_ibge: 2, periodicidade: quadrimestral, periodo: 3, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 80 }
+          - { portal_slug: portal_b, ano: 2024, cod_ibge: 2, periodicidade: quadrimestral, periodo: 3, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+          - { portal_slug: portal_b, ano: 2025, cod_ibge: 2, periodicidade: quadrimestral, periodo: 2, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 150 }
+          - { portal_slug: portal_b, ano: 2025, cod_ibge: 2, periodicidade: quadrimestral, periodo: 2, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 150 }
+          - { portal_slug: portal_b, ano: 2025, cod_ibge: 2, periodicidade: quadrimestral, periodo: 2, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+      - input: ref('dim_portais')
+        rows:
+          - { portal_slug: portal_a, cod_ibge: 1 }
+          - { portal_slug: portal_b, cod_ibge: 2 }
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: qualidade_dado, chave: variacao_maxima_receita_vizinhos_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 30 }
+          - { dominio: qualidade_dado, chave: periodos_minimos_serie_vizinhos, ano_inicio: null, ano_fim: 2099, valor_num: 3 }
+          - { dominio: qualidade_dado, chave: percentual_pessoal_maximo_plausivel, ano_inicio: null, ano_fim: 2099, valor_num: 100 }
+    expect:
+      rows:
+        - { portal_slug: portal_a, ano: 2024, periodo: 1, qualidade_dado: dado_a_conferir, motivo_dado_a_conferir: despesa_pessoal_acima_do_plausivel }
+        - { portal_slug: portal_a, ano: 2024, periodo: 2, qualidade_dado: dado_a_conferir, motivo_dado_a_conferir: vizinhos_a_conferir }
+        - { portal_slug: portal_a, ano: 2024, periodo: 3, qualidade_dado: dado_a_conferir, motivo_dado_a_conferir: despesa_pessoal_acima_do_plausivel }
+        - { portal_slug: portal_a, ano: 2025, periodo: 1, qualidade_dado: consistente, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_b, ano: 2024, periodo: 1, qualidade_dado: dado_a_conferir, motivo_dado_a_conferir: despesa_pessoal_acima_do_plausivel }
+        - { portal_slug: portal_b, ano: 2024, periodo: 3, qualidade_dado: consistente, motivo_dado_a_conferir: null }
+        - { portal_slug: portal_b, ano: 2025, periodo: 2, qualidade_dado: dado_a_conferir, motivo_dado_a_conferir: despesa_pessoal_acima_do_plausivel }
+  - name: test_pessoal_rgf_sem_parametro_de_plausibilidade
+    description: Sem o parâmetro no seed a regra não age (a régua é do seed, nunca do código).
+    model: fct_pessoal_rgf_metricas
+    given:
+      - input: ref('stg_siconfi__rgf')
+        rows:
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: Valor, valor: 366 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: DespesaComPessoalTotal, coluna: '% sobre a RCL Ajustada', valor: 366.1 }
+          - { portal_slug: portal_a, ano: 2023, cod_ibge: 1, periodicidade: quadrimestral, periodo: 1, cod_conta: ReceitaCorrenteLiquidaAjustada, coluna: Valor, valor: 100 }
+      - input: ref('dim_portais')
+        rows:
+          - { portal_slug: portal_a, cod_ibge: 1 }
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: qualidade_dado, chave: variacao_maxima_receita_vizinhos_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 30 }
+          - { dominio: qualidade_dado, chave: periodos_minimos_serie_vizinhos, ano_inicio: null, ano_fim: 2099, valor_num: 3 }
+    expect:
+      rows:
+        - { portal_slug: portal_a, ano: 2023, periodo: 1, qualidade_dado: consistente, motivo_dado_a_conferir: null }

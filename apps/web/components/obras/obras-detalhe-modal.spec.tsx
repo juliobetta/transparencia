@@ -5,7 +5,7 @@ import { ObrasDetalheModal } from "./obras-detalhe-modal";
 
 const mockObraExecucao: ObraItemViewModel = {
   idProjeto: "OBR-001",
-  portalSlug: "porciuncula_prefeitura",
+  portalSlug: "porciuncula-rj",
   nomeObra: "Construção de UBS Central",
   situacao: "em_execucao",
   situacaoLabel: "Em Execução",
@@ -49,7 +49,7 @@ describe("ObrasDetalheModal Component", () => {
         isOpen={true}
         onClose={handleClose}
         obra={mockObraExecucao}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -66,7 +66,7 @@ describe("ObrasDetalheModal Component", () => {
         isOpen={true}
         onClose={vi.fn()}
         obra={mockObraParalisada}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -93,7 +93,7 @@ describe("ObrasDetalheModal Component", () => {
         isOpen={true}
         onClose={handleClose}
         obra={mockObraExecucao}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -108,7 +108,7 @@ describe("ObrasDetalheModal Component", () => {
         isOpen={false}
         onClose={vi.fn()}
         obra={mockObraExecucao}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -123,7 +123,7 @@ describe("ObrasDetalheModal Component", () => {
         isOpen={true}
         onClose={vi.fn()}
         obra={mockObraExecucao}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -155,9 +155,8 @@ describe("ObrasDetalheModal Component", () => {
           dataInicioFormatada: "01/01/2024",
           vencimentoAtual: "2025-01-01",
           vencimentoAtualFormatado: "01/01/2025",
-          linkContrato: "/porciuncula_prefeitura/contratos?numero=088%2F2024",
-          linkLicitacao:
-            "/porciuncula_prefeitura/licitacoes?numero=LIC-050%2F2024",
+          linkContrato: "/porciuncula-rj/contratos?numero=088%2F2024",
+          linkLicitacao: "/porciuncula-rj/licitacoes?numero=LIC-050%2F2024",
         },
       ],
     };
@@ -167,7 +166,7 @@ describe("ObrasDetalheModal Component", () => {
         isOpen={true}
         onClose={vi.fn()}
         obra={mockObraComContratos}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -182,10 +181,7 @@ describe("ObrasDetalheModal Component", () => {
     expect(screen.getByText("R$ 900.000,00")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /Ver detalhes do contrato/i }),
-    ).toHaveAttribute(
-      "href",
-      "/porciuncula_prefeitura/contratos?numero=088%2F2024",
-    );
+    ).toHaveAttribute("href", "/porciuncula-rj/contratos?numero=088%2F2024");
   });
 
   it("renderiza campos enriquecidos do ObrasGov (função social, intervenção, executor e repassador)", () => {
@@ -210,7 +206,7 @@ describe("ObrasDetalheModal Component", () => {
         isOpen={true}
         onClose={vi.fn()}
         obra={mockObraEnriquecida}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -265,7 +261,7 @@ describe("ObrasDetalheModal Component", () => {
           statusBadgeVariant: "success" as const,
           licitacaoNumero: null,
           licitacaoAno: null,
-          linkContrato: "/porciuncula_prefeitura/contratos?numero=045%2F2024",
+          linkContrato: "/porciuncula-rj/contratos?numero=045%2F2024",
           linkLicitacao: null,
         },
       ],
@@ -276,7 +272,7 @@ describe("ObrasDetalheModal Component", () => {
         isOpen={true}
         onClose={handleClose}
         obra={mockObraComContrato}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -319,7 +315,7 @@ describe("ObrasDetalheModal Component", () => {
         isOpen={true}
         onClose={vi.fn()}
         obra={mockObraComEmpenhos}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -341,7 +337,7 @@ describe("ObrasDetalheModal Component", () => {
         isOpen={true}
         onClose={vi.fn()}
         obra={mockObraExecucao}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 

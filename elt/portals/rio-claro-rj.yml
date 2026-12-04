@@ -1,0 +1,13 @@
+slug: rio-claro-rj
+display_name: Prefeitura de Rio Claro
+uf: RJ
+cod_ibge: 3304409
+portal_url: ''
+base_host: ''
+cidade_clean: RIO CLARO
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/rio-claro-rj.jpg
+cnpj_prefeitura: '29051216000168'

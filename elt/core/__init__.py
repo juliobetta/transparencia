@@ -1,23 +1,29 @@
-from elt.core.config import PortalConfig
-from elt.core.constants import GITHUB_URL, PORTAL_URL
-from elt.core.db import create_tables, get_empresas, get_engine, get_metadata, set_metadata, upsert
-from elt.core.pipeline import DatabaseLoader, PipelineHelper, load_from_dir, run
-from elt.core.scraper import FlareSolverrClient, fetch
+"""Núcleo do ELT. Os símbolos pesados são carregados sob demanda: importar `elt.core.config` não pode exigir banco nem portal."""
 
-__all__ = [
-    "PortalConfig",
-    "PORTAL_URL",
-    "GITHUB_URL",
-    "get_engine",
-    "create_tables",
-    "upsert",
-    "set_metadata",
-    "get_metadata",
-    "get_empresas",
-    "FlareSolverrClient",
-    "fetch",
-    "PipelineHelper",
-    "DatabaseLoader",
-    "load_from_dir",
-    "run",
-]
+import importlib
+from typing import Any
+
+from elt.core.config import PortalConfig
+
+_LAZY_EXPORTS = {
+    "create_tables": "elt.core.db",
+    "get_empresas": "elt.core.db",
+    "get_engine": "elt.core.db",
+    "get_metadata": "elt.core.db",
+    "set_metadata": "elt.core.db",
+    "upsert": "elt.core.db",
+    "DatabaseLoader": "elt.core.pipeline",
+    "PipelineHelper": "elt.core.pipeline",
+    "load_from_dir": "elt.core.pipeline",
+    "run": "elt.core.pipeline",
+    "FlareSolverrClient": "elt.core.scraper",
+    "fetch": "elt.core.scraper",
+}
+
+__all__ = ["PortalConfig", *_LAZY_EXPORTS]
+
+
+def __getattr__(name: str) -> Any:
+    if name in _LAZY_EXPORTS:
+        return getattr(importlib.import_module(_LAZY_EXPORTS[name]), name)
+    raise AttributeError(f"module 'elt.core' has no attribute '{name}'")

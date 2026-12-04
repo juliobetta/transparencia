@@ -40,6 +40,7 @@ function linha(dados: {
     periodo_mais_recente_fim: dados.periodoFim ?? null,
     granularidade_periodo: dados.granularidade ?? null,
     defasagem_publicacao_dias: dados.defasagemDias ?? null,
+    periodo_no_prazo: true,
   };
 }
 

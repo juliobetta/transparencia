@@ -1,0 +1,13 @@
+slug: rio-bonito-rj
+display_name: Prefeitura de Rio Bonito
+uf: RJ
+cod_ibge: 3304300
+portal_url: ''
+base_host: ''
+cidade_clean: RIO BONITO
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/rio-bonito-rj.png
+cnpj_prefeitura: '28741072000109'

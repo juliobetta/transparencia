@@ -48,7 +48,7 @@ vi.mock("@transparencia/db", () => ({
 
 const mockPortais: PortalConfig[] = [
   {
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     displayName: "Prefeitura de Porciúncula",
     uf: "RJ",
     portalUrl: "https://transparencia.porciuncula.rj.gov.br",
@@ -57,6 +57,8 @@ const mockPortais: PortalConfig[] = [
     anoInicial: 2021,
     empresaPadrao: "7",
     brasaoAsset: "brasao-porciuncula.svg",
+    brasaoFonteUrl: "",
+    slugsLegados: [],
     dataExtracao: "2026-03-01",
     dataExtracaoDate: null,
     previdencia: {
@@ -68,7 +70,7 @@ const mockPortais: PortalConfig[] = [
     highlights: [],
   },
   {
-    portalSlug: "natividade_prefeitura",
+    portalSlug: "natividade-rj",
     displayName: "Prefeitura de Natividade",
     uf: "RJ",
     portalUrl: "https://transparencia.natividade.rj.gov.br",
@@ -77,6 +79,8 @@ const mockPortais: PortalConfig[] = [
     anoInicial: 2021,
     empresaPadrao: "6",
     brasaoAsset: "brasao-natividade.svg",
+    brasaoFonteUrl: "",
+    slugsLegados: [],
     dataExtracao: "2026-03-01",
     dataExtracaoDate: null,
     previdencia: {
@@ -161,6 +165,8 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
         anoInicial: 2021,
         empresaPadrao: "1",
         brasaoAsset: "brasao-3.svg",
+        brasaoFonteUrl: "",
+        slugsLegados: [],
         dataExtracao: "2026-03-01",
         dataExtracaoDate: null,
         previdencia: { habilitado: false, sigla: "", nome: "" },
@@ -176,6 +182,8 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
         anoInicial: 2021,
         empresaPadrao: "1",
         brasaoAsset: "brasao-4.svg",
+        brasaoFonteUrl: "",
+        slugsLegados: [],
         dataExtracao: "2026-03-01",
         dataExtracaoDate: null,
         previdencia: { habilitado: false, sigla: "", nome: "" },
@@ -191,6 +199,8 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
         anoInicial: 2021,
         empresaPadrao: "1",
         brasaoAsset: "brasao-5.svg",
+        brasaoFonteUrl: "",
+        slugsLegados: [],
         dataExtracao: "2026-03-01",
         dataExtracaoDate: null,
         previdencia: { habilitado: false, sigla: "", nome: "" },
@@ -200,25 +210,23 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
 
     render(<MunicipalLandingClient portais={cincoCidades} />);
 
-    // Campo de busca DEVE estar presente
-    const searchInput = screen.getByPlaceholderText("Buscar município");
+    // Campo de busca DEVE estar presente (seletor agrupado por região)
+    const searchInput = screen.getByLabelText("Buscar cidade");
     expect(searchInput).toBeInTheDocument();
-    expect(screen.getByText("5 de 5")).toBeInTheDocument();
 
-    // Filtra pelo nome de Natividade
     fireEvent.change(searchInput, { target: { value: "Natividade" } });
-    expect(screen.getByText("Natividade")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Natividade/ }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Porciúncula")).not.toBeInTheDocument();
-    expect(screen.getByText("1 de 5")).toBeInTheDocument();
+    expect(screen.getByText("1 cidade encontrada")).toBeInTheDocument();
   });
 
   it("deve redirecionar no servidor quando cookie preferred_portal estiver definido", async () => {
-    mockCookiesGet.mockReturnValue({ value: "natividade_prefeitura" });
+    mockCookiesGet.mockReturnValue({ value: "natividade-rj" });
 
-    await expect(RootPage({})).rejects.toThrow(
-      "NEXT_REDIRECT: /natividade_prefeitura",
-    );
-    expect(mockRedirect).toHaveBeenCalledWith("/natividade_prefeitura");
+    await expect(RootPage({})).rejects.toThrow("NEXT_REDIRECT: /natividade-rj");
+    expect(mockRedirect).toHaveBeenCalledWith("/natividade-rj");
   });
 
   it("não deve redirecionar no servidor se o cookie preferred_portal for desconhecido", async () => {
@@ -232,7 +240,7 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
   });
 
   it("não deve redirecionar se o usuário passar ?select=true para escolher outro município", async () => {
-    mockCookiesGet.mockReturnValue({ value: "porciuncula_prefeitura" });
+    mockCookiesGet.mockReturnValue({ value: "porciuncula-rj" });
 
     const pageElement = await RootPage({
       searchParams: Promise.resolve({ select: "true" }),
@@ -244,12 +252,12 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
   });
 
   it("deve acionar redirecionamento seguro e salvar cookie quando usuário tem preferred_portal no localStorage", () => {
-    window.localStorage.setItem("preferred_portal", "natividade_prefeitura");
+    window.localStorage.setItem("preferred_portal", "natividade-rj");
 
     render(<MunicipalLandingClient portais={mockPortais} />);
 
-    expect(mockLocationReplace).toHaveBeenCalledWith("/natividade_prefeitura");
-    expect(document.cookie).toContain("preferred_portal=natividade_prefeitura");
+    expect(mockLocationReplace).toHaveBeenCalledWith("/natividade-rj");
+    expect(document.cookie).toContain("preferred_portal=natividade-rj");
     expect(
       screen.getByText(/redirecionando para o seu município de preferência/i),
     ).toBeInTheDocument();
@@ -274,23 +282,45 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
     expect(mockLocationReplace).not.toHaveBeenCalled();
   });
 
-  it("renderiza icone civico neutro quando o portal nao tem brasao", () => {
+  it("renderiza selo neutro da UF quando o portal nao tem brasao", () => {
     const { container } = render(
       <MunicipalLandingClient
         portais={mockPortais.map((portal) => ({
           ...portal,
           brasaoAsset: "",
+          brasaoFonteUrl: "",
+          slugsLegados: [],
         }))}
       />,
     );
 
     expect(container.querySelector('img[src*="brasao"]')).toBeNull();
+    expect(container.querySelectorAll('[data-testid="uf-seal"]')).toHaveLength(
+      mockPortais.length,
+    );
+    expect(container.querySelector("svg.lucide-landmark")).toBeNull();
+  });
+
+  it("renderiza icone civico neutro quando nao ha brasao nem UF", () => {
+    const { container } = render(
+      <MunicipalLandingClient
+        portais={mockPortais.map((portal) => ({
+          ...portal,
+          uf: "",
+          brasaoAsset: "",
+          brasaoFonteUrl: "",
+          slugsLegados: [],
+        }))}
+      />,
+    );
+
+    expect(container.querySelector('[data-testid="uf-seal"]')).toBeNull();
     expect(container.querySelector("svg.lucide-landmark")).not.toBeNull();
   });
 
   it("não deve redirecionar no cliente se o usuário passar ?select=true mesmo com preferred_portal no localStorage", () => {
     mockUseSearchParams.mockReturnValue(new URLSearchParams("select=true"));
-    window.localStorage.setItem("preferred_portal", "natividade_prefeitura");
+    window.localStorage.setItem("preferred_portal", "natividade-rj");
 
     render(<MunicipalLandingClient portais={mockPortais} />);
 
@@ -308,12 +338,12 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
     fireEvent.click(natividadeLink);
 
     expect(window.localStorage.getItem("preferred_portal")).toBe(
-      "natividade_prefeitura",
+      "natividade-rj",
     );
-    expect(document.cookie).toContain("preferred_portal=natividade_prefeitura");
-    expect(mockPush).toHaveBeenCalledWith("/natividade_prefeitura");
+    expect(document.cookie).toContain("preferred_portal=natividade-rj");
+    expect(mockPush).toHaveBeenCalledWith("/natividade-rj");
     expect(posthog.capture).toHaveBeenCalledWith("portal_selected_landing", {
-      portal_slug: "natividade_prefeitura",
+      portal_slug: "natividade-rj",
     });
   });
 
@@ -330,6 +360,8 @@ describe("RootPage (Landing Page Cívica Dinâmica e Redirecionamento)", () => {
         anoInicial: 2021,
         empresaPadrao: "1",
         brasaoAsset: "brasao-bom-jesus.svg",
+        brasaoFonteUrl: "",
+        slugsLegados: [],
         dataExtracao: "2026-03-01",
         dataExtracaoDate: null,
         previdencia: {

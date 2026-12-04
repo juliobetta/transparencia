@@ -1,0 +1,13 @@
+slug: queimados-rj
+display_name: Prefeitura de Queimados
+uf: RJ
+cod_ibge: 3304144
+portal_url: ''
+base_host: ''
+cidade_clean: QUEIMADOS
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/queimados-rj.svg
+cnpj_prefeitura: '39485412000102'

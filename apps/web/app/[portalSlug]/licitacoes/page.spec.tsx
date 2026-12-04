@@ -2,6 +2,12 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { loadLicitacoesData } from "./loader";
 
+// Sem banco nos testes de página: nenhuma cidade fica sem provedor municipal.
+vi.mock("@transparencia/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@transparencia/db")>()),
+  getPortalConfig: vi.fn().mockResolvedValue(null),
+}));
+
 type RawData = Awaited<ReturnType<typeof loadLicitacoesData>>;
 
 const { loadLicitacoesDataMock } = vi.hoisted(() => ({
@@ -16,7 +22,7 @@ const { default: LicitacoesPage } = await import("./page");
 
 function makeRaw(overrides: Record<string, unknown> = {}): RawData {
   return {
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     context: {
       selectedYear: 2024,
       isCurrentYear: false,
@@ -32,7 +38,7 @@ function makeRaw(overrides: Record<string, unknown> = {}): RawData {
 }
 
 const props = {
-  params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+  params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
   searchParams: Promise.resolve({}),
 };
 
@@ -45,6 +51,16 @@ describe("LicitacoesPage", () => {
 
     expect(screen.getByText("Licitações e Contratos")).toBeInTheDocument();
     expect(screen.getByText("Taxa de Contratação Direta")).toBeInTheDocument();
+  });
+
+  it("cidade com portal municipal não mostra a seção de compras do PNCP nem avisos do ComprasGov", async () => {
+    loadLicitacoesDataMock.mockResolvedValue(makeRaw());
+
+    const { container } = render(await LicitacoesPage(props));
+
+    expect(container.querySelector("#compras-pncp")).toBeNull();
+    expect(screen.queryByTestId("aviso-somente-comprasgov")).toBeNull();
+    expect(screen.queryByTestId("aviso-compras-pncp-e-comprasgov")).toBeNull();
   });
 
   it("destaque: licitações ativas e total empenhado em contratos vigentes", async () => {
@@ -106,6 +122,32 @@ describe("LicitacoesPage", () => {
     render(element);
 
     expect(screen.queryByText(/de possível/)).not.toBeInTheDocument();
+  });
+
+  it("a seção de contratos acima do limite só aparece quando há contratos", async () => {
+    loadLicitacoesDataMock.mockResolvedValue(makeRaw());
+    const vazia = render(await LicitacoesPage(props));
+    expect(
+      screen.queryByText("Contratos acima do limite, sem licitação"),
+    ).not.toBeInTheDocument();
+    vazia.unmount();
+
+    loadLicitacoesDataMock.mockResolvedValue(
+      makeRaw({
+        gaps: [
+          {
+            acimaLimite: true,
+            fornecedor: "Fornecedor X",
+            valorContrato: 100000,
+            periodo: "01/2024",
+          },
+        ],
+      }),
+    );
+    render(await LicitacoesPage(props));
+    expect(
+      screen.getByText("Contratos acima do limite, sem licitação"),
+    ).toBeInTheDocument();
   });
 
   it("exibe alerta de fracionamento quando há dados", async () => {
@@ -354,7 +396,7 @@ describe("LicitacoesPage", () => {
           "042/2024": [
             {
               itemId: "item-1",
-              portalSlug: "porciuncula_prefeitura",
+              portalSlug: "porciuncula-rj",
               ano: 2024,
               licitacaoNumero: "042/2024",
               numeroItem: 1,
@@ -411,7 +453,7 @@ describe("LicitacoesPage", () => {
         contratosServicosVigentes: [
           {
             contratoServicoId: "1",
-            portalSlug: "porciuncula_prefeitura",
+            portalSlug: "porciuncula-rj",
             ano: 2024,
             contratoNumero: "0010/24",
             fornecedorNome: "Empresa Limpeza XYZ LTDA",

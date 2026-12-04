@@ -12,6 +12,7 @@ import {
   getPortalConfig,
   getRadarCivicoAlertas,
 } from "@transparencia/db";
+import { notFound } from "next/navigation";
 import { createCachedDataLoader } from "@/lib/cache";
 
 export interface LicitacoesSearchParams {
@@ -74,6 +75,10 @@ export async function fetchRawLicitacoesData(
   const context = parseLicitacoesContext(searchParams);
   const { selectedYear, entidadesIds } = context;
   const empresaIds = await resolveEmpresaIds(tenantSlug, entidadesIds);
+  // Portal sem entidades não tem provedor municipal: esta página não existe para ele.
+  if (empresaIds.length === 0) {
+    notFound();
+  }
 
   const [
     gaps,
@@ -85,6 +90,7 @@ export async function fetchRawLicitacoesData(
     limiteDispensaComprasServicos,
     portalConfig,
     licitacoesEmAndamento,
+    licitacoesDerivadasDosEmpenhos,
     alertasRadar,
   ] = await Promise.all([
     getLicitacaoGapsMetrics(tenantSlug, selectedYear, empresaIds),
@@ -98,6 +104,11 @@ export async function fetchRawLicitacoesData(
     getLicitacoesEmAndamentoMetrics(tenantSlug, {
       ano: selectedYear,
       empresaIds,
+    }),
+    getLicitacoesEmAndamentoMetrics(tenantSlug, {
+      ano: selectedYear,
+      empresaIds,
+      somenteDerivadasDosEmpenhos: true,
     }),
     getRadarCivicoAlertas(tenantSlug, { ano: selectedYear }),
   ]);
@@ -123,6 +134,7 @@ export async function fetchRawLicitacoesData(
     contratosServicosVigentes,
     limiteDispensaComprasServicos,
     licitacoesEmAndamento,
+    licitacoesDerivadasDosEmpenhos,
     itensByLicitacao,
     alertasRadar,
   };

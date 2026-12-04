@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  cleanupFarmaciaMunicipiosPorSistema,
   cleanupFixtures,
   createFixturePortalSlug,
   seedFarmacia,
   seedFarmaciaHistorico,
+  seedFarmaciaMunicipiosPorSistema,
   seedFarmaciaSentinela,
 } from "../../../tests/fixtures/seed";
 import {
@@ -13,6 +15,7 @@ import {
   getFarmaciaEstoqueExportRecords,
   getFarmaciaIndiceAlfabetico,
   getFarmaciaLotesAVencer,
+  getFarmaciaMunicipiosPorSistema,
   getFarmaciaSentinelas,
   getFarmaciaSus,
   getResumoFarmaciaSus,
@@ -1360,5 +1363,59 @@ describe("getFarmaciaIndiceAlfabetico", () => {
       letras: [],
       totalLetras: 0,
     });
+  });
+});
+
+describe("getFarmaciaMunicipiosPorSistema", () => {
+  // O portal do piloto (cod_ibge 3302205) vem do seed de portais; a UF é o prefixo do código IBGE.
+  const PORTAL_COM_UF = "itaperuna-rj";
+  const CODIGO_UF = "33";
+
+  afterEach(async () => {
+    await cleanupFarmaciaMunicipiosPorSistema(CODIGO_UF);
+    await cleanupFarmaciaMunicipiosPorSistema("11");
+  });
+
+  it("devolve os sistemas da UF do portal e ignora outras UFs", async () => {
+    await seedFarmaciaMunicipiosPorSistema({
+      codigoUf: CODIGO_UF,
+      siglaSistemaOrigem: "horus",
+      totalMunicipiosNoSistema: 40,
+      totalMunicipiosUf: 92,
+    });
+    await seedFarmaciaMunicipiosPorSistema({
+      codigoUf: CODIGO_UF,
+      siglaSistemaOrigem: "si_bnafar",
+      totalMunicipiosNoSistema: 10,
+      totalMunicipiosUf: 92,
+    });
+    await seedFarmaciaMunicipiosPorSistema({
+      codigoUf: "11",
+      siglaSistemaOrigem: "horus",
+      totalMunicipiosNoSistema: 5,
+      totalMunicipiosUf: 52,
+    });
+
+    const sistemas = await getFarmaciaMunicipiosPorSistema(PORTAL_COM_UF);
+
+    expect(sistemas).toEqual([
+      {
+        siglaSistemaOrigem: "horus",
+        totalMunicipiosNoSistema: 40,
+        totalMunicipiosUf: 92,
+        dataColeta: "2026-11-01",
+      },
+      {
+        siglaSistemaOrigem: "si_bnafar",
+        totalMunicipiosNoSistema: 10,
+        totalMunicipiosUf: 92,
+        dataColeta: "2026-11-01",
+      },
+    ]);
+  });
+
+  it("devolve vazio para portal inexistente ou sem coleta da UF", async () => {
+    expect(await getFarmaciaMunicipiosPorSistema(PORTAL_A)).toEqual([]);
+    expect(await getFarmaciaMunicipiosPorSistema(PORTAL_COM_UF)).toEqual([]);
   });
 });

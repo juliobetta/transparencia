@@ -2,6 +2,12 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { loadSaudeData } from "./loader";
 
+// Sem banco nos testes de página: nenhuma cidade fica sem provedor municipal.
+vi.mock("@transparencia/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@transparencia/db")>()),
+  getPortalConfig: vi.fn().mockResolvedValue(null),
+}));
+
 type RawData = Awaited<ReturnType<typeof loadSaudeData>>;
 
 const { loadSaudeDataMock } = vi.hoisted(() => ({
@@ -24,7 +30,7 @@ function makeRaw(
   const { saude: saudeOverride, ...rest } = overrides;
   const { orcamento: orcamentoOverride, ...saudeRest } = saudeOverride ?? {};
   return {
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     context: { selectedYear: 2024, isCurrentYear: false },
     farmaciaResumo: {
       status: "indisponivel",
@@ -34,7 +40,7 @@ function makeRaw(
       totalEssenciais: null,
     },
     minimoSaude: {
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2024,
       atual: null,
       minimo: {
@@ -105,7 +111,7 @@ function makeRaw(
 }
 
 const props = {
-  params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+  params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
   searchParams: Promise.resolve({}),
 };
 
@@ -177,6 +183,8 @@ describe("SaudePage", () => {
       percentualAplicadoSaude: 21.4,
       despesaSaudePorHabitante: null,
       percentualTransferenciasSaude: null,
+      percentualTransferenciasSaudeTabnet: null,
+      divergenciaTransferenciasAcimaDoLimiar: false,
       receitaImpostosTransferenciasConstitucionais: null,
       despesaRecursosProprios: null,
       despesaTotalSaude: null,
@@ -187,7 +195,7 @@ describe("SaudePage", () => {
     loadSaudeDataMock.mockResolvedValue(
       makeRaw({
         minimoSaude: {
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2024,
           atual: anoEncerrado,
           minimo: {
@@ -210,6 +218,26 @@ describe("SaudePage", () => {
 
     expect(screen.getByTestId("saude-minimo-destaque")).toBeInTheDocument();
     expect(screen.getByText(/Exigido por lei: 15%/)).toBeInTheDocument();
+  });
+
+  it("sem portal municipal: omite o que depende da Prefeitura e não traz licitações do Tribunal", async () => {
+    loadSaudeDataMock.mockResolvedValue(
+      makeRaw({
+        semPortalMunicipal: true,
+        fiscalizacaoFederal: {
+          emendas: null,
+          favorecidos: null,
+        },
+      }),
+    );
+
+    const { container } = render(await SaudePage(props));
+
+    expect(container.textContent).not.toMatch(
+      /O que entrou|Como mudou ao longo|Quanto do que o Fundo reservou|Tem o meu remédio|De onde vem o dinheiro|portal da Prefeitura/,
+    );
+    expect(screen.queryByText(/Quais licitações da saúde/)).toBeNull();
+    expect(container.textContent).toMatch(/Quantos leitos e profissionais/);
   });
 
   it("abre Como o Fundo contrata quando a URL aponta para uma licitação (?numero=)", async () => {

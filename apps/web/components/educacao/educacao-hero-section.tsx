@@ -33,6 +33,8 @@ export interface EducacaoHeroSectionProps {
   aprendizado: { anosIniciais: AprendizadoEtapa; anosFinais: AprendizadoEtapa };
   /** Resumo das emendas no topo; `null` quando o município não tem emendas na educação. */
   emendasResumo?: EducacaoEmendasResumoProps["emendas"] | null;
+  /** Cidade sem os dados do portal municipal: sem "quanto já foi pago" nem resumo das emendas municipais. */
+  semPortalMunicipal?: boolean;
 }
 
 const leiDoMinimo = (minimo: MinimosLegaisView["mde"]): LeiLinkProps[] =>
@@ -52,6 +54,7 @@ export function EducacaoHeroSection({
   alunosRede,
   aprendizado,
   emendasResumo = null,
+  semPortalMunicipal = false,
 }: EducacaoHeroSectionProps) {
   const { mde, fundebProfissionais } = minimosLegais;
 
@@ -106,15 +109,17 @@ export function EducacaoHeroSection({
         source={<LeiLink label={FONTE_SIOPE} url={FONTES_OFICIAIS.siope.url} />}
       />
 
-      <EducacaoMemoriaCalculo
-        ano={ano}
-        isCurrentYear={isCurrentYear}
-        partialPeriod={partialPeriod}
-        execucao={execucao}
-        portalUrl={portalUrl}
-      />
+      {!semPortalMunicipal && (
+        <EducacaoMemoriaCalculo
+          ano={ano}
+          isCurrentYear={isCurrentYear}
+          partialPeriod={partialPeriod}
+          execucao={execucao}
+          portalUrl={portalUrl}
+        />
+      )}
 
-      {emendasResumo && (
+      {!semPortalMunicipal && emendasResumo && (
         <EducacaoEmendasResumo
           emendas={emendasResumo}
           hrefSecaoCompleta="#emendas-educacao"

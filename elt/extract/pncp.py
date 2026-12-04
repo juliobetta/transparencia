@@ -1,505 +1,463 @@
 import argparse
 import json
 import logging
+import os
 import time
-from datetime import datetime, timezone
+from collections import Counter
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
 import requests
 
 from elt.core.db import Connectable
+from elt.core.host_rate_limit import SharedHostRateLimiter
 
 logger = logging.getLogger(__name__)
 
-PNCP_BASE_URL = "https://pncp.gov.br/api/pncp"
+# A consulta por município é outra base da API do PNCP, separada da base de contratações por órgão.
+CONSULTA_BASE_URL = "https://pncp.gov.br/api/consulta"
+ORGAOS_BASE_URL = "https://pncp.gov.br/api/pncp/v1/orgaos"
 DEFAULT_USER_AGENT = "TransparenciaPublica/1.0"
-DEFAULT_CNPJ_PORCIUNCULA = "28920999000106"
+PNCP_HOST = "pncp.gov.br"
+# Medido em 2026-11 (spike): 4 requisições em voo já provocam HTTP 429 sem `Retry-After`; o limite oficial NÃO foi
+# verificado. A rodada é serial, com 1 requisição por segundo para a máquina inteira (limitador compartilhado).
+DEFAULT_CONSULTA_MIN_INTERVAL_SECONDS = 1.0
+CONSULTA_TIMEOUT_SECONDS = 90
+CONSULTA_PAGE_SIZE = 50
+RATE_LIMIT_WAIT_SECONDS = 30
+# Espera sugerida à rodada depois do segundo 429 seguido (o spike viu recusa de requisição isolada por ~1,5 min).
+DEFAULT_RATE_LIMIT_PAUSE_SECONDS = 90
+# Datas do PNCP são de Brasília (sem horário de verão desde 2019); o servidor pode rodar em UTC.
+BRASILIA = timezone(timedelta(hours=-3))
+IBGE_CODE_LENGTH = 7
+# A consulta exige modalidade e aceita no máximo 365 dias por janela.
+MODALIDADES = tuple(range(1, 14))
+MAX_WINDOW_DAYS = 365
+INCREMENTAL_OVERLAP_DAYS = 2
+
+MODE_FULL = "completo"
+MODE_INCREMENTAL = "incremental"
+ENDPOINT_BY_MODE = {MODE_FULL: "v1/contratacoes/publicacao", MODE_INCREMENTAL: "v1/contratacoes/atualizacao"}
+
+# Motivos gravados em `requests.json` quando a cidade termina sem nenhuma compra da Prefeitura.
+REASON_NO_PUBLICATION = "sem_publicacao_no_periodo"
+REASON_CNPJ_MISMATCH = "cnpj_cadastro_nao_confere"
+REASON_CNPJ_NOT_VERIFIED = "cnpj_nao_verificado"
+REASON_NO_IBGE_CODE = "sem_cod_ibge"
+REASON_INVALID_IBGE_CODE = "cod_ibge_invalido"
+REASON_NO_CNPJ = "sem_cnpj"
+
+
+def rate_limit_pause_seconds() -> int:
+    """Espera sugerida após a pausa por 429 (`PNCP_RATE_LIMIT_PAUSE_SECONDS`; padrão 90 s)."""
+    try:
+        return max(0, int(os.environ.get("PNCP_RATE_LIMIT_PAUSE_SECONDS", DEFAULT_RATE_LIMIT_PAUSE_SECONDS)))
+    except ValueError:
+        return DEFAULT_RATE_LIMIT_PAUSE_SECONDS
+
+
+class PncpRateLimited(RuntimeError):
+    """Segundo HTTP 429 seguido na mesma requisição: a rodada do PNCP deve pausar."""
+
+    def __init__(self, wait_seconds: int | None = None) -> None:
+        self.wait_seconds = wait_seconds if wait_seconds is not None else rate_limit_pause_seconds()
+        super().__init__(f"PNCP recusou com HTTP 429; pausar a rodada (esperar ~{self.wait_seconds}s+)")
+
+
+class PncpRequestError(RuntimeError):
+    """A requisição falhou (tentativas esgotadas, erro do cliente ou resposta incompleta): a cidade não vale como carregada."""
+
+
+@dataclass
+class RequestLog:
+    """Contadores da cidade: espera imposta (limitador, 429, recuo) fica separada do tempo de servidor."""
+
+    requests: int = 0
+    retries: int = 0
+    responses_429: int = 0
+    timeouts: int = 0
+    imposed_wait_seconds: float = 0.0
+    server_seconds: float = 0.0
+    discarded_other_organ: Counter = field(default_factory=Counter)
+    without_control_number: int = 0
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "requests": self.requests,
+            "retries": self.retries,
+            "responses_429": self.responses_429,
+            "timeouts": self.timeouts,
+            "imposed_wait_seconds": round(self.imposed_wait_seconds, 3),
+            "server_seconds": round(self.server_seconds, 3),
+            "discarded_other_organ": dict(sorted(self.discarded_other_organ.items())),
+            "without_control_number": self.without_control_number,
+        }
+
+
+def _digits(value: Any) -> str:
+    return "".join(ch for ch in str(value or "") if ch.isdigit())
+
+
+def _text_or_none(value: Any) -> str | None:
+    cleaned = str(value).strip() if value is not None else ""
+    return cleaned or None
 
 
 class PncpExtractor:
-    """Extrator de contratações, itens e resultados de disputa via API do PNCP."""
+    """Extrator dos cabeçalhos de compras do PNCP pela consulta por município (sem itens e sem resultados)."""
 
     def __init__(
         self,
-        base_url: str = PNCP_BASE_URL,
+        base_url: str = CONSULTA_BASE_URL,
         user_agent: str = DEFAULT_USER_AGENT,
-        min_interval_seconds: float = 0.5,
+        min_interval_seconds: float | None = None,
         max_retries: int = 4,
-        timeout: int = 45,
+        timeout: int = CONSULTA_TIMEOUT_SECONDS,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.user_agent = user_agent
+        if min_interval_seconds is None:
+            min_interval_seconds = float(
+                os.environ.get("PNCP_CONSULTA_MIN_INTERVAL_SECONDS", DEFAULT_CONSULTA_MIN_INTERVAL_SECONDS)
+            )
         self.min_interval_seconds = min_interval_seconds
+        self._limiter = SharedHostRateLimiter(PNCP_HOST, min_interval_seconds)
         self.max_retries = max_retries
         self.timeout = timeout
-        self._last_request_time: float = 0.0
+        self.log = RequestLog()
 
-    def _wait_rate_limit(self) -> None:
-        if self.min_interval_seconds <= 0:
-            return
-        elapsed = time.monotonic() - self._last_request_time
-        if elapsed < self.min_interval_seconds:
-            time.sleep(self.min_interval_seconds - elapsed)
+    def reset_log(self) -> RequestLog:
+        self.log = RequestLog()
+        return self.log
 
-    def _request(
-        self,
-        endpoint: str,
-        params: dict[str, Any] | None = None,
-        session: requests.Session | None = None,
-    ) -> Any:
+    def _sleep(self, seconds: float) -> None:
+        self.log.imposed_wait_seconds += seconds
+        time.sleep(seconds)
+
+    def _request(self, endpoint: str, params: dict[str, Any], session: requests.Session | None = None) -> Any:
+        """GET: só 204 é vazio (`None`); 404 e demais 4xx são erro. 429: espera 30 s e repete; o segundo seguido, ou um
+        429 na última tentativa, levanta `PncpRateLimited`. 5xx e falha de rede recuam e repetem.
+
+        "Seguido" vale dentro da mesma requisição: um 429 isolado em cada uma de várias requisições não pausa a rodada.
+        """
         url = f"{self.base_url}/{endpoint.lstrip('/')}"
-        headers = {
-            "User-Agent": self.user_agent,
-            "Accept": "application/json",
-        }
-
+        headers = {"User-Agent": self.user_agent, "Accept": "application/json"}
         http = session or requests
-        last_err: Exception | None = None
+        last_error: Exception | None = None
+        consecutive_429 = 0
 
         for attempt in range(1, self.max_retries + 1):
-            self._wait_rate_limit()
+            is_last = attempt == self.max_retries
+            waited_from = time.monotonic()
+            self._limiter.wait()
+            self.log.imposed_wait_seconds += time.monotonic() - waited_from
+            self.log.requests += 1
+            if attempt > 1:
+                self.log.retries += 1
+            started = time.monotonic()
             try:
-                self._last_request_time = time.monotonic()
                 resp = http.get(url, params=params, headers=headers, timeout=self.timeout)
-
+                self.log.server_seconds += time.monotonic() - started
                 if resp.status_code == 200:
                     return resp.json()
-                if resp.status_code in (204, 404):
-                    logger.debug("Recurso não encontrado ou sem conteúdo (%d): %s", resp.status_code, url)
+                if resp.status_code == 204:
                     return None
-                if resp.status_code == 429 or resp.status_code >= 500:
-                    wait = 2**attempt
-                    logger.warning(
-                        "Tentativa %d/%d falhou com HTTP %d para %s. Aguardando %ds.",
-                        attempt,
-                        self.max_retries,
-                        resp.status_code,
-                        url,
-                        wait,
-                    )
-                    time.sleep(wait)
+                if resp.status_code == 429:
+                    self.log.responses_429 += 1
+                    consecutive_429 += 1
+                    if consecutive_429 >= 2 or is_last:
+                        raise PncpRateLimited()
+                    logger.warning("PNCP HTTP 429 em %s; aguardando %ds antes de repetir", url, RATE_LIMIT_WAIT_SECONDS)
+                    self._sleep(RATE_LIMIT_WAIT_SECONDS)
                     continue
+                consecutive_429 = 0
+                if resp.status_code >= 500:
+                    last_error = RuntimeError(f"HTTP {resp.status_code}")
+                    if not is_last:
+                        self._sleep(2**attempt)
+                    continue
+                # 4xx (inclusive 404) não melhora ao repetir: a cidade falha em vez de parecer vazia.
+                raise PncpRequestError(f"HTTP {resp.status_code} para {url} (sem nova tentativa)")
+            except (requests.RequestException, json.JSONDecodeError) as err:
+                self.log.server_seconds += time.monotonic() - started
+                consecutive_429 = 0
+                last_error = err
+                if isinstance(err, requests.Timeout):
+                    self.log.timeouts += 1
+                logger.warning("Tentativa %d/%d falhou (%s) para %s", attempt, self.max_retries, err, url)
+                if not is_last:
+                    self._sleep(2**attempt)
 
-                resp.raise_for_status()
-            except (requests.RequestException, json.JSONDecodeError) as e:
-                last_err = e
-                wait = 2**attempt
-                logger.warning(
-                    "Tentativa %d/%d falhou (%s) para %s. Aguardando %ds.",
-                    attempt,
-                    self.max_retries,
-                    e,
-                    url,
-                    wait,
-                )
-                time.sleep(wait)
+        raise PncpRequestError(f"{self.max_retries} tentativas falharam para {url}: {last_error}")
 
-        logger.error("Todas as %d tentativas falharam para %s: %s", self.max_retries, url, last_err)
-        return None
+    def orgao_cadastrado(self, cnpj: str) -> bool | None:
+        """O CNPJ está no cadastro de órgãos do PNCP? `None` quando a resposta não permite concluir (rede, 5xx, 429)."""
+        self._limiter.wait()
+        self.log.requests += 1
+        try:
+            resp = requests.get(
+                f"{ORGAOS_BASE_URL}/{cnpj}",
+                params={},
+                headers={"User-Agent": self.user_agent, "Accept": "application/json"},
+                timeout=self.timeout,
+            )
+            if resp.status_code == 404:
+                return False
+            return _digits(resp.json().get("cnpj")) == cnpj if resp.status_code == 200 else None
+        except (requests.RequestException, ValueError, AttributeError):
+            return None
 
-    def fetch_publicacoes(
+    def fetch_consulta(
         self,
-        data_inicial: str,
-        data_final: str,
-        cnpj: str = DEFAULT_CNPJ_PORCIUNCULA,
-        codigo_modalidade: int | None = None,
+        endpoint: str,
+        codigo_municipio_ibge: str,
+        codigo_modalidade: int,
+        janela: tuple[date, date],
         pagina: int = 1,
-        tamanho_pagina: int = 10,
         session: requests.Session | None = None,
     ) -> dict[str, Any] | None:
-        """Consulta contratações publicadas por intervalo de datas (AAAAMMDD) e CNPJ."""
-        params: dict[str, Any] = {
-            "dataInicial": data_inicial,
-            "dataFinal": data_final,
-            "cnpj": cnpj,
+        """Uma página da consulta por município (`janela` = datas inicial e final); 204 devolve `None`."""
+        params = {
+            "dataInicial": janela[0].strftime("%Y%m%d"),
+            "dataFinal": janela[1].strftime("%Y%m%d"),
+            "codigoModalidadeContratacao": codigo_modalidade,
+            "codigoMunicipioIbge": codigo_municipio_ibge,
             "pagina": pagina,
-            "tamanhoPagina": tamanho_pagina,
+            "tamanhoPagina": CONSULTA_PAGE_SIZE,
         }
-        if codigo_modalidade is not None:
-            params["codigoModalidadeContratacao"] = codigo_modalidade
+        return self._request(endpoint, params=params, session=session)
 
-        return self._request("v1/contratacoes/publicacao", params=params, session=session)
-
-    def fetch_compra(
+    def fetch_consulta_todas_paginas(
         self,
-        cnpj: str,
-        ano: int,
-        sequencial: int,
-        session: requests.Session | None = None,
-    ) -> dict[str, Any] | None:
-        """Busca os detalhes de uma compra específica pelo CNPJ, ano e sequencial."""
-        endpoint = f"v1/orgaos/{cnpj}/compras/{ano}/{sequencial}"
-        return self._request(endpoint, session=session)
-
-    def fetch_arquivos(
-        self,
-        cnpj: str,
-        ano: int,
-        sequencial: int,
+        endpoint: str,
+        codigo_municipio_ibge: str,
+        codigo_modalidade: int,
+        janela: tuple[date, date],
         session: requests.Session | None = None,
     ) -> list[dict[str, Any]]:
-        """Busca os documentos/arquivos publicados de uma contratação (editais, termos)."""
-        endpoint = f"v1/orgaos/{cnpj}/compras/{ano}/{sequencial}/arquivos"
-        res = self._request(endpoint, session=session)
-        if isinstance(res, list):
-            return res
-        return []
+        """Todas as páginas de uma modalidade, seguindo `totalPaginas`.
 
-    def fetch_itens(
-        self,
-        cnpj: str,
-        ano: int,
-        sequencial: int,
-        pagina: int | None = None,
-        tamanho_pagina: int = 50,
-        session: requests.Session | None = None,
-    ) -> list[dict[str, Any]]:
-        """Busca os itens licitados de uma compra específica.
-
-        Se pagina for informada, busca apenas a página especificada.
-        Caso contrário, itera sobre todas as páginas até exaurir os itens.
+        204 na primeira página é modalidade sem compra. Página seguinte vazia, `totalPaginas` ausente com registros e
+        total coletado menor que `totalRegistros` são resposta incompleta: levantam `PncpRequestError`, nunca `ok`.
         """
-        endpoint = f"v1/orgaos/{cnpj}/compras/{ano}/{sequencial}/itens"
-        raw_items: list[dict[str, Any]] = []
-
-        if pagina is not None:
-            params = {"pagina": pagina, "tamanhoPagina": tamanho_pagina}
-            res = self._request(endpoint, params=params, session=session)
-            if isinstance(res, list):
-                raw_items = res
-            elif isinstance(res, dict) and "items" in res and isinstance(res["items"], list):
-                raw_items = res["items"]
-            elif isinstance(res, dict) and "data" in res and isinstance(res["data"], list):
-                raw_items = res["data"]
-        else:
-            curr_page = 1
-            max_pages = 200
-            while curr_page <= max_pages:
-                params = {"pagina": curr_page, "tamanhoPagina": tamanho_pagina}
-                res = self._request(endpoint, params=params, session=session)
-                page_items: list[dict[str, Any]] = []
-                if isinstance(res, list):
-                    page_items = res
-                elif isinstance(res, dict) and "items" in res and isinstance(res["items"], list):
-                    page_items = res["items"]
-                elif isinstance(res, dict) and "data" in res and isinstance(res["data"], list):
-                    page_items = res["data"]
-
-                if not page_items:
-                    break
-
-                raw_items.extend(page_items)
-
-                if len(page_items) < min(10, tamanho_pagina):
-                    break
-
-                curr_page += 1
-
-        ctrl = f"{cnpj}-1-{sequencial:06d}/{ano}"
-        num_compra = f"{sequencial:03d}/{ano}"
-        for it in raw_items:
-            it.setdefault("cnpj_orgao", cnpj)
-            it.setdefault("ano_compra", ano)
-            it.setdefault("sequencial_compra", sequencial)
-            it.setdefault("numero_compra", num_compra)
-            it.setdefault("numero_controle_pncp", ctrl)
-
-        return raw_items
-
-    def fetch_item_resultados(
-        self,
-        cnpj: str,
-        ano: int,
-        sequencial: int,
-        numero_item: int,
-        session: requests.Session | None = None,
-    ) -> list[dict[str, Any]]:
-        """Busca os resultados homologados/adjudicados de um item específico."""
-        endpoint = f"v1/orgaos/{cnpj}/compras/{ano}/{sequencial}/itens/{numero_item}/resultados"
-        res = self._request(endpoint, session=session)
-        raw_results: list[dict[str, Any]] = []
-        if isinstance(res, list):
-            raw_results = res
-        elif isinstance(res, dict) and "items" in res and isinstance(res["items"], list):
-            raw_results = res["items"]
-        elif isinstance(res, dict) and "data" in res and isinstance(res["data"], list):
-            raw_results = res["data"]
-
-        ctrl = f"{cnpj}-1-{sequencial:06d}/{ano}"
-        num_compra = f"{sequencial:03d}/{ano}"
-        for r in raw_results:
-            r.setdefault("cnpj_orgao", cnpj)
-            r.setdefault("ano_compra", ano)
-            r.setdefault("sequencial_compra", sequencial)
-            r.setdefault("numero_compra", num_compra)
-            r.setdefault("numero_item", numero_item)
-            r.setdefault("numero_controle_pncp", ctrl)
-
-        return raw_results
+        records: list[dict[str, Any]] = []
+        total_records: int | None = None
+        pagina = 1
+        while True:
+            res = self.fetch_consulta(
+                endpoint, codigo_municipio_ibge, codigo_modalidade, janela, pagina=pagina, session=session
+            )
+            if not isinstance(res, dict):
+                if pagina > 1:
+                    raise PncpRequestError(
+                        f"página {pagina} vazia da modalidade {codigo_modalidade}: resposta incompleta"
+                    )
+                return records
+            records.extend(res.get("data") or [])
+            if pagina == 1:
+                total_records = int(res["totalRegistros"]) if res.get("totalRegistros") is not None else None
+            total_pages = int(res.get("totalPaginas") or 0)
+            if total_pages <= 0 and (total_records or len(records)):
+                raise PncpRequestError(f"modalidade {codigo_modalidade}: totalPaginas ausente com registros")
+            if pagina >= total_pages:
+                break
+            pagina += 1
+        if total_records is not None and len(records) < total_records:
+            raise PncpRequestError(
+                f"modalidade {codigo_modalidade}: coletados {len(records)} de {total_records} registros"
+            )
+        if total_records is not None and len(records) > total_records:
+            # Compras publicadas enquanto a coleta paginava (horas, em cidade grande): o excesso é dado novo ou
+            # repetido entre páginas; o chamador deduplica por número de controle.
+            logger.warning(
+                "PNCP modalidade %s: coletados %d, acima dos %d anunciados na primeira página (dado novo durante a coleta)",
+                codigo_modalidade,
+                len(records),
+                total_records,
+            )
+        return records
 
     @staticmethod
-    def normalize_compra(compra: dict[str, Any], extracted_at: str | None = None) -> dict[str, str | None]:
-        """Normaliza os campos de uma contratação para o schema raw_pncp.compras."""
+    def normalize_compra_consulta(compra: dict[str, Any], extracted_at: str | None = None) -> dict[str, str | None]:
+        """Mapeia o cabeçalho da consulta para `raw_pncp.compras`; vazio vira nulo."""
         orgao = compra.get("orgaoEntidade") or {}
-        cnpj = compra.get("cnpj_orgao") or compra.get("cnpjOrgao") or orgao.get("cnpj") or DEFAULT_CNPJ_PORCIUNCULA
-        ano = compra.get("ano_compra") or compra.get("anoCompra") or compra.get("ano")
-        seq = compra.get("sequencial_compra") or compra.get("sequencialCompra") or compra.get("sequencial")
-        ctrl = compra.get("numero_controle_pncp") or compra.get("numeroControlePNCP")
-        if not ctrl and cnpj and ano and seq:
-            ctrl = f"{cnpj}-{seq}/{ano}"
-
+        unidade = compra.get("unidadeOrgao") or {}
         return {
-            "numero_controle_pncp": str(ctrl) if ctrl else None,
-            "cnpj_orgao": str(cnpj) if cnpj else None,
-            "ano_compra": str(ano) if ano is not None else None,
-            "sequencial_compra": str(seq) if seq is not None else None,
-            "numero_compra": str(compra.get("numero_compra") or compra.get("numeroCompra") or ""),
-            "processo": str(compra.get("processo") or compra.get("numeroProcesso") or ""),
-            "objeto_compra": str(
-                compra.get("objeto_compra") or compra.get("objetoCompra") or compra.get("objeto") or ""
-            ),
-            "link_sistema_origem": str(
-                compra.get("link_sistema_origem") or compra.get("linkSistemaOrigem") or compra.get("linkEdital") or ""
-            ),
-            "modalidade_id": str(
-                compra.get("modalidade_id")
-                or compra.get("modalidadeId")
-                or compra.get("codigoModalidadeContratacao")
-                or ""
-            ),
-            "modalidade_nome": str(compra.get("modalidade_nome") or compra.get("modalidadeNome") or ""),
-            "situacao_compra_id": str(compra.get("situacao_compra_id") or compra.get("situacaoCompraId") or ""),
-            "situacao_compra_nome": str(compra.get("situacao_compra_nome") or compra.get("situacaoCompraNome") or ""),
-            "data_publicacao_pncp": str(
-                compra.get("data_publicacao_pncp")
-                or compra.get("dataPublicacaoPncp")
-                or compra.get("dataPublicacao")
-                or ""
-            ),
-            "data_abertura_proposta": str(
-                compra.get("data_abertura_proposta") or compra.get("dataAberturaProposta") or ""
-            ),
-            "valor_total_estimado": str(compra.get("valor_total_estimado") or compra.get("valorTotalEstimado") or ""),
-            "valor_total_homologado": str(
-                compra.get("valor_total_homologado") or compra.get("valorTotalHomologado") or ""
-            ),
-            "informacao_complementar": str(
-                compra.get("informacao_complementar") or compra.get("informacaoComplementar") or ""
-            ),
-            "srp": str(compra.get("srp") or compra.get("srpFlag") or ""),
-            "data_extracao": extracted_at or datetime.now(timezone.utc).isoformat(),
-        }
-
-    @staticmethod
-    def normalize_item(item: dict[str, Any], extracted_at: str | None = None) -> dict[str, str | None]:
-        """Normaliza os campos de um item para o schema raw_pncp.itens."""
-        ctrl = item.get("numero_controle_pncp") or item.get("numeroControlePNCP")
-        num_item = item.get("numero_item") or item.get("numeroItem") or item.get("item")
-
-        return {
-            "numero_controle_pncp": str(ctrl) if ctrl else None,
-            "cnpj_orgao": str(item.get("cnpj_orgao") or item.get("cnpjOrgao") or DEFAULT_CNPJ_PORCIUNCULA),
-            "ano_compra": str(item.get("ano_compra") or item.get("anoCompra") or item.get("ano") or ""),
-            "sequencial_compra": str(
-                item.get("sequencial_compra") or item.get("sequencialCompra") or item.get("sequencial") or ""
-            ),
-            "numero_compra": str(item.get("numero_compra") or item.get("numeroCompra") or ""),
-            "numero_item": str(num_item) if num_item is not None else None,
-            "descricao": str(item.get("descricao") or item.get("descricaoItem") or ""),
-            "material_ou_servico": str(item.get("material_ou_servico") or item.get("materialOuServico") or ""),
-            "quantidade": str(item.get("quantidade") or ""),
-            "unidade_medida": str(item.get("unidade_medida") or item.get("unidadeMedida") or ""),
-            "valor_unitario_estimado": str(
-                item.get("valor_unitario_estimado") or item.get("valorUnitarioEstimado") or ""
-            ),
-            "valor_total_estimado": str(item.get("valor_total_estimado") or item.get("valorTotalEstimado") or ""),
-            "situacao_item": str(item.get("situacao_item") or item.get("situacaoCompraItem") or ""),
-            "criterio_julgamento": str(item.get("criterio_julgamento") or item.get("criterioJulgamento") or ""),
-            "data_extracao": extracted_at or datetime.now(timezone.utc).isoformat(),
-        }
-
-    @staticmethod
-    def normalize_item_resultado(resultado: dict[str, Any], extracted_at: str | None = None) -> dict[str, str | None]:
-        """Normaliza os campos de um resultado homologado para o schema raw_pncp.itens_resultados."""
-        ctrl = resultado.get("numero_controle_pncp") or resultado.get("numeroControlePNCP")
-        num_item = resultado.get("numero_item") or resultado.get("numeroItem") or resultado.get("item")
-        seq_res = (
-            resultado.get("sequencial_resultado")
-            or resultado.get("sequencialResultado")
-            or resultado.get("sequencial")
-            or 1
-        )
-
-        return {
-            "numero_controle_pncp": str(ctrl) if ctrl else None,
-            "cnpj_orgao": str(resultado.get("cnpj_orgao") or resultado.get("cnpjOrgao") or DEFAULT_CNPJ_PORCIUNCULA),
-            "ano_compra": str(resultado.get("ano_compra") or resultado.get("anoCompra") or resultado.get("ano") or ""),
-            "sequencial_compra": str(
-                resultado.get("sequencial_compra")
-                or resultado.get("sequencialCompra")
-                or resultado.get("sequencial")
-                or ""
-            ),
-            "numero_item": str(num_item) if num_item is not None else None,
-            "sequencial_resultado": str(seq_res),
-            "fornecedor_cnpj_cpf": str(
-                resultado.get("fornecedor_cnpj_cpf")
-                or resultado.get("niFornecedor")
-                or resultado.get("cpfCnpjFornecedor")
-                or ""
-            ),
-            "fornecedor_nome": str(
-                resultado.get("fornecedor_nome") or resultado.get("nomeRazaoSocialFornecedor") or ""
-            ),
-            "valor_unitario_homologado": str(
-                resultado.get("valor_unitario_homologado") or resultado.get("valorUnitarioHomologado") or ""
-            ),
-            "valor_total_homologado": str(
-                resultado.get("valor_total_homologado") or resultado.get("valorTotalHomologado") or ""
-            ),
-            "percentual_desconto": str(
-                resultado.get("percentual_desconto") or resultado.get("percentualDesconto") or ""
-            ),
-            "situacao_resultado": str(resultado.get("situacao_resultado") or resultado.get("situacaoResultado") or ""),
-            "data_resultado": str(resultado.get("data_resultado") or resultado.get("dataResultado") or ""),
+            "numero_controle_pncp": _text_or_none(compra.get("numeroControlePNCP")),
+            "cnpj_orgao": _digits(orgao.get("cnpj")) or None,
+            "ano_compra": _text_or_none(compra.get("anoCompra")),
+            "sequencial_compra": _text_or_none(compra.get("sequencialCompra")),
+            "numero_compra": _text_or_none(compra.get("numeroCompra")),
+            "processo": _text_or_none(compra.get("processo")),
+            "objeto_compra": _text_or_none(compra.get("objetoCompra")),
+            "link_sistema_origem": _text_or_none(compra.get("linkSistemaOrigem")),
+            "modalidade_id": _text_or_none(compra.get("modalidadeId")),
+            "modalidade_nome": _text_or_none(compra.get("modalidadeNome")),
+            "situacao_compra_id": _text_or_none(compra.get("situacaoCompraId")),
+            "situacao_compra_nome": _text_or_none(compra.get("situacaoCompraNome")),
+            "data_publicacao_pncp": _text_or_none(compra.get("dataPublicacaoPncp")),
+            "data_abertura_proposta": _text_or_none(compra.get("dataAberturaProposta")),
+            "valor_total_estimado": _text_or_none(compra.get("valorTotalEstimado")),
+            "valor_total_homologado": _text_or_none(compra.get("valorTotalHomologado")),
+            "informacao_complementar": _text_or_none(compra.get("informacaoComplementar")),
+            "srp": _text_or_none(compra.get("srp")),
+            "razao_social_orgao": _text_or_none(orgao.get("razaoSocial")),
+            "nome_unidade_orgao": _text_or_none(unidade.get("nomeUnidade")),
+            "data_atualizacao_global": _text_or_none(compra.get("dataAtualizacaoGlobal")),
             "data_extracao": extracted_at or datetime.now(timezone.utc).isoformat(),
         }
 
 
-def extract_and_load_pncp(
-    cnpj: str = DEFAULT_CNPJ_PORCIUNCULA,
-    years: list[int] | None = None,
+def _brasilia_date(moment: datetime) -> date:
+    return (moment.astimezone(BRASILIA) if moment.tzinfo else moment).date()
+
+
+def compute_history_windows(inicio: date, hoje: date | None = None) -> list[tuple[date, date]]:
+    """Janelas contíguas de até 365 dias de `inicio` até hoje, para recarregar compras mais antigas que a janela completa.
+
+    A janela completa cobre só o último ano; compras mais antigas, gravadas pelo extrator antigo, nunca eram regravadas.
+    """
+    end = hoje or datetime.now(BRASILIA).date()
+    windows: list[tuple[date, date]] = []
+    start = inicio
+    while start <= end:
+        window_end = min(start + timedelta(days=MAX_WINDOW_DAYS - 1), end)
+        windows.append((start, window_end))
+        start = window_end + timedelta(days=1)
+    return windows
+
+
+def compute_window(modo: str, desde: datetime | None, hoje: date | None = None) -> tuple[tuple[date, date], str]:
+    """Janela da consulta: completo = 365 dias até hoje; incremental = desde a última carga menos 2 dias (máx. 365).
+
+    Incremental sem carga anterior vira completo. Datas em Brasília. Devolve a janela e o modo efetivo.
+    """
+    today = hoje or datetime.now(BRASILIA).date()
+    oldest = today - timedelta(days=MAX_WINDOW_DAYS - 1)
+    if modo == MODE_INCREMENTAL and desde is not None:
+        start = max(_brasilia_date(desde) - timedelta(days=INCREMENTAL_OVERLAP_DAYS), oldest)
+        return (min(start, today), today), MODE_INCREMENTAL
+    return (oldest, today), MODE_FULL
+
+
+def extract_compras_por_municipio(
+    cnpj: str,
+    cod_ibge: str | int | None,
+    modo: str = MODE_FULL,
+    desde: datetime | None = None,
     db: Connectable | None = None,
     extractor: PncpExtractor | None = None,
     run_dir: Path | None = None,
-    save_raw: bool = True,
-) -> dict[str, int]:
-    """Extrai e opcionalmente carrega compras, itens e resultados do PNCP."""
-    if extractor is None:
-        extractor = PncpExtractor()
-    target_years = years or [2024, 2025, 2026]
-    total_counts = {"compras": 0, "itens": 0, "itens_resultados": 0}
+    hoje: date | None = None,
+    inicio: date | None = None,
+) -> dict[str, Any]:
+    """Cabeçalhos de compras do município; só entram as da Prefeitura (CNPJ do cadastro). Nunca atribui a outro tenant.
 
-    all_compras: list[dict[str, Any]] = []
-    all_itens: list[dict[str, Any]] = []
-    all_resultados: list[dict[str, Any]] = []
+    Outros órgãos do município viram contagem por (esfera, poder) no log. Sem CNPJ ou sem código IBGE nada é chamado.
+    Em `PncpRateLimited` nada da cidade é gravado (o log, sim): a retomada recomeça nela. Devolve contagens e `reason`
+    (vazio quando há compras).
+    """
+    cnpj_digits = _digits(cnpj)
+    ibge = _digits(cod_ibge)
+    extractor = extractor or PncpExtractor()
+    log = extractor.reset_log()
+    counts: dict[str, Any] = {"compras": 0, "modo": modo, "reason": None, "rate_limited": False, "error": None}
 
-    max_consecutive_404 = 5
-    max_sequencial = 60
-
-    for year in target_years:
-        consecutive_404 = 0
-        seq = 1
-        logger.info("Varrendo contratações do PNCP para CNPJ %s no exercício %d...", cnpj, year)
-        while consecutive_404 < max_consecutive_404 and seq <= max_sequencial:
-            raw_itens = extractor.fetch_itens(cnpj, year, seq)
-            if not raw_itens:
-                consecutive_404 += 1
-                seq += 1
-                continue
-
-            consecutive_404 = 0
-            logger.info("Compra %d/%d encontrada no PNCP com %d itens", year, seq, len(raw_itens))
-
-            compra_resultados: list[dict[str, Any]] = []
-            for raw_item in raw_itens:
-                norm_item = extractor.normalize_item(raw_item)
-                all_itens.append(norm_item)
-
-                num_item = raw_item.get("numeroItem") or raw_item.get("numero_item")
-                if num_item:
-                    item_res = extractor.fetch_item_resultados(cnpj, year, seq, int(num_item))
-                    for res in item_res:
-                        norm_res = extractor.normalize_item_resultado(res)
-                        all_resultados.append(norm_res)
-                        compra_resultados.append(res)
-
-            arquivos = extractor.fetch_arquivos(cnpj, year, seq)
-            edital_doc = arquivos[0] if arquivos else {}
-
-            ctrl = None
-            if compra_resultados:
-                ctrl = compra_resultados[0].get("numeroControlePNCPCompra") or compra_resultados[0].get(
-                    "numero_controle_pncp"
-                )
-            if not ctrl:
-                ctrl = f"{cnpj}-1-{seq:06d}/{year}"
-
-            obj_itens = "; ".join(it.get("descricao", "") for it in raw_itens if it.get("descricao"))
-            data_pub = edital_doc.get("dataPublicacaoPncp") or (raw_itens[0].get("dataInclusao") if raw_itens else None)
-            valor_estimado = sum(
-                float(it.get("valorTotal") or 0) for it in raw_itens if it.get("valorTotal") is not None
-            )
-            valor_homologado = sum(
-                float(r.get("valorTotalHomologado") or 0)
-                for r in compra_resultados
-                if r.get("valorTotalHomologado") is not None
+    def write_log() -> None:
+        if run_dir:
+            pncp_dir = run_dir / "pncp"
+            pncp_dir.mkdir(parents=True, exist_ok=True)
+            (pncp_dir / "requests.json").write_text(
+                json.dumps({**log.as_dict(), **counts}, ensure_ascii=False, indent=2)
             )
 
-            compra_dict = {
-                "numeroControlePNCP": ctrl,
-                "cnpjOrgao": cnpj,
-                "anoCompra": year,
-                "sequencialCompra": seq,
-                "numeroCompra": f"{seq:03d}/{year}",
-                "objetoCompra": obj_itens,
-                "linkSistemaOrigem": f"https://pncp.gov.br/app/editais/{cnpj}/{year}/{seq}",
-                "dataPublicacaoPncp": data_pub,
-                "valorTotalEstimado": valor_estimado if valor_estimado > 0 else None,
-                "valorTotalHomologado": valor_homologado if valor_homologado > 0 else None,
-                "modalidadeNome": raw_itens[0].get("criterioJulgamentoNome") if raw_itens else None,
-                "situacaoCompraNome": raw_itens[0].get("situacaoCompraItemNome") if raw_itens else None,
-            }
-            all_compras.append(extractor.normalize_compra(compra_dict))
-            seq += 1
+    if not cnpj_digits or len(ibge) != IBGE_CODE_LENGTH:
+        counts["reason"] = (
+            REASON_NO_CNPJ if not cnpj_digits else REASON_INVALID_IBGE_CODE if ibge else REASON_NO_IBGE_CODE
+        )
+        write_log()
+        return counts
 
-    if save_raw and run_dir:
+    window, effective_mode = compute_window(modo, desde, hoje)
+    if inicio is not None and effective_mode != MODE_FULL:
+        logger.warning("PNCP %s: --inicio ignorado fora do modo completo (modo efetivo: %s)", ibge, effective_mode)
+    windows = compute_history_windows(inicio, hoje) if inicio is not None and effective_mode == MODE_FULL else [window]
+    counts["modo"] = effective_mode
+    endpoint = ENDPOINT_BY_MODE[effective_mode]
+    extracted_at = datetime.now(timezone.utc).isoformat()
+    kept: dict[str, dict[str, Any]] = {}
+    try:
+        for current_window, modalidade in [(w, m) for w in windows for m in MODALIDADES]:
+            logger.info("PNCP %s: modalidade %d, janela %s a %s", ibge, modalidade, *current_window)
+            for record in extractor.fetch_consulta_todas_paginas(endpoint, ibge, modalidade, current_window):
+                orgao = record.get("orgaoEntidade") or {}
+                if _digits(orgao.get("cnpj")) != cnpj_digits:
+                    esfera = orgao.get("esferaId") or "nao_informada"
+                    poder = orgao.get("poderId") or "nao_informado"
+                    log.discarded_other_organ[f"esfera_{esfera}_poder_{poder}"] += 1
+                    continue
+                row = extractor.normalize_compra_consulta(record, extracted_at)
+                if row["numero_controle_pncp"]:
+                    kept[row["numero_controle_pncp"]] = row
+                else:
+                    log.without_control_number += 1
+    except PncpRateLimited as err:
+        # Nada da cidade é gravado: a retomada recomeça nela.
+        counts["rate_limited"] = True
+        counts["retry_after_seconds"] = err.wait_seconds
+        raise
+    except PncpRequestError as err:
+        counts["error"] = str(err)
+        raise
+    finally:
+        if counts["rate_limited"] or counts["error"]:
+            write_log()
+
+    rows = list(kept.values())
+    if not rows:
+        # Outros órgãos no município só indicam CNPJ errado numa carga completa; no incremental a Prefeitura pode
+        # simplesmente não ter atualização.
+        # O cadastro de órgãos do PNCP separa CNPJ errado (não consta) de Prefeitura que não publicou (consta).
+        counts["reason"] = REASON_NO_PUBLICATION
+        if log.discarded_other_organ and effective_mode == MODE_FULL:
+            registered = extractor.orgao_cadastrado(cnpj_digits)
+            if registered is None:
+                counts["reason"] = REASON_CNPJ_NOT_VERIFIED
+            elif not registered:
+                counts["reason"] = REASON_CNPJ_MISMATCH
+    if run_dir:
         pncp_dir = run_dir / "pncp"
         pncp_dir.mkdir(parents=True, exist_ok=True)
-        (pncp_dir / "compras.json").write_text(json.dumps(all_compras, ensure_ascii=False, indent=2))
-        (pncp_dir / "itens.json").write_text(json.dumps(all_itens, ensure_ascii=False, indent=2))
-        (pncp_dir / "itens_resultados.json").write_text(json.dumps(all_resultados, ensure_ascii=False, indent=2))
-        logger.info("Arquivos raw PNCP salvos em %s", pncp_dir)
-
+        (pncp_dir / "compras.json").write_text(json.dumps(rows, ensure_ascii=False, indent=2))
     if db is not None:
-        from elt.load.pncp import (
-            ensure_pncp_tables,
-            load_pncp_compras,
-            load_pncp_itens,
-            load_pncp_itens_resultados,
-        )
+        from elt.load.pncp import ensure_pncp_tables, load_pncp_compras
 
         ensure_pncp_tables(db)
-        if all_compras:
-            total_counts["compras"] = load_pncp_compras(db, all_compras)
-        if all_itens:
-            total_counts["itens"] = load_pncp_itens(db, all_itens)
-        if all_resultados:
-            total_counts["itens_resultados"] = load_pncp_itens_resultados(db, all_resultados)
-
-        logger.info(
-            "Carga PNCP concluída no PostgreSQL: %d compras, %d itens, %d resultados",
-            total_counts["compras"],
-            total_counts["itens"],
-            total_counts["itens_resultados"],
-        )
-
-    return total_counts
+        if rows:
+            counts["compras"] = load_pncp_compras(db, rows)
+    else:
+        counts["compras"] = len(rows)
+    write_log()
+    return counts
 
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    parser = argparse.ArgumentParser(description="Extrai e carrega contratações, itens e resultados do PNCP")
-    parser.add_argument("--cnpj", default=DEFAULT_CNPJ_PORCIUNCULA, help="CNPJ do órgão (default: 28920999000106)")
-    parser.add_argument("--years", nargs="+", type=int, help="Anos a extrair (default: 2024 2025 2026)")
+    parser = argparse.ArgumentParser(description="Extrai os cabeçalhos de compras do PNCP por município")
+    parser.add_argument("--cnpj", required=True, help="CNPJ da Prefeitura (obrigatório; sem padrão)")
+    parser.add_argument("--cod-ibge", required=True, help="Código IBGE do município")
+    parser.add_argument("--modo", choices=[MODE_FULL, MODE_INCREMENTAL], default=MODE_FULL)
     parser.add_argument(
         "--with-db",
         action="store_true",
         help="Também carrega no banco de dados após a extração (desaconselhado; prefira elt.load.run)",
     )
     parser.add_argument(
-        "--raw-only", action="store_true", help="Compatibilidade legada: extração pura sem tocar no banco"
+        "--inicio",
+        type=date.fromisoformat,
+        help="Recarga histórica (só modo completo): começa nesta data (AAAA-MM-DD) em janelas de 365 dias até hoje",
     )
     parser.add_argument("--dir", help="Diretório de saída para raw JSON")
     args = parser.parse_args()
@@ -508,20 +466,26 @@ def main() -> None:
     run_dir = Path(args.dir) if args.dir else Path(f"data/raw_runs/pncp/{timestamp}")
     run_dir.mkdir(parents=True, exist_ok=True)
 
-    db_engine = None
-    if args.with_db and not args.raw_only:
+    engine = None
+    since = None
+    if args.with_db or args.modo == MODE_INCREMENTAL:
         from elt.core.db import get_engine
 
-        db_engine = get_engine()
+        engine = get_engine()
+        if args.modo == MODE_INCREMENTAL:
+            from elt.load.pncp import read_last_extraction
 
-    counts = extract_and_load_pncp(
+            since = read_last_extraction(engine, _digits(args.cnpj))
+    counts = extract_compras_por_municipio(
         cnpj=args.cnpj,
-        years=args.years,
-        db=db_engine,
+        cod_ibge=args.cod_ibge,
+        modo=args.modo,
+        desde=since,
+        db=engine if args.with_db else None,
         run_dir=run_dir,
-        save_raw=True,
+        inicio=args.inicio,
     )
-    logger.info("Processamento finalizado com sucesso: %s", counts)
+    logger.info("Processamento finalizado: %s", counts)
 
 
 if __name__ == "__main__":

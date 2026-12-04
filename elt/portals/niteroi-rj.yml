@@ -1,0 +1,13 @@
+slug: niteroi-rj
+display_name: Prefeitura de Niterói
+uf: RJ
+cod_ibge: 3303302
+portal_url: ''
+base_host: ''
+cidade_clean: NITEROI
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/niteroi-rj.svg
+cnpj_prefeitura: '28521748000159'

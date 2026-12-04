@@ -1,0 +1,13 @@
+slug: resende-rj
+display_name: Prefeitura de Resende
+uf: RJ
+cod_ibge: 3304201
+portal_url: ''
+base_host: ''
+cidade_clean: RESENDE
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/resende-rj.gif
+cnpj_prefeitura: '29178233000160'

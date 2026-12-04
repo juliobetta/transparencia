@@ -1,4 +1,8 @@
-import { getPortalConfig, getRadarCivicoAlertas } from "@transparencia/db";
+import {
+  getPortalConfig,
+  getRadarCivicoAlertas,
+  portalSemProvedorMunicipal,
+} from "@transparencia/db";
 import { ImageResponse } from "next/og";
 import {
   OGCardTemplate,
@@ -13,7 +17,10 @@ export const contentType = "image/png";
 
 async function fetchOgRadarData(portalSlug: string) {
   const portalConfig = await getPortalConfig(portalSlug);
-  const alertas = await getRadarCivicoAlertas(portalSlug);
+  // Cidade sem portal municipal não mostra contagem do Radar (mesma regra do menu).
+  const semContagem =
+    portalConfig !== null && portalSemProvedorMunicipal(portalConfig);
+  const alertas = semContagem ? [] : await getRadarCivicoAlertas(portalSlug);
   return { portalConfig, alertas };
 }
 

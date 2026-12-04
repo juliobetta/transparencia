@@ -61,9 +61,7 @@ describe("PushNotificationTopbarButton", () => {
   });
 
   it("renderiza o botão 'Ativar avisos' quando não inscrito e com permissão default", () => {
-    render(
-      <PushNotificationTopbarButton portalSlug="porciuncula_prefeitura" />,
-    );
+    render(<PushNotificationTopbarButton portalSlug="porciuncula-rj" />);
 
     const button = screen.getByRole("button", {
       name: /Ativar notificações push de contas públicas/i,
@@ -76,7 +74,7 @@ describe("PushNotificationTopbarButton", () => {
     const onSubscribeSuccess = vi.fn();
     render(
       <PushNotificationTopbarButton
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         onSubscribeSuccess={onSubscribeSuccess}
       />,
     );
@@ -90,7 +88,7 @@ describe("PushNotificationTopbarButton", () => {
       expect(posthog.capture).toHaveBeenCalledWith(
         "push_topbar_button_clicked",
         {
-          portal_slug: "porciuncula_prefeitura",
+          portal_slug: "porciuncula-rj",
         },
       );
       expect(mockSubscribe).toHaveBeenCalledTimes(1);

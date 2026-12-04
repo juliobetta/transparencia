@@ -43,10 +43,10 @@ describe("API GET /api/[portalSlug]/contratos/details", () => {
 
   it("retorna 400 se o número ou ID não for informado", async () => {
     const req = createReq(
-      "http://localhost/api/porciuncula_prefeitura/contratos/details",
+      "http://localhost/api/porciuncula-rj/contratos/details",
     );
     const res = await GET(req, {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     });
 
     expect(res.status).toBe(400);
@@ -56,10 +56,10 @@ describe("API GET /api/[portalSlug]/contratos/details", () => {
 
   it("retorna 404 se o contrato não for encontrado", async () => {
     const req = createReq(
-      "http://localhost/api/porciuncula_prefeitura/contratos/details?numero=9999%2F99",
+      "http://localhost/api/porciuncula-rj/contratos/details?numero=9999%2F99",
     );
     const res = await GET(req, {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     });
 
     expect(res.status).toBe(404);
@@ -69,10 +69,10 @@ describe("API GET /api/[portalSlug]/contratos/details", () => {
 
   it("retorna 200 e dados do contrato para número válido", async () => {
     const req = createReq(
-      "http://localhost/api/porciuncula_prefeitura/contratos/details?numero=0043%2F24&ano=2024",
+      "http://localhost/api/porciuncula-rj/contratos/details?numero=0043%2F24&ano=2024",
     );
     const res = await GET(req, {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     });
 
     expect(res.status).toBe(200);

@@ -4,9 +4,9 @@ on:
   workflow_call:
     inputs:
       only:
-        description: "Chaves de --only do grupo de cadência (separadas por espaço)"
+        description: "Chaves de --only do grupo de cadência (separadas por espaço); vazio = sem extração por portal"
         type: string
-        required: true
+        default: ""
       portal:
         description: "Slug do portal específico (ou 'all' para todos os cadastrados)"
         type: string
@@ -21,6 +21,10 @@ on:
         default: false
       saude:
         description: "Inclui o job de saúde (DATASUS), uma execução por UF, antes do dbt"
+        type: boolean
+        default: false
+      comprasgov:
+        description: "Inclui o job do repositório do ComprasGov (nacional, uma execução), antes do dbt"
         type: boolean
         default: false
 
@@ -89,6 +93,8 @@ jobs:
   extract:
     name: "Extract: ${{ matrix.portal }}"
     needs: [setup]
+    # Grupo só com job dedicado (ComprasGov) roda com `only` vazio: não há extração por portal.
+    if: ${{ inputs.only != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
@@ -218,11 +224,54 @@ jobs:
         run: rm -rf "${TMPDIR:-/tmp}"/saude_datasus_*
 
   # ==========================================================
+  # FASE 1c: ComprasGov, uma execução nacional
+  # ==========================================================
+  # Extrator próprio (elt.extract.comprasgov): lê o repositório mensal do governo federal (regerado aos domingos),
+  # filtra pelos municípios do cadastro e grava direto no banco, uma transação por mês. É retomável: o HEAD, o hash
+  # e a assinatura do filtro decidem o que baixar; nunca se passa --desde/--ate/--cod-ibge aqui.
+  comprasgov:
+    name: "ComprasGov"
+    needs: [setup]
+    if: ${{ inputs.comprasgov }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # O cron sempre dispara na branch padrão (dev); a ingestão de produção usa o código de main.
+          ref: ${{ github.event_name == 'schedule' && 'main' || github.ref }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install uv and sync dependencies
+        run: |
+          pip install uv
+          uv sync --project elt --no-dev
+
+      - name: Extract and load ComprasGov
+        run: |
+          START=$(date +%s)
+          ARGS=()
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+          PYTHONPATH=. uv run --project elt python -m elt.extract.comprasgov "${ARGS[@]}"
+          echo "ComprasGov: $(( $(date +%s) - START )) s" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+  # ==========================================================
   # FASE 2: Carga no Banco e Transformação dbt (Fan-in)
   # ==========================================================
   load_and_transform:
     name: Load to PostgreSQL & dbt Transform
-    needs: [setup, extract, saude]
+    needs: [setup, extract, saude, comprasgov]
     if: ${{ !cancelled() && needs.setup.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -252,12 +301,14 @@ jobs:
           uv sync --project elt --no-dev
 
       - name: Download all Raw Artifacts
+        if: ${{ inputs.only != '' }}
         uses: actions/download-artifact@v4
         with:
           pattern: raw-data-*
           path: downloaded_artifacts/
 
       - name: Reorganize Raw Directory Structure
+        if: ${{ inputs.only != '' }}
         run: |
           shopt -s nullglob
           mkdir -p data/raw_runs

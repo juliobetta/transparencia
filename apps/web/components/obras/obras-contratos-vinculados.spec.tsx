@@ -30,8 +30,8 @@ const mockContratos: ObraContratoViewModel[] = [
     dataInicioFormatada: "15/01/2024",
     vencimentoAtual: "2025-01-15",
     vencimentoAtualFormatado: "15/01/2025",
-    linkContrato: "/porciuncula_prefeitura/contratos?numero=001%2F2024",
-    linkLicitacao: "/porciuncula_prefeitura/licitacoes?numero=LIC-010%2F2024",
+    linkContrato: "/porciuncula-rj/contratos?numero=001%2F2024",
+    linkLicitacao: "/porciuncula-rj/licitacoes?numero=LIC-010%2F2024",
   },
   {
     contratoId: "ctr-2",
@@ -51,7 +51,7 @@ const mockContratos: ObraContratoViewModel[] = [
     dataInicioFormatada: "01/03/2023",
     vencimentoAtual: "2023-12-31",
     vencimentoAtualFormatado: "31/12/2023",
-    linkContrato: "/porciuncula_prefeitura/contratos?numero=002%2F2023",
+    linkContrato: "/porciuncula-rj/contratos?numero=002%2F2023",
     linkLicitacao: null,
   },
 ];
@@ -59,10 +59,7 @@ const mockContratos: ObraContratoViewModel[] = [
 describe("ObrasContratosVinculados Component", () => {
   it("renderiza o empty state neutro quando não houver contratos correlacionados", () => {
     render(
-      <ObrasContratosVinculados
-        contratos={[]}
-        portalSlug="porciuncula_prefeitura"
-      />,
+      <ObrasContratosVinculados contratos={[]} portalSlug="porciuncula-rj" />,
     );
 
     expect(
@@ -80,7 +77,7 @@ describe("ObrasContratosVinculados Component", () => {
     render(
       <ObrasContratosVinculados
         contratos={mockContratos}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -108,7 +105,7 @@ describe("ObrasContratosVinculados Component", () => {
     render(
       <ObrasContratosVinculados
         contratos={mockContratos}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -118,11 +115,11 @@ describe("ObrasContratosVinculados Component", () => {
     expect(contractLinks).toHaveLength(2);
     expect(contractLinks[0]).toHaveAttribute(
       "href",
-      "/porciuncula_prefeitura/contratos?numero=001%2F2024",
+      "/porciuncula-rj/contratos?numero=001%2F2024",
     );
     expect(contractLinks[1]).toHaveAttribute(
       "href",
-      "/porciuncula_prefeitura/contratos?numero=002%2F2023",
+      "/porciuncula-rj/contratos?numero=002%2F2023",
     );
 
     // Contrato 1 possui licitação vinculada com aria-label contextual
@@ -131,7 +128,7 @@ describe("ObrasContratosVinculados Component", () => {
     });
     expect(licitacaoLink).toHaveAttribute(
       "href",
-      "/porciuncula_prefeitura/licitacoes?numero=LIC-010%2F2024",
+      "/porciuncula-rj/licitacoes?numero=LIC-010%2F2024",
     );
 
     // Datas de vigência devem ser exibidas
@@ -147,7 +144,7 @@ describe("ObrasContratosVinculados Component", () => {
     render(
       <ObrasContratosVinculados
         contratos={mockContratos}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         onNavigate={mockOnNavigate}
       />,
     );
@@ -176,7 +173,7 @@ describe("ObrasContratosVinculados Component", () => {
     render(
       <ObrasContratosVinculados
         contratos={mockContratos}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         onNavigate={mockOnNavigate}
       />,
     );

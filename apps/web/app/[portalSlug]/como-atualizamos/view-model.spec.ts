@@ -123,3 +123,20 @@ describe("buildComoAtualizamosViewModel", () => {
     expect(montar([]).semFonteMonitorada).toBe(true);
   });
 });
+
+describe("fonte federal", () => {
+  it("usa o nome e a página do catálogo, sem depender dos dados do portal", () => {
+    const vm = montar([
+      fonte({
+        fonte: "emendas_federais",
+        nomeFonte: "Portal da Transparência (CGU)",
+        urlFonte: "https://portaldatransparencia.gov.br/emendas",
+        esferaFonte: "federal",
+      }),
+    ]);
+    expect(vm.fontes[0]?.fonteOficial).toEqual({
+      nome: "Portal da Transparência (CGU)",
+      url: "https://portaldatransparencia.gov.br/emendas",
+    });
+  });
+});

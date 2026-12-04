@@ -14,6 +14,7 @@ import {
 } from "@react-email/components";
 import type * as React from "react";
 import { env } from "@/env";
+import { MUNICIPIO_GENERICO } from "@/lib/constants/municipio-generico";
 
 export interface NewsletterConfirmationEmailProps {
   municipioNome?: string;
@@ -25,7 +26,7 @@ export interface NewsletterConfirmationEmailProps {
 }
 
 export function NewsletterConfirmationEmail({
-  municipioNome = "Porciúncula",
+  municipioNome = MUNICIPIO_GENERICO,
   projectName,
   portalSubtitle,
   logoUrl,

@@ -6,7 +6,7 @@ import { MobileNavProvider } from "@/components/mobile-nav-context";
 import { SidebarWrapper } from "./sidebar-wrapper";
 
 const mockPush = vi.fn();
-let currentPathname = "/porciuncula_prefeitura";
+let currentPathname = "/porciuncula-rj";
 let currentSearchParams = new URLSearchParams("");
 
 vi.mock("next/navigation", () => ({
@@ -60,7 +60,7 @@ describe("SidebarWrapper Component", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    currentPathname = "/porciuncula_prefeitura";
+    currentPathname = "/porciuncula-rj";
     currentSearchParams = new URLSearchParams("");
   });
 
@@ -77,14 +77,11 @@ describe("SidebarWrapper Component", () => {
       null,
       vi.fn(),
     ]) as unknown as typeof useQueryState);
-    currentPathname = "/porciuncula_prefeitura/radar";
+    currentPathname = "/porciuncula-rj/radar";
 
     render(
       <MobileNavProvider>
-        <SidebarWrapper
-          portalName="Porciúncula"
-          portalSlug="porciuncula_prefeitura"
-        />
+        <SidebarWrapper portalName="Porciúncula" portalSlug="porciuncula-rj" />
       </MobileNavProvider>,
     );
 
@@ -104,10 +101,7 @@ describe("SidebarWrapper Component", () => {
 
     render(
       <MobileNavProvider>
-        <SidebarWrapper
-          portalName="Porciúncula"
-          portalSlug="porciuncula_prefeitura"
-        />
+        <SidebarWrapper portalName="Porciúncula" portalSlug="porciuncula-rj" />
       </MobileNavProvider>,
     );
 
@@ -132,7 +126,7 @@ describe("SidebarWrapper Component", () => {
       <MobileNavProvider>
         <SidebarWrapper
           portalName="Porciúncula"
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
           radarAlertsCountByYear={{ 2024: 7, 2026: 0 }}
         />
       </MobileNavProvider>,
@@ -153,7 +147,7 @@ describe("SidebarWrapper Component", () => {
       <MobileNavProvider>
         <SidebarWrapper
           portalName="Porciúncula"
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
           radarAlertsCountByYear={{ 2024: 7, 2026: 0 }}
         />
       </MobileNavProvider>,
@@ -163,6 +157,27 @@ describe("SidebarWrapper Component", () => {
       screen.queryByLabelText(/alertas críticos apurados/i),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("portal sem contagem do Radar (cidade sem portal municipal): sem selo, nem com ano selecionado", () => {
+    mockUseQueryState.mockImplementation(((key: string) => {
+      if (key === "ano") return ["2024", vi.fn()];
+      return [null, vi.fn()];
+    }) as unknown as typeof useQueryState);
+
+    render(
+      <MobileNavProvider>
+        <SidebarWrapper
+          portalName="Cidade"
+          portalSlug="cidade-sem-provedor"
+          radarAlertsByPortal={{ "cidade-sem-provedor": {} }}
+        />
+      </MobileNavProvider>,
+    );
+
+    expect(
+      screen.queryByLabelText(/alertas críticos apurados/i),
+    ).not.toBeInTheDocument();
   });
 
   it("deve utilizar radarAlertCount diretamente quando radarAlertsCountByYear não for informado", () => {
@@ -175,7 +190,7 @@ describe("SidebarWrapper Component", () => {
       <MobileNavProvider>
         <SidebarWrapper
           portalName="Porciúncula"
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
           radarAlertCount={2}
         />
       </MobileNavProvider>,
@@ -188,17 +203,17 @@ describe("SidebarWrapper Component", () => {
   });
 
   it("deve navegar para novo portal preservando sub-rota e query ano (sem entidades) e registrar evento no posthog", () => {
-    currentPathname = "/porciuncula_prefeitura/receitas";
+    currentPathname = "/porciuncula-rj/receitas";
     currentSearchParams = new URLSearchParams("ano=2024&entidades=1,2");
 
     const mockPortais = [
       {
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         displayName: "Porciúncula",
         uf: "RJ",
       },
       {
-        portalSlug: "natividade_prefeitura",
+        portalSlug: "natividade-rj",
         displayName: "Natividade",
         uf: "RJ",
       },
@@ -218,44 +233,43 @@ describe("SidebarWrapper Component", () => {
       <MobileNavProvider>
         <SidebarWrapper
           portalName="Porciúncula"
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
           portais={mockPortais}
         />
       </MobileNavProvider>,
     );
 
-    const selectElements = screen.getAllByLabelText(/selecionar município/i);
-    expect(selectElements.length).toBeGreaterThan(0);
-
-    fireEvent.change(selectElements[0], {
-      target: { value: "natividade_prefeitura" },
+    const gatilhos = screen.getAllByRole("button", {
+      name: /selecionar município/i,
     });
+    expect(gatilhos.length).toBeGreaterThan(0);
 
-    expect(mockPush).toHaveBeenCalledWith(
-      "/natividade_prefeitura/receitas?ano=2024",
-    );
+    fireEvent.click(gatilhos[0]);
+    fireEvent.click(screen.getByRole("button", { name: /^Natividade/ }));
+
+    expect(mockPush).toHaveBeenCalledWith("/natividade-rj/receitas?ano=2024");
     expect(window.localStorage.getItem("preferred_portal")).toBe(
-      "natividade_prefeitura",
+      "natividade-rj",
     );
     expect(posthog.capture).toHaveBeenCalledWith("portal_changed", {
-      from_portal: "porciuncula_prefeitura",
-      to_portal: "natividade_prefeitura",
+      from_portal: "porciuncula-rj",
+      to_portal: "natividade-rj",
     });
   });
 
   it("deve permitir alternar de volta de um município secundário para Porciúncula", () => {
     mockPush.mockClear();
-    currentPathname = "/natividade_prefeitura/licitacoes";
+    currentPathname = "/natividade-rj/licitacoes";
     currentSearchParams = new URLSearchParams("ano=2025");
 
     const mockPortais = [
       {
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         displayName: "Porciúncula",
         uf: "RJ",
       },
       {
-        portalSlug: "natividade_prefeitura",
+        portalSlug: "natividade-rj",
         displayName: "Natividade",
         uf: "RJ",
       },
@@ -265,41 +279,41 @@ describe("SidebarWrapper Component", () => {
       <MobileNavProvider>
         <SidebarWrapper
           portalName="Porciúncula"
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
           portais={mockPortais}
         />
       </MobileNavProvider>,
     );
 
-    const selectElements = screen.getAllByLabelText(/selecionar município/i);
-    fireEvent.change(selectElements[0], {
-      target: { value: "porciuncula_prefeitura" },
-    });
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /selecionar município/i })[0],
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Porciúncula/ }));
 
     expect(mockPush).toHaveBeenCalledWith(
-      "/porciuncula_prefeitura/licitacoes?ano=2025",
+      "/porciuncula-rj/licitacoes?ano=2025",
     );
     expect(mockBProgressStart).toHaveBeenCalled();
     expect(posthog.capture).toHaveBeenCalledWith("portal_changed", {
-      from_portal: "natividade_prefeitura",
-      to_portal: "porciuncula_prefeitura",
+      from_portal: "natividade-rj",
+      to_portal: "porciuncula-rj",
     });
   });
 
   it("não deve disparar BProgress.start nem router.push ao selecionar o mesmo portal já ativo", () => {
     mockPush.mockClear();
     mockBProgressStart.mockClear();
-    currentPathname = "/porciuncula_prefeitura/receitas";
+    currentPathname = "/porciuncula-rj/receitas";
     currentSearchParams = new URLSearchParams("ano=2024");
 
     const mockPortais = [
       {
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         displayName: "Porciúncula",
         uf: "RJ",
       },
       {
-        portalSlug: "natividade_prefeitura",
+        portalSlug: "natividade-rj",
         displayName: "Natividade",
         uf: "RJ",
       },
@@ -309,16 +323,16 @@ describe("SidebarWrapper Component", () => {
       <MobileNavProvider>
         <SidebarWrapper
           portalName="Porciúncula"
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
           portais={mockPortais}
         />
       </MobileNavProvider>,
     );
 
-    const selectElements = screen.getAllByLabelText(/selecionar município/i);
-    fireEvent.change(selectElements[0], {
-      target: { value: "porciuncula_prefeitura" },
-    });
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /selecionar município/i })[0],
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Porciúncula/ }));
 
     expect(mockPush).not.toHaveBeenCalled();
     expect(mockBProgressStart).not.toHaveBeenCalled();
@@ -331,12 +345,12 @@ describe("SidebarWrapper Component", () => {
 
     const mockPortais = [
       {
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         displayName: "Porciúncula",
         uf: "RJ",
       },
       {
-        portalSlug: "natividade_prefeitura",
+        portalSlug: "natividade-rj",
         displayName: "Natividade",
         uf: "RJ",
       },
@@ -346,37 +360,37 @@ describe("SidebarWrapper Component", () => {
       <MobileNavProvider>
         <SidebarWrapper
           portalName="Porciúncula"
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
           portais={mockPortais}
         />
       </MobileNavProvider>,
     );
 
-    const selectElements = screen.getAllByLabelText(/selecionar município/i);
-    fireEvent.change(selectElements[0], {
-      target: { value: "natividade_prefeitura" },
-    });
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /selecionar município/i })[0],
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Natividade/ }));
 
-    expect(mockPush).toHaveBeenCalledWith("/natividade_prefeitura");
+    expect(mockPush).toHaveBeenCalledWith("/natividade-rj");
   });
 
   it("não deve navegar se o portal selecionado for o mesmo atual", () => {
     mockPush.mockClear();
-    currentPathname = "/porciuncula_prefeitura";
+    currentPathname = "/porciuncula-rj";
 
     render(
       <MobileNavProvider>
         <SidebarWrapper
           portalName="Porciúncula"
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
           portais={[
             {
-              portalSlug: "porciuncula_prefeitura",
+              portalSlug: "porciuncula-rj",
               displayName: "Porciúncula",
               uf: "RJ",
             },
             {
-              portalSlug: "natividade_prefeitura",
+              portalSlug: "natividade-rj",
               displayName: "Natividade",
               uf: "RJ",
             },
@@ -385,10 +399,10 @@ describe("SidebarWrapper Component", () => {
       </MobileNavProvider>,
     );
 
-    const selectElements = screen.getAllByLabelText(/selecionar município/i);
-    fireEvent.change(selectElements[0], {
-      target: { value: "porciuncula_prefeitura" },
-    });
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /selecionar município/i })[0],
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Porciúncula/ }));
 
     expect(mockPush).not.toHaveBeenCalled();
   });
@@ -398,10 +412,7 @@ describe("SidebarWrapper Component", () => {
 
     const { container } = render(
       <MobileNavProvider>
-        <SidebarWrapper
-          portalName="Porciúncula"
-          portalSlug="porciuncula_prefeitura"
-        />
+        <SidebarWrapper portalName="Porciúncula" portalSlug="porciuncula-rj" />
       </MobileNavProvider>,
     );
 
@@ -420,10 +431,7 @@ describe("SidebarWrapper Component", () => {
 
     render(
       <MobileNavProvider>
-        <SidebarWrapper
-          portalName="Porciúncula"
-          portalSlug="porciuncula_prefeitura"
-        />
+        <SidebarWrapper portalName="Porciúncula" portalSlug="porciuncula-rj" />
       </MobileNavProvider>,
     );
 
@@ -436,7 +444,7 @@ describe("SidebarWrapper Component", () => {
       expect(posthog.capture).toHaveBeenCalledWith(
         "page_shared",
         expect.objectContaining({
-          portal_slug: "porciuncula_prefeitura",
+          portal_slug: "porciuncula-rj",
           method: "clipboard",
         }),
       );
@@ -455,10 +463,7 @@ describe("SidebarWrapper Component", () => {
 
     render(
       <MobileNavProvider>
-        <SidebarWrapper
-          portalName="Porciúncula"
-          portalSlug="porciuncula_prefeitura"
-        />
+        <SidebarWrapper portalName="Porciúncula" portalSlug="porciuncula-rj" />
       </MobileNavProvider>,
     );
 
@@ -471,7 +476,7 @@ describe("SidebarWrapper Component", () => {
       expect(posthog.capture).toHaveBeenCalledWith(
         "page_shared",
         expect.objectContaining({
-          portal_slug: "porciuncula_prefeitura",
+          portal_slug: "porciuncula-rj",
           method: "clipboard",
         }),
       );
@@ -483,14 +488,11 @@ describe("SidebarWrapper Component", () => {
       null,
       vi.fn(),
     ]) as unknown as typeof useQueryState);
-    currentPathname = "/porciuncula_prefeitura/radar";
+    currentPathname = "/porciuncula-rj/radar";
 
     const { container } = render(
       <MobileNavProvider>
-        <SidebarWrapper
-          portalName="Porciúncula"
-          portalSlug="porciuncula_prefeitura"
-        />
+        <SidebarWrapper portalName="Porciúncula" portalSlug="porciuncula-rj" />
       </MobileNavProvider>,
     );
     const aside = container.querySelector("aside") as HTMLElement;

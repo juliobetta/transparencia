@@ -15,18 +15,20 @@ def harness(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     portal = SimpleNamespace(
         slug="portal_a",
+        uf="UF",
+        cidade_clean="CIDADE",
         provider="fiorilli",
         cod_ibge=3300000,
         ano_inicial=2024,
         base_host="",
         empresa_padrao=1,
+        cnpj_prefeitura=None,
+        has_municipal_provider=True,
         orgaos_csv_path="missing.csv",
         load_orgaos=lambda: {},
     )
     monkeypatch.setattr(extract_run.PortalConfig, "load", lambda slug: portal)
-    monkeypatch.setattr(
-        extract_run, "importlib", SimpleNamespace(import_module=lambda name: SimpleNamespace(ENDPOINT_CONFIGS=[]))
-    )
+    monkeypatch.setattr(extract_run, "endpoint_configs_for", lambda portal: [])
     calls = {"siope": 0, "siops": 0}
 
     def fake(source, rows=None, error=None):
@@ -75,7 +77,8 @@ def test_without_only_neither_source_runs(harness, monkeypatch):
         "elt.extract.farmacia_sus.FarmaciaSusExtractor",
     ):
         monkeypatch.setattr(target, empty_extractor)
-    monkeypatch.setattr("elt.extract.pncp.extract_and_load_pncp", lambda **kwargs: None)
+    monkeypatch.setattr("elt.extract.pncp.extract_compras_por_municipio", lambda **kwargs: None)
+    monkeypatch.setattr("elt.extract.tcerj.TcerjExtractor", empty_extractor)
 
     run_dir = harness.run()
 
@@ -103,3 +106,26 @@ def test_extractor_error_leaves_no_json_and_is_logged_as_failed_request(harness,
 def test_unknown_only_key_raises_value_error_listing_valid_keys(harness):
     with pytest.raises(ValueError, match="siope.*siops|siops.*siope"):
         harness.run("siope", "nao_existe")
+
+
+def test_tcerj_never_runs_for_a_portal_with_municipal_provider(harness, monkeypatch):
+    calls = []
+    monkeypatch.setattr("elt.extract.tcerj.serves_uf", lambda uf: True)
+    monkeypatch.setattr(
+        "elt.extract.tcerj.TcerjExtractor",
+        lambda: SimpleNamespace(extract=lambda entity, years: calls.append(entity) or {}),
+    )
+
+    run_dir = harness.run("tce_estadual")
+
+    assert calls == []
+    assert not (run_dir / "tcerj_contratos").exists()
+
+
+def test_siope_sem_dados_na_fonte_grava_arquivo_vazio_e_nao_registra_falha(harness):
+    from elt.extract.siope import SiopeSemDadosError
+
+    run_dir = harness.run("siope", siope_error=SiopeSemDadosError("SIOPE sem nenhum dado"))
+
+    assert (run_dir / "siope_indicadores/indicadores.json").read_text().strip() == "[]"
+    assert not (run_dir / "failed_requests.csv").exists()

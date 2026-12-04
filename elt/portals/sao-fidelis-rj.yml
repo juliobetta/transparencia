@@ -1,0 +1,13 @@
+slug: sao-fidelis-rj
+display_name: Prefeitura de São Fidélis
+uf: RJ
+cod_ibge: 3304805
+portal_url: ''
+base_host: ''
+cidade_clean: SAO FIDELIS
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/sao-fidelis-rj.jpg
+cnpj_prefeitura: '29111093000103'

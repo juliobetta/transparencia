@@ -37,10 +37,10 @@ unit_tests:
     given:
       - input: ref('fct_contratos')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, empresa_id: "1", modalidade: "Pregão Eletrônico", valor_contrato: 50000.00 }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, empresa_id: "1", modalidade: "Pregão Eletrônico", valor_contrato: 30000.00 }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, empresa_id: "1", modalidade: "Dispensa de Licitação", valor_contrato: 15000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, empresa_id: "1", modalidade: "Pregão Eletrônico", valor_contrato: 50000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, empresa_id: "1", modalidade: "Pregão Eletrônico", valor_contrato: 30000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, empresa_id: "1", modalidade: "Dispensa de Licitação", valor_contrato: 15000.00 }
     expect:
       rows:
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, empresa_id: "1", modalidade: "Pregão Eletrônico", quantidade: 2, valor_total: 80000.00 }
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, empresa_id: "1", modalidade: "Dispensa de Licitação", quantidade: 1, valor_total: 15000.00 }
+        - { portal_slug: "porciuncula-rj", ano: 2025, empresa_id: "1", modalidade: "Pregão Eletrônico", quantidade: 2, valor_total: 80000.00 }
+        - { portal_slug: "porciuncula-rj", ano: 2025, empresa_id: "1", modalidade: "Dispensa de Licitação", quantidade: 1, valor_total: 15000.00 }

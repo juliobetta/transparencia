@@ -168,16 +168,17 @@ function buildEssenciais(
 }
 
 function buildCategoriasEssenciais(essenciais: FarmaciaEssencialItem[]) {
-  return essenciais.reduce<{ codigo: string; rotulo: string }[]>(
-    (acc, item) =>
-      acc.some((c) => c.codigo === item.codigoCategoria)
-        ? acc
-        : [
-            ...acc,
-            { codigo: item.codigoCategoria, rotulo: item.rotuloCategoria },
-          ],
-    [],
-  );
+  return essenciais
+    .filter(
+      (item, indice) =>
+        essenciais.findIndex(
+          (outro) => outro.codigoCategoria === item.codigoCategoria,
+        ) === indice,
+    )
+    .map((item) => ({
+      codigo: item.codigoCategoria,
+      rotulo: item.rotuloCategoria,
+    }));
 }
 
 export interface FarmaciaIndicador {
@@ -654,6 +655,9 @@ export function buildFarmaciaViewModel(raw: FarmaciaRawData) {
     portalSlug,
     portalName,
     status: farmacia.status,
+    // Só vale quando a página já está sem estoque: com estoque vigente a cobertura não manda.
+    foraDaBaseNacional:
+      raw.foraDaBaseNacional && farmacia.status === "indisponivel",
     dataPosicaoMaisRecente: farmacia.dataPosicaoMaisRecente,
     diasDesdePosicaoMaisRecente: farmacia.diasDesdePosicaoMaisRecente,
     dataAtualizacao,

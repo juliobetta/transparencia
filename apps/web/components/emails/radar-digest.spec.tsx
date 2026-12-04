@@ -5,7 +5,7 @@ import { RadarDigestEmail } from "./radar-digest";
 
 describe("RadarDigestEmail", () => {
   const mockMetrics: RadarDigestMetricsDTO = {
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     ano: 2025,
     posicaoFiscal: {
       totalArrecadado: 50000000,
@@ -47,7 +47,7 @@ describe("RadarDigestEmail", () => {
   it("deve renderizar o boletim completo com métricas fiscais, opacidade e contratos", () => {
     const { getByText, getAllByText, container } = render(
       <RadarDigestEmail
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         municipioNome="Porciúncula"
         ano={2025}
         portalBaseUrl="https://transparencia.porciuncula.rj.gov.br"
@@ -87,12 +87,12 @@ describe("RadarDigestEmail", () => {
 
     // CTAs com UTM tracking
     const despesasLink = container.querySelector(
-      'a[href*="utm_source=radar_digest"][href*="/porciuncula_prefeitura/despesas"]',
+      'a[href*="utm_source=radar_digest"][href*="/porciuncula-rj/despesas"]',
     );
     expect(despesasLink).not.toBeNull();
 
     const licitacoesLink = container.querySelector(
-      'a[href*="utm_source=radar_digest"][href*="/porciuncula_prefeitura/licitacoes"]',
+      'a[href*="utm_source=radar_digest"][href*="/porciuncula-rj/licitacoes"]',
     );
     expect(licitacoesLink).not.toBeNull();
 
@@ -108,7 +108,7 @@ describe("RadarDigestEmail", () => {
 
   it("deve renderizar graciosamente quando seções de métricas estiverem nulas", () => {
     const emptyMetrics: RadarDigestMetricsDTO = {
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2025,
       posicaoFiscal: null,
       opacidade: null,
@@ -118,7 +118,7 @@ describe("RadarDigestEmail", () => {
 
     const { getByText } = render(
       <RadarDigestEmail
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         municipioNome="Porciúncula"
         ano={2025}
         portalBaseUrl="https://transparencia.porciuncula.rj.gov.br"
@@ -138,5 +138,20 @@ describe("RadarDigestEmail", () => {
     expect(
       getByText(/Nenhum contrato de serviço registrado para este exercício/i),
     ).toBeInTheDocument();
+  });
+
+  it("sem nome de município usa o texto genérico, nunca uma cidade específica", () => {
+    const { container } = render(
+      <RadarDigestEmail
+        portalSlug="cidade-exemplo-zz"
+        ano={2025}
+        portalBaseUrl="https://exemplo.test"
+        unsubscribeUrl="https://exemplo.test/api/newsletter/unsubscribe?token=t"
+        metrics={mockMetrics}
+      />,
+    );
+
+    expect(container.textContent).toContain("Radar seu município");
+    expect(container.textContent).not.toMatch(/Porci[uú]ncula/i);
   });
 });

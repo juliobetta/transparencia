@@ -6,7 +6,6 @@ on:
       portal:
         description: "Slug do portal municipal (ou 'all' para todos os portais)"
         required: true
-        default: "porciuncula_prefeitura"
       skip_notification:
         description: "Pular envio de Web Push (apenas revalidar cache)"
         type: boolean

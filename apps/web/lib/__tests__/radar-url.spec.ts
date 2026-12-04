@@ -2,44 +2,6 @@ import { describe, expect, it } from "vitest";
 import { buildAlertaUrl } from "../radar-url";
 
 describe("buildAlertaUrl", () => {
-  it("deve gerar rota correta para desconto nulo em pregão com número de licitação e âncora #itens", () => {
-    const url = buildAlertaUrl({
-      tipoAnomalia: "desconto_nulo_pregao",
-      ano: 2026,
-      licitacaoNumero: "000517",
-      portalSlug: "porciuncula",
-    });
-    expect(url).toBe("/porciuncula/licitacoes?ano=2026&numero=000517#itens");
-  });
-
-  it("deve omitir parâmetro numero quando licitacaoNumero for nulo ou vazio", () => {
-    const urlNull = buildAlertaUrl({
-      tipoAnomalia: "desconto_nulo_pregao",
-      ano: 2026,
-      licitacaoNumero: null,
-      portalSlug: "porciuncula",
-    });
-    expect(urlNull).toBe("/porciuncula/licitacoes?ano=2026#itens");
-
-    const urlEmpty = buildAlertaUrl({
-      tipoAnomalia: "desconto_nulo_pregao",
-      ano: 2026,
-      licitacaoNumero: "   ",
-      portalSlug: "porciuncula",
-    });
-    expect(urlEmpty).toBe("/porciuncula/licitacoes?ano=2026#itens");
-  });
-
-  it("deve gerar rota correta para deságio extremo com número de licitação", () => {
-    const url = buildAlertaUrl({
-      tipoAnomalia: "desagio_extremo_inexequibilidade",
-      ano: 2026,
-      licitacaoNumero: "000290",
-      portalSlug: "porciuncula",
-    });
-    expect(url).toBe("/porciuncula/licitacoes?ano=2026&numero=000290#itens");
-  });
-
   it("deve incluir parâmetro entidade quando especificado nas opções", () => {
     const url = buildAlertaUrl(
       {
@@ -138,7 +100,7 @@ describe("buildAlertaUrl", () => {
     expect(url).toBe("/porciuncula/receitas?ano=2024");
   });
 
-  it("deve gerar rota correta para concentração de dispensas sem âncora", () => {
+  it("deve gerar rota correta para concentração de dispensas, sem filtro de modalidade", () => {
     const url = buildAlertaUrl({
       tipoAnomalia: "concentracao_dispensa",
       ano: 2024,
@@ -165,19 +127,16 @@ describe("buildAlertaUrl", () => {
     expect(url).toBe("/porciuncula/despesas?ano=2024");
   });
 
-  it("deve combinar ano, numero e entidade na ordem canônica com âncora ao final", () => {
+  it("deve combinar ano e entidade na ordem canônica", () => {
     const url = buildAlertaUrl(
       {
-        tipoAnomalia: "desconto_nulo_pregao",
+        tipoAnomalia: "concentracao_dispensa",
         ano: 2026,
-        licitacaoNumero: "000517",
         portalSlug: "porciuncula",
       },
       { entidade: "saude" },
     );
-    expect(url).toBe(
-      "/porciuncula/licitacoes?ano=2026&numero=000517&entidade=saude#itens",
-    );
+    expect(url).toBe("/porciuncula/licitacoes?ano=2026&entidade=saude");
   });
 
   it("não deve gerar barras duplas quando portalSlug for vazio ou ausente", () => {

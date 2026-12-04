@@ -11,23 +11,23 @@ const mockPermanentRedirect = vi.mocked(permanentRedirect);
 describe("CapremRedirectPage (HTTP 308)", () => {
   it("redireciona para /[portalSlug]/previdencia sem searchParams", async () => {
     await CapremRedirectPage({
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
       searchParams: Promise.resolve({}),
     });
 
     expect(mockPermanentRedirect).toHaveBeenCalledWith(
-      "/porciuncula_prefeitura/previdencia",
+      "/porciuncula-rj/previdencia",
     );
   });
 
   it("redireciona para /[portalSlug]/previdencia preservando parâmetros de busca (ex: ano)", async () => {
     await CapremRedirectPage({
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
       searchParams: Promise.resolve({ ano: "2024", empresa: "prefeitura" }),
     });
 
     expect(mockPermanentRedirect).toHaveBeenCalledWith(
-      "/porciuncula_prefeitura/previdencia?ano=2024&empresa=prefeitura",
+      "/porciuncula-rj/previdencia?ano=2024&empresa=prefeitura",
     );
   });
 

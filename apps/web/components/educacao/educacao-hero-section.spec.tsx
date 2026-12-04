@@ -243,6 +243,33 @@ describe("EducacaoHeroSection: mínimo constitucional", () => {
     expect(container.querySelector("svg.lucide-clock")).toBeNull();
   });
 
+  it("fundeb parcial acima de 100% mostra o número e a nota, sem veredito", () => {
+    const { container } = renderizar({
+      minimosLegais: {
+        ...minimosBase,
+        parcial: true,
+        periodo: 3,
+        fundebProfissionais: {
+          ...minimosBase.fundebProfissionais,
+          resultado: "parcial",
+          percentualAplicado: 102.2,
+          urlBaseLegal: "https://www.planalto.gov.br/l14113.htm",
+        },
+      },
+    });
+    const bloco = screen.getByTestId("indicador-fundeb");
+    expect(bloco.querySelector(".stat-value-lg")?.textContent).toBe("102,20%");
+    expect(
+      within(bloco).getByTestId("nota-fundeb-parcial").textContent,
+    ).toMatch(/pode passar de 100% durante o ano/);
+    expect(within(bloco).getByRole("link").getAttribute("href")).toBe(
+      "https://www.planalto.gov.br/l14113.htm",
+    );
+    expect(container.textContent).not.toMatch(
+      /Cumpriu o mínimo|Ficou abaixo|merece conferência/,
+    );
+  });
+
   it("sem dado do SIOPE mostra traço, a causa e nenhuma barra do mínimo", () => {
     renderizar({
       minimosLegais: {

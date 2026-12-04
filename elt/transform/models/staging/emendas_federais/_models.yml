@@ -1,0 +1,43 @@
+version: 2
+
+models:
+  - name: stg_emendas_federais__principal
+    description: "Arquivo principal de emendas federais com localidade no município"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [portal_slug, ordem_linha]
+    columns:
+      - name: portal_slug
+        tests: [not_null]
+      - name: codigo_emenda
+        tests: [not_null]
+      - name: tipo_emenda
+        tests:
+          - accepted_values:
+              values: [individual_finalidade_definida, transferencia_especial, comissao, relator, bancada, nao_informado]
+
+  - name: stg_emendas_federais__por_favorecido
+    description: "Pagamentos de emendas federais a favorecidos pessoa jurídica no município"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [portal_slug, ordem_linha]
+    columns:
+      - name: portal_slug
+        tests: [not_null]
+      - name: codigo_emenda
+        tests: [not_null]
+      - name: tipo_favorecido
+        tests:
+          - accepted_values:
+              values: [pessoa_juridica]
+
+  - name: stg_emendas_federais__plano_transferencia_especial
+    description: "Planos de trabalho das transferências especiais"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [portal_slug, ordem_linha]
+    columns:
+      - name: portal_slug
+        tests: [not_null]
+      - name: codigo_emenda
+        tests: [not_null]

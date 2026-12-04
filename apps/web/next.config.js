@@ -1,3 +1,5 @@
+const { loadLegacySlugRedirects } = require("./lib/legacy-slug-redirects");
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   transpilePackages: ["@transparencia/ui", "@transparencia/db"],
@@ -32,31 +34,8 @@ const nextConfig = {
     ];
   },
   async redirects() {
-    const portalRedirects = [
-      { from: "/porciuncula", to: "/porciuncula_prefeitura" },
-      { from: "/porciuncula-prefeitura", to: "/porciuncula_prefeitura" },
-      { from: "/natividade", to: "/natividade_prefeitura" },
-      { from: "/natividade-prefeitura", to: "/natividade_prefeitura" },
-    ].filter(
-      (item, index, self) =>
-        index === self.findIndex((t) => t.from === item.from),
-    );
-
-    const generatedPortalRedirects = portalRedirects.flatMap(({ from, to }) => [
-      {
-        source: from,
-        destination: to,
-        permanent: true,
-      },
-      {
-        source: `${from}/:path*`,
-        destination: `${to}/:path*`,
-        permanent: true,
-      },
-    ]);
-
     return [
-      ...generatedPortalRedirects,
+      ...loadLegacySlugRedirects(),
       {
         source: "/:portalSlug/caprem",
         destination: "/:portalSlug/previdencia",

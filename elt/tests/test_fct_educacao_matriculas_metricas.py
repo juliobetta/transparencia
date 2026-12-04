@@ -8,9 +8,9 @@ _ANO = 2031
 
 # (portal, ano, infantil, fundamental)
 _LINHAS = [
-    ("porciuncula_prefeitura", _ANO, 668, 1303),
-    ("porciuncula_prefeitura", _ANO + 1, 650, 1300),
-    ("natividade_prefeitura", _ANO, 400, 834),
+    ("porciuncula-rj", _ANO, 668, 1303),
+    ("porciuncula-rj", _ANO + 1, 650, 1300),
+    ("natividade-rj", _ANO, 400, 834),
 ]
 
 
@@ -47,7 +47,7 @@ def _linhas(conn, portal: str, ano: int):
 
 @pytest.mark.usefixtures("seed_matriculas")
 def test_expoe_matriculas_por_portal_e_ano(conn):
-    (linha,) = _linhas(conn, "porciuncula_prefeitura", _ANO)
+    (linha,) = _linhas(conn, "porciuncula-rj", _ANO)
     assert linha.matriculas_educacao_infantil == 668
     assert linha.matriculas_ensino_fundamental == 1303
     assert linha.matriculas_educacao_basica == 1971
@@ -55,8 +55,8 @@ def test_expoe_matriculas_por_portal_e_ano(conn):
 
 @pytest.mark.usefixtures("seed_matriculas")
 def test_isolamento_entre_portais_com_o_mesmo_ano(conn):
-    (porciuncula,) = _linhas(conn, "porciuncula_prefeitura", _ANO)
-    (natividade,) = _linhas(conn, "natividade_prefeitura", _ANO)
+    (porciuncula,) = _linhas(conn, "porciuncula-rj", _ANO)
+    (natividade,) = _linhas(conn, "natividade-rj", _ANO)
     assert porciuncula.matriculas_educacao_basica == 1971
     assert natividade.matriculas_educacao_basica == 1234
 
@@ -76,4 +76,4 @@ def test_uma_linha_por_portal_e_ano(conn):
 
 
 def test_portal_sem_registro_nao_aparece(conn):
-    assert _linhas(conn, "porciuncula_prefeitura", _ANO) == []
+    assert _linhas(conn, "porciuncula-rj", _ANO) == []

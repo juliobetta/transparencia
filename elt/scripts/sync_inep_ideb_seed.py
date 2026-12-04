@@ -6,6 +6,7 @@ do Rio de Janeiro e gera o arquivo seed versionado `elt/transform/seeds/seed_ine
 """
 
 import argparse
+import csv
 import io
 import logging
 import ssl
@@ -24,7 +25,7 @@ logger = logging.getLogger(__name__)
 INEP_BASE_URL = "https://download.inep.gov.br/ideb/resultados"
 DEFAULT_YEARS = [2021, 2023, 2025]
 DEFAULT_TARGET_YEAR = 2025
-DEFAULT_UF = "RJ"
+SEED_PORTAIS = Path(__file__).resolve().parents[1] / "transform" / "seeds" / "seed_portais.csv"
 
 REDE_MAP: dict[str, str] = {
     "municipal": "municipal",
@@ -134,11 +135,23 @@ def download_zip(url: str, timeout: int = 60) -> bytes:
     return data
 
 
+def resolve_uf(uf_arg: str | None, seed_path: Path = SEED_PORTAIS) -> str:
+    """UF pedida ou, sem pedido, a única UF do cadastro de portais; várias UFs exigem `--uf` explícito."""
+    if uf_arg:
+        return uf_arg
+    with seed_path.open(newline="", encoding="utf-8") as f:
+        ufs = sorted({row["uf"].strip().upper() for row in csv.DictReader(f) if row["uf"].strip()})
+    if len(ufs) != 1:
+        raise SystemExit(f"Cadastro com UFs {ufs}: informe --uf <sigla> (ou ALL) explicitamente")
+    return ufs[0]
+
+
 def extract_ideb_from_excel(
     excel_file: bytes | io.BytesIO | Path | str,
     etapa_ensino: str,
     years: list[int] | None = None,
-    uf: str | None = DEFAULT_UF,
+    *,
+    uf: str | None,
 ) -> list[dict[str, Any]]:
     """Extrai os dados do IDEB/Saeb da planilha Excel oficial do INEP para os anos e UF especificados."""
     xl = pd.ExcelFile(excel_file)
@@ -207,7 +220,8 @@ def extract_from_zip_bytes(
     zip_bytes: bytes,
     etapa_ensino: str,
     years: list[int] | None = None,
-    uf: str | None = DEFAULT_UF,
+    *,
+    uf: str | None,
 ) -> list[dict[str, Any]]:
     """Extrai os dados da planilha contida dentro de um arquivo ZIP em memória."""
     with zipfile.ZipFile(io.BytesIO(zip_bytes)) as z:
@@ -228,7 +242,8 @@ def sync_inep_ideb_seed(
     output_path: Path | str,
     target_year: int = DEFAULT_TARGET_YEAR,
     years: list[int] | None = None,
-    uf: str | None = DEFAULT_UF,
+    *,
+    uf: str | None,
 ) -> Path:
     """Sincroniza e consolida os dados do IDEB gerando o arquivo CSV de seed."""
     effective_years = sorted(set((years if years is not None else DEFAULT_YEARS) + [target_year]))
@@ -290,8 +305,8 @@ def main() -> None:
     parser.add_argument(
         "--uf",
         type=str,
-        default=DEFAULT_UF,
-        help=f"Sigla da UF para filtragem (padrão: {DEFAULT_UF}, ou 'ALL' para todos os estados)",
+        default=None,
+        help="Sigla da UF para filtragem, ou 'ALL' para todos os estados (padrão: a UF do cadastro, se for uma só)",
     )
     parser.add_argument(
         "--years",
@@ -324,7 +339,7 @@ def main() -> None:
             logger.info("Ciclo %s não detectado no INEP.", args.check_next)
             sys.exit(1)
 
-    sync_inep_ideb_seed(output_path=args.output, target_year=args.year, years=args.years, uf=args.uf)
+    sync_inep_ideb_seed(output_path=args.output, target_year=args.year, years=args.years, uf=resolve_uf(args.uf))
 
 
 if __name__ == "__main__":

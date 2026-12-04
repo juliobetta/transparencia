@@ -1,3 +1,5 @@
+{# Fica de fora a entidade do regime próprio de previdência (CNPJ de previdencia_cnpj no cadastro do portal): a receita
+   de RPPS (aportes, contribuições, rendimentos) não segue o desdobramento por código da Prefeitura e fundos. #}
 {% test receitas_folhas_conciliam_com_topo(model, tolerancia=0.01) %}
 with orcamentarias as (
     select
@@ -54,4 +56,13 @@ join soma_topo t
     and t.ano = f.ano
     and t.empresa_id = f.empresa_id
 where abs(f.total_folhas - t.total_topo) > {{ tolerancia }}
+    and not exists (
+        select 1
+        from {{ ref('dim_orgao') }} o
+        inner join {{ ref('dim_portais') }} p
+            on p.portal_slug = o.portal_slug
+        where o.portal_slug = f.portal_slug
+            and o.empresa_id = f.empresa_id
+            and o.cnpj = p.previdencia_cnpj
+    )
 {% endtest %}

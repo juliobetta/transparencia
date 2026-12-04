@@ -1,7 +1,7 @@
 version: 2
 
 seeds:
-  - name: seed_porciuncula_prefeitura_orgaos
+  - name: seed_porciuncula_rj_orgaos
     description: "Entidades municipais de Porciúncula (prefeitura + fundos)"
     config:
       column_types:
@@ -10,7 +10,7 @@ seeds:
         nome: text
         cnpj: text
 
-  - name: seed_natividade_prefeitura_orgaos
+  - name: seed_natividade_rj_orgaos
     description: "Entidades municipais de Natividade"
     config:
       column_types:
@@ -19,7 +19,7 @@ seeds:
         nome: text
         cnpj: text
 
-  - name: seed_porciuncula_prefeitura_siconfi_orgaos
+  - name: seed_porciuncula_rj_siconfi_orgaos
     description: "Vínculo entre grupos de destinação contábil da MSC SICONFI e órgãos de Porciúncula"
     config:
       column_types:
@@ -29,7 +29,7 @@ seeds:
         empresa_id: text
         descricao: text
 
-  - name: seed_natividade_prefeitura_siconfi_orgaos
+  - name: seed_natividade_rj_siconfi_orgaos
     description: "Vínculo entre grupos de destinação contábil da MSC SICONFI e órgãos de Natividade"
     config:
       column_types:
@@ -62,6 +62,10 @@ seeds:
         plano_saude_nome: text
         plano_saude_sigla: text
         plano_saude_cnpj: text
+        brasao_fonte_url: text
+        slugs_legados: text
+        cnpj_prefeitura: text
+        regiao: text
 
   - name: seed_elemento_despesa
     description: "Catálogo exaustivo oficial de 99 elementos de despesa (STN/MCASP)"
@@ -106,6 +110,14 @@ seeds:
         descricao: text
         base_legal: text
         url_base_legal: text
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - dominio
+            - chave
+            - ano_fim
+          config:
+            where: "dominio = 'qualidade_dado'"
 
   - name: seed_fontes_recursos_stn
     description: "Catálogo oficial de fontes de recursos padronizadas nacionalmente (Portaria STN nº 710/2021 e códigos legados). Origem: Anexo I da Portaria STN nº 710/2021 consolidada pelo Tesouro Nacional até a Portaria STN/MF nº 1.701 de 04/08/2025 (códigos de 4 dígitos: 1 dígito do exercício mais a fonte padronizada de 3 dígitos), conferida em 23/10/2026; códigos de 8 dígitos legados (padrão anterior a 2021, 4 dígitos de fonte mais 4 de detalhamento) foram conferidos em 23/10/2026 contra as naturezas de receita lançadas em cada fonte pelos portais, e os que nenhum portal usa não foram revisados. Coerência com os portais verificada por seed_fontes_recursos_stn_referencia_portais."
@@ -135,6 +147,20 @@ seeds:
         ano_compra: integer
         sequencial_compra: integer
         confianca: text
+
+  - name: seed_pncp_modalidades
+    description: "Domínio de modalidades de contratação do PNCP (modalidade_id -> código lowercase snake_case). Os ids 1, 4, 6, 8, 9 e 12 foram conferidos na API em 2026-11-26; os demais seguem a tabela de domínio do manual do PNCP e NÃO foram conferidos na fonte neste ambiente. `disputa_de_preco` marca as modalidades em que o preço disputa contra a estimativa (pregão e concorrência); só nelas o alerta de deságio é avaliado."
+    config:
+      column_types:
+        modalidade_id: integer
+        modalidade: text
+        modalidade_nome: text
+        disputa_de_preco: boolean
+    columns:
+      - name: modalidade_id
+        tests: [unique, not_null]
+      - name: modalidade
+        tests: [unique, not_null]
 
   - name: seed_inep_ideb
     description: "Série histórica oficial e recente do IDEB, proficiências Saeb e fluxo escolar por município (INEP/MEC)"
@@ -254,19 +280,39 @@ seeds:
         frequencia_esperada: text
         monitoramento: text
         descricao_dados: text
+        descricao_dados_com_divida: text
         tolerancia_dias: integer
         nome_fonte: text
         url_fonte: text
         esfera_fonte: text
         resposta_vazia_e_suspeita: boolean
         defasagem_publicacao_dias: integer
+        prazo_regua_dias: integer
+        aplica_a: text
     columns:
       - name: fonte
         tests:
           - not_null
           - unique
+      - name: aplica_a
+        description: "Escopo da fonte: `todos` os portais ou `portal_com_provedor_municipal` (a fonte é o portal da própria Prefeitura e não existe em cidade sem provedor municipal)."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [todos, portal_com_provedor_municipal]
       - name: defasagem_publicacao_dias
         description: "Dias entre o fim do período e a publicação da fonte considerados normais. ESTIMATIVA, NÃO VERIFICADO com as fontes; vazio nas fontes que não trazem período."
+      - name: prazo_regua_dias
+        description: "Dias de prazo da régua de publicação (`periodo_no_prazo`) para a fonte. PARÂMETRO METODOLÓGICO DO PORTAL, NÃO VERIFICADO: o prazo oficial do Ministério da Saúde (SIOPS) e do FNDE (SIOPE) está pendente; a base empírica está em docs/rodada-cidades-sem-provedor.md. Vazio nas fontes que têm `defasagem_publicacao_dias` ou usam a tolerância. Não altera a defasagem exibida nas telas."
+        tests:
+          - not_null:
+              config:
+                where: "fonte in ('siops', 'siope')"
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                inclusive: true
       - name: resposta_vazia_e_suspeita
         description: "`true` quando uma resposta sem linhas, vinda de uma fonte que antes trouxe dados, deve ser tratada como falha e não gravada (o carregador lê este campo). `false` quando a fonte pode legitimamente vir vazia."
         tests:
@@ -274,6 +320,8 @@ seeds:
       - name: descricao_dados
         tests:
           - not_null
+      - name: descricao_dados_com_divida
+        description: "Descrição usada no lugar de descricao_dados quando o portal tem dívida publicada em fct_divida_rgf_metricas; vazio nas fontes sem esse complemento."
       - name: frequencia_esperada
         tests:
           - accepted_values:
@@ -289,16 +337,16 @@ seeds:
         tests:
           - not_null:
               config:
-                where: "esfera_fonte = 'nacional'"
+                where: "esfera_fonte in ('nacional', 'federal')"
       - name: url_fonte
         description: "Página pública da fonte. Só nas fontes nacionais; vazio quando a fonte não tem página única."
       - name: esfera_fonte
-        description: "Quem resolve o link na tela: `nacional` usa `url_fonte`; `municipal` usa o nome e o portal da Prefeitura de cada portal; `estadual` usa o órgão e a página oficial do Estado do portal."
+        description: "Quem resolve o link na tela: `nacional` e `federal` usam `url_fonte`; `municipal` usa o nome e o portal da Prefeitura de cada portal; `estadual` usa o órgão e a página oficial do Estado do portal."
         tests:
           - not_null
           - accepted_values:
               arguments:
-                values: [nacional, estadual, municipal]
+                values: [nacional, federal, estadual, municipal]
 
   - name: seed_fiorilli_pessoal_empresa
     description: "Remapeamento por portal do código de entidade da folha (pessoal) do Fiorilli; sem linha, vale o código do portal sem zeros à esquerda"
@@ -307,3 +355,48 @@ seeds:
         portal_slug: text
         empresa_origem: text
         empresa_id: text
+
+  - name: seed_cobertura_secoes
+    description: "Mapa editável entre cada seção do portal e as fontes do catálogo que a alimentam. `estado_fonte` = `ativa` (a fonte existe em `seed_fontes_coleta`) ou `nao_configurada` (a fonte ainda não tem coleta no portal; a Story que a implementar troca o estado e cadastra a fonte no catálogo). A descrição é a do que a seção cobre, em linguagem cidadã, repetida em cada linha da seção."
+    config:
+      column_types:
+        secao: text
+        fonte: text
+        descricao_secao: text
+        estado_fonte: text
+        aplica_a: text
+    columns:
+      - name: secao
+        tests:
+          - not_null
+      - name: fonte
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('seed_fontes_coleta')
+                field: fonte
+              config:
+                where: "estado_fonte = 'ativa'"
+      - name: descricao_secao
+        tests:
+          - not_null
+      - name: estado_fonte
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [ativa, nao_configurada]
+      - name: aplica_a
+        description: "Escopo da fonte: `todos` os portais ou `portal_sem_provedor_municipal` (a fonte não se aplica a portal com provedor municipal, que já tem portal próprio e fica fora da conta da seção)."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [todos, portal_sem_provedor_municipal]
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - secao
+              - fonte

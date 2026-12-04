@@ -1,0 +1,13 @@
+slug: paraty-rj
+display_name: Prefeitura de Paraty
+uf: RJ
+cod_ibge: 3303807
+portal_url: ''
+base_host: ''
+cidade_clean: PARATY
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/paraty-rj.gif
+cnpj_prefeitura: '29172475000147'

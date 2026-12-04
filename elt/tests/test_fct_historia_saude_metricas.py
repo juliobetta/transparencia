@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import text
 
 _ANO = 2032
-_PORTAL = "porciuncula_prefeitura"
+_PORTAL = "porciuncula-rj"
 
 # (empresa, codigo, valor): fundo de saúde é a empresa 2 do portal de Porciúncula
 _LINHAS = [
@@ -47,7 +47,7 @@ def seed_receitas(conn):
                 """
                 INSERT INTO raw_fiorilli.receita_orcamentaria
                     (portal_slug, ano, empresa, codigo, fontestn, nome, arrecadado_total, previsao_atualizada)
-                VALUES ('porciuncula_prefeitura', :ano, :empresa, :codigo, '', 'Receita sintetica', :valor, '0,00')
+                VALUES ('porciuncula-rj', :ano, :empresa, :codigo, '', 'Receita sintetica', :valor, '0,00')
                 """
             ),
             {"ano": str(_ANO), "empresa": empresa, "codigo": codigo, "valor": valor},
@@ -64,7 +64,7 @@ def test_receita_por_esfera_vem_da_natureza(conn):
             """
             SELECT receita_uniao_saude, receita_estado_saude, receita_outras_saude
             FROM analytics.fct_historia_saude_metricas
-            WHERE portal_slug = 'porciuncula_prefeitura' AND ano = :ano
+            WHERE portal_slug = 'porciuncula-rj' AND ano = :ano
             """
         ),
         {"ano": _ANO},
@@ -103,7 +103,7 @@ def test_ano_sem_dado_de_origem_fica_nulo_e_nao_zero(conn):
                 SELECT receita_uniao_saude, receita_estado_saude, receita_outras_saude,
                        total_entrada_saude, percentual_uniao_sus
                 FROM analytics.fct_historia_saude_metricas
-                WHERE portal_slug = 'porciuncula_prefeitura' AND ano = :ano
+                WHERE portal_slug = 'porciuncula-rj' AND ano = :ano
                 """
             ),
             {"ano": ano},

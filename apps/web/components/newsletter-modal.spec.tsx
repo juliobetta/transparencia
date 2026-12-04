@@ -32,7 +32,7 @@ describe("NewsletterModal component", () => {
       <NewsletterModal
         isOpen={false}
         onClose={vi.fn()}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -44,7 +44,7 @@ describe("NewsletterModal component", () => {
       <NewsletterModal
         isOpen={true}
         onClose={onClose}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         municipioNome="Porciúncula"
         stateUF="RJ"
       />,
@@ -53,7 +53,7 @@ describe("NewsletterModal component", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByLabelText(/e-mail/i)).toBeInTheDocument();
     expect(posthog.capture).toHaveBeenCalledWith("newsletter_modal_opened", {
-      portal_slug: "porciuncula_prefeitura",
+      portal_slug: "porciuncula-rj",
     });
 
     // Testar fechar com ESC
@@ -75,7 +75,7 @@ describe("NewsletterModal component", () => {
       <NewsletterModal
         isOpen={true}
         onClose={vi.fn()}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         municipioNome="Porciúncula"
       />,
     );
@@ -95,13 +95,13 @@ describe("NewsletterModal component", () => {
     expect(posthog.capture).toHaveBeenCalledWith(
       "newsletter_subscribe_submitted",
       {
-        portal_slug: "porciuncula_prefeitura",
+        portal_slug: "porciuncula-rj",
       },
     );
     expect(posthog.capture).toHaveBeenCalledWith(
       "newsletter_subscribe_success",
       {
-        portal_slug: "porciuncula_prefeitura",
+        portal_slug: "porciuncula-rj",
       },
     );
   });
@@ -119,7 +119,8 @@ describe("NewsletterModal component", () => {
       <NewsletterModal
         isOpen={true}
         onClose={vi.fn()}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
+        municipioNome="Cidade Exemplo"
       />,
     );
 
@@ -136,7 +137,19 @@ describe("NewsletterModal component", () => {
     });
 
     expect(posthog.capture).toHaveBeenCalledWith("newsletter_rate_limited", {
-      portal_slug: "porciuncula_prefeitura",
+      portal_slug: "porciuncula-rj",
     });
+  });
+
+  it("não renderiza o formulário nem envia nada sem município ativo", () => {
+    const logError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const { container } = render(
+      <NewsletterModal isOpen={true} onClose={vi.fn()} />,
+    );
+
+    expect(container).toBeEmptyDOMElement();
+    expect(logError).toHaveBeenCalled();
+    logError.mockRestore();
   });
 });

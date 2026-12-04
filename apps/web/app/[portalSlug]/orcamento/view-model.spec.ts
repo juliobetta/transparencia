@@ -6,7 +6,7 @@ type RawData = Awaited<ReturnType<typeof loadOrcamentoData>>;
 
 function makeRaw(overrides: Record<string, unknown> = {}): RawData {
   return {
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     context: {
       selectedYear: 2024,
       isCurrentYear: false,
@@ -82,5 +82,34 @@ describe("buildOrcamentoViewModel", () => {
       }),
     );
     expect(vm.funcItems[0].funcao).toBe("Grande");
+  });
+
+  it("a dívida segue o ano escolhido e some com um órgão filtrado", () => {
+    const dividaPorAno = new Map([
+      [
+        2024,
+        {
+          ano: 2024,
+          rgf: { periodo: 3, statusDivida: "abaixo_do_alerta" },
+          baseLegalLimite: null,
+        },
+      ],
+    ]);
+    expect(
+      buildOrcamentoViewModel(makeRaw({ dividaPorAno })).divida?.periodo,
+    ).toBe(3);
+    expect(buildOrcamentoViewModel(makeRaw()).divida).toBeNull();
+    expect(
+      buildOrcamentoViewModel(
+        makeRaw({
+          dividaPorAno,
+          context: {
+            selectedYear: 2024,
+            isCurrentYear: false,
+            entidadesIds: ["1"],
+          },
+        }),
+      ).divida,
+    ).toBeNull();
   });
 });

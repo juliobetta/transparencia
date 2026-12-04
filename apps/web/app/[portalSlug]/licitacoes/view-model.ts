@@ -97,6 +97,7 @@ export function buildLicitacoesViewModel(raw: LicitacoesRawData) {
     contratosServicosVigentes,
     top3ContratosVigentes: contratosServicosVigentes.slice(0, 3),
     licitacoesEmAndamento,
+    licitacoesDerivadasDosEmpenhos: raw.licitacoesDerivadasDosEmpenhos || [],
     itensByLicitacao: raw.itensByLicitacao || {},
     alertaDispensa,
     taxaContratacaoDireta,

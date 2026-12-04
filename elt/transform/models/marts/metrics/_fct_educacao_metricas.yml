@@ -113,7 +113,7 @@ unit_tests:
     given:
       - input: ref('dim_portais')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", cod_ibge: 3304102 }
+          - { portal_slug: "porciuncula-rj", cod_ibge: 3304102 }
       - input: ref('stg_inep__ideb')
         rows:
           - { cod_ibge: 3304102, ano: 2021, rede: "municipal", etapa_ensino: "anos_iniciais", nota_ideb: 5.2, meta_ideb: 6.4, saeb_matematica: 210.79, saeb_lingua_portuguesa: 198.28, taxa_aprovacao: 0.925460 }
@@ -121,9 +121,9 @@ unit_tests:
           - { cod_ibge: 3304102, ano: 2025, rede: "municipal", etapa_ensino: "anos_iniciais", nota_ideb: 5.9, meta_ideb: null, saeb_matematica: 218.39, saeb_lingua_portuguesa: 210.91, taxa_aprovacao: 0.984589 }
     expect:
       rows:
-        - { portal_slug: "porciuncula_prefeitura", ano: 2021, etapa_ensino: "anos_iniciais", nota_ideb: 5.2, meta_ideb: 6.4, atingiu_meta_flag: false, crescimento_pontos_ideb: null, variacao_saeb_matematica: null, variacao_saeb_portugues: null }
-        - { portal_slug: "porciuncula_prefeitura", ano: 2023, etapa_ensino: "anos_iniciais", nota_ideb: 4.5, meta_ideb: null, atingiu_meta_flag: null, crescimento_pontos_ideb: -0.7, variacao_saeb_matematica: -20.61, variacao_saeb_portugues: -22.68 }
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, etapa_ensino: "anos_iniciais", nota_ideb: 5.9, meta_ideb: null, atingiu_meta_flag: null, crescimento_pontos_ideb: 1.4, variacao_saeb_matematica: 28.21, variacao_saeb_portugues: 35.31 }
+        - { portal_slug: "porciuncula-rj", ano: 2021, etapa_ensino: "anos_iniciais", nota_ideb: 5.2, meta_ideb: 6.4, atingiu_meta_flag: false, crescimento_pontos_ideb: null, variacao_saeb_matematica: null, variacao_saeb_portugues: null }
+        - { portal_slug: "porciuncula-rj", ano: 2023, etapa_ensino: "anos_iniciais", nota_ideb: 4.5, meta_ideb: null, atingiu_meta_flag: null, crescimento_pontos_ideb: -0.7, variacao_saeb_matematica: -20.61, variacao_saeb_portugues: -22.68 }
+        - { portal_slug: "porciuncula-rj", ano: 2025, etapa_ensino: "anos_iniciais", nota_ideb: 5.9, meta_ideb: null, atingiu_meta_flag: null, crescimento_pontos_ideb: 1.4, variacao_saeb_matematica: 28.21, variacao_saeb_portugues: 35.31 }
 
   - name: test_educacao_metricas_meta_superada
     description: "Valida a flag de meta atingida quando a nota supera a meta"
@@ -131,10 +131,10 @@ unit_tests:
     given:
       - input: ref('dim_portais')
         rows:
-          - { portal_slug: "natividade_prefeitura", cod_ibge: 3303104 }
+          - { portal_slug: "natividade-rj", cod_ibge: 3303104 }
       - input: ref('stg_inep__ideb')
         rows:
           - { cod_ibge: 3303104, ano: 2021, rede: "municipal", etapa_ensino: "anos_iniciais", nota_ideb: 5.5, meta_ideb: 5.3, saeb_matematica: 200.00, saeb_lingua_portuguesa: 200.00, taxa_aprovacao: 0.950000 }
     expect:
       rows:
-        - { portal_slug: "natividade_prefeitura", ano: 2021, etapa_ensino: "anos_iniciais", nota_ideb: 5.5, meta_ideb: 5.3, atingiu_meta_flag: true }
+        - { portal_slug: "natividade-rj", ano: 2021, etapa_ensino: "anos_iniciais", nota_ideb: 5.5, meta_ideb: 5.3, atingiu_meta_flag: true }

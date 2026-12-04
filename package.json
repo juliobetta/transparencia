@@ -8,8 +8,8 @@
     "db:migrate": "pnpm --filter @transparencia/db migrate",
     "lint": "biome check --diagnostic-level=error .",
     "lint:fix": "biome check --write --unsafe .",
-    "test": "turbo test",
-    "typecheck": "turbo typecheck"
+    "test": "turbo test --concurrency=1",
+    "typecheck": "turbo typecheck --concurrency=2"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",

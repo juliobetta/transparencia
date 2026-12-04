@@ -12,10 +12,16 @@ import { DecimoTerceiroCard } from "@/components/decimo-terceiro-card";
 import { PageEyebrow } from "@/components/page-eyebrow";
 import { PessoalRegimeSection } from "@/components/pessoal-regime-section";
 import { ProventosDistributionChart } from "@/components/proventos-distribution-chart";
+import { cidadeSemProvedorMunicipal } from "@/components/secao-indisponivel";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
-import { createPortalMetadata } from "@/lib/metadata";
+import {
+  TEXTOS_DADO_A_CONFERIR,
+  TEXTOS_PERIODO_OCULTO,
+} from "@/lib/dado-a-conferir";
+import { createSecaoMunicipalMetadata } from "@/lib/metadata";
 import { loadPessoalData } from "./loader";
+import { PessoalSemProvedor } from "./pessoal-sem-provedor";
 import { buildPessoalViewModel } from "./view-model";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +35,7 @@ export async function generateMetadata({
   params,
 }: PessoalPageProps): Promise<Metadata> {
   const { portalSlug } = await params;
-  return createPortalMetadata("Pessoal", portalSlug, {
+  return createSecaoMunicipalMetadata("Pessoal", portalSlug, {
     description:
       "Informações sobre folha de pagamento municipal, despesas com pessoal, remunerações e distribuição por órgãos.",
     path: "/pessoal",
@@ -49,6 +55,14 @@ export default async function PessoalPage({
 }: PessoalPageProps) {
   const { portalSlug } = await params;
   const resolvedSearchParams = await searchParams;
+  if (await cidadeSemProvedorMunicipal(portalSlug)) {
+    return (
+      <PessoalSemProvedor
+        portalSlug={portalSlug}
+        searchParams={resolvedSearchParams}
+      />
+    );
+  }
   const rawData = await loadPessoalData(portalSlug, resolvedSearchParams);
   const viewModel = buildPessoalViewModel(rawData);
   const {
@@ -71,11 +85,19 @@ export default async function PessoalPage({
     barraLimitesLrf,
     notaFonteLrf,
     percentualExibido,
+    dadoAConferirLrf,
+    periodoOcultoLrf,
+    periodosOcultos,
     rgf,
     periodoRgfRotulo,
     chefiasTrend,
     totalFolhaTrend,
   } = viewModel;
+  // Período a conferir não tem veredito: sem cor de alerta nem de marca.
+  const corDaManchete = (() => {
+    if (dadoAConferirLrf) return "";
+    return folhaKpi.alert ? "text-warn-text" : "text-brand-text";
+  })();
 
   return (
     <div className="space-y-8 pb-10">
@@ -104,6 +126,11 @@ export default async function PessoalPage({
             </>
           ) : null}
         </p>
+        {periodosOcultos > 0 && (
+          <p className="caption" data-testid="resumo-periodos-ocultos">
+            {TEXTOS_PERIODO_OCULTO.resumo(periodosOcultos)}
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
@@ -112,12 +139,23 @@ export default async function PessoalPage({
           data-testid="pessoal-lrf-destaque"
         >
           <p className="eyebrow">{folhaKpi.title}</p>
-          <p
-            className={`stat-value-lg ${folhaKpi.alert ? "text-warn-text" : "text-brand-text"}`}
-          >
-            {fmtPercent(percentualExibido)}
+          <p className={`stat-value-lg ${corDaManchete}`}>
+            {(() => {
+              if (periodoOcultoLrf) return TEXTOS_PERIODO_OCULTO.manchete;
+              if (dadoAConferirLrf) return TEXTOS_DADO_A_CONFERIR.manchete;
+              return fmtPercent(percentualExibido);
+            })()}
           </p>
-          {barraLimitesLrf && (
+          {dadoAConferirLrf && !periodoOcultoLrf && rgf && periodoRgfRotulo && (
+            <p>
+              {TEXTOS_DADO_A_CONFERIR.valoresEnviados(
+                fmtCompact(rgf.despesaPessoal12Meses),
+                fmtCompact(rgf.receitaCorrenteLiquidaAjustada),
+                periodoRgfRotulo,
+              )}
+            </p>
+          )}
+          {barraLimitesLrf && !dadoAConferirLrf && (
             <ThresholdMeter
               value={percentualExibido}
               max={barraLimitesLrf.escalaMaxima}

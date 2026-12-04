@@ -6,7 +6,7 @@ Transparencia é uma ferramenta abrangente para coletar, transformar e visualiza
 
 ## Funcionalidades
 
-- **Pipeline de Extração e Carga (ELT):** Extração e carga automatizadas de dados brutos de portais de transparência pública, por portal (ex: `porciuncula_prefeitura`).
+- **Pipeline de Extração e Carga (ELT):** Extração e carga automatizadas de dados brutos de portais de transparência pública, por portal (ex: `porciuncula-rj`).
 - **Transformação Analítica (dbt):** Modelagem em camadas (staging → marts) sobre PostgreSQL, com testes de dados e documentação geradas via dbt.
 - **Análise de Dados:** Módulos para posição fiscal, execução orçamentária, lacunas em licitações, anomalias contratuais, concentração de fornecedores, folha vs. serviços, fontes de receita, CAPREM, saúde e tendências ano a ano.
 - **Dashboard Web:** Aplicação Next.js interativa para explorar os dados dos marts dbt, com componentes e queries compartilhados entre pacotes do monorepo.
@@ -51,8 +51,8 @@ O projeto utiliza um `Makefile` para gerenciar as tarefas do ELT/dbt e scripts `
 ### Pipeline ELT (extração e carga)
 
 ```bash
-make elt/extract PORTAL=porciuncula_prefeitura [YEARS="2024 2025"] [ONLY=DespesasGerais]
-make elt/load PORTAL=porciuncula_prefeitura [DIR=data/raw_runs/20250101_120000]
+make elt/extract PORTAL=porciuncula-rj [YEARS="2024 2025"] [ONLY=DespesasGerais]
+make elt/load PORTAL=porciuncula-rj [DIR=data/raw_runs/20250101_120000]
 ```
 
 ### Transformação (dbt)

@@ -1,0 +1,51 @@
+version: 2
+
+models:
+  - name: stg_siconfi__rgf_divida
+    description: "Staging da dívida consolidada líquida do RGF do SICONFI, de todos os portais: Anexo 02 (origem divida_consolidada) e Anexo 06 do demonstrativo simplificado (origem simplificado). Só a coluna do próprio período; nomes de coluna e de conta normalizados em códigos snake_case."
+    columns:
+      - name: portal_slug
+        description: "Identificador do portal (município) dono do registro"
+        data_type: text
+        tests:
+          - not_null
+      - name: ano
+        description: "Exercício do demonstrativo"
+        data_type: integer
+        tests:
+          - not_null
+      - name: cod_ibge
+        description: "Código IBGE de 7 dígitos do ente municipal"
+        data_type: integer
+        tests:
+          - not_null
+      - name: periodicidade
+        description: "quadrimestral ou semestral"
+        data_type: text
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['quadrimestral', 'semestral']
+      - name: periodo
+        description: "Número do quadrimestre ou semestre"
+        data_type: integer
+        tests:
+          - not_null
+      - name: origem_anexo
+        description: "Anexo do RGF de onde veio a linha: divida_consolidada (Anexo 02) ou simplificado (Anexo 06)"
+        data_type: text
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['divida_consolidada', 'simplificado']
+      - name: conta_divida
+        description: "Conta normalizada: divida_consolidada, deducoes_divida_consolidada, divida_consolidada_liquida, receita_corrente_liquida_ajustada_endividamento, percentual_divida_liquida_siconfi, limite_divida_siconfi ou limite_alerta_divida_siconfi"
+        data_type: text
+        tests:
+          - not_null
+      - name: valor
+        description: "Valor da conta no período (em reais; o percentual vem em pontos percentuais)"
+        data_type: numeric
+      - name: data_extracao
+        description: "Data da extração na fonte"
+        data_type: text

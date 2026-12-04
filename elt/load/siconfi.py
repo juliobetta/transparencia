@@ -70,7 +70,7 @@ RGF_KEY_COLS = ["portal_slug", "ano", "cod_ibge", "periodicidade", "periodo", "a
 
 
 def ensure_siconfi_rgf_table(engine: Connectable, schema: str = SCHEMA) -> None:
-    """Garante a existência da tabela raw do RGF Anexo 01 (despesa com pessoal), compartilhada por todos os portais."""
+    """Garante a existência da tabela raw do RGF (Anexos 01, 02 e 06), compartilhada por todos os portais."""
     ddl = f"""
     CREATE SCHEMA IF NOT EXISTS "{schema}";
     CREATE TABLE IF NOT EXISTS "{schema}"."siconfi_rgf" (
@@ -103,7 +103,7 @@ def load_siconfi_rgf(
     portal_slug: str,
     schema: str = SCHEMA,
 ) -> int:
-    """Insere ou atualiza os registros do RGF Anexo 01 em raw_siconfi, sem tocar nas linhas de outros portais."""
+    """Insere ou atualiza os registros do RGF em raw_siconfi, sem tocar nas linhas de outros portais."""
     if not rows:
         return 0
     rows_do_portal = [{**row, "portal_slug": portal_slug} for row in rows]
@@ -132,7 +132,7 @@ def main() -> None:
     from elt.core.db import get_engine
 
     parser = argparse.ArgumentParser(description="Carrega arquivos JSON do SICONFI MSC no banco de dados")
-    parser.add_argument("--portal", required=True, help="Slug do portal (ex: porciuncula_prefeitura)")
+    parser.add_argument("--portal", required=True, help="Slug do portal (ex: nome-do-municipio-uf)")
     parser.add_argument("--dir", help="Diretório contendo siconfi_msc_patrimonial/*.json")
     args = parser.parse_args()
 

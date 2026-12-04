@@ -18,6 +18,7 @@ import {
   getRestosAPagarResumoMetrics,
   getTopFornecedoresExecucaoMetrics,
 } from "@transparencia/db";
+import { notFound } from "next/navigation";
 import { createCachedDataLoader } from "@/lib/cache";
 import { loadSourceFreshnessOrEmpty } from "@/lib/frescor-fontes";
 
@@ -94,14 +95,10 @@ function summarizeAnaliseDespesasMetrics(
   };
 }
 
-function requireEmpresaIdsForMetrics(
-  portalSlug: string,
-  empresaIds: string[],
-): string[] {
+function requireEmpresaIdsForMetrics(empresaIds: string[]): string[] {
+  // Portal sem entidades não tem provedor municipal: esta página não existe para ele.
   if (empresaIds.length === 0) {
-    throw new Error(
-      `Nenhuma entidade encontrada para o portal ${portalSlug}; chamada de métricas abortada.`,
-    );
+    notFound();
   }
   return empresaIds;
 }
@@ -116,7 +113,6 @@ async function fetchRawDespesasData(
   const context = parseDespesasContext(searchParams);
   const { selectedYear, entidadesIds } = context;
   const empresaIds = requireEmpresaIdsForMetrics(
-    tenantSlug,
     await resolveEmpresaIds(tenantSlug, entidadesIds),
   );
 

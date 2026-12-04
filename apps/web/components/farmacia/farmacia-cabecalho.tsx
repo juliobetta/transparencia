@@ -4,6 +4,8 @@ import { FarmaciaSeloTransparencia } from "./farmacia-selo-transparencia";
 export interface FarmaciaCabecalhoProps {
   /** Só o estado `conforme` exibe selo de atualização e busca. */
   conforme: boolean;
+  /** Cidade fora da base nacional: sem subtítulo de consulta, só o aviso da página. */
+  foraDaBaseNacional?: boolean;
   dataAtualizacao: string | null;
   action: string;
   busca: string;
@@ -12,6 +14,7 @@ export interface FarmaciaCabecalhoProps {
 
 export function FarmaciaCabecalho({
   conforme,
+  foraDaBaseNacional = false,
   dataAtualizacao,
   action,
   busca,
@@ -22,10 +25,12 @@ export function FarmaciaCabecalho({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-2">
           <h1>Farmácia SUS</h1>
-          <p className="text-mute text-[15px] leading-relaxed">
-            Consulte em qual unidade de saúde do município o remédio está
-            disponível.
-          </p>
+          {!foraDaBaseNacional && (
+            <p className="text-mute text-[15px] leading-relaxed">
+              Consulte em qual unidade de saúde do município o remédio está
+              disponível.
+            </p>
+          )}
         </div>
         {conforme && (
           <FarmaciaSeloTransparencia dataAtualizacao={dataAtualizacao} />
