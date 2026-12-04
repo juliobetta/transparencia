@@ -2,7 +2,7 @@
 title: 'Story 28.21c: Teto do RGF em 5 e MSC com 3 Simultâneas'
 type: 'feature'
 created: '2026-12-03'
-status: 'ready-for-dev'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context:

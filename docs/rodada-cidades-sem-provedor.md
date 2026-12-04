@@ -173,7 +173,7 @@ make elt/national-sources PORTAIS="<slugs da onda>" DRY_RUN=1   # plano
 make elt/national-sources PORTAIS="<slugs da onda>"             # retomável; repetir o comando retoma só o pendente
 ```
 
-- `WORKERS` (até 8) só acelera as fontes por cidade que permitem; **MSC e PNCP nunca em paralelo**. A MSC leva cerca de 95 s por cidade (estimativa; o limite de taxa do Tesouro não foi verificado); depois da carga anual use só `MONTHS`.
+- `WORKERS` (até 8) só acelera as fontes por cidade que permitem; **PNCP nunca em paralelo; MSC até 3 cidades ao mesmo tempo (nunca junto com outra fonte)**. A sondagem de 2026-12-03 mediu cerca de 21 s por cidade-ano só de latência serial (sem 429 com 3 e 5 simultâneas; não prova carga de horas); depois da carga anual use só `MONTHS`.
 - Se a rodada pausar por HTTP 429, esperar o tempo indicado e repetir o mesmo comando.
 - O ObrasGov por UF só entra se a onda 1 mostrar o ObrasGov como gargalo (medir pelo `duration_seconds` do log antes de mudar o código).
 

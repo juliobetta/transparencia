@@ -81,8 +81,8 @@ class Source:
     # Aceita `--delta` em `extract/run.py` (só o que o extrato lista e o raw ainda não tem); a rodada sempre liga.
     supports_delta: bool = False
     # Quantas cidades dessa fonte podem rodar ao mesmo tempo. `None`: sem limite próprio. Todas ficam em 1 (o PNCP
-    # recusou 4 requisições em voo no spike) e `--workers` não se aplica a elas. O RGF sobe para 3 (teto da decisão de
-    # 2026-12-03; só passa de 3 depois de sondagem limpa e nova decisão).
+    # recusou 4 requisições em voo no spike) e `--workers` não se aplica a elas. O RGF tem teto 5 e a MSC 3 (decisão de
+    # 2026-12-03, após sondagem limpa de 3 e 5 simultâneas); acima disso só com nova sondagem e decisão.
     max_concurrency: int | None = 1
     # O script de escopo UF imprime, na última linha, o resultado de cada cidade (`siops_por_cidade`): a falha de uma
     # não derruba as demais e cada uma ganha o seu status no log.
@@ -92,7 +92,9 @@ class Source:
 # Teto de cidades em paralelo: cada worker abre conexões com o Postgres local (limite padrão de 100 conexões).
 MAX_WORKERS = 8
 # Teto de cidades do RGF ao mesmo tempo, mesmo com `--workers` maior.
-SICONFI_RGF_MAX_CONCURRENCY = 3
+SICONFI_RGF_MAX_CONCURRENCY = 5
+# Teto de cidades da MSC ao mesmo tempo. Sobe a 5 só com decisão futura baseada na carga histórica sem 429/5xx.
+SICONFI_MSC_MAX_CONCURRENCY = 3
 
 SCOPE_CITY = "city"
 SCOPE_STATE = "state"
@@ -132,7 +134,7 @@ SOURCES = [
         max_concurrency=1,
     ),
     Source("farmacia_sus", extract_key="farmacia_sus", row_files=("estoque_medicamentos.json",)),
-    Source("siconfi_msc", extract_key="siconfi_msc", supports_months=True),
+    Source("siconfi_msc", extract_key="siconfi_msc", supports_months=True, max_concurrency=SICONFI_MSC_MAX_CONCURRENCY),
     # CNES, produção e população: extrai e carrega no mesmo script, uma vez por UF.
     Source("saude_datasus", script="elt/extract/saude_datasus.py", scope=SCOPE_STATE),
 ]
@@ -787,7 +789,7 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         default=1,
         help=f"cidades em paralelo (1 a {MAX_WORKERS}; padrão 1). Cada uma abre a própria conexão com o Postgres local; "
-        "não vale para o PNCP nem para as demais fontes, que rodam uma cidade por vez (o PNCP, 1 requisição por segundo)",
+        "cada fonte tem teto próprio (RGF 5, MSC 3); o PNCP e as demais fontes rodam uma cidade por vez (o PNCP, 1 requisição por segundo)",
     )
     parser.add_argument(
         "--incremental",

@@ -93,6 +93,8 @@ Total até o passo 3: 55 pedidos; com o 4, 121 + 6. **Parada imediata e definiti
 
 **Sondagem 2026-12-03, passos 2, 3 e 5 (rodada única, `--passos 2,3,5`).** Passo 2 (limpo): MSC com 3 simultâneas, 5 rodadas x 3 = 15 pedidos, 15 cidades e meses distintos, todos 200, latência média 1,70 s (máx. 2,03 s), 3.680 linhas, 29,2 s de relógio. Passo 3 (limpo): 5 simultâneas, 5 x 5 = 25 pedidos, todos 200, latência média 1,95 s (máx. 2,43 s), 6.217 linhas, 31,3 s de relógio. Em nenhum pedido apareceram cabeçalhos de limite de taxa nem `Retry-After`. Ganho de vazão: 3 simultâneas ~1,8x e 5 simultâneas ~2,3x sobre o serial (latência quase constante). Passo 5 (PARADA): 4 GETs; tutorial Olinda do FNDE 200, raiz do serviço `DADOS_ABERTOS_SIOPE/versao/v1/` 200, `.../odata/$metadata` 500 e repetição após 30 s 500 de novo, então a regra do 2º 5xx parou a sondagem; os 3 GETs do BNAFAR não saíram. O `$metadata` era URL deduzida (não confirmada em documentação), então o 500 pode ser da URL e não de limite. Marcador `.parada` do dia gravado; sem nova tentativa hoje. Passo 4 não aprovado, não rodou. Outros 2 GETs de descoberta (página do tutorial e raiz do BNAFAR, 200) foram feitos antes, fora do orçamento.
 
+**Desfecho (2026-12-03):** teto do RGF em 5, MSC com 3 simultâneas e lacunas SIOPE Olinda e BNAFAR documentadas sem nova sondagem: ver `28-21c-teto-rgf-e-msc-concorrente.md`.
+
 ## Spec Change Log
 
 ## Review Triage Log

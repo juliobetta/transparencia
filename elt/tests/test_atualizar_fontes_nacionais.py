@@ -9,7 +9,7 @@ from pathlib import Path
 from elt.scripts import atualizar_fontes_nacionais as atualizacao
 
 PORTALS = ["angra-dos-reis-rj", "aperibe-rj"]
-SERIAL_SCRIPTS = ("pncp", "siconfi_msc", "comprasgov.py")
+SERIAL_SCRIPTS = ("pncp", "comprasgov.py")
 
 
 class FakeRunner:
@@ -62,7 +62,7 @@ def test_janela_e_ano_anterior_e_corrente_com_tres_meses_fechados():
     assert atualizacao.compute_window(date(2027, 2, 10)).closed_months == [202611, 202612, 202701]
 
 
-def test_pncp_msc_e_comprasgov_nunca_rodam_juntos(tmp_path, monkeypatch):
+def test_pncp_e_comprasgov_nunca_rodam_juntos(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     runner = FakeRunner()
     _update(tmp_path, runner)
@@ -121,7 +121,7 @@ def test_fonte_de_comando_unico_mostra_a_soma_uma_vez_so():
     assert (rows[0].portal_slug, rows[0].rows_after, rows[0].duration_seconds) == ("(todas)", 10, 3.0)
 
 
-def test_msc_so_dos_ultimos_tres_meses_fechados_para_quem_ja_tem_raw_e_serial(tmp_path, monkeypatch):
+def test_msc_so_dos_ultimos_tres_meses_fechados_para_quem_ja_tem_raw_e_limitada_a_tres_cidades(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     runner = FakeRunner()
     atualizacao.run_update(
@@ -139,4 +139,62 @@ def test_msc_so_dos_ultimos_tres_meses_fechados_para_quem_ja_tem_raw_e_serial(tm
         c[c.index("--months") + 1 : c.index("--months") + 4] == ["202609", "202610", "202611"] for c in extracts
     )
     assert atualizacao.DEFAULT_MSC_MONTHS == 3
-    assert next(s for s in atualizacao.national.SOURCES if s.key == "siconfi_msc").max_concurrency == 1
+    assert (
+        next(s for s in atualizacao.national.SOURCES if s.key == "siconfi_msc").max_concurrency
+        == atualizacao.national.SICONFI_MSC_MAX_CONCURRENCY
+        == 3
+    )
+
+
+class SourceTrackingRunner(FakeRunner):
+    """Registra, a cada extração em voo, a fonte (`--only`) e o maior número de extrações da MSC ao mesmo tempo."""
+
+    def __init__(self):
+        super().__init__()
+        self.in_flight: list[str] = []
+        self.coexisting: list[frozenset[str]] = []
+        self.max_msc_running = 0
+
+    def __call__(self, command: list[str]):
+        if "--only" not in command:
+            return super().__call__(command)
+        source = command[command.index("--only") + 1]
+        with self.lock:
+            self.in_flight.append(source)
+            self.coexisting.append(frozenset(self.in_flight))
+            self.max_msc_running = max(self.max_msc_running, self.in_flight.count("siconfi_msc"))
+        try:
+            return super().__call__(command)
+        finally:
+            with self.lock:
+                self.in_flight.remove(source)
+
+
+def test_run_update_repassa_workers_a_msc(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    portals = [f"cidade{n}-zz" for n in range(6)]
+
+    def run(workers, name):
+        runner = SourceTrackingRunner()
+        atualizacao.run_update(
+            portals,
+            ("siconfi_msc",),
+            window=atualizacao.compute_window(date(2026, 12, 1)),
+            log_path=tmp_path / name,
+            runner=runner,
+            counter=lambda _source, _slug: 0,
+            has_raw=lambda _source, _slug: True,
+            workers=workers,
+        )
+        return runner.max_msc_running
+
+    assert 1 < run(3, "a.jsonl") <= 3
+    assert run(1, "b.jsonl") == 1
+
+
+def test_msc_nunca_roda_junto_com_outra_fonte(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    runner = SourceTrackingRunner()
+    _update(tmp_path, runner)
+    assert any("siconfi_msc" in group for group in runner.coexisting)
+    assert all(group == {"siconfi_msc"} for group in runner.coexisting if "siconfi_msc" in group)

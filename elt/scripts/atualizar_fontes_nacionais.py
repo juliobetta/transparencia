@@ -10,7 +10,7 @@ Fases (cada uma só começa quando a anterior termina; PNCP, MSC e ComprasGov nu
  2. fontes por UF, uma vez por estado: siops, saude_datasus e emendas_estaduais;
  3. ComprasGov: incremental pelo controle `raw_comprasgov.arquivos` (só baixa o mês cujo arquivo mudou);
  4. PNCP, serial, desligado por padrão (só com `--fonte pncp`): `--incremental` para quem já tem raw;
- 5. MSC, serial: últimos N meses fechados para quem já tem raw; histórico completo para quem não tem;
+ 5. MSC, até 3 cidades ao mesmo tempo (`--workers`): últimos N meses fechados para quem já tem raw; histórico completo para quem não tem;
  6. inep_censo: só com `--fonte inep_censo` (anual).
 
 Decisão de implementação: o ComprasGov e as emendas estaduais são chamados direto daqui (cada um tem extrator
@@ -154,7 +154,7 @@ def plan_phases(portals: list[str], sources: tuple[str, ...], window: Window, lo
     if SOURCE_PNCP in chosen:
         lines.append("fase 4: pncp, serial (--incremental com raw; janela completa sem raw)")
         lines += [f"  {slug}: pncp" for slug, _ in pending_of((SOURCE_PNCP,), completed)]
-    lines.append("fase 5: msc, serial (últimos meses com raw; histórico completo sem raw)")
+    lines.append("fase 5: msc, até 3 cidades ao mesmo tempo (últimos meses com raw; histórico completo sem raw)")
     lines += [f"  {slug}: siconfi_msc" for slug, _ in pending_of((SOURCE_MSC,), completed_months | completed)]
     if SOURCE_INEP in chosen:
         lines.append("fase 6: inep_censo (anual)")
@@ -215,11 +215,17 @@ def run_update(
     if SOURCE_MSC in chosen:
         with_msc = [slug for slug in portals if has_raw(SOURCE_MSC, slug)]
         attempts.extend(
-            national.run_round(with_msc, [SOURCE_MSC], log_path=log_path, runner=runner, months=window.closed_months)
+            national.run_round(
+                with_msc, [SOURCE_MSC], log_path=log_path, runner=runner, months=window.closed_months, workers=workers
+            )
         )
         attempts.extend(
             national.run_round(
-                [s for s in portals if s not in with_msc], [SOURCE_MSC], log_path=log_path, runner=runner
+                [s for s in portals if s not in with_msc],
+                [SOURCE_MSC],
+                log_path=log_path,
+                runner=runner,
+                workers=workers,
             )
         )
     if SOURCE_INEP in chosen:
@@ -388,7 +394,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--portal", nargs="+", help="slugs (padrão: portais sem provedor municipal)")
     parser.add_argument("--fonte", nargs="+", choices=ALL_SOURCES, help=f"fontes (padrão: {' '.join(DEFAULT_SOURCES)})")
     parser.add_argument(
-        "--workers", type=int, default=3, help=f"cidades em paralelo na fase 1 (1 a {national.MAX_WORKERS})"
+        "--workers",
+        type=int,
+        default=3,
+        help=f"cidades em paralelo nas fases 1 e 5 (MSC limitada a 3) (1 a {national.MAX_WORKERS})",
     )
     parser.add_argument("--meses-msc", type=int, default=DEFAULT_MSC_MONTHS, help="meses fechados da MSC (padrão 3)")
     parser.add_argument("--log", type=Path, help="JSONL da rodada (padrão: data/rodadas/atualizacao-AAAAMMDD.jsonl)")
