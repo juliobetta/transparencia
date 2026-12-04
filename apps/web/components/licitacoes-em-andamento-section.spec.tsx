@@ -359,6 +359,52 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     expect(screen.getAllByText("primeiro empenho").length).toBeGreaterThan(0);
   });
 
+  it("lista só de derivadas mostra no rodapé a soma exata de todas as compras, não da página", () => {
+    const derivada = (indice: number): LicitacaoEmAndamentoDTO => ({
+      ...sampleItems[0],
+      licitacaoId: `derivada-${indice}`,
+      licitacaoNumero: `0001${indice}`,
+      valorEstimado: null,
+      fonteObjeto: "empenhos_do_portal",
+      valorEmpenhadoLiquido: 1000,
+      valorLiquidado: 500,
+      valorPago: 250,
+    });
+    render(
+      <LicitacoesEmAndamentoSection
+        licitacoes={Array.from({ length: 12 }, (_, indice) => derivada(indice))}
+        portalSlug="portal-teste"
+        observarUrl={false}
+      />,
+    );
+
+    const resumo = screen.getByLabelText(
+      "Soma exata dos empenhos de todos os processos da lista",
+    );
+    expect(resumo).toHaveTextContent(/R\$\s*6\.000,00/);
+    expect(resumo).toHaveTextContent(/R\$\s*3\.000,00/);
+    expect(screen.getAllByText(/R\$\s*12\.000,00/).length).toBeGreaterThan(0);
+    expect(
+      screen.getByText("Total dos 12 processos (soma dos empenhos)"),
+    ).toBeInTheDocument();
+  });
+
+  it("lista com licitações reais não mostra linha de total no rodapé", () => {
+    render(
+      <LicitacoesEmAndamentoSection
+        licitacoes={sampleItems}
+        portalSlug="portal-teste"
+        observarUrl={false}
+      />,
+    );
+    expect(document.querySelector("tfoot")).toBeNull();
+    expect(
+      screen.queryByLabelText(
+        "Soma exata dos empenhos de todos os processos da lista",
+      ),
+    ).toBeNull();
+  });
+
   it("lista só de derivadas mostra primeiro empenho e accordion de pagamento", () => {
     const derivada: LicitacaoEmAndamentoDTO = {
       ...sampleItems[0],
@@ -448,11 +494,13 @@ describe("LicitacoesEmAndamentoSection Component", () => {
       ).toBeInTheDocument();
       expect(screen.getByText(/o dinheiro que reservou/)).toBeInTheDocument();
       expect(screen.queryByText(/soma dos empenhos abaixo/)).toBeNull();
-      expect(
-        screen.queryByText(
-          "Nenhum item individual cadastrado para este processo.",
-        ),
-      ).toBeNull();
+      await waitFor(() =>
+        expect(
+          screen.queryByText(
+            "Nenhum item individual cadastrado para este processo.",
+          ),
+        ).toBeNull(),
+      );
       vi.unstubAllGlobals();
     });
 

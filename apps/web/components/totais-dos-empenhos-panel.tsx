@@ -1,15 +1,21 @@
 import type { LicitacaoEmAndamentoDTO } from "@transparencia/db";
-import { fmtCompact, fmtCurrency } from "@transparencia/ui";
+import { fmtCompact } from "@transparencia/ui";
 
 export interface TotaisDosEmpenhosPanelProps {
   licitacoes: LicitacaoEmAndamentoDTO[];
 }
 
-/** Soma dos empenhos destas compras (não de contrato): o valor abreviado vem com o valor exato logo abaixo. */
-export function TotaisDosEmpenhosPanel({
-  licitacoes,
-}: TotaisDosEmpenhosPanelProps) {
-  const totais = licitacoes.reduce(
+export interface TotaisDosEmpenhos {
+  empenhado: number;
+  liquidado: number;
+  pago: number;
+}
+
+/** Soma dos empenhos de toda a lista (não de contrato); o valor exato aparece no rodapé da tabela. */
+export const somarTotaisDosEmpenhos = (
+  licitacoes: LicitacaoEmAndamentoDTO[],
+): TotaisDosEmpenhos =>
+  licitacoes.reduce<TotaisDosEmpenhos>(
     (acumulado, item) => ({
       empenhado: acumulado.empenhado + (item.valorEmpenhadoLiquido ?? 0),
       liquidado: acumulado.liquidado + (item.valorLiquidado ?? 0),
@@ -17,6 +23,12 @@ export function TotaisDosEmpenhosPanel({
     }),
     { empenhado: 0, liquidado: 0, pago: 0 },
   );
+
+/** Valores abreviados da soma dos empenhos destas compras; o valor exato fica no rodapé da tabela. */
+export function TotaisDosEmpenhosPanel({
+  licitacoes,
+}: TotaisDosEmpenhosPanelProps) {
+  const totais = somarTotaisDosEmpenhos(licitacoes);
 
   return (
     <dl
@@ -29,30 +41,15 @@ export function TotaisDosEmpenhosPanel({
       </div>
       <div>
         <dt className="eyebrow">Empenhado (soma dos empenhos)</dt>
-        <dd className="stat-value">
-          {fmtCompact(totais.empenhado)}
-          <span className="caption numeric block text-left font-normal">
-            {fmtCurrency(totais.empenhado)}
-          </span>
-        </dd>
+        <dd className="stat-value">{fmtCompact(totais.empenhado)}</dd>
       </div>
       <div>
         <dt className="eyebrow">Entregue e conferido</dt>
-        <dd className="stat-value">
-          {fmtCompact(totais.liquidado)}
-          <span className="caption numeric block text-left font-normal">
-            {fmtCurrency(totais.liquidado)}
-          </span>
-        </dd>
+        <dd className="stat-value">{fmtCompact(totais.liquidado)}</dd>
       </div>
       <div>
         <dt className="eyebrow">Pago</dt>
-        <dd className="stat-value">
-          {fmtCompact(totais.pago)}
-          <span className="caption numeric block text-left font-normal">
-            {fmtCurrency(totais.pago)}
-          </span>
-        </dd>
+        <dd className="stat-value">{fmtCompact(totais.pago)}</dd>
       </div>
     </dl>
   );
