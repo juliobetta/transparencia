@@ -53,6 +53,43 @@ def collect_table_scales(engine: Engine, schema: str) -> list[TableScale]:
     return [TableScale(r.table_name, int(r.row_count), int(r.total_bytes), int(r.column_count)) for r in rows]
 
 
+def _tables_indexed_by_portal_slug(conn, schema: str) -> set[str]:
+    """Tabelas com algum índice cuja primeira coluna é portal_slug (permite varrer só os valores distintos)."""
+    return {
+        r.table_name
+        for r in conn.execute(
+            text(
+                """
+                SELECT DISTINCT c.relname AS table_name
+                FROM pg_index i
+                JOIN pg_class c ON c.oid = i.indrelid
+                JOIN pg_namespace n ON n.oid = c.relnamespace
+                JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = i.indkey[0]
+                WHERE n.nspname = :schema AND a.attname = 'portal_slug' AND i.indisvalid
+                """
+            ),
+            {"schema": schema},
+        )
+    }
+
+
+def _distinct_slugs_query(schema: str, table: str, indexed: bool) -> str:
+    # Com índice por portal_slug, um DISTINCT varre o índice inteiro para achar poucos valores; a busca recursiva
+    # pula de um valor ao próximo em uma sonda de índice cada.
+    relation = f'"{schema}"."{table}"'
+    if not indexed:
+        return f'SELECT DISTINCT "portal_slug" FROM {relation} WHERE "portal_slug" IS NOT NULL'
+    return f"""
+        WITH RECURSIVE slugs AS (
+            (SELECT portal_slug FROM {relation} WHERE portal_slug IS NOT NULL ORDER BY portal_slug LIMIT 1)
+            UNION ALL
+            SELECT (SELECT portal_slug FROM {relation} WHERE portal_slug > slugs.portal_slug ORDER BY portal_slug LIMIT 1)
+            FROM slugs WHERE slugs.portal_slug IS NOT NULL
+        )
+        SELECT portal_slug FROM slugs WHERE portal_slug IS NOT NULL
+    """
+
+
 def count_municipalities(engine: Engine, schema: str, tables: list[TableScale]) -> int:
     """Municípios distintos (portal_slug) em todo o schema; tabelas sem a coluna são ignoradas."""
     with engine.connect() as conn:
@@ -66,12 +103,12 @@ def count_municipalities(engine: Engine, schema: str, tables: list[TableScale]) 
                 {"schema": schema},
             )
         }
+        indexed = _tables_indexed_by_portal_slug(conn, schema)
         slugs: set[str] = set()
         for scale in tables:
             if scale.table in with_slug:
-                slugs.update(
-                    r[0] for r in conn.execute(text(f'SELECT DISTINCT "portal_slug" FROM "{schema}"."{scale.table}"'))
-                )
+                query = _distinct_slugs_query(schema, scale.table, scale.table in indexed)
+                slugs.update(r[0] for r in conn.execute(text(query)))
     return len(slugs)
 
 
