@@ -368,9 +368,7 @@ describe("OrcamentoPage", () => {
     };
     loadOrcamentoDataMock.mockResolvedValue(
       makeRaw({
-        dividaPorAno: new Map([
-          [2024, { ano: 2024, rgf: divida, baseLegalLimite: null }],
-        ]),
+        lrfDivida: { ano: 2024, rgf: divida, baseLegalLimite: null },
       }),
     );
     const { container } = render(await OrcamentoPage(props));
