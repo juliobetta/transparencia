@@ -37,9 +37,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
 
   describe("LicitacoesSearchBar", () => {
     it("deve renderizar a barra de busca e abrir o modal ao clicar", () => {
-      render(
-        <LicitacoesSearchBar portalSlug="porciuncula_prefeitura" ano={2024} />,
-      );
+      render(<LicitacoesSearchBar portalSlug="porciuncula-rj" ano={2024} />);
 
       const button = screen.getByRole("button", {
         name: /abrir busca global de licitações e contratos/i,
@@ -52,7 +50,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
     });
 
     it("deve abrir o modal ao acionar o atalho de teclado ⌘K / Ctrl+K", () => {
-      render(<LicitacoesSearchBar portalSlug="porciuncula_prefeitura" />);
+      render(<LicitacoesSearchBar portalSlug="porciuncula-rj" />);
 
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
@@ -67,7 +65,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
         <LicitacoesSpotlightModal
           isOpen={false}
           onClose={vi.fn()}
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
         />,
       );
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -79,7 +77,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
         <LicitacoesSpotlightModal
           isOpen={true}
           onClose={onClose}
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
         />,
       );
 
@@ -95,7 +93,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
         <LicitacoesSpotlightModal
           isOpen={true}
           onClose={vi.fn()}
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
         />,
       );
 
@@ -122,8 +120,8 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
               status: "em_andamento",
               modalidade: "Pregão Eletrônico",
               ano: 2024,
-              portalSlug: "porciuncula_prefeitura",
-              href: "/porciuncula_prefeitura/licitacoes?ano=2024&numero=0043%2F24#licitacoes-em-andamento",
+              portalSlug: "porciuncula-rj",
+              href: "/porciuncula-rj/licitacoes?ano=2024&numero=0043%2F24#licitacoes-em-andamento",
             },
           ],
           contratos: [
@@ -137,8 +135,8 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
               status: "vigente",
               modalidade: "Dispensa",
               ano: 2024,
-              portalSlug: "porciuncula_prefeitura",
-              href: "/porciuncula_prefeitura/licitacoes?ano=2024&numero=0043%2F24#contratos-servicos-vigentes",
+              portalSlug: "porciuncula-rj",
+              href: "/porciuncula-rj/licitacoes?ano=2024&numero=0043%2F24#contratos-servicos-vigentes",
             },
           ],
           total: 2,
@@ -150,7 +148,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
         <LicitacoesSpotlightModal
           isOpen={true}
           onClose={vi.fn()}
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
           ano={2024}
           onSelect={onSelect}
         />,
@@ -202,7 +200,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
         <LicitacoesSpotlightModal
           isOpen={true}
           onClose={vi.fn()}
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
         />,
       );
 
@@ -237,8 +235,8 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
               status: "em_andamento",
               modalidade: "Pregão Eletrônico",
               ano: 2024,
-              portalSlug: "porciuncula_prefeitura",
-              href: "/porciuncula_prefeitura/licitacoes?ano=2024&numero=0043%2F24#licitacoes-em-andamento",
+              portalSlug: "porciuncula-rj",
+              href: "/porciuncula-rj/licitacoes?ano=2024&numero=0043%2F24#licitacoes-em-andamento",
             },
           ],
           contratos: [
@@ -252,8 +250,8 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
               status: "vigente",
               modalidade: "Dispensa",
               ano: 2023,
-              portalSlug: "porciuncula_prefeitura",
-              href: "/porciuncula_prefeitura/licitacoes?ano=2023&contratoNumero=0043%2F24#contratos-servicos-vigentes",
+              portalSlug: "porciuncula-rj",
+              href: "/porciuncula-rj/licitacoes?ano=2023&contratoNumero=0043%2F24#contratos-servicos-vigentes",
             },
           ],
           total: 2,
@@ -265,7 +263,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
         <LicitacoesSpotlightModal
           isOpen={true}
           onClose={onClose}
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
           ano={2024}
         />,
       );
@@ -289,7 +287,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
       expect(pushStateSpy).toHaveBeenCalledWith(
         null,
         "",
-        "/porciuncula_prefeitura/licitacoes?ano=2023&contratoNumero=0043%2F24#contratos-servicos-vigentes",
+        "/porciuncula-rj/licitacoes?ano=2023&contratoNumero=0043%2F24#contratos-servicos-vigentes",
       );
       expect(listenerMock).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -303,13 +301,13 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
       window.removeEventListener("contrato:selected", listenerMock);
       pushStateSpy.mockRestore();
       expect(posthog.capture).toHaveBeenCalledWith("licitacoes_search_opened", {
-        portal_slug: "porciuncula_prefeitura",
+        portal_slug: "porciuncula-rj",
         ano: 2024,
       });
       expect(posthog.capture).toHaveBeenCalledWith(
         "licitacoes_search_performed",
         {
-          portal_slug: "porciuncula_prefeitura",
+          portal_slug: "porciuncula-rj",
           ano: 2024,
           scope: "todos",
           query_length: 7,
@@ -321,7 +319,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
       expect(posthog.capture).toHaveBeenCalledWith(
         "licitacoes_search_result_opened",
         {
-          portal_slug: "porciuncula_prefeitura",
+          portal_slug: "porciuncula-rj",
           ano: 2024,
           scope: "todos",
           tipo: "contrato",
@@ -342,7 +340,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
         <LicitacoesSpotlightModal
           isOpen={true}
           onClose={vi.fn()}
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
         />,
       );
 
@@ -356,7 +354,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
         ).toBeInTheDocument();
       });
       expect(posthog.capture).toHaveBeenCalledWith("licitacoes_search_failed", {
-        portal_slug: "porciuncula_prefeitura",
+        portal_slug: "porciuncula-rj",
         ano: undefined,
         scope: "todos",
         query_length: 20,
@@ -369,7 +367,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
         <LicitacoesSpotlightModal
           isOpen={true}
           onClose={vi.fn()}
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
         />,
       );
 
@@ -385,7 +383,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
         <LicitacoesSpotlightModal
           isOpen={true}
           onClose={onClose}
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
         />,
       );
 
@@ -410,8 +408,8 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
               status: "em_andamento",
               modalidade: "Pregão Eletrônico",
               ano: 2024,
-              portalSlug: "porciuncula_prefeitura",
-              href: "/porciuncula_prefeitura/licitacoes?ano=2024&numero=0043%2F24#licitacoes-em-andamento",
+              portalSlug: "porciuncula-rj",
+              href: "/porciuncula-rj/licitacoes?ano=2024&numero=0043%2F24#licitacoes-em-andamento",
             },
           ],
           contratos: [],
@@ -424,7 +422,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
         <LicitacoesSpotlightModal
           isOpen={true}
           onClose={onClose}
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
           ano={2024}
         />,
       );
@@ -467,8 +465,8 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
               status: "vigente",
               modalidade: "Pregão",
               ano: 2026,
-              portalSlug: "porciuncula_prefeitura",
-              href: "/porciuncula_prefeitura/licitacoes?ano=2026&contratoNumero=0010%2F26#contratos-servicos-vigentes",
+              portalSlug: "porciuncula-rj",
+              href: "/porciuncula-rj/licitacoes?ano=2026&contratoNumero=0010%2F26#contratos-servicos-vigentes",
             },
           ],
           total: 1,
@@ -480,7 +478,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
         <LicitacoesSpotlightModal
           isOpen={true}
           onClose={onClose}
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
           ano={2026}
         />,
       );
@@ -515,7 +513,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
         <LicitacoesSpotlightModal
           isOpen={true}
           onClose={vi.fn()}
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
         />,
       );
 
@@ -540,8 +538,8 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
               status: "homologada",
               modalidade: "Pregão Eletrônico",
               ano: 2026,
-              portalSlug: "porciuncula_prefeitura",
-              href: "/porciuncula_prefeitura/licitacoes?ano=2026&numero=LIC-001%2F26#licitacoes-em-andamento",
+              portalSlug: "porciuncula-rj",
+              href: "/porciuncula-rj/licitacoes?ano=2026&numero=LIC-001%2F26#licitacoes-em-andamento",
             },
           ],
           contratos: [],
@@ -553,7 +551,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
         <LicitacoesSpotlightModal
           isOpen={true}
           onClose={vi.fn()}
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
           ano={2026}
         />,
       );
@@ -591,8 +589,8 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
               anoCelebracao: 2024,
               dataInicio: "2024-03-15",
               vencimentoAtual: "2027-03-15",
-              portalSlug: "porciuncula_prefeitura",
-              href: "/porciuncula_prefeitura/licitacoes?ano=2024&contratoNumero=0012%2F24#contratos-servicos-vigentes",
+              portalSlug: "porciuncula-rj",
+              href: "/porciuncula-rj/licitacoes?ano=2024&contratoNumero=0012%2F24#contratos-servicos-vigentes",
             },
           ],
           total: 1,
@@ -603,7 +601,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
         <LicitacoesSpotlightModal
           isOpen={true}
           onClose={vi.fn()}
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
           ano={2026}
         />,
       );
@@ -634,7 +632,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
         <LicitacoesSpotlightModal
           isOpen={true}
           onClose={vi.fn()}
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
           ano={2026}
           termoInicial="05422000000101"
         />,
@@ -668,7 +666,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
         <LicitacoesSpotlightModal
           isOpen={true}
           onClose={vi.fn()}
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
           ano={2026}
         />,
       );
@@ -697,7 +695,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
       expect(posthog.capture).toHaveBeenCalledWith(
         "licitacoes_search_scope_changed",
         {
-          portal_slug: "porciuncula_prefeitura",
+          portal_slug: "porciuncula-rj",
           ano: 2026,
           new_scope: "ano_atual",
         },
@@ -726,8 +724,8 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
               status: "em_andamento",
               modalidade: "Pregão Eletrônico",
               ano: 2024,
-              portalSlug: "porciuncula_prefeitura",
-              href: "/porciuncula_prefeitura/licitacoes?ano=2024&numero=PE%20010%2F24#licitacoes-em-andamento",
+              portalSlug: "porciuncula-rj",
+              href: "/porciuncula-rj/licitacoes?ano=2024&numero=PE%20010%2F24#licitacoes-em-andamento",
             },
           ],
           contratos: [],
@@ -739,7 +737,7 @@ describe("LicitacoesSpotlightModal & LicitacoesSearchBar", () => {
         <LicitacoesSpotlightModal
           isOpen={true}
           onClose={vi.fn()}
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
           ano={2026}
         />,
       );

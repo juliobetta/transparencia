@@ -4,6 +4,11 @@ import { AlertCircle, ExternalLink, ShieldCheck } from "lucide-react";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
 import { pickTense } from "@/lib/escopo-bloco";
+import {
+  BarraComposicaoSaldo,
+  COR_SALDO_LIVRE,
+  COR_SALDO_VINCULADO,
+} from "./barra-composicao-saldo";
 import { ShowYourWorkButton } from "./show-your-work-button";
 
 export interface PrevidenciaSaldoCaixaCardProps {
@@ -180,41 +185,33 @@ export function PrevidenciaSaldoCaixaCard({
         </div>
 
         <div className="space-y-2">
-          {/* Mini-Barra Proporcional */}
-          <div
-            className="bg-line2 flex h-2.5 w-full overflow-hidden"
-            role="progressbar"
-            aria-valuenow={Math.round(percentualLivres)}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label={`Composição do saldo: ${Math.round(percentualLivres)}% livres, ${Math.round(percentualVinculados)}% vinculados`}
-          >
-            <div
-              className="bg-ok-fill transition-all duration-300"
-              style={{ width: `${percentualLivres}%` }}
-            />
-            <div
-              className="bg-brand-fill transition-all duration-300"
-              style={{ width: `${percentualVinculados}%` }}
-            />
-          </div>
+          <BarraComposicaoSaldo
+            percentualLivres={percentualLivres}
+            percentualVinculados={percentualVinculados}
+          />
 
-          {/* Legenda de Recursos Livres e Vinculados */}
+          {/* Legenda na mesma ordem e cor dos segmentos da barra: livres primeiro */}
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
             <div className="flex items-center gap-1.5">
-              <span className="bg-brand-fill h-2.5 w-2.5" aria-hidden="true" />
-              <span className="text-mute">Recursos Vinculados (RPPS):</span>
+              <span
+                className={`${COR_SALDO_LIVRE} h-2.5 w-2.5`}
+                aria-hidden="true"
+              />
+              <span className="text-mute">Recursos Ordinários / Livres:</span>
               <span className="text-ink font-semibold">
-                {fmtCompact(saldoVinculado)} ({fmtPercent(percentualVinculados)}
-                )
+                {fmtCompact(saldoLivre)} ({fmtPercent(percentualLivres)})
               </span>
             </div>
 
             <div className="flex items-center gap-1.5">
-              <span className="bg-ok-fill h-2.5 w-2.5" aria-hidden="true" />
-              <span className="text-mute">Recursos Ordinários / Livres:</span>
+              <span
+                className={`${COR_SALDO_VINCULADO} h-2.5 w-2.5`}
+                aria-hidden="true"
+              />
+              <span className="text-mute">Recursos Vinculados (RPPS):</span>
               <span className="text-ink font-semibold">
-                {fmtCompact(saldoLivre)} ({fmtPercent(percentualLivres)})
+                {fmtCompact(saldoVinculado)} ({fmtPercent(percentualVinculados)}
+                )
               </span>
             </div>
           </div>

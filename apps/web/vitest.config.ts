@@ -13,6 +13,8 @@ export default defineConfig({
     },
   },
   test: {
+    // Sem teto, o vitest abre um worker jsdom por núcleo e esgota a memória da máquina (swap cheio, SO travado).
+    maxWorkers: Number(process.env.VITEST_MAX_WORKERS ?? 3),
     environment: "jsdom",
     include: ["**/*.spec.{ts,tsx}", "**/*.test.{ts,tsx}"],
     exclude: ["**/node_modules/**", "**/.next/**", "e2e/**"],

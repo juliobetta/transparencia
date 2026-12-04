@@ -1,0 +1,47 @@
+version: 2
+
+models:
+  - name: fct_pncp_compras
+    description: "Compras que a Prefeitura publica no PNCP (dado declarado, nunca somado ao TCE-RJ). Grão: portal_slug e numero_controle_pncp."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [portal_slug, numero_controle_pncp]
+    columns:
+      - name: portal_slug
+        tests: [not_null]
+      - name: numero_controle_pncp
+        tests: [not_null]
+      - name: origem_dado
+        description: "Origem da compra: repositorio_comprasgov (repositório do ComprasGov, Prefeitura e órgãos municipais)."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['repositorio_comprasgov']
+      - name: ano
+        tests: [not_null]
+      - name: modalidade
+        tests: [not_null]
+      - name: situacao_compra
+        tests: [not_null]
+      - name: registro_de_precos
+        description: "Compra por registro de preços (SRP). Nulo = desconhecido (coleta antiga sem o srp), nunca 'não'."
+      - name: razao_social_orgao
+        description: "Razão social do órgão no cabeçalho do PNCP. Nulo nas compras carregadas só pela varredura antiga."
+      - name: nome_unidade_orgao
+        description: "Unidade compradora no cabeçalho do PNCP. Nulo nas compras carregadas só pela varredura antiga."
+      - name: data_atualizacao_global
+        description: "Última atualização da compra no PNCP (texto como veio da consulta). Nulo nas compras da varredura antiga."
+
+  - name: fct_pncp_cobertura_compras
+    description: "De onde vem a lista de compras de cada cidade. Grão: portal_slug (todas as cidades do cadastro, mesmo sem compras). Sem percentual de cobertura: não há denominador confiável."
+    columns:
+      - name: portal_slug
+        tests: [not_null, unique]
+      - name: cobertura_compras
+        description: "portal_proprio = a cidade tem provedor municipal (base_host preenchido; a lista do PNCP não é exibida); somente_comprasgov = só o repositório do ComprasGov, a lista pode estar incompleta."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['portal_proprio', 'somente_comprasgov']
+      - name: total_compras_repositorio_comprasgov
+      - name: ultima_publicacao_repositorio_comprasgov

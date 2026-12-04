@@ -6,7 +6,7 @@ vi.mock("@transparencia/db", () => ({
 }));
 vi.mock("@/lib/metadata", () => ({ createPortalMetadata: vi.fn() }));
 
-const { default: SobrePage, generateStaticParams } = await import("./page");
+const { default: SobrePage } = await import("./page");
 
 describe("SobrePage", () => {
   it("linka para metodologia e como atualizamos do mesmo município", async () => {
@@ -21,10 +21,9 @@ describe("SobrePage", () => {
     ).toHaveAttribute("href", "/portal_x/como-atualizamos");
   });
 
-  it("gera parâmetros estáticos só para municípios existentes", async () => {
-    expect(await generateStaticParams()).toEqual([
-      { portalSlug: "portal_x" },
-      { portalSlug: "portal_y" },
-    ]);
+  it("retorna 404 para município inexistente", async () => {
+    await expect(
+      SobrePage({ params: Promise.resolve({ portalSlug: "outro" }) }),
+    ).rejects.toThrow();
   });
 });

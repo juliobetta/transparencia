@@ -72,11 +72,11 @@ Instalar via `make dbt/deps` (requer `packages.yml` com `dbt-labs/dbt_utils`).
 
 | Camada        | Padrão                        | Exemplo                                      |
 | ------------- | ----------------------------- | -------------------------------------------- |
-| Staging       | `stg_<portal>__<tabela>.sql`  | `stg_porciuncula_prefeitura__licitacoes.sql` |
+| Staging       | `stg_<portal>__<tabela>.sql`  | `stg_porciuncula_rj__licitacoes.sql` |
 | Intermediate  | `int_<nome>.sql`              | `int_licitacoes.sql`            |
 | Mart dimensão | `dim_<nome>.sql`              | `dim_licitacao.sql`                          |
 | Mart fato     | `fct_<nome>.sql`              | `fct_despesas.sql`                           |
-| Seed          | `seed_<portal>_<nome_pt>.csv` | `seed_porciuncula_prefeitura_orgaos.csv`     |
+| Seed          | `seed_<portal>_<nome_pt>.csv` | `seed_porciuncula_rj_orgaos.csv`     |
 
 **Seeds:** nomes em português. Nunca usar termos em inglês (`entities` → `orgaos`, `suppliers` → `fornecedores`).
 
@@ -160,11 +160,11 @@ Colunas discriminantes comuns a monitorar: `fontestn`, `cod_aplicacao`, `mes`, `
 ```sql
 with porciuncula as (
     select
-        'porciuncula_prefeitura' as portal_slug,
+        'porciuncula-rj' as portal_slug,
         ano,
         empresa_id,
         -- ... liste todas as colunas do staging (nunca use *)
-    from {{ ref('stg_porciuncula_prefeitura__<tabela>') }}
+    from {{ ref('stg_porciuncula_rj__<tabela>') }}
 )
 
 -- novo portal: adicionar CTE + union all

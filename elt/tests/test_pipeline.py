@@ -58,3 +58,17 @@ def test_run_logs_and_skips_on_fetch_error(mock_engine, caplog):  # noqa: ARG001
             pipeline.run(years=[2025])
 
     assert any("timeout" in r.message for r in caplog.records)
+
+
+def test_municipal_pipeline_refuses_to_run_for_portal_without_municipal_provider(monkeypatch):
+    import runpy
+    from types import SimpleNamespace
+
+    from elt.core.config import PortalConfig
+
+    sem_provedor = SimpleNamespace(slug="cidade-uf", has_municipal_provider=False)
+    monkeypatch.setattr(PortalConfig, "load", lambda *_args, **_kwargs: sem_provedor)
+
+    # Executa em namespace próprio: recarregar o módulo real deixaria `_portal` trocado para os outros testes.
+    with pytest.raises(SystemExit, match="no municipal provider"):
+        runpy.run_path(pipeline.__file__)

@@ -1,6 +1,6 @@
 SRC = elt
 
-.PHONY: install-uv install type-check lint lint/ruff lint/fix format format/check check test verify pipeline pipeline/extract pipeline/load elt/extract elt/extract-csv elt/load elt/load-csv elt/siconfi elt/siconfi-rgf elt/siope elt/siops elt/emendas-estaduais elt/saude-datasus elt/inep-censo elt/pncp r2/pull r2/push dbt/deps dbt/run dbt/seed dbt/test dbt/debug dbt/compile dbt/docs dev build lint/ts test/ts digest/send digest/dry-run bot/post bot/dry-run push/send push/dry-run db/init-roles db/test/build db/backup db/restore-raw docker/elt/build docker/elt/run
+.PHONY: install-uv install type-check lint lint/ruff lint/fix format format/check check test verify pipeline pipeline/extract pipeline/load elt/extract elt/extract-csv elt/load elt/load-csv elt/siconfi elt/siconfi-rgf elt/siope elt/siops elt/emendas-estaduais elt/registrar-municipios elt/national-sources elt/atualizar-fontes elt/copiar-raw elt/relatorio-qualidade elt/saude-datasus elt/inep-censo elt/pncp elt/comprasgov r2/pull r2/push dbt/deps dbt/run dbt/seed dbt/test dbt/debug dbt/compile dbt/docs dev build lint/ts test/ts digest/send digest/dry-run bot/post bot/dry-run push/send push/dry-run db/init-roles db/test/build db/backup db/restore-raw docker/elt/build docker/elt/run
 
 # SETUP TASKS
 
@@ -42,75 +42,110 @@ verify: check test db/test/build lint/ts test/ts build
 # PIPELINE
 
 pipeline/extract:
-	uv run --project elt python -c "from elt.core.pipeline import extract_only; extract_only(years=$(if $(YEARS),[$(YEARS)],None))"
+	PORTAL_SLUG=$(or $(PORTAL),$(error PORTAL is required. Usage: make $@ PORTAL=<slug>)) uv run --project elt python -c "from elt.core.pipeline import extract_only; extract_only(years=$(if $(YEARS),[$(YEARS)],None))"
 
 pipeline/load:
-	uv run --project elt python -c "from elt.core.pipeline import load_from_dir; load_from_dir('$(DIR)')"
+	PORTAL_SLUG=$(or $(PORTAL),$(error PORTAL is required. Usage: make $@ PORTAL=<slug> [DIR=...])) uv run --project elt python -c "from elt.core.pipeline import load_from_dir; load_from_dir('$(DIR)')"
 
 # ELT — extract/load separados por portal
 
 elt/extract:
 ifndef PORTAL
-	$(error PORTAL is required. Usage: make elt/extract PORTAL=porciuncula_prefeitura [YEARS="2024 2025"] [ONLY=DespesasGerais])
+	$(error PORTAL is required. Usage: make elt/extract PORTAL=<slug> [YEARS="2024 2025"] [ONLY=DespesasGerais])
 endif
 	PYTHONPATH=. uv run --project elt python elt/extract/run.py --portal $(PORTAL) $(if $(YEARS),--years $(YEARS)) $(if $(ONLY),--only $(ONLY))
 
 elt/load:
 ifndef PORTAL
-	$(error PORTAL is required. Usage: make elt/load PORTAL=porciuncula_prefeitura [DIR=data/raw_runs/20250101_120000])
+	$(error PORTAL is required. Usage: make elt/load PORTAL=<slug> [DIR=data/raw_runs/20250101_120000])
 endif
 	PYTHONPATH=. uv run --project elt python elt/load/run.py --portal $(PORTAL) $(if $(DIR),--dir $(DIR))
 
 elt/extract-csv:
 ifndef PORTAL
-	$(error PORTAL is required. Usage: make elt/extract-csv PORTAL=porciuncula_prefeitura)
+	$(error PORTAL is required. Usage: make elt/extract-csv PORTAL=<slug>)
 endif
-	PYTHONPATH=. uv run --project elt python elt/extract/fiorilli/$(PORTAL)/receitas_csv.py
+	PYTHONPATH=. uv run --project elt python elt/extract/fiorilli/receitas_downloader.py --portal $(PORTAL)
 
 elt/load-csv:
 ifndef PORTAL
-	$(error PORTAL is required. Usage: make elt/load-csv PORTAL=porciuncula_prefeitura)
+	$(error PORTAL is required. Usage: make elt/load-csv PORTAL=<slug>)
 endif
-	PYTHONPATH=. uv run --project elt python elt/load/fiorilli/$(PORTAL)/load_receitas_csv.py
+	PYTHONPATH=. uv run --project elt python elt/load/fiorilli/receitas_loader.py --portal $(PORTAL)
 
 elt/siconfi:
 ifndef PORTAL
-	$(error PORTAL is required. Usage: make elt/siconfi PORTAL=porciuncula_prefeitura [YEARS="2024 2025"])
+	$(error PORTAL is required. Usage: make elt/siconfi PORTAL=<slug> [YEARS="2024 2025"])
 endif
 	PYTHONPATH=. uv run --project elt python elt/extract/siconfi_msc.py --with-db --portal $(PORTAL) $(if $(YEARS),--years $(YEARS))
 
 elt/siconfi-rgf:
 ifndef PORTAL
-	$(error PORTAL is required. Usage: make elt/siconfi-rgf PORTAL=porciuncula_prefeitura [YEARS="2024 2025"])
+	$(error PORTAL is required. Usage: make elt/siconfi-rgf PORTAL=<slug> [YEARS="2024 2025"])
 endif
 	PYTHONPATH=. uv run --project elt python elt/extract/run.py --portal $(PORTAL) $(if $(YEARS),--years $(YEARS)) --only siconfi_rgf
 	PYTHONPATH=. uv run --project elt python elt/load/run.py --portal $(PORTAL)
 
 elt/siope:
 ifndef PORTAL
-	$(error PORTAL is required. Usage: make elt/siope PORTAL=porciuncula_prefeitura [YEARS="2024 2025"])
+	$(error PORTAL is required. Usage: make elt/siope PORTAL=<slug> [YEARS="2024 2025"])
 endif
 	PYTHONPATH=. uv run --project elt python elt/extract/run.py --portal $(PORTAL) $(if $(YEARS),--years $(YEARS)) --only siope
 	PYTHONPATH=. uv run --project elt python elt/load/run.py --portal $(PORTAL)
 
 elt/siops:
 ifndef PORTAL
-	$(error PORTAL is required. Usage: make elt/siops PORTAL=porciuncula_prefeitura [YEARS="2024 2025"])
+	$(error PORTAL is required. Usage: make elt/siops PORTAL=<slug> [YEARS="2024 2025"])
 endif
 	PYTHONPATH=. uv run --project elt python elt/extract/run.py --portal $(PORTAL) $(if $(YEARS),--years $(YEARS)) --only siops
 	PYTHONPATH=. uv run --project elt python elt/load/run.py --portal $(PORTAL)
 
 elt/inep-censo:
 ifndef PORTAL
-	$(error PORTAL is required. Usage: make elt/inep-censo PORTAL=porciuncula_prefeitura [YEARS="2023 2024"] [DRY_RUN=1])
+	$(error PORTAL is required. Usage: make elt/inep-censo PORTAL=<slug> [YEARS="2023 2024"] [DRY_RUN=1])
 endif
 	PYTHONPATH=. uv run --project elt python elt/extract/inep_censo.py --portal $(PORTAL) $(if $(YEARS),--years $(YEARS)) $(if $(DRY_RUN),--dry-run)
+
+# Atualiza em fases as fontes nacionais (banco local). Ex.: make elt/atualizar-fontes DRY_RUN=1
+elt/atualizar-fontes:
+	PYTHONPATH=. uv run --project elt python elt/scripts/atualizar_fontes_nacionais.py $(if $(PORTAIS),--portal $(PORTAIS)) $(if $(FONTES),--fonte $(FONTES)) $(if $(WORKERS),--workers $(WORKERS)) $(if $(LOG),--log $(LOG)) $(if $(DRY_RUN),--dry-run)
+
+# Copia o raw local para outro banco (DESTINATION_DATABASE_URL). Dry-run por padrão; escrever exige EXECUTAR=1.
+# Cidades: PORTAIS="slug-uf ..." ou TODAS=1 (cadastro inteiro, explicito). Ex.: make elt/copiar-raw PORTAIS="slug-uf" [SCHEMAS="raw_siconfi"] [LIMIT=10] [EXECUTAR=1] [ALLOW_REMOTE=1]
+elt/copiar-raw:
+	PYTHONPATH=. uv run --project elt python elt/scripts/copiar_raw.py $(if $(PORTAIS),--portal $(PORTAIS),$(if $(TODAS),--todas,$(if $(or $(VERIFY),$(REVERT_LOG)),--todas,$(error PORTAIS ou TODAS=1 e obrigatorio: nada de copiar o cadastro inteiro por omissao)))) $(if $(SCHEMAS),--schema $(SCHEMAS)) $(if $(LIMIT),--limit $(LIMIT)) $(if $(EXECUTAR),--executar) $(if $(VERIFY),--verify) $(if $(PRINT_DDL),--print-ddl) $(if $(REVERT_LOG),--revert-from-log $(REVERT_LOG)) $(if $(ALLOW_REMOTE),--allow-remote) $(if $(COPY_LOG),--log $(COPY_LOG))
 
 elt/emendas-estaduais:
 	PYTHONPATH=. uv run --project elt python elt/extract/emendas_estaduais.py $(if $(FONTE),--fonte $(FONTE)) $(if $(DRY_RUN),--dry-run)
 
 elt/pncp:
-	PYTHONPATH=. uv run --project elt python elt/extract/pncp.py --with-db $(if $(CNPJ),--cnpj $(CNPJ)) $(if $(YEARS),--years $(YEARS))
+	PYTHONPATH=. uv run --project elt python elt/extract/pncp.py --with-db --cnpj $(or $(CNPJ),$(error CNPJ is required. Usage: make elt/pncp CNPJ=<cnpj da prefeitura> COD_IBGE=<codigo ibge> [MODO=incremental])) --cod-ibge $(or $(COD_IBGE),$(error COD_IBGE is required)) $(if $(MODO),--modo $(MODO))
+
+elt/comprasgov:
+	PYTHONPATH=. uv run --project elt python elt/extract/comprasgov.py $(if $(DESDE),--desde $(DESDE)) $(if $(ATE),--ate $(ATE)) $(if $(COD_IBGE),--cod-ibge $(COD_IBGE)) $(if $(DRY_RUN),--dry-run)
+
+# Cadastro de municípios novos (tenant `nome-uf`, seed, yml e brasão). Sempre rode antes com DRY_RUN=1 e confira a tabela.
+# Uso: make elt/registrar-municipios MESORREGIAO=<id> [COD_IBGE="<código> ..."] [POPULACAO_MAXIMA=<n>] [POPULACAO_MINIMA=<n>] [COMPLETAR_BRASOES=1] [DRY_RUN=1]
+elt/registrar-municipios:
+ifeq ($(MESORREGIAO)$(COD_IBGE),)
+	$(error MESORREGIAO e/ou COD_IBGE e obrigatorio. Usage: make elt/registrar-municipios MESORREGIAO=<id> DRY_RUN=1)
+endif
+	PYTHONPATH=. uv run --project elt python elt/scripts/registrar_municipio.py $(if $(MESORREGIAO),--mesorregiao $(MESORREGIAO)) $(if $(COD_IBGE),--cod-ibge $(COD_IBGE)) $(if $(POPULACAO_MAXIMA),--populacao-maxima $(POPULACAO_MAXIMA)) $(if $(POPULACAO_MINIMA),--populacao-minima $(POPULACAO_MINIMA)) $(if $(COMPLETAR_BRASOES),--completar-brasoes) $(if $(DRY_RUN),--dry-run)
+
+# Rodada de extract + load das fontes nacionais e estaduais dos tenants sem provedor municipal, por cidade e fonte.
+# Retomável (pula o que terminou), registra início, fim, linhas e falhas em data/rodadas/fontes-nacionais.jsonl.
+# Só roda com DATABASE_URL no localhost (Regra 15). PORTAIS="slug ..." escolhe as cidades; LIMIT=N faz um lote.
+# Uso: make elt/national-sources [PORTAIS="a-zz b-zz"] [LIMIT=3] [FONTES="siops siope ..."] [YEARS="2024 2025"] [MONTHS="202510 202511"] [LOG=arquivo] [FORCE=1] [RETRY_PARTIAL=1] [DRY_RUN=1] [WORKERS=3] [INCREMENTAL=1]
+# Relatório de qualidade da onda (só leitura, banco local): régua "fica no ar" e veredito por cidade.
+# Uso: make elt/relatorio-qualidade ONDA=<nome> PORTAIS="a-zz b-zz" [CLASSIFICACOES=arquivo.csv] [EXCECOES=arquivo.csv] [SAIDA=arquivo.md]
+elt/relatorio-qualidade:
+ifeq ($(ONDA)$(PORTAIS),)
+	$(error ONDA e PORTAIS sao obrigatorios. Usage: make elt/relatorio-qualidade ONDA=<nome> PORTAIS="a-zz b-zz")
+endif
+	PYTHONPATH=. uv run --project elt python elt/scripts/relatorio_qualidade_onda.py --onda "$(ONDA)" --portais $(PORTAIS) $(if $(CLASSIFICACOES),--classificacoes $(CLASSIFICACOES)) $(if $(EXCECOES),--excecoes $(EXCECOES)) $(if $(SAIDA),--saida $(SAIDA))
+
+elt/national-sources:
+	PYTHONPATH=. uv run --project elt python elt/scripts/run_national_sources.py $(if $(PORTAIS),--portal $(PORTAIS)) $(if $(LIMIT),--limit $(LIMIT)) $(if $(FONTES),--source $(FONTES)) $(if $(YEARS),--years $(YEARS)) $(if $(MONTHS),--months $(MONTHS)) $(if $(LOG),--log $(LOG)) $(if $(FORCE),--force) $(if $(RETRY_PARTIAL),--retry-partial) $(if $(DRY_RUN),--dry-run) $(if $(WORKERS),--workers $(WORKERS)) $(if $(INCREMENTAL),--incremental)
 
 elt/farmacia-sus:
 	@for portal in $(if $(PORTAL),$(PORTAL),$$(ls elt/portals/*.yml | xargs -n1 basename | sed 's/\.yml$$//')); do \
@@ -119,7 +154,17 @@ elt/farmacia-sus:
 		PYTHONPATH=. uv run --project elt python elt/load/run.py --portal $$portal || exit 1; \
 	done
 	uv run --project elt python elt/scripts/run_dbt.py seed --full-refresh --select seed_farmacia_medicamentos_sentinela
-	uv run --project elt python elt/scripts/run_dbt.py run --select path:models/staging/farmacia_sus fct_farmacia_estoque fct_farmacia_estoque_historico fct_farmacia_coletas_historico fct_farmacia_sentinela_disponibilidade
+	uv run --project elt python elt/scripts/run_dbt.py run --select path:models/staging/farmacia_sus fct_farmacia_estoque fct_farmacia_estoque_historico fct_farmacia_coletas_historico fct_farmacia_sentinela_disponibilidade fct_farmacia_municipios_por_sistema
+
+# Municípios da UF do portal com estoque por sistema de origem (hórus x si_bnafar): 1 chamada por município.
+# Alerta no log da carga quando o HORUS cai sem o SI_BNAFAR subir. Só no banco local (Regra 15).
+elt/farmacia-sus-uf:
+ifndef PORTAL
+	$(error PORTAL is required. Usage: make elt/farmacia-sus-uf PORTAL=<slug>)
+endif
+	PYTHONPATH=. uv run --project elt python elt/extract/run.py --portal $(PORTAL) --only farmacia_sus_uf
+	PYTHONPATH=. uv run --project elt python elt/load/run.py --portal $(PORTAL)
+	uv run --project elt python elt/scripts/run_dbt.py run --select stg_farmacia_sus__municipios_por_sistema fct_farmacia_municipios_por_sistema
 
 # Rede e produção de saúde (CNES, SIA e SIH) dos arquivos mensais por UF do DATASUS; população pela API.
 # Uso: make elt/saude-datasus [PORTAL=slug] [COMPETENCIAS="202601 202602"] [YEARS="2025"] [DRY_RUN=1]
@@ -143,7 +188,7 @@ r2/push:
 
 cache/revalidate:
 ifndef PORTAL
-	$(error PORTAL is required. Usage: make cache/revalidate PORTAL=porciuncula_prefeitura [WEBHOOK_URL=...])
+	$(error PORTAL is required. Usage: make cache/revalidate PORTAL=<slug> [WEBHOOK_URL=...])
 endif
 	@curl -s -f -X POST "$${WEBHOOK_URL:-http://localhost:3001/api/ingestion/webhook}" \
 		-H "Authorization: Bearer $${INTERNAL_API_SECRET}" \
@@ -163,7 +208,7 @@ docker/elt/run:
 		-e WEBHOOK_URL="$${WEBHOOK_URL:-http://localhost:3001/api/ingestion/webhook}" \
 		-e INTERNAL_API_SECRET="$${INTERNAL_API_SECRET:-}" \
 		-e ALERT_WEBHOOK_URL="$${ALERT_WEBHOOK_URL:-}" \
-		transparencia-elt:latest $(ARGS)
+		transparencia-elt:latest --portal $(or $(PORTAL),$(error PORTAL is required. Usage: make docker/elt/run PORTAL=<slug> [ARGS="--years 2025"])) $(ARGS)
 
 # MIGRATIONS
 
@@ -225,22 +270,22 @@ test/ts:
 	pnpm test
 
 digest/send:
-	pnpm --filter web digest:send --portal $(if $(PORTAL),$(PORTAL),porciuncula_prefeitura) $(if $(ANO),--ano $(ANO))
+	pnpm --filter web digest:send --portal $(or $(PORTAL),$(error PORTAL obrigatorio: informe o slug do municipio, ex.: make $@ PORTAL=<slug>)) $(if $(ANO),--ano $(ANO))
 
 digest/dry-run:
-	pnpm --filter web digest:dry-run --portal $(if $(PORTAL),$(PORTAL),porciuncula_prefeitura) $(if $(ANO),--ano $(ANO))
+	pnpm --filter web digest:dry-run --portal $(or $(PORTAL),$(error PORTAL obrigatorio: informe o slug do municipio, ex.: make $@ PORTAL=<slug>)) $(if $(ANO),--ano $(ANO))
 
 bot/post:
-	pnpm --filter web social:publish --channels $(if $(CHANNELS),$(CHANNELS),all) --type $(if $(TYPE),$(TYPE),fiscal_digest) --portal $(if $(PORTAL),$(PORTAL),porciuncula_prefeitura) $(if $(ANO),--ano $(ANO)) $(if $(TEXT),--text "$(TEXT)") $(if $(VERSION),--version $(VERSION)) $(if $(SUMMARY),--summary "$(SUMMARY)") $(if $(DRY_RUN),--dry-run)
+	pnpm --filter web social:publish --channels $(if $(CHANNELS),$(CHANNELS),all) --type $(if $(TYPE),$(TYPE),fiscal_digest) --portal $(or $(PORTAL),$(error PORTAL obrigatorio: informe o slug do municipio, ex.: make $@ PORTAL=<slug>)) $(if $(ANO),--ano $(ANO)) $(if $(TEXT),--text "$(TEXT)") $(if $(VERSION),--version $(VERSION)) $(if $(SUMMARY),--summary "$(SUMMARY)") $(if $(DRY_RUN),--dry-run)
 
 bot/dry-run:
-	pnpm --filter web social:dry-run --channels $(if $(CHANNELS),$(CHANNELS),all) --type $(if $(TYPE),$(TYPE),fiscal_digest) --portal $(if $(PORTAL),$(PORTAL),porciuncula_prefeitura) $(if $(ANO),--ano $(ANO)) $(if $(TEXT),--text "$(TEXT)") $(if $(VERSION),--version $(VERSION)) $(if $(SUMMARY),--summary "$(SUMMARY)")
+	pnpm --filter web social:dry-run --channels $(if $(CHANNELS),$(CHANNELS),all) --type $(if $(TYPE),$(TYPE),fiscal_digest) --portal $(or $(PORTAL),$(error PORTAL obrigatorio: informe o slug do municipio, ex.: make $@ PORTAL=<slug>)) $(if $(ANO),--ano $(ANO)) $(if $(TEXT),--text "$(TEXT)") $(if $(VERSION),--version $(VERSION)) $(if $(SUMMARY),--summary "$(SUMMARY)")
 
 push/send:
-	pnpm --filter web push:send --portal $(if $(PORTAL),$(PORTAL),porciuncula_prefeitura) $(if $(TITLE),--title "$(TITLE)") $(if $(BODY),--body "$(BODY)") $(if $(URL),--url "$(URL)") $(if $(TOPIC),--topic $(TOPIC))
+	pnpm --filter web push:send --portal $(or $(PORTAL),$(error PORTAL obrigatorio: informe o slug do municipio, ex.: make $@ PORTAL=<slug>)) $(if $(TITLE),--title "$(TITLE)") $(if $(BODY),--body "$(BODY)") $(if $(URL),--url "$(URL)") $(if $(TOPIC),--topic $(TOPIC))
 
 push/dry-run:
-	pnpm --filter web push:dry-run --portal $(if $(PORTAL),$(PORTAL),porciuncula_prefeitura) $(if $(TITLE),--title "$(TITLE)") $(if $(BODY),--body "$(BODY)") $(if $(URL),--url "$(URL)") $(if $(TOPIC),--topic $(TOPIC))
+	pnpm --filter web push:dry-run --portal $(or $(PORTAL),$(error PORTAL obrigatorio: informe o slug do municipio, ex.: make $@ PORTAL=<slug>)) $(if $(TITLE),--title "$(TITLE)") $(if $(BODY),--body "$(BODY)") $(if $(URL),--url "$(URL)") $(if $(TOPIC),--topic $(TOPIC))
 
 
 

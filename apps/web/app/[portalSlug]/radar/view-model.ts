@@ -21,6 +21,8 @@ export interface RadarHistoricoViewModel {
   anosDisponiveis: number[];
   secoes: RadarAnoSection[];
   hasAlertas: boolean;
+  /** Sem dados do portal municipal: a tela não afirma "sem alertas", diz que ainda não analisou a cidade. */
+  semDadosMunicipais: boolean;
   emptyState: {
     title: string;
     message: string;
@@ -51,11 +53,12 @@ export function buildRadarHistoricoViewModel(
   raw: RadarRawData,
 ): RadarHistoricoViewModel {
   const { portalSlug, portalConfig, alertas } = raw;
+  const semDadosMunicipais = raw.semProvedorMunicipal;
   const portalName = portalConfig?.displayName || portalSlug;
   const stateUF = portalConfig?.uf;
   const currentYear = new Date().getFullYear();
 
-  if (!alertas || alertas.length === 0) {
+  if (semDadosMunicipais || !alertas || alertas.length === 0) {
     return {
       portalSlug,
       portalName,
@@ -63,6 +66,7 @@ export function buildRadarHistoricoViewModel(
       anosDisponiveis: [],
       secoes: [],
       hasAlertas: false,
+      semDadosMunicipais,
       emptyState: {
         title: "Contas e Indicadores em Plena Conformidade Histórica",
         message: `Para o município de ${portalName}, não foram identificadas anomalias estatísticas, picos atípicos de despesa, explosões de cargos comissionados ou rombos de caixa em nenhum dos exercícios auditados.`,
@@ -120,6 +124,7 @@ export function buildRadarHistoricoViewModel(
     anosDisponiveis: secoes.map((s) => s.ano),
     secoes,
     hasAlertas: secoes.length > 0,
+    semDadosMunicipais: false,
     emptyState: {
       title: "Contas e Indicadores em Plena Conformidade Histórica",
       message: `Para o município de ${portalName}, não foram identificadas anomalias estatísticas, picos atípicos de despesa, explosões de cargos comissionados ou rombos de caixa em nenhum dos exercícios auditados.`,

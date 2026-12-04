@@ -99,7 +99,7 @@ describe("obras/view-model", () => {
   describe("buildObrasViewModel", () => {
     it("transforma dados brutos em view model rico, identificando obras urbanas e paralisadas", () => {
       const rawData = {
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         portalConfig: {
           displayName: "Porciúncula",
           uf: "RJ",
@@ -131,7 +131,7 @@ describe("obras/view-model", () => {
         obras: [
           {
             idProjeto: "OBR-01",
-            portalSlug: "porciuncula_prefeitura",
+            portalSlug: "porciuncula-rj",
             nomeObra: "Pavimentação do Bairro Centro",
             situacao: "em_execucao" as const,
             orgaoResponsavel: "Secretaria de Obras",
@@ -146,7 +146,7 @@ describe("obras/view-model", () => {
           },
           {
             idProjeto: "OBR-02",
-            portalSlug: "porciuncula_prefeitura",
+            portalSlug: "porciuncula-rj",
             nomeObra: "Construção de Creche Municipal",
             situacao: "paralisada" as const,
             orgaoResponsavel: "Secretaria de Educação",
@@ -161,7 +161,7 @@ describe("obras/view-model", () => {
           },
           {
             idProjeto: "OBR-03",
-            portalSlug: "porciuncula_prefeitura",
+            portalSlug: "porciuncula-rj",
             nomeObra: "Iluminação Rural sem Coordenadas",
             situacao: "concluida" as const,
             orgaoResponsavel: null,
@@ -211,7 +211,7 @@ describe("obras/view-model", () => {
   describe("buildObraDetalheViewModel", () => {
     const baseObra: ObraDTO = {
       idProjeto: "OBR-101",
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       nomeObra: "Reforma da Unidade Básica de Saúde",
       situacao: "em_execucao",
       orgaoResponsavel: "Secretaria Municipal de Saúde",
@@ -227,10 +227,10 @@ describe("obras/view-model", () => {
     };
 
     it("deve mapear corretamente uma obra ativa sem descompasso", () => {
-      const vm = buildObraDetalheViewModel(baseObra, "porciuncula_prefeitura");
+      const vm = buildObraDetalheViewModel(baseObra, "porciuncula-rj");
 
       expect(vm.idProjeto).toBe("OBR-101");
-      expect(vm.portalSlug).toBe("porciuncula_prefeitura");
+      expect(vm.portalSlug).toBe("porciuncula-rj");
       expect(vm.nomeObra).toBe("Reforma da Unidade Básica de Saúde");
       expect(vm.situacao).toBe("em_execucao");
       expect(vm.situacaoVisual.label).toBe("Em Execução");
@@ -289,10 +289,7 @@ describe("obras/view-model", () => {
         ],
       };
 
-      const vm = buildObraDetalheViewModel(
-        obraComContratos,
-        "porciuncula_prefeitura",
-      );
+      const vm = buildObraDetalheViewModel(obraComContratos, "porciuncula-rj");
 
       expect(vm.idProjeto).toBe("51239.33-15");
       expect(vm.nomeObra).toBe("CENTRO CIRÚRGICO MUNICIPAL");
@@ -324,10 +321,10 @@ describe("obras/view-model", () => {
         "11.***.***/0001-44",
       );
       expect(vm.contratos[0].linkContrato).toBe(
-        "/porciuncula_prefeitura/contratos?numero=010%2F2023",
+        "/porciuncula-rj/contratos?numero=010%2F2023",
       );
       expect(vm.contratos[0].linkLicitacao).toBe(
-        "/porciuncula_prefeitura/licitacoes?numero=LIC-005%2F2023#licitacoes-em-andamento",
+        "/porciuncula-rj/licitacoes?numero=LIC-005%2F2023#licitacoes-em-andamento",
       );
     });
 
@@ -347,7 +344,7 @@ describe("obras/view-model", () => {
 
       const vm = buildObraDetalheViewModel(
         dtoSemEnriquecimento,
-        "porciuncula_prefeitura",
+        "porciuncula-rj",
       );
 
       expect(vm.funcaoSocial).toBeNull();
@@ -372,7 +369,7 @@ describe("obras/view-model", () => {
 
       const vm = buildObraDetalheViewModel(
         obraComDescompasso,
-        "porciuncula_prefeitura",
+        "porciuncula-rj",
       );
 
       expect(vm.alertaDescompasso.temDescompasso).toBe(true);
@@ -389,10 +386,7 @@ describe("obras/view-model", () => {
         percentualExecucaoFinanceira: 35,
       };
 
-      const vm = buildObraDetalheViewModel(
-        obraLimite,
-        "porciuncula_prefeitura",
-      );
+      const vm = buildObraDetalheViewModel(obraLimite, "porciuncula-rj");
       expect(vm.alertaDescompasso.temDescompasso).toBe(false);
     });
 
@@ -405,10 +399,7 @@ describe("obras/view-model", () => {
         dataParalisacao: "2024-04-10",
       };
 
-      const vm = buildObraDetalheViewModel(
-        obraParalisada,
-        "porciuncula_prefeitura",
-      );
+      const vm = buildObraDetalheViewModel(obraParalisada, "porciuncula-rj");
 
       expect(vm.isParalisada).toBe(true);
       expect(vm.motivoParalisacao).toBe(
@@ -426,10 +417,7 @@ describe("obras/view-model", () => {
         dataUltimaMedicao: null,
       };
 
-      const vm = buildObraDetalheViewModel(
-        obraSemMotivo,
-        "porciuncula_prefeitura",
-      );
+      const vm = buildObraDetalheViewModel(obraSemMotivo, "porciuncula-rj");
 
       expect(vm.isParalisada).toBe(true);
       expect(vm.motivoParalisacao).toBe(
@@ -445,10 +433,7 @@ describe("obras/view-model", () => {
         percentualExecucaoFinanceira: 80,
       };
 
-      const vm = buildObraDetalheViewModel(
-        obraSemFisico,
-        "porciuncula_prefeitura",
-      );
+      const vm = buildObraDetalheViewModel(obraSemFisico, "porciuncula-rj");
 
       expect(vm.alertaDescompasso.temDescompasso).toBe(false);
     });
@@ -465,7 +450,7 @@ describe("obras/view-model", () => {
         longitude: null,
       };
 
-      const vm = buildObraDetalheViewModel(obraNula, "porciuncula_prefeitura");
+      const vm = buildObraDetalheViewModel(obraNula, "porciuncula-rj");
 
       expect(vm.percentualExecucaoFisica).toBeNull();
       expect(vm.percentualFisicoFormatado).toBe(
@@ -486,10 +471,7 @@ describe("obras/view-model", () => {
         idProjeto: "12345/ABC DEF",
       };
 
-      const vm = buildObraDetalheViewModel(
-        obraIdEspecial,
-        "porciuncula_prefeitura",
-      );
+      const vm = buildObraDetalheViewModel(obraIdEspecial, "porciuncula-rj");
       expect(vm.linkObrasGov).toBe(
         "https://cipi.economia.gov.br/cipi-frontend/acesso-livre/visao-geral-intervencao/12345%2FABC%20DEF",
       );
@@ -516,10 +498,7 @@ describe("obras/view-model", () => {
         contratos: [mockContrato],
       };
 
-      const vm = buildObraDetalheViewModel(
-        obraComContratos,
-        "porciuncula_prefeitura",
-      );
+      const vm = buildObraDetalheViewModel(obraComContratos, "porciuncula-rj");
 
       expect(vm.contratos).toHaveLength(1);
       const c = vm.contratos[0];
@@ -531,15 +510,15 @@ describe("obras/view-model", () => {
       expect(c.statusLabel).toBe("Vigente");
       expect(c.statusBadgeVariant).toBe("success");
       expect(c.linkContrato).toBe(
-        "/porciuncula_prefeitura/contratos?numero=001%2F2024",
+        "/porciuncula-rj/contratos?numero=001%2F2024",
       );
       expect(c.linkLicitacao).toBe(
-        "/porciuncula_prefeitura/licitacoes?numero=010%2F2024&ano=2023#licitacoes-em-andamento",
+        "/porciuncula-rj/licitacoes?numero=010%2F2024&ano=2023#licitacoes-em-andamento",
       );
     });
 
     it("deve retornar contratos como array vazio quando a obra não possuir contratos vinculados", () => {
-      const vm = buildObraDetalheViewModel(baseObra, "porciuncula_prefeitura");
+      const vm = buildObraDetalheViewModel(baseObra, "porciuncula-rj");
       expect(vm.contratos).toEqual([]);
     });
   });
@@ -560,7 +539,7 @@ describe("obras/view-model", () => {
         ano: 2024,
       };
 
-      const vm = mapContratoToViewModel(contrato, "porciuncula_prefeitura");
+      const vm = mapContratoToViewModel(contrato, "porciuncula-rj");
 
       expect(vm.contratoId).toBe("ctr-123");
       expect(vm.contratoNumero).toBe("CTR-99/2024");
@@ -570,10 +549,10 @@ describe("obras/view-model", () => {
       expect(vm.statusBadgeVariant).toBe("success");
       expect(vm.modalidadeLabel).toBe("Dispensa de Licitação");
       expect(vm.linkContrato).toBe(
-        "/porciuncula_prefeitura/contratos?numero=CTR-99%2F2024",
+        "/porciuncula-rj/contratos?numero=CTR-99%2F2024",
       );
       expect(vm.linkLicitacao).toBe(
-        "/porciuncula_prefeitura/licitacoes?numero=DISP-01%2F2024&ano=2024#licitacoes-em-andamento",
+        "/porciuncula-rj/licitacoes?numero=DISP-01%2F2024&ano=2024#licitacoes-em-andamento",
       );
     });
 
@@ -613,7 +592,7 @@ describe("obras/view-model", () => {
         vencimentoAtual: "2023-12-31",
       };
 
-      const vm = mapContratoToViewModel(contrato, "porciuncula_prefeitura");
+      const vm = mapContratoToViewModel(contrato, "porciuncula-rj");
 
       expect(vm.fornecedorCpfCnpjMascarado).toBe("123.***.***-00");
       expect(vm.statusLabel).toBe("Encerrado");
@@ -635,7 +614,7 @@ describe("obras/view-model", () => {
         vencimentoAtual: null,
       };
 
-      const vm = mapContratoToViewModel(contrato, "porciuncula_prefeitura");
+      const vm = mapContratoToViewModel(contrato, "porciuncula-rj");
 
       expect(vm.fornecedorCpfCnpjMascarado).toBe("Não informado");
       expect(vm.dataInicioFormatada).toBe("Não informada");
@@ -656,10 +635,7 @@ describe("obras/view-model", () => {
         vencimentoAtual: null,
       };
 
-      const vmSuspenso = mapContratoToViewModel(
-        suspenso,
-        "porciuncula_prefeitura",
-      );
+      const vmSuspenso = mapContratoToViewModel(suspenso, "porciuncula-rj");
       expect(vmSuspenso.statusLabel).toBe("Suspenso");
       expect(vmSuspenso.statusBadgeVariant).toBe("warning");
 
@@ -669,10 +645,7 @@ describe("obras/view-model", () => {
         status: "cancelado",
       };
 
-      const vmCancelado = mapContratoToViewModel(
-        cancelado,
-        "porciuncula_prefeitura",
-      );
+      const vmCancelado = mapContratoToViewModel(cancelado, "porciuncula-rj");
       expect(vmCancelado.statusLabel).toBe("Cancelado");
       expect(vmCancelado.statusBadgeVariant).toBe("danger");
     });
@@ -747,7 +720,7 @@ describe("obras/view-model", () => {
     it("deve mapear empenhos e calcular total acumulado quando não fornecido", () => {
       const obraComEmpenhos: ObraDTO = {
         idProjeto: "99887",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         nomeObra: "REFORMA DE ESCOLA MUNICIPAL",
         situacao: "em_execucao",
         orgaoResponsavel: "SECRETARIA DE EDUCACAO",
@@ -791,10 +764,7 @@ describe("obras/view-model", () => {
         ],
       };
 
-      const vm = buildObraDetalheViewModel(
-        obraComEmpenhos,
-        "porciuncula_prefeitura",
-      );
+      const vm = buildObraDetalheViewModel(obraComEmpenhos, "porciuncula-rj");
 
       expect(vm.quantidadeEmpenhosFederais).toBe(2);
       expect(vm.valorTotalEmpenhadoFederal).toBe(350000);

@@ -218,5 +218,37 @@ describe("getEducacaoSiope", () => {
       expect(semPercentual.minimos.mde.resultado).toBe("sem_dado");
       expect(semPercentual.minimos.mde.limite).toBe(25);
     });
+
+    it("marca como dado a conferir o fundeb de ano encerrado acima de 100%", async () => {
+      await seedEducacaoSiope([
+        {
+          portalSlug: PORTAL_A,
+          ano: 2024,
+          situacao: "encerrado",
+          percentualAplicadoFundebProfissionais: 100.5,
+        },
+        {
+          portalSlug: PORTAL_A,
+          ano: 2026,
+          periodo: 3,
+          situacao: "parcial",
+          percentualAplicadoFundebProfissionais: 102.2,
+        },
+      ]);
+
+      const encerrado = await getEducacaoSiope({
+        portalSlug: PORTAL_A,
+        ano: 2024,
+      });
+      const parcial = await getEducacaoSiope({
+        portalSlug: PORTAL_A,
+        ano: 2026,
+      });
+
+      expect(encerrado.minimos.fundebProfissionais.resultado).toBe(
+        "dado_a_conferir",
+      );
+      expect(parcial.minimos.fundebProfissionais.resultado).toBe("parcial");
+    });
   });
 });

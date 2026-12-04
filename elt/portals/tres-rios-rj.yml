@@ -1,0 +1,13 @@
+slug: tres-rios-rj
+display_name: Prefeitura de Três Rios
+uf: RJ
+cod_ibge: 3306008
+portal_url: ''
+base_host: ''
+cidade_clean: TRES RIOS
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/tres-rios-rj.png
+cnpj_prefeitura: '29138377000193'

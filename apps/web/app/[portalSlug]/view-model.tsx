@@ -10,7 +10,12 @@ import {
   getPartialYearPeriod,
 } from "@transparencia/ui";
 import { env } from "@/env";
+import { lrfDividaEntrada } from "@/lib/divida-lrf";
 import { buildAlertaUrl } from "@/lib/radar-url";
+import type {
+  EmendasResumoEntrada,
+  LrfPessoalEntrada,
+} from "@/lib/situacao-cidade";
 import {
   buildRankingTrend,
   isDestaqueEvolucaoIdeb,
@@ -125,6 +130,9 @@ function buildEducacaoResumoCard(resumo: ResumoEducacaoRaw, exercicio: number) {
     rankingTexto: rankingValido
       ? `${resumo.posicaoRanking}º de ${resumo.totalMunicipios} municípios`
       : null,
+    rankingFraseEstado: rankingValido
+      ? `${resumo.posicaoRanking}º entre ${resumo.totalMunicipios} municípios do estado no Ideb`
+      : null,
     rankingVariacaoTexto: rankingTrend?.value ?? null,
     rankingVariacaoTom,
     exercicioDespesa: exercicio,
@@ -235,6 +243,51 @@ function buildObrasMiniMap(obrasPreview: VisaoGeralRawData["obrasPreview"]) {
   })();
 
   return { obrasMiniMapMarkers, obrasMapCenter };
+}
+
+/** RGF de pessoal da home: sem RGF no ano (ou consulta que falhou), o card não existe. */
+function buildLrfPessoalDaHome(
+  lrf: VisaoGeralRawData["lrfPessoal"],
+  ano: number,
+): LrfPessoalEntrada | null {
+  if (!lrf?.rgf) return null;
+  return {
+    ano,
+    periodo: lrf.rgf.periodo,
+    periodicidade: lrf.rgf.periodicidade,
+    percentualDespesaPessoal: lrf.rgf.percentualDespesaPessoal,
+    despesaPessoal12Meses: lrf.rgf.despesaPessoal12Meses,
+    receitaCorrenteLiquidaAjustada: lrf.rgf.receitaCorrenteLiquidaAjustada,
+    statusLrf: lrf.rgf.statusLrf,
+    limites: lrf.limitesLrf,
+    dadoAConferir: lrf.rgf.dadoAConferir,
+    ocultoPorAnoAnterior: lrf.rgf.ocultoPorAnoAnterior,
+  };
+}
+
+/** Emendas federais da home: sem dado do mart ou com falha da consulta, nada é mostrado. */
+function buildEmendasResumoDaHome(
+  emendasFederais: VisaoGeralRawData["emendasFederais"],
+  ano: number,
+): EmendasResumoEntrada | null {
+  const emendas = emendasFederais?.emendas;
+  if (!emendas) return null;
+  const { totais } = emendas;
+  // Ano sem pagamento: o card fica com a linha "nenhuma emenda paga", só se a cidade tem emendas em outros anos.
+  if (
+    totais.quantidadeEmendas === 0 &&
+    !emendasFederais.temEmendasEmOutrosAnos
+  ) {
+    return null;
+  }
+  return {
+    ano,
+    recebidoFavorecido: totais.recebidoFavorecido,
+    pagoEmenda: totais.pagoEmenda,
+    quantidadeEmendas: totais.quantidadeEmendas,
+    quantidadeChegou: totais.quantidadeChegou,
+    dataArquivo: emendas.dataArquivo,
+  };
 }
 
 export function buildVisaoGeralViewModel(raw: VisaoGeralRawData) {
@@ -456,38 +509,69 @@ export function buildVisaoGeralViewModel(raw: VisaoGeralRawData) {
     dataAtualizacao === "N/D"
       ? `Dados de ${selectedYear}`
       : `Dados de ${selectedYear}, atualizados em ${dataAtualizacao}`;
-  const detailShortcuts = [
-    {
-      label: "Despesas",
-      title: "Em que a Prefeitura gastou",
-      url: routeUrl("/despesas"),
-      summary: buildResumoDespesas(
-        execSummary.totalPago,
-        selectedYear,
-        isCurrentYear,
-      ),
-    },
-    {
-      label: "Licitações e Contratos",
-      title: "Compras e contratações",
-      url: routeUrl("/licitacoes"),
-      summary: buildResumoContratacoes(
-        raw.totalContratacoes,
-        selectedYear,
-        isCurrentYear,
-      ),
-    },
-    {
-      label: "Pessoal",
-      title: "Servidores e folha de pagamento",
-      url: routeUrl("/pessoal"),
-      summary: buildResumoPessoal(
-        raw.totalProfissionais,
-        raw.mesReferenciaPessoal,
-        selectedYear,
-      ),
-    },
-  ].map(({ summary, ...shortcut }) => ({
+  // Sem portal municipal, despesas e receitas não têm de onde vir: os atalhos levam só às páginas com conteúdo real.
+  const somenteFederalEstadual = raw.semProvedorMunicipal;
+  const detailShortcuts = (
+    somenteFederalEstadual
+      ? [
+          {
+            label: "Execução Orçamentária",
+            title: "Dinheiro em caixa e nos bancos",
+            url: routeUrl("/orcamento"),
+            summary: null,
+          },
+          {
+            label: "Pessoal",
+            title: "Limite de gasto com pessoal",
+            url: routeUrl("/pessoal"),
+            summary: null,
+          },
+          {
+            label: "Previdência",
+            title: "Caixa do instituto de aposentadoria",
+            url: routeUrl("/previdencia"),
+            summary: null,
+          },
+          {
+            label: "Licitações e Contratos",
+            title: "Compras e contratos declarados ao Tribunal de Contas",
+            url: routeUrl("/licitacoes"),
+            summary: null,
+          },
+        ]
+      : [
+          {
+            label: "Despesas",
+            title: "Em que a Prefeitura gastou",
+            url: routeUrl("/despesas"),
+            summary: buildResumoDespesas(
+              execSummary.totalPago,
+              selectedYear,
+              isCurrentYear,
+            ),
+          },
+          {
+            label: "Licitações e Contratos",
+            title: "Compras e contratações",
+            url: routeUrl("/licitacoes"),
+            summary: buildResumoContratacoes(
+              raw.totalContratacoes,
+              selectedYear,
+              isCurrentYear,
+            ),
+          },
+          {
+            label: "Pessoal",
+            title: "Servidores e folha de pagamento",
+            url: routeUrl("/pessoal"),
+            summary: buildResumoPessoal(
+              raw.totalProfissionais,
+              raw.mesReferenciaPessoal,
+              selectedYear,
+            ),
+          },
+        ]
+  ).map(({ summary, ...shortcut }) => ({
     ...shortcut,
     title: summary ?? shortcut.title,
   }));
@@ -556,6 +640,8 @@ export function buildVisaoGeralViewModel(raw: VisaoGeralRawData) {
     radarCivicoFeed,
     licitacoesEmAndamentoCount: raw.licitacoesEmAndamentoCount ?? 0,
     orcamentoDetailUrl: routeUrl("/orcamento"),
+    /** Seção do caixa na página de orçamento, com o ano escolhido preservado. */
+    caixaDetailUrl: `${routeUrl("/orcamento")}#disponibilidade-caixa`,
     receitasDetailUrl: routeUrl("/receitas"),
     obrasDetailUrl: buildNavUrl({
       path: "/obras",
@@ -567,6 +653,13 @@ export function buildVisaoGeralViewModel(raw: VisaoGeralRawData) {
     minimoSaude: raw.minimoSaude,
     minimoEducacao: raw.minimoEducacao,
     situacaoHome: raw.situacaoHome,
+    lrfPessoal: buildLrfPessoalDaHome(raw.lrfPessoal, selectedYear),
+    lrfDivida: lrfDividaEntrada(raw.lrfDivida),
+    orcamentoDividaUrl: `${routeUrl("/orcamento")}#divida`,
+    lrfDetailUrl: routeUrl("/pessoal"),
+    emendasResumo: buildEmendasResumoDaHome(raw.emendasFederais, selectedYear),
+    emendasDetailUrl: routeUrl("/emendas"),
+    somenteFederalEstadual,
     decimoTerceiroHome: raw.decimoTerceiro
       ? {
           pago: raw.decimoTerceiro.pago,
@@ -760,14 +853,6 @@ export function getBadgeMetodologia(
     return "Fluxo em Aberto";
   }
 
-  if (alerta.tipoAnomalia === "desconto_nulo_pregao") {
-    return "Competitividade PNCP";
-  }
-
-  if (alerta.tipoAnomalia === "desagio_extremo_inexequibilidade") {
-    return "Risco de Inexequibilidade";
-  }
-
   if (alerta.tipoAnomalia === "inconsistencia_vinculo_pessoal") {
     return "Harmonização Cadastral";
   }
@@ -832,12 +917,6 @@ export function getCardTitulo(
   if (alerta.tipoAnomalia === "retencao_patronal_rpps") {
     return "Retenção de Contribuição Patronal (RPPS)";
   }
-  if (alerta.tipoAnomalia === "desconto_nulo_pregao") {
-    return "Desconto Nulo em Pregão";
-  }
-  if (alerta.tipoAnomalia === "desagio_extremo_inexequibilidade") {
-    return "Risco de Inexequibilidade Contratual";
-  }
   if (alerta.tipoAnomalia === "inconsistencia_vinculo_pessoal") {
     return "Inconsistência em Vínculos de Pessoal";
   }
@@ -870,7 +949,7 @@ export function getCardCtaLabel(
     return `Explorar Despesas de ${nomeFuncao}`;
   }
   if (alerta.tipoAnomalia === "concentracao_dispensa") {
-    return "Examinar Licitações e Compras";
+    return "Ver as licitações do ano";
   }
   if (alerta.tipoAnomalia === "opacidade_gastos_genericos") {
     return "Fiscalizar Gastos Genéricos";
@@ -880,12 +959,6 @@ export function getCardCtaLabel(
   }
   if (alerta.tipoAnomalia === "retencao_patronal_rpps") {
     return "Verificar Repasse Patronal";
-  }
-  if (alerta.tipoAnomalia === "desconto_nulo_pregao") {
-    return "Auditar Itens do Pregão";
-  }
-  if (alerta.tipoAnomalia === "desagio_extremo_inexequibilidade") {
-    return "Verificar Propostas Homologadas";
   }
   if (alerta.tipoAnomalia === "inconsistencia_vinculo_pessoal") {
     return "Auditar Vínculos Cadastrais";
@@ -905,7 +978,7 @@ export function getCardCtaLabel(
 export function getCardCtaUrl(
   alerta: Pick<RadarCivicoAlertaDTO, "tipoAnomalia"> &
     Partial<
-      Pick<RadarCivicoAlertaDTO, "portalSlug" | "ano" | "licitacaoNumero">
+      Pick<RadarCivicoAlertaDTO, "portalSlug" | "ano" | "numeroControlePncp">
     >,
   portalSlug: string,
   anoContexto?: number,
@@ -914,7 +987,6 @@ export function getCardCtaUrl(
     portalSlug: alerta.portalSlug || portalSlug,
     tipoAnomalia: alerta.tipoAnomalia,
     ano: alerta.ano || anoContexto,
-    licitacaoNumero: alerta.licitacaoNumero,
   });
 }
 
@@ -1000,12 +1072,6 @@ export function buildRadarCivicoCards(
       if (alerta.tipoAnomalia === "retencao_patronal_rpps") {
         return "Passivo Tolerado";
       }
-      if (alerta.tipoAnomalia === "desconto_nulo_pregao") {
-        return "Margem Esperada";
-      }
-      if (alerta.tipoAnomalia === "desagio_extremo_inexequibilidade") {
-        return "Limite de Exequibilidade";
-      }
       if (alerta.tipoAnomalia === "inconsistencia_vinculo_pessoal") {
         return "Padrão Constitucional";
       }
@@ -1031,18 +1097,6 @@ export function buildRadarCivicoCards(
         return {
           label: "Art. 40 da CF/88",
           url: urlLegislacao("constituicao", "art40"),
-        };
-      }
-      if (alerta.tipoAnomalia === "desconto_nulo_pregao") {
-        return {
-          label: "Art. 5º da Lei nº 14.133/2021",
-          url: urlLegislacao("lei14133", "art5"),
-        };
-      }
-      if (alerta.tipoAnomalia === "desagio_extremo_inexequibilidade") {
-        return {
-          label: "Art. 59, III da Lei nº 14.133/2021",
-          url: urlLegislacao("lei14133", "art59"),
         };
       }
       if (alerta.tipoAnomalia === "inconsistencia_vinculo_pessoal") {
@@ -1083,7 +1137,6 @@ export function buildRadarCivicoCards(
         portalSlug: alerta.portalSlug || portalSlug,
         tipoAnomalia: alerta.tipoAnomalia,
         ano: alerta.ano || anoContexto,
-        licitacaoNumero: alerta.licitacaoNumero,
       },
       {
         entidade,
@@ -1107,7 +1160,6 @@ export function buildRadarCivicoCards(
       if (
         alerta.tipoAnomalia === "rombo_caixa" ||
         alerta.tipoAnomalia === "inadimplencia_aporte_rpps" ||
-        alerta.tipoAnomalia === "desconto_nulo_pregao" ||
         alerta.tipoAnomalia === "dependencia_transferencias" ||
         alerta.tipoAnomalia === "desidratacao_patrimonio_rpps"
       ) {
@@ -1127,8 +1179,6 @@ export function buildRadarCivicoCards(
       if (
         alerta.tipoAnomalia === "concentracao_dispensa" ||
         alerta.tipoAnomalia === "opacidade_gastos_genericos" ||
-        alerta.tipoAnomalia === "desconto_nulo_pregao" ||
-        alerta.tipoAnomalia === "desagio_extremo_inexequibilidade" ||
         alerta.tipoAnomalia === "dependencia_transferencias" ||
         alerta.tipoAnomalia === "despesa_pessoal_limite_lrf"
       ) {
@@ -1147,8 +1197,6 @@ export function buildRadarCivicoCards(
       if (
         alerta.tipoAnomalia === "concentracao_dispensa" ||
         alerta.tipoAnomalia === "opacidade_gastos_genericos" ||
-        alerta.tipoAnomalia === "desconto_nulo_pregao" ||
-        alerta.tipoAnomalia === "desagio_extremo_inexequibilidade" ||
         alerta.tipoAnomalia === "dependencia_transferencias" ||
         alerta.tipoAnomalia === "despesa_pessoal_limite_lrf"
       ) {

@@ -1,0 +1,33 @@
+portal_slug,dominio,ano,periodicidade,periodo,classificacao,nota
+cachoeiras-de-macacu-rj,divida,2021,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+engenheiro-paulo-de-frontin-rj,divida,2022,quadrimestral,3,erro_da_fonte,"receita 33,7 mi vs mediana 100,1 mi da série não marcada (34%): receita lançada parcial; percentual distorcido pelo denominador"
+engenheiro-paulo-de-frontin-rj,divida,2026,quadrimestral,1,erro_da_fonte,"receita 68,3 mi vs mediana 112,5 mi da série não marcada (61%) com o gasto estável e a receita recuperada no q2 (117,9 mi): receita lançada parcial; aprovada pelo Julio"
+engenheiro-paulo-de-frontin-rj,divida,2026,quadrimestral,2,variacao_real,"receita 117,9 mi vs mediana 115,0 mi da série não marcada (103%): falso positivo da marca dos vizinhos, valor coerente com a série própria"
+engenheiro-paulo-de-frontin-rj,pessoal,2022,quadrimestral,3,erro_da_fonte,"receita 33,7 mi vs mediana 100,1 mi da série não marcada (34%); gasto 56,6 mi (100% da mediana): receita lançada parcial; gasto estável"
+engenheiro-paulo-de-frontin-rj,pessoal,2026,quadrimestral,1,erro_da_fonte,"receita 68,3 mi vs mediana 112,5 mi da série não marcada (61%); gasto 69,2 mi (104% da mediana) e receita recuperada no q2 (117,9 mi): receita lançada parcial, o percentual de 101,19% é distorcido pelo denominador; aprovada pelo Julio"
+engenheiro-paulo-de-frontin-rj,pessoal,2026,quadrimestral,2,variacao_real,"receita 117,9 mi vs mediana 115,0 mi da série não marcada (103%); gasto 73,1 mi (108% da mediana): falso positivo da marca dos vizinhos, valor coerente com a série própria"
+itaguai-rj,divida,2021,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+itaguai-rj,divida,2023,quadrimestral,1,erro_da_fonte,"receita 317,8 mi vs mediana 923,9 mi da série não marcada (34%): receita lançada parcial; percentual distorcido pelo denominador"
+itaguai-rj,divida,2023,quadrimestral,2,indeterminado,"receita 581,1 mi vs mediana 940,0 mi da série não marcada (62%): a evidência não decide"
+itaguai-rj,divida,2023,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+itaguai-rj,pessoal,2023,quadrimestral,1,erro_da_fonte,"receita 316,6 mi vs mediana 916,6 mi da série não marcada (35%); gasto 499,8 mi (105% da mediana): receita lançada parcial; gasto estável"
+itaguai-rj,pessoal,2023,quadrimestral,2,indeterminado,"receita 578,7 mi vs mediana 922,6 mi da série não marcada (63%); gasto 550,4 mi (99% da mediana): a evidência não decide"
+mangaratiba-rj,divida,2025,quadrimestral,2,erro_da_fonte,"receita ausente no demonstrativo de dívida; a RCL do mesmo período no RGF de pessoal (537,9 mi) dá cerca de 29,5%, coerente com a série; aprovada pelo Julio"
+mangaratiba-rj,divida,2025,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+mendes-rj,divida,2021,quadrimestral,2,indeterminado,"receita 96,3 mi vs mediana 132,8 mi da série não marcada (73%): a evidência não decide"
+mendes-rj,divida,2021,quadrimestral,3,erro_da_fonte,"receita 24,1 mi vs mediana 126,9 mi da série não marcada (19%): receita lançada parcial; percentual distorcido pelo denominador"
+mendes-rj,pessoal,2021,quadrimestral,1,indeterminado,série de referência insuficiente ou instável (2 períodos não marcados na janela)
+mendes-rj,pessoal,2021,quadrimestral,2,indeterminado,"receita 96,3 mi vs mediana 132,8 mi da série não marcada (73%); gasto 45,8 mi (80% da mediana): a evidência não decide"
+mendes-rj,pessoal,2021,quadrimestral,3,indeterminado,"receita 24,1 mi vs mediana 126,9 mi da série não marcada (19%); gasto 46,4 mi (78% da mediana): a evidência não decide"
+nilopolis-rj,pessoal,2026,quadrimestral,1,erro_da_fonte,"receita 0,3 mi vs mediana 531,9 mi da série não marcada (0%); gasto 184,9 mi (99% da mediana): receita lançada parcial; gasto estável"
+nilopolis-rj,pessoal,2026,quadrimestral,2,variacao_real,"receita 634,1 mi vs mediana 555,4 mi da série não marcada (114%); gasto 188,1 mi (100% da mediana): falso positivo da marca dos vizinhos, valor coerente com a série própria"
+rio-bonito-rj,divida,2022,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+rio-bonito-rj,divida,2023,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+seropedica-rj,divida,2023,quadrimestral,1,erro_da_fonte,"receita 1,8 mi vs mediana 412,0 mi da série não marcada (0%): receita lançada parcial; percentual distorcido pelo denominador"
+seropedica-rj,divida,2023,quadrimestral,2,variacao_real,"receita 369,1 mi vs mediana 422,8 mi da série não marcada (87%): falso positivo da marca dos vizinhos, valor coerente com a série própria"
+seropedica-rj,divida,2023,quadrimestral,3,erro_da_fonte,"receita 24,3 mi vs mediana 441,2 mi da série não marcada (6%): receita lançada parcial; percentual distorcido pelo denominador"
+seropedica-rj,divida,2025,quadrimestral,2,erro_da_fonte,"receita 141,9 mi vs mediana 454,6 mi da série não marcada (31%): receita lançada parcial; percentual distorcido pelo denominador"
+seropedica-rj,pessoal,2023,quadrimestral,1,indeterminado,"receita 1,8 mi vs mediana 412,0 mi da série não marcada (0%); gasto 320,4 mi (125% da mediana): a evidência não decide"
+seropedica-rj,pessoal,2023,quadrimestral,2,variacao_real,"receita 369,1 mi vs mediana 422,8 mi da série não marcada (87%); gasto 329,7 mi (126% da mediana): falso positivo da marca dos vizinhos, valor coerente com a série própria"
+seropedica-rj,pessoal,2023,quadrimestral,3,erro_da_fonte,"receita 24,3 mi vs mediana 441,2 mi da série não marcada (6%); gasto 257,9 mi (95% da mediana): receita lançada parcial; gasto estável"
+seropedica-rj,pessoal,2025,quadrimestral,2,erro_da_fonte,"receita 141,9 mi vs mediana 454,6 mi da série não marcada (31%); gasto 276,6 mi (95% da mediana): receita lançada parcial; gasto estável"

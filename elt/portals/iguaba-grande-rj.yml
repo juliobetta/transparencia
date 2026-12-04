@@ -1,0 +1,13 @@
+slug: iguaba-grande-rj
+display_name: Prefeitura de Iguaba Grande
+uf: RJ
+cod_ibge: 3301876
+portal_url: ''
+base_host: ''
+cidade_clean: IGUABA GRANDE
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/iguaba-grande-rj.png
+cnpj_prefeitura: 01615882000162

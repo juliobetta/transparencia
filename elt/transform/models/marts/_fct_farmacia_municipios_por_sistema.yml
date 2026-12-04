@@ -1,0 +1,37 @@
+version: 2
+
+models:
+  - name: fct_farmacia_municipios_por_sistema
+    description: "Municípios da UF com estoque na base da farmácia SUS por sistema de origem (hórus ou si_bnafar), na coleta estadual mais recente; sem_estoque agrupa os que não tinham registro. Por código da UF, sem portal_slug."
+    config:
+      contract:
+        enforced: true
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [codigo_uf, sigla_sistema_origem]
+    columns:
+      - name: codigo_uf
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: sigla_sistema_origem
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              values: [horus, si_bnafar, sem_estoque, sistema_nao_informado]
+              config:
+                severity: warn
+      - name: data_coleta
+        data_type: date
+        constraints:
+          - type: not_null
+      - name: total_municipios_no_sistema
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: total_municipios_uf
+        data_type: integer
+        constraints:
+          - type: not_null

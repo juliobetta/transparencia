@@ -25,9 +25,7 @@ describe("obras/loader", () => {
     });
 
     it("retorna o slug limpo quando válido", () => {
-      expect(requirePortalSlug(" porciuncula_prefeitura ")).toBe(
-        "porciuncula_prefeitura",
-      );
+      expect(requirePortalSlug(" porciuncula-rj ")).toBe("porciuncula-rj");
     });
   });
 
@@ -107,7 +105,7 @@ describe("obras/loader", () => {
       vi.mocked(dbModule.getObrasPorPortal).mockResolvedValue([
         {
           idProjeto: "OBR-001",
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           nomeObra: "Reforma da UBS",
           situacao: "em_execucao",
           orgaoResponsavel: "Secretaria de Saúde",
@@ -122,25 +120,23 @@ describe("obras/loader", () => {
         },
       ]);
 
-      const result = await loadObrasData("porciuncula_prefeitura", {
+      const result = await loadObrasData("porciuncula-rj", {
         ano: "2026",
         status: "em_execucao",
         busca: "UBS",
       });
 
-      expect(dbModule.getPortalConfig).toHaveBeenCalledWith(
-        "porciuncula_prefeitura",
-      );
+      expect(dbModule.getPortalConfig).toHaveBeenCalledWith("porciuncula-rj");
       expect(dbModule.getResumoObrasPorPortal).toHaveBeenCalledWith(
-        "porciuncula_prefeitura",
+        "porciuncula-rj",
         { ano: 2026 },
       );
       expect(dbModule.getObrasPorPortal).toHaveBeenCalledWith(
-        "porciuncula_prefeitura",
+        "porciuncula-rj",
         { ano: 2026 },
       );
 
-      expect(result.portalSlug).toBe("porciuncula_prefeitura");
+      expect(result.portalSlug).toBe("porciuncula-rj");
       expect(result.context.selectedYear).toBe(2026);
       expect(result.resumo.totalObras).toBe(5);
       expect(result.obras).toHaveLength(1);

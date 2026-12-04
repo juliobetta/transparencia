@@ -5,6 +5,63 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-04
+
+### 🌟 Destaques da Versão (Epic 28: Todas as cidades do RJ)
+* **Cidades sem portal municipal passam a ter página no portal:** municípios do Rio de Janeiro que não publicam num provedor próprio agora mostram orçamento, gasto com pessoal, dívida, previdência, saúde, educação, emendas federais, contratos do Tribunal de Contas e compras públicas a partir de fontes nacionais (Siconfi, SIOPS, SIOPE, CGU, ComprasGov), com aviso claro do que cada fonte cobre.
+* **Seletor de cidades por estado e região:** o cidadão escolhe a cidade por estado e região no menu lateral, no topo e na home; a página 404 também ajuda a achar a cidade.
+* **Dados inconsistentes não viram acusação:** quando a fonte traz um valor que foge do plausível (receita, dívida, gasto com pessoal, saldo de caixa), o portal mostra o valor oficial com o aviso de que precisa de conferência, sem veredito.
+* **Compras públicas mais completas:** a lista de compras ganhou busca, filtros, paginação e, quando a compra só aparece nos empenhos, uma licitação derivada com a lista de empenhos do processo.
+
+### ✨ Novas Funcionalidades (Added)
+* **Cidades sem provedor municipal:** cadastro por código IBGE, com brasão (ou selo neutro da UF), cobertura por seção, página explicativa nas seções sem dado, aviso de dados da cidade e menu "em breve". Orçamento, pessoal, previdência (evolução do patrimônio pelo Siconfi), disponibilidade em caixa e bancos do Tesouro e card do limite de gasto com pessoal na home.
+* **Seletor de cidades por estado e região** (`sidebar`, topo e home) e **página 404 própria**, com seletor de cidades e sem navegação lateral.
+* **Emendas federais:** em toda cidade com dado, com autor (todos os autores quando há mais de um), finalidade (subfunção, programa e ação), convênios e parcerias com objeto, beneficiário e valor pactuado, e explicação do que acontece quando o pago da União é zero ou quando autor e finalidade faltam. Card na home e data do arquivo da fonte em dd/mm/aaaa.
+* **Contratos do Tribunal de Contas (TCE-RJ):** contratos exibidos em cidades sem provedor, com aviso neutro quando a cidade não tem contratos no tribunal.
+* **Compras do PNCP:** lista única com busca, filtros e paginação no servidor (filtros na URL), modal de detalhe compartilhado, modalidade derivada do código por seed, economia zerada quando o homologado é igual ao estimado, e alertas de deságio agrupados por compra (ignoram valor simbólico, credenciamento e registro de preços).
+* **Licitação derivada dos empenhos:** processos que aparecem só nos empenhos entram na lista de `/licitacoes`, com data do primeiro empenho, totais, pagamento, link para o PNCP pelo número do processo e a lista de empenhos do processo (reservado, entregue/conferido e pago) em linhas expansíveis.
+* **Aviso de dados do ano incompletos** em `/saude` e na home, sem percentual, quando a transmissão do ano em andamento está incompleta; indicador 3.1 do SIOPS com nota quando as duas consultas divergem; explicação de que o Fundeb do ano em andamento pode passar de 100%.
+* **Caixa:** aviso neutro quando só os recursos livres estão negativos; saldo a descoberto só quando o caixa total é negativo.
+* **Painel interno de qualidade por cidade** (`fct_qualidade_por_cidade`), travado por variável de ambiente (uso interno).
+* **Rodapé de paginação** (`packages/ui`) com a faixa "mostrando" e o total.
+
+* **Compras do ComprasGov nas cidades sem portal próprio:** `/licitacoes` passa a listar as compras que a Prefeitura e os órgãos municipais (fundos, autarquias e Câmara) publicaram pelo ComprasGov, o sistema de compras do governo federal. Nas cidades em que só há essa fonte, um aviso acima da lista diz que ela pode estar incompleta e que isso não significa que a Prefeitura deixou de comprar; sem nenhuma compra, a tela diz "Não encontramos compras…", nunca "nenhuma compra". Nessas cidades não há percentual de cobertura, comparação nem alerta de licitação. Nas cidades com compras da Prefeitura direto no PNCP, o texto explica que os demais órgãos aparecem só pelo ComprasGov.
+* **Dívida da Prefeitura em `/orcamento`:** a seção "A Prefeitura deve mais do que tem?" (`#divida`), logo depois do dinheiro em caixa e nos bancos, mostra o percentual do limite legal em destaque, a dívida consolidada líquida do RGF (Siconfi) e a régua do limite (120% da receita corrente líquida, Resolução do Senado 40/2001), com alerta acima de 90% do limite (LRF art. 59 §1º III). O percentual do limite é cálculo do portal e a tela diz isso. Credor líquido aparece como "R$ X a mais do que devia", sem barra; sem dado, a seção não aparece. "Ver detalhes" traz a composição. A home só ganha o card da dívida quando ela está perto ou acima do limite, com link para `/orcamento#divida`; o card de gasto com pessoal segue com um indicador só.
+* **Ferramentas para carregar todas as cidades do RJ por ondas (uso interno):** o cadastro em lote aceita corte de população (cidades grandes ficam para uma onda à parte), o SIOPS baixa um TABNET por UF e falha só na cidade com lacuna, e um relatório por onda aplica a régua de publicação (RGF e SIOPS presentes, períodos a conferir classificados) e propõe a classificação com evidência. Nada muda nas telas.
+* **Só o ano recente bloqueia uma cidade; período antigo com dado inconsistente fica oculto com o motivo:** o último ano com RGF da cidade e o anterior (parâmetro `anos_recentes_que_bloqueiam`) decidem se ela vai ao ar; períodos mais antigos de dívida, pessoal e o indicador de transferências do SUS (SIOPS 3.1) com valores inconsistentes saem da tela, que explica por que, e `/pessoal` mostra quantos períodos deixou de mostrar. O relatório de qualidade ganhou a lista de períodos ocultos.
+* **Demonstrativo simplificado:** cidades que entregam o RGF Simplificado mostram só a dívida líquida e o limite.
+
+### 🏛️ Engenharia de Dados & Modelagem dbt (Data & Analytics)
+* **Fontes nacionais por cidade:** rodada única por cidade e fonte (Siconfi RGF/MSC, SIOPS, SIOPE, CGU, TCE-RJ, ObrasGov, CNES, ComprasGov) com workers em paralelo, retomada, status `partial` e log seguro. O RGF consulta só os períodos entregues, e a MSC patrimonial atualiza por competência mensal. Cadastro em lote por mesorregião ou códigos IBGE, com a região (mesorregião do IBGE) gravada e CNPJ da prefeitura lido do cadastro.
+* **Compras do ComprasGov:** `raw_comprasgov` filtrado por município e esfera municipal; o staging une API e ComprasGov com `origem_dado` e cobertura por cidade, e compras só do ComprasGov ficam fora das métricas e dos alertas de licitação. Cruzamentos de itens, compras e resultados também por `portal_slug`.
+* **Licitação derivada:** o mart deriva a licitação dos empenhos para processos fora da lista, com chave normalizada restrita à lista municipal e modalidade compatível entre empenho e licitação; o texto de busca das licitações é calculado uma vez no dbt, com índice GIN.
+* **Régua de publicação por cidade:** período publicado por fonte, prazo por fonte em `seed_fontes_coleta` (SIOPS e SIOPE em 60 dias), publicação por lacuna de fonte só com RGF carregado e vencido, bloqueio por série curta de pessoal só quando alcança o ano recente, e períodos com receita, dívida ou gasto com pessoal implausíveis marcados como dado a conferir.
+* **Dívida consolidada líquida do RGF** e marcação de receita inconsistente; limiares do desconto de licitação movidos para seed.
+* **Índices** nas compras e itens do PNCP; busca de fornecedor por subconsulta sem correlação.
+* **Ferramentas de produção:** cópia das tabelas raw para outro banco sem duplicar, com runbook e travas de conexão em `elt/core/db_guard`; atualização das fontes nacionais em fases; RGF do Siconfi só com o delta, teto de 5 cidades simultâneas e MSC com 3 cidades simultâneas, respeitando `Retry-After`; script de sondagem da MSC; recarga histórica do PNCP em janelas de 365 dias; ObrasGov e emendas federais em lote.
+
+### 🔧 Melhorias & Otimizações (Changed / Perf)
+* **Slugs dos portais no padrão `nome-uf`:** Porciúncula e Natividade migram de slug, com script de migração com paridade e reversão, redirecionamento das rotas e da API antigas e cadastro como fonte única dos apelidos legados.
+* **Sem literais de cidade no ELT:** os endpoints e o órgão do PNCP de cada município são resolvidos pelo cadastro, e os pacotes por cidade foram removidos; `llms.txt` e `llms-full.txt` são gerados a partir do cadastro.
+* **Lista de compras do PNCP** na tabela padrão do portal, sem filtro de valor estimado nem soma de valores.
+* **Radar de alertas** suspenso em cidades sem portal municipal até a análise das licitações.
+
+### ⚖️ Governança & Documentação Pública (Governance & Docs)
+* **`llms.txt` e `llms-full.txt`** regerados com as cidades cadastradas, incluindo as 14 cidades com mais de 200 mil habitantes, e atualizados com os empenhos do processo.
+* **Relatórios de qualidade por onda de cidades** com as classificações e as exceções aprovadas do SIOPS e do TCE estadual; glossário do cidadão com o ComprasGov.
+
+### 🗑️ Removido (Removed)
+* **Licitações do TCE-RJ:** a carga, os modelos e as telas das licitações que a Prefeitura declara ao Tribunal de Contas do Estado saíram, junto com o aviso "A lista pode estar incompleta" dos contratos e os blocos "Quais licitações da saúde/educação a Prefeitura declarou ao Tribunal de Contas" de `/saude` e `/educacao`. Ficam os contratos do TCE-RJ; a lista de licitações de `/licitacoes` segue vindo do PNCP. As emendas federais de "Para fiscalizar" continuam.
+* **API do PNCP e alertas de preço:** a carga pela API do PNCP e os alertas de preço do pipeline saíram; as compras passam a vir só do ComprasGov nas cidades sem portal próprio, e os alertas de preço em licitações ficam vazios até nova fonte.
+
+### 🐛 Correções & Refinamentos (Fixed & Polish)
+* **Card "Gasto com pessoal" da home no mesmo padrão de Saúde e Educação:** a régua abre com a pergunta ("O gasto com pessoal passou do limite?") e uma linha de status com "Em andamento" quando o período ainda não é o último do ano; o par "Aplicado / Limite legal" saiu por repetir essa linha, e os dois valores em reais ficam em destaque.
+* **Receita informada que foge dos períodos vizinhos não gera mais "acima do limite":** quando a receita corrente líquida de um período destoa dos dois vizinhos (erro de lançamento na fonte), o portal mostra o valor oficial sem barra e sem veredito, com o aviso de que parece inconsistente. Vale para a dívida e para o gasto com pessoal (que chegava a exibir 150% por causa da receita errada).
+* **Empenhos do processo:** valores grandes não estouram mais os cards do modal de contrato; a tabela de compras dos empenhos mostra entregue, liquidado e pago em colunas, com o total exato no rodapé; a consulta envia a modalidade da licitação, valida a rota e cancela a carga anterior, diferenciando erro de limite e de falha; a data da compra derivada é rotulada como primeiro empenho.
+* **Isolamento entre cidades:** a busca de licitações cruza o mart de busca por `portal_slug`, e os empenhos só casam com a licitação de mesma modalidade, ano e portal.
+* **Seletor de cidades e disponibilidade:** acessibilidade do seletor, abertura de uma região fecha as outras, barra de disponibilidade da farmácia proporcional e sem borda arredondada, e seção de contratos acima do limite escondida quando não há contratos.
+* **Carga das fontes:** leitura de JSONL só por quebra de linha, SIOPE sem dados tratado como coleta vazia, CNES completo em municípios grandes, desconto de item fora do intervalo do contrato anulado sem derrubar o build, e `sobre` e `sitemap` renderizados sob demanda para não consultar o banco no build.
+
 ## [2.1.0] - 2026-11-18
 
 ### 🌟 Destaques da Versão (13º salário com régua do ano anterior e regras da Farmácia SUS)

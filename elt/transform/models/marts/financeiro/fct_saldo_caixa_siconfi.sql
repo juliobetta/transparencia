@@ -6,18 +6,8 @@ fontes as (
     select * from {{ ref('seed_fontes_recursos_stn') }}
 ),
 
-vinculos_porciuncula as (
-    select * from {{ ref('seed_porciuncula_prefeitura_siconfi_orgaos') }}
-),
-
-vinculos_natividade as (
-    select * from {{ ref('seed_natividade_prefeitura_siconfi_orgaos') }}
-),
-
 vinculos as (
-    select * from vinculos_porciuncula
-    union all
-    select * from vinculos_natividade
+    select * from {{ ref('int_siconfi_orgaos_consolidadas') }}
 ),
 
 portais as (

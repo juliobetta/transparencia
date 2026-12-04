@@ -14,7 +14,7 @@ function makeRaw(
   return {
     context: { selectedYear: 2024, isCurrentYear: false },
     portalConfig: {
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       previdencia: {
         habilitado: true,
         sigla: "CAPREM",

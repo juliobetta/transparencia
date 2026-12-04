@@ -309,3 +309,11 @@ def test_coluna_mapeada_ausente_no_arquivo_falha_em_vez_de_virar_sem_dado(tmp_pa
 def test_populacao_inclui_o_ano_anterior_ao_primeiro_como_referencia():
     assert anos_da_populacao([202602, 202601, 202512]) == [2024, 2025, 2026]
     assert anos_da_populacao([]) == []
+
+
+def test_slugs_pedidos_prefere_a_lista_depois_o_portal_unico_e_por_fim_todos():
+    todos = ["a-zz", "b-zz", "c-zz"]
+
+    assert modulo.slugs_pedidos(["b-zz", "c-zz"], "a-zz", todos) == ["b-zz", "c-zz"]
+    assert modulo.slugs_pedidos(None, "a-zz", todos) == ["a-zz"]
+    assert modulo.slugs_pedidos(None, None, todos) == todos

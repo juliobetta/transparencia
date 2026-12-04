@@ -1,5 +1,10 @@
 import { getPartialYearPeriod } from "@transparencia/ui";
 import { CATEGORIA_REGIME_LABELS } from "@/lib/constants/pessoal";
+import {
+  contarPeriodosOcultos,
+  TEXTOS_DADO_A_CONFERIR,
+  TEXTOS_PERIODO_OCULTO,
+} from "@/lib/dado-a-conferir";
 import type { loadPessoalData } from "./loader";
 
 type PessoalRawData = Awaited<ReturnType<typeof loadPessoalData>>;
@@ -78,6 +83,15 @@ export function buildPessoalViewModel(raw: PessoalRawData) {
         alert: false,
       };
     }
+    if (rgf.dadoAConferir) {
+      return {
+        title: "Gasto com Pessoal (LRF)",
+        subtext: rgf.ocultoPorAnoAnterior
+          ? TEXTOS_PERIODO_OCULTO.motivo
+          : TEXTOS_DADO_A_CONFERIR.nota,
+        alert: false,
+      };
+    }
     if (statusLrf === "excedido") {
       return {
         title: "Gasto com Pessoal (LRF)",
@@ -113,6 +127,8 @@ export function buildPessoalViewModel(raw: PessoalRawData) {
   // Compara o mesmo período dos dois anos (3º com 3º quadrimestre); sem par, sem comparação.
   const folhaTrend = (() => {
     if (!rgf || !rgfAnterior || !periodoRgfAnteriorRotulo) return undefined;
+    // Comparar com um período a conferir (ou a partir dele) induziria a uma variação que não existe.
+    if (rgf.dadoAConferir || rgfAnterior.dadoAConferir) return undefined;
     const diff = Number(
       (
         rgf.percentualDespesaPessoal - rgfAnterior.percentualDespesaPessoal
@@ -228,7 +244,7 @@ export function buildPessoalViewModel(raw: PessoalRawData) {
 
   // Os limites valem para o Poder Executivo inteiro; com um órgão filtrado a barra induziria a comparar a parte com o todo.
   const barraLimitesLrf =
-    isEntidadeFiltrada || !limites || !rgf
+    isEntidadeFiltrada || !limites || !rgf || rgf.dadoAConferir
       ? null
       : {
           teto: limites.maximo,
@@ -257,6 +273,9 @@ export function buildPessoalViewModel(raw: PessoalRawData) {
     barraLimitesLrf,
     origemPercentual,
     percentualExibido,
+    dadoAConferirLrf: rgf?.dadoAConferir ?? false,
+    periodoOcultoLrf: rgf?.ocultoPorAnoAnterior ?? false,
+    periodosOcultos: contarPeriodosOcultos([rgf, rgfAnterior]),
     periodoRgfRotulo,
     rgf,
     notaFonteLrf: rgf

@@ -2,6 +2,22 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { loadEducacaoData } from "./loader";
 
+// Sem banco nos testes de página: nenhuma cidade fica sem provedor municipal e as consultas
+// da própria página (emendas estaduais, fontes, anos do Siope) respondem vazio. Sem isso, cada
+// teste esperava a conexão com o Postgres e estourava o limite de 5 s quando o banco não respondia.
+vi.mock("@transparencia/db", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@transparencia/db")>();
+  return {
+    ...original,
+    getPortalConfig: vi.fn().mockResolvedValue(null),
+    getEmendasEstaduais: vi
+      .fn()
+      .mockResolvedValue(original.emendasEstaduaisVazio),
+    getFontesEmendas: vi.fn().mockResolvedValue([]),
+    getAnosComSiope: vi.fn().mockResolvedValue([]),
+  };
+});
+
 type RawEducacaoData = Awaited<ReturnType<typeof loadEducacaoData>>;
 
 const { loadEducacaoDataMock } = vi.hoisted(() => ({
@@ -12,14 +28,19 @@ vi.mock("./loader", () => ({
   loadEducacaoData: loadEducacaoDataMock,
 }));
 
-// Mock do ResponsiveContainer do Recharts para renderizar com largura e altura fixas em testes JSDOM
+// Os testes de página não inspecionam o desenho dos gráficos: os contêineres viram vazios para o JSDOM
+// não calcular o SVG do Recharts (custo alto sob carga paralela, que estourava o limite de 5 s).
 vi.mock("recharts", async () => {
   const original = await vi.importActual<Record<string, unknown>>("recharts");
+  const containerVazio = () => null;
   return {
     ...original,
-    ResponsiveContainer: ({ children }: { children: React.ReactNode }) => (
-      <div style={{ width: 800, height: 300 }}>{children}</div>
-    ),
+    ResponsiveContainer: containerVazio,
+    AreaChart: containerVazio,
+    BarChart: containerVazio,
+    ComposedChart: containerVazio,
+    LineChart: containerVazio,
+    PieChart: containerVazio,
   };
 });
 
@@ -29,9 +50,9 @@ function makeRawEducacaoData(
   overrides: Partial<RawEducacaoData> = {},
 ): RawEducacaoData {
   return {
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     portalConfig: {
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       displayName: "Prefeitura Municipal de Porciúncula",
       cidadeClean: "Porciúncula",
       municipioNome: "Porciúncula",
@@ -41,7 +62,7 @@ function makeRawEducacaoData(
     allMetrics: [
       {
         educacaoMetricaId: "1",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         codIbge: 3304102,
         ano: 2021,
         rede: "municipal",
@@ -58,7 +79,7 @@ function makeRawEducacaoData(
       },
       {
         educacaoMetricaId: "2",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2023,
         codIbge: 3304102,
         rede: "municipal",
@@ -75,7 +96,7 @@ function makeRawEducacaoData(
       },
       {
         educacaoMetricaId: "3",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         codIbge: 3304102,
         ano: 2025,
         rede: "municipal",
@@ -92,7 +113,7 @@ function makeRawEducacaoData(
       },
       {
         educacaoMetricaId: "4",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         codIbge: 3304102,
         ano: 2025,
         rede: "municipal",
@@ -109,7 +130,7 @@ function makeRawEducacaoData(
       },
     ],
     resumo: {
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2025,
       notaIdeb: 5.9,
       crescimentoPontosIdeb: 1.4,
@@ -130,7 +151,7 @@ function makeRawEducacaoData(
     contratos: [
       {
         contratoId: "ctr_pnae_1",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2025,
         empresaId: "1",
         contratoNumero: "0443/25",
@@ -157,7 +178,7 @@ function makeRawEducacaoData(
       },
       {
         contratoId: "ctr_pnate_2",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2025,
         empresaId: "2",
         contratoNumero: "0550/25",
@@ -184,7 +205,7 @@ function makeRawEducacaoData(
       },
       {
         contratoId: "ctr_locacao_3",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2025,
         empresaId: "1",
         contratoNumero: "0034/26",
@@ -212,7 +233,7 @@ function makeRawEducacaoData(
       },
       {
         contratoId: "ctr_outros_4",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2025,
         empresaId: "1",
         contratoNumero: "0453/25",
@@ -262,7 +283,7 @@ function makeRawEducacaoData(
     },
     matriculas: null,
     siope: {
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2025,
       atual: null,
       minimos: {
@@ -317,6 +338,8 @@ function makeRawEducacaoData(
       totalMunicipiosCicloAnterior: 92,
     },
     rankingAnosFinais: null,
+    semPortalMunicipal: false,
+    fiscalizacaoFederal: null,
     searchParams: {},
     ...overrides,
   };
@@ -331,7 +354,7 @@ describe("EducacaoPage (Server Component)", () => {
     loadEducacaoDataMock.mockResolvedValue(makeRawEducacaoData());
 
     const PageComponent = await EducacaoPage({
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
       searchParams: Promise.resolve({}),
     });
 
@@ -421,7 +444,7 @@ describe("EducacaoPage (Server Component)", () => {
     );
     render(
       await EducacaoPage({
-        params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+        params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
         searchParams: Promise.resolve({}),
       }),
     );
@@ -486,11 +509,35 @@ describe("EducacaoPage (Server Component)", () => {
     );
   });
 
+  it("sem portal municipal: omite 'Quanto do que a Prefeitura reservou' e mostra só as emendas da educação", async () => {
+    loadEducacaoDataMock.mockResolvedValue(
+      makeRawEducacaoData({
+        semPortalMunicipal: true,
+        fiscalizacaoFederal: {
+          emendas: null,
+          favorecidos: null,
+        },
+      }),
+    );
+    const { container } = render(
+      await EducacaoPage({
+        params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+    expect(
+      screen.queryByText(/Quanto do que a Prefeitura reservou/),
+    ).toBeNull();
+    expect(container.textContent).not.toMatch(/Como mudou ao longo dos anos/);
+    // Sem licitação nem emenda da área, a seção some, sem texto de lacuna.
+    expect(screen.queryByText("Para fiscalizar")).toBeNull();
+  });
+
   it("mantém o hero no topo e põe o aprendizado logo depois, antes das seções financeiras", async () => {
     loadEducacaoDataMock.mockResolvedValue(makeRawEducacaoData());
     render(
       await EducacaoPage({
-        params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+        params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
         searchParams: Promise.resolve({}),
       }),
     );
@@ -519,7 +566,7 @@ describe("EducacaoPage (Server Component)", () => {
     );
 
     const PageComponent = await EducacaoPage({
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
       searchParams: Promise.resolve({ contratoNumero: "0443/25" }),
     });
 
@@ -542,7 +589,7 @@ describe("EducacaoPage (Server Component)", () => {
     loadEducacaoDataMock.mockResolvedValue(makeRawEducacaoData());
 
     const PageComponent = await EducacaoPage({
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
       searchParams: Promise.resolve({}),
     });
 
@@ -575,7 +622,7 @@ describe("EducacaoPage (Server Component)", () => {
     loadEducacaoDataMock.mockResolvedValue(makeRawEducacaoData());
 
     const PageComponent = await EducacaoPage({
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
       searchParams: Promise.resolve({}),
     });
 
@@ -589,7 +636,7 @@ describe("EducacaoPage (Server Component)", () => {
     loadEducacaoDataMock.mockResolvedValue(makeRawEducacaoData());
 
     const PageComponent = await EducacaoPage({
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
       searchParams: Promise.resolve({}),
     });
 
@@ -636,7 +683,7 @@ describe("EducacaoPage (Server Component)", () => {
     loadEducacaoDataMock.mockResolvedValue(makeRawEducacaoData());
 
     const PageComponent = await EducacaoPage({
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
       searchParams: Promise.resolve({}),
     });
 
@@ -660,7 +707,7 @@ describe("EducacaoPage (Server Component)", () => {
     loadEducacaoDataMock.mockResolvedValue(makeRawEducacaoData());
 
     const PageComponent = await EducacaoPage({
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
       searchParams: Promise.resolve({}),
     });
 
@@ -724,7 +771,7 @@ describe("EducacaoPage (Server Component)", () => {
     );
     render(
       await EducacaoPage({
-        params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+        params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
         searchParams: Promise.resolve({}),
       }),
     );
@@ -751,7 +798,7 @@ describe("EducacaoPage (Server Component)", () => {
     loadEducacaoDataMock.mockResolvedValue(
       makeRawEducacaoData({
         matriculas: {
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           anoCenso: 2024,
           matriculasEducacaoInfantil: 668,
           matriculasEnsinoFundamental: 1303,
@@ -761,7 +808,7 @@ describe("EducacaoPage (Server Component)", () => {
     );
     render(
       await EducacaoPage({
-        params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+        params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
         searchParams: Promise.resolve({}),
       }),
     );
@@ -782,7 +829,7 @@ describe("EducacaoPage (Server Component)", () => {
     loadEducacaoDataMock.mockResolvedValue(makeRawEducacaoData());
     render(
       await EducacaoPage({
-        params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+        params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
         searchParams: Promise.resolve({}),
       }),
     );
@@ -797,7 +844,7 @@ describe("EducacaoPage (Server Component)", () => {
     loadEducacaoDataMock.mockResolvedValue(
       makeRawEducacaoData({
         origemRecursos: {
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2025,
           nomeOrgao: "Fundo Municipal de Educação",
           anoMin: 2020,
@@ -825,7 +872,7 @@ describe("EducacaoPage (Server Component)", () => {
     );
     render(
       await EducacaoPage({
-        params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+        params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
         searchParams: Promise.resolve({}),
       }),
     );
@@ -852,7 +899,7 @@ describe("EducacaoPage (Server Component)", () => {
     loadEducacaoDataMock.mockResolvedValue(makeRawEducacaoData());
     render(
       await EducacaoPage({
-        params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+        params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
         searchParams: Promise.resolve({}),
       }),
     );
@@ -870,7 +917,7 @@ describe("EducacaoPage (Server Component)", () => {
       loadEducacaoDataMock.mockResolvedValue(makeRawEducacaoData());
       const { container } = render(
         await EducacaoPage({
-          params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+          params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
           searchParams: Promise.resolve(searchParams),
         }),
       );
@@ -934,7 +981,7 @@ describe("EducacaoPage (Server Component)", () => {
       );
       const { container } = render(
         await EducacaoPage({
-          params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+          params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
           searchParams: Promise.resolve({}),
         }),
       );

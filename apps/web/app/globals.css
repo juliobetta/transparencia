@@ -537,3 +537,8 @@ h3,
 .dark .mapa-tema-imagem {
   filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
 }
+
+/* Página 404: sem contexto de cidade, a navegação lateral e a barra do celular saem. */
+body:has([data-pagina-nao-encontrada]) [data-navegacao-cidade] {
+  display: none;
+}

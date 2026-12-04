@@ -28,6 +28,7 @@ __pycache__
 .csvdocs/
 *.csv
 !elt/transform/seeds/*.csv
+!_bmad-output/implementation-artifacts/classificacoes-propostas-*.csv
 .mypy_cache/
 .ruff_cache/
 .pre-commit/

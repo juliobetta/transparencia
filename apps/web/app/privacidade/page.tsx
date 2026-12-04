@@ -29,7 +29,7 @@ const sections = [
 ] as const;
 
 const commitments = [
-  "Coletamos apenas seu e-mail, e só se você se inscrever no boletim.",
+  "Coletamos apenas seu e-mail, e só se você se inscrever no boletim ou no aviso de dados da cidade.",
   "Inscrição confirmada por link enviado a você (double opt-in).",
   "Telemetria anônima, sem rastreamento entre sites.",
   "Seus dados nunca são vendidos, alugados ou compartilhados.",
@@ -165,7 +165,8 @@ export default function PrivacidadePage() {
               <li>
                 <strong>Endereço de e-mail (voluntário):</strong> coletado
                 exclusivamente quando o cidadão opta por se inscrever no boletim
-                cívico informativo. O cadastro exige confirmação individual por
+                cívico informativo ou no aviso de que os dados de uma cidade
+                chegaram ao portal. O cadastro exige confirmação individual por
                 meio de link exclusivo enviado à caixa postal do solicitante (
                 <strong>double opt-in</strong>), impedindo inscrições indevidas
                 por terceiros.
@@ -194,7 +195,10 @@ export default function PrivacidadePage() {
                 <dd className="text-mute text-sm leading-6">
                   Envio de boletins informativos cívicos sobre a execução
                   orçamentária, alertas fiscais e atualizações do portal
-                  MaisTransparencia.
+                  MaisTransparencia, e aviso de quando uma cidade que ainda não
+                  tem os dados do portal da Prefeitura passar a tê-los. A
+                  inscrição é por cidade, e o cancelamento vale para os dois
+                  usos.
                 </dd>
               </div>
               <div className="grid gap-1 px-5 py-4 sm:grid-cols-[10rem_1fr] sm:gap-6">

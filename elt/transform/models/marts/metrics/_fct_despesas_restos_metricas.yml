@@ -58,15 +58,15 @@ unit_tests:
       - input: ref('fct_despesas')
         rows:
           # Dívida de 2021 pendente em 2025
-          - { despesa_id: "D1", empenho_id: "E1", portal_slug: "porciuncula_prefeitura", empresa_id: "1", ano: 2025, fonte: "restos_a_pagar", empenhado: 1000.00, liquidado: 300.00, pago: 200.00, valor_anulacoes: 100.00 }
-          - { empenho_id: "E1", portal_slug: "porciuncula_prefeitura", empresa_id: "1", ano: 2021, fonte: "exercicio", empenhado: 1000.00, liquidado: 0.00, pago: 0.00, valor_anulacoes: 0.00 }
+          - { despesa_id: "D1", empenho_id: "E1", portal_slug: "porciuncula-rj", empresa_id: "1", ano: 2025, fonte: "restos_a_pagar", empenhado: 1000.00, liquidado: 300.00, pago: 200.00, valor_anulacoes: 100.00 }
+          - { empenho_id: "E1", portal_slug: "porciuncula-rj", empresa_id: "1", ano: 2021, fonte: "exercicio", empenhado: 1000.00, liquidado: 0.00, pago: 0.00, valor_anulacoes: 0.00 }
           # Dívida de 2022 quitada em 2025
-          - { despesa_id: "D2", empenho_id: "E2", portal_slug: "porciuncula_prefeitura", empresa_id: "1", ano: 2025, fonte: "restos_a_pagar", empenhado: 500.00, liquidado: 500.00, pago: 500.00, valor_anulacoes: 0.00 }
-          - { empenho_id: "E2", portal_slug: "porciuncula_prefeitura", empresa_id: "1", ano: 2022, fonte: "exercicio", empenhado: 500.00, liquidado: 500.00, pago: 500.00, valor_anulacoes: 0.00 }
+          - { despesa_id: "D2", empenho_id: "E2", portal_slug: "porciuncula-rj", empresa_id: "1", ano: 2025, fonte: "restos_a_pagar", empenhado: 500.00, liquidado: 500.00, pago: 500.00, valor_anulacoes: 0.00 }
+          - { empenho_id: "E2", portal_slug: "porciuncula-rj", empresa_id: "1", ano: 2022, fonte: "exercicio", empenhado: 500.00, liquidado: 500.00, pago: 500.00, valor_anulacoes: 0.00 }
           # Mesmo empenho_id em dois exercícios: o resto deve contar uma única vez (origem 2024)
-          - { despesa_id: "D3", empenho_id: "E3", portal_slug: "porciuncula_prefeitura", empresa_id: "1", ano: 2025, fonte: "restos_a_pagar", empenhado: 100.00, liquidado: 0.00, pago: 50.00, valor_anulacoes: 0.00 }
-          - { empenho_id: "E3", portal_slug: "porciuncula_prefeitura", empresa_id: "1", ano: 2023, fonte: "exercicio", empenhado: 10.00, liquidado: 0.00, pago: 0.00, valor_anulacoes: 0.00 }
-          - { empenho_id: "E3", portal_slug: "porciuncula_prefeitura", empresa_id: "1", ano: 2024, fonte: "exercicio", empenhado: 100.00, liquidado: 0.00, pago: 0.00, valor_anulacoes: 0.00 }
+          - { despesa_id: "D3", empenho_id: "E3", portal_slug: "porciuncula-rj", empresa_id: "1", ano: 2025, fonte: "restos_a_pagar", empenhado: 100.00, liquidado: 0.00, pago: 50.00, valor_anulacoes: 0.00 }
+          - { empenho_id: "E3", portal_slug: "porciuncula-rj", empresa_id: "1", ano: 2023, fonte: "exercicio", empenhado: 10.00, liquidado: 0.00, pago: 0.00, valor_anulacoes: 0.00 }
+          - { empenho_id: "E3", portal_slug: "porciuncula-rj", empresa_id: "1", ano: 2024, fonte: "exercicio", empenhado: 100.00, liquidado: 0.00, pago: 0.00, valor_anulacoes: 0.00 }
     expect:
       rows:
-        - { portal_slug: "porciuncula_prefeitura", empresa_id: "1", ano: 2025, restos_inscritos: 1600.00, restos_liquidados: 800.00, restos_pagos: 750.00, restos_cancelados: 100.00, saldo_restos: 850.00, divida_mais_antiga_ano: 2021 }
+        - { portal_slug: "porciuncula-rj", empresa_id: "1", ano: 2025, restos_inscritos: 1600.00, restos_liquidados: 800.00, restos_pagos: 750.00, restos_cancelados: 100.00, saldo_restos: 850.00, divida_mais_antiga_ano: 2021 }

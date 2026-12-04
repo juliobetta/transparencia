@@ -1,0 +1,13 @@
+slug: vassouras-rj
+display_name: Prefeitura de Vassouras
+uf: RJ
+cod_ibge: 3306206
+portal_url: ''
+base_host: ''
+cidade_clean: VASSOURAS
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/vassouras-rj.png
+cnpj_prefeitura: '32412819000152'

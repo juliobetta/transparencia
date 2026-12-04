@@ -2,7 +2,11 @@
 -- Casts text → numeric/integer/date e padroniza fornecedores e valores homologados.
 
 with source as (
-    select * from {{ source('raw_pncp', 'itens_resultados') }}
+    {{ pncp_origens('itens_resultados', ['numero_controle_pncp', 'cnpj_orgao', 'ano_compra', 'sequencial_compra', 'numero_item', 'sequencial_resultado', 'fornecedor_cnpj_cpf', 'fornecedor_nome', 'valor_unitario_homologado', 'valor_total_homologado', 'percentual_desconto', 'situacao_resultado', 'data_resultado', 'data_extracao']) }}
+),
+
+portais_ibge as (
+    {{ pncp_portais_por_ibge() }}
 ),
 
 renamed as (
@@ -36,22 +40,28 @@ renamed as (
             when trim(data_resultado::text) ~ '^\d{4}-\d{2}-\d{2}' then left(trim(data_resultado::text), 10)::date
             when trim(data_resultado::text) ~ '^(0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2])/\d{4}' then to_date(left(trim(data_resultado::text), 10), 'DD/MM/YYYY')
             else null
-        end as data_resultado
+        end as data_resultado,
+        origem_dado,
+        lpad(nullif(trim(cod_ibge::text), ''), 7, '0') as cod_ibge
     from source
 )
 
 select
-    numero_controle_pncp,
-    cnpj_orgao,
-    ano_compra,
-    sequencial_compra,
-    numero_item,
-    sequencial_resultado,
-    fornecedor_cnpj_cpf,
-    fornecedor_nome,
-    valor_unitario_homologado,
-    valor_total_homologado,
-    percentual_desconto,
-    situacao_resultado,
-    data_resultado
-from renamed
+    r.numero_controle_pncp,
+    r.cnpj_orgao,
+    pt.portal_slug as portal_slug,
+    r.ano_compra,
+    r.sequencial_compra,
+    r.numero_item,
+    r.sequencial_resultado,
+    r.fornecedor_cnpj_cpf,
+    r.fornecedor_nome,
+    r.valor_unitario_homologado,
+    r.valor_total_homologado,
+    r.percentual_desconto,
+    r.situacao_resultado,
+    r.data_resultado,
+    r.origem_dado
+from renamed r
+left join portais_ibge pt
+    on pt.cod_ibge = r.cod_ibge

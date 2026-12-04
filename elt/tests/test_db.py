@@ -89,13 +89,13 @@ def test_upsert_replaces_on_conflict(conn):
 
 
 def test_set_and_get_metadata(conn):
-    db.set_metadata(conn, "test_key", "test_value", "porciuncula_prefeitura")
-    result = db.get_metadata(conn, "test_key", "porciuncula_prefeitura")
+    db.set_metadata(conn, "test_key", "test_value", "porciuncula-rj")
+    result = db.get_metadata(conn, "test_key", "porciuncula-rj")
     assert result == "test_value"
 
 
 def test_get_metadata_returns_none_for_missing_key(conn):
-    result = db.get_metadata(conn, "nonexistent_key_xyz", "porciuncula_prefeitura")
+    result = db.get_metadata(conn, "nonexistent_key_xyz", "porciuncula-rj")
     assert result is None
 
 
@@ -153,7 +153,7 @@ def test_fct_licitacoes_enrichment_columns(conn):
         text(
             """
             INSERT INTO "raw_fiorilli"."licitacoes" (portal_slug, ano, empresa, numero, discr, valor, situacao)
-            VALUES ('porciuncula_prefeitura', 2025, '1', 'PE 099/2025', 'Objeto truncado municipal', '1000.00', 'em_andamento')
+            VALUES ('porciuncula-rj', 2025, '1', 'PE 099/2025', 'Objeto truncado municipal', '1000.00', 'em_andamento')
             ON CONFLICT (portal_slug, ano, empresa, numero) DO UPDATE SET discr = EXCLUDED.discr;
             """
         )
@@ -161,8 +161,8 @@ def test_fct_licitacoes_enrichment_columns(conn):
     conn.execute(
         text(
             """
-            INSERT INTO "raw_pncp"."compras" (numero_controle_pncp, cnpj_orgao, ano_compra, sequencial_compra, numero_compra, objeto_compra, link_sistema_origem)
-            VALUES ('29129778000199-1-99/2025', '29129778000199', '2025', '99', 'PE 099/2025', 'Objeto completo enriquecido via PNCP oficial', 'https://pncp.gov.br/app/editais/29129778000199/2025/99')
+            INSERT INTO "raw_comprasgov"."compras" (cod_ibge, arquivo_origem, numero_controle_pncp, cnpj_orgao, ano_compra, sequencial_compra, numero_compra, objeto_compra, link_sistema_origem)
+            VALUES ('3304102', '2025_03', '28920999000106-1-99/2025', '28920999000106', '2025', '99', 'PE 099/2025', 'Objeto completo enriquecido via PNCP oficial', 'https://pncp.gov.br/app/editais/28920999000106/2025/99')
             ON CONFLICT (numero_controle_pncp) DO UPDATE SET objeto_compra = EXCLUDED.objeto_compra;
             """
         )
@@ -181,7 +181,22 @@ def test_fct_licitacoes_enrichment_columns(conn):
     assert enriched_row is not None
     assert enriched_row[0] == "Objeto completo enriquecido via PNCP oficial"
     assert enriched_row[1] == "pncp"
-    assert enriched_row[2] == "https://pncp.gov.br/app/editais/29129778000199/2025/99"
+    assert enriched_row[2] == "https://pncp.gov.br/app/editais/28920999000106/2025/99"
+
+
+def test_fct_licitacoes_colunas_da_licitacao_derivada(conn):
+    from sqlalchemy import text
+
+    colunas = {
+        r[0]: r[1]
+        for r in conn.execute(
+            text(
+                "SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = 'analytics' AND table_name = 'fct_licitacoes'"
+            )
+        )
+    }
+    for coluna in ("valor_empenhado_liquido", "valor_liquidado", "valor_pago"):
+        assert colunas[coluna] == "numeric"
 
 
 def test_fct_licitacoes_situacao_codigo(conn):
@@ -218,7 +233,7 @@ def test_fct_licitacoes_situacao_codigo(conn):
                 text(
                     """
                     INSERT INTO "raw_fiorilli"."licitacoes" (portal_slug, ano, empresa, numero, discr, valor, situacao)
-                    VALUES ('porciuncula_prefeitura', 2025, '1', :numero, 'Objeto de teste', '1000.00', :situacao)
+                    VALUES ('porciuncula-rj', 2025, '1', :numero, 'Objeto de teste', '1000.00', :situacao)
                     ON CONFLICT (portal_slug, ano, empresa, numero) DO UPDATE SET situacao = EXCLUDED.situacao;
                     """
                 ),
@@ -227,8 +242,8 @@ def test_fct_licitacoes_situacao_codigo(conn):
         conn.execute(
             text(
                 """
-                INSERT INTO "raw_pncp"."compras" (numero_controle_pncp, cnpj_orgao, ano_compra, sequencial_compra, numero_compra, objeto_compra, valor_total_homologado)
-                VALUES ('29129778000199-1-201/2025', '29129778000199', '2025', '201', 'PE 201/2025', 'Objeto homologado no PNCP', 900.00)
+                INSERT INTO "raw_comprasgov"."compras" (cod_ibge, arquivo_origem, numero_controle_pncp, cnpj_orgao, ano_compra, sequencial_compra, numero_compra, objeto_compra, valor_total_homologado)
+                VALUES ('3304102', '2025_03', '28920999000106-1-201/2025', '28920999000106', '2025', '201', 'PE 201/2025', 'Objeto homologado no PNCP', 900.00)
                 ON CONFLICT (numero_controle_pncp) DO UPDATE SET valor_total_homologado = EXCLUDED.valor_total_homologado;
                 """
             )
@@ -236,8 +251,8 @@ def test_fct_licitacoes_situacao_codigo(conn):
         conn.execute(
             text(
                 """
-                INSERT INTO "raw_pncp"."compras" (numero_controle_pncp, cnpj_orgao, ano_compra, sequencial_compra, numero_compra, objeto_compra, valor_total_homologado, situacao_compra_nome)
-                VALUES ('29129778000199-1-211/2025', '29129778000199', '2025', '211', 'PE 211/2025', 'Compra só do PNCP', 500.00, 'Divulgada no PNCP')
+                INSERT INTO "raw_comprasgov"."compras" (cod_ibge, arquivo_origem, numero_controle_pncp, cnpj_orgao, ano_compra, sequencial_compra, numero_compra, objeto_compra, valor_total_homologado, situacao_compra_nome)
+                VALUES ('3304102', '2025_03', '28920999000106-1-211/2025', '28920999000106', '2025', '211', 'PE 211/2025', 'Compra só do PNCP', 500.00, 'Divulgada no PNCP')
                 ON CONFLICT (numero_controle_pncp) DO UPDATE SET valor_total_homologado = EXCLUDED.valor_total_homologado;
                 """
             )
@@ -257,13 +272,13 @@ def test_fct_licitacoes_situacao_codigo(conn):
         conn.execute(
             text(
                 """DELETE FROM "raw_fiorilli"."licitacoes"
-                WHERE portal_slug = 'porciuncula_prefeitura' AND ano = 2025 AND numero = ANY(:numeros)"""
+                WHERE portal_slug = 'porciuncula-rj' AND ano = 2025 AND numero = ANY(:numeros)"""
             ),
             {"numeros": [n for n, _ in municipais]},
         )
         conn.execute(
             text(
-                """DELETE FROM "raw_pncp"."compras" WHERE numero_controle_pncp IN ('29129778000199-1-201/2025', '29129778000199-1-211/2025')"""
+                """DELETE FROM "raw_comprasgov"."compras" WHERE numero_controle_pncp IN ('28920999000106-1-201/2025', '28920999000106-1-211/2025')"""
             )
         )
 
@@ -337,11 +352,11 @@ def test_fct_obras_exists_and_partitioned(conn):
                 natureza_intervencao, especie_intervencao, executores_json, repassadores_json,
                 situacao, organizacao_resp, valor_investimento_previsto, dt_inicial_prevista, dt_final_prevista
             ) VALUES
-                ('porciuncula_prefeitura', 'OBRA-POR-1', 'Ponte Municipal', 'Benefício rural', 'Construção de ponte de concreto',
+                ('porciuncula-rj', 'OBRA-POR-1', 'Ponte Municipal', 'Benefício rural', 'Construção de ponte de concreto',
                  'Obra', 'Construção', '[{"organizacao_executor": "Sec Obras", "cnpj_executor": "12345678000199"}]',
                  '[{"organizacao_repassador": "Gov Federal", "cnpj_repassador": "00000000000100"}]',
                  'Paralisada', 'Sec Obras', '250000.00', '2023-01-01', '2023-12-31'),
-                ('natividade_prefeitura', 'OBRA-NAT-1', 'Asfalto Bairro Novo', 'Melhoria de tráfego', 'Pavimentação asfáltica',
+                ('natividade-rj', 'OBRA-NAT-1', 'Asfalto Bairro Novo', 'Melhoria de tráfego', 'Pavimentação asfáltica',
                  'Obra', 'Pavimentação', NULL, NULL,
                  'Em Execução', 'Sec Infra', '180000.00', '2024-02-01', '2024-11-30')
             ON CONFLICT (portal_slug, id_projeto_investimento) DO NOTHING;
@@ -349,24 +364,24 @@ def test_fct_obras_exists_and_partitioned(conn):
             INSERT INTO "raw_obrasgov"."geometrias" (
                 portal_slug, id_projeto_investimento, id_geometria, latitude, longitude, origem_geometria
             ) VALUES
-                ('porciuncula_prefeitura', 'OBRA-POR-1', '0', '-20.95847000', '-42.03242000', 'pin'),
-                ('porciuncula_prefeitura', 'OBRA-POR-1', '1', '-20.95000000', '-42.03000000', 'pin'),
-                ('natividade_prefeitura', 'OBRA-NAT-1', '0', '-21.04000000', '-41.97000000', 'pin')
+                ('porciuncula-rj', 'OBRA-POR-1', '0', '-20.95847000', '-42.03242000', 'pin'),
+                ('porciuncula-rj', 'OBRA-POR-1', '1', '-20.95000000', '-42.03000000', 'pin'),
+                ('natividade-rj', 'OBRA-NAT-1', '0', '-21.04000000', '-41.97000000', 'pin')
             ON CONFLICT (portal_slug, id_projeto_investimento, id_geometria) DO NOTHING;
 
             INSERT INTO "raw_obrasgov"."execucoes_fisicas" (
                 portal_slug, id_projeto_investimento, id_execucao_fisica, percentual_execucao_fisica, data_medicao
             ) VALUES
-                ('porciuncula_prefeitura', 'OBRA-POR-1', '1', '30.00', '2023-03-01'),
-                ('porciuncula_prefeitura', 'OBRA-POR-1', '2', '55.00', '2023-06-01'),
-                ('natividade_prefeitura', 'OBRA-NAT-1', '1', '80.00', '2024-05-10')
+                ('porciuncula-rj', 'OBRA-POR-1', '1', '30.00', '2023-03-01'),
+                ('porciuncula-rj', 'OBRA-POR-1', '2', '55.00', '2023-06-01'),
+                ('natividade-rj', 'OBRA-NAT-1', '1', '80.00', '2024-05-10')
             ON CONFLICT (portal_slug, id_projeto_investimento, id_execucao_fisica) DO NOTHING;
 
             INSERT INTO "raw_obrasgov"."historico_paralisacoes" (
                 portal_slug, id_projeto_investimento, id_historico_situacao_investimento,
                 descricao_historico_situacao_investimento, data_historico_situacao_investimento, justificativa_cancelada_paralisada
             ) VALUES
-                ('porciuncula_prefeitura', 'OBRA-POR-1', '1', 'Paralisada', '2023-05-15', 'Falta de repasse estadual')
+                ('porciuncula-rj', 'OBRA-POR-1', '1', 'Paralisada', '2023-05-15', 'Falta de repasse estadual')
             ON CONFLICT (portal_slug, id_projeto_investimento, id_historico_situacao_investimento) DO NOTHING;
             """
         )
@@ -382,7 +397,7 @@ def test_fct_obras_exists_and_partitioned(conn):
                    funcao_social, descricao_intervencao, natureza_intervencao, especie_intervencao,
                    executor_nome, executor_cnpj, repassador_nome, repassador_cnpj
             FROM analytics.fct_obras
-            WHERE portal_slug = 'porciuncula_prefeitura' AND id_projeto = 'OBRA-POR-1'
+            WHERE portal_slug = 'porciuncula-rj' AND id_projeto = 'OBRA-POR-1'
             """
         )
     ).fetchall()
@@ -415,7 +430,7 @@ def test_fct_obras_exists_and_partitioned(conn):
             """
             SELECT id_projeto, nome_obra, situacao, percentual_execucao_fisica, motivo_paralisacao
             FROM analytics.fct_obras
-            WHERE portal_slug = 'natividade_prefeitura'
+            WHERE portal_slug = 'natividade-rj'
             """
         )
     ).fetchall()

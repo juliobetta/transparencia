@@ -5,9 +5,11 @@ import {
   getOrcamentoFuncionalMetrics,
   getPortalConfig,
   getPosicaoFiscalMetrics,
+  getRgfDividaPorAno,
   getSiconfiEvolucaoMensal,
   getSiconfiPosicaoFinanceira,
 } from "@transparencia/db";
+import { notFound } from "next/navigation";
 import { createCachedDataLoader } from "@/lib/cache";
 
 function summarizeExecucao(
@@ -83,14 +85,10 @@ async function resolveEmpresaIds(
   return entidades.map((entidade) => entidade.id).filter(Boolean);
 }
 
-function requireEmpresaIdsForMetrics(
-  portalSlug: string,
-  empresaIds: string[],
-): string[] {
+function requireEmpresaIdsForMetrics(empresaIds: string[]): string[] {
+  // Portal sem entidades não tem provedor municipal: esta página não existe para ele.
   if (empresaIds.length === 0) {
-    throw new Error(
-      `Nenhuma entidade encontrada para o portal ${portalSlug}; chamada de métricas abortada.`,
-    );
+    notFound();
   }
   return empresaIds;
 }
@@ -132,7 +130,6 @@ async function fetchRawOrcamentoData(
   const { selectedYear, entidadesIds } = context;
 
   const empresaIds = requireEmpresaIdsForMetrics(
-    tenantSlug,
     await resolveEmpresaIds(tenantSlug, entidadesIds),
   );
 
@@ -144,6 +141,7 @@ async function fetchRawOrcamentoData(
     evolucaoMensal,
     execucaoAnoAnterior,
     posicaoFiscal,
+    dividaPorAno,
   ] = await Promise.all([
     getExecucaoOrcamentariaMetrics(tenantSlug, selectedYear, empresaIds),
     getOrcamentoFuncionalMetrics(tenantSlug, selectedYear, empresaIds),
@@ -152,6 +150,10 @@ async function fetchRawOrcamentoData(
     getSiconfiEvolucaoMensal(tenantSlug, selectedYear),
     getExecucaoAnoAnterior(tenantSlug, selectedYear, empresaIds),
     getPosicaoFiscalMetrics(tenantSlug, selectedYear, empresaIds),
+    // Dívida do RGF (Siconfi), de qualquer cidade; sem dívida publicada ou com falha, a seção não aparece.
+    getRgfDividaPorAno({ years: [selectedYear], portalSlug: tenantSlug }).catch(
+      () => null,
+    ),
   ]);
 
   const items = mapExecucaoMetricsToLegacyItems(execucaoMetrics);
@@ -167,6 +169,7 @@ async function fetchRawOrcamentoData(
     restosPagosNoAno: posicaoFiscal?.restosPagosNoAno ?? 0,
     posicaoFinanceira,
     evolucaoMensal,
+    dividaPorAno,
   };
 }
 

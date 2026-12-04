@@ -20,6 +20,146 @@ OBRASGOV_BASE_URL = "https://api-publica.obrasgov.gestao.gov.br/obras"
 DEFAULT_USER_AGENT = "TransparenciaPublica/1.0 (+https://github.com/maistransparencia/transparencia)"
 
 
+OBRASGOV_TABLES = ("projetos", "geometrias", "execucoes_fisicas", "historico_paralisacoes", "empenhos")
+
+
+def empty_obrasgov_rows() -> dict[str, list[dict[str, Any]]]:
+    return {table: [] for table in OBRASGOV_TABLES}
+
+
+def _text_or_none(value: Any) -> str | None:
+    return str(value) if value is not None else None
+
+
+def _geometry_row(
+    portal_slug: str, pid: str, index: int, item: dict[str, Any], default_origin: str | None, now_iso: str
+) -> dict[str, Any]:
+    latitude = item.get("latitude")
+    longitude = item.get("longitude")
+    if isinstance(latitude, str):
+        latitude = latitude.strip("()")
+    if isinstance(longitude, str):
+        longitude = longitude.strip("()")
+    geometry_id = item.get("id_geometria")
+    return {
+        "portal_slug": portal_slug,
+        "id_projeto_investimento": pid,
+        "id_geometria": str(geometry_id) if geometry_id is not None else str(index),
+        "latitude": _text_or_none(latitude),
+        "longitude": _text_or_none(longitude),
+        "pin": item.get("pin"),
+        "origem_geometria": item.get("origem_geometria") or default_origin,
+        "data_extracao": now_iso,
+    }
+
+
+def build_project_rows(
+    portal_slug: str,
+    pid: str,
+    proj_data: dict[str, Any],
+    geometry_points: list[dict[str, Any]],
+    execution_items: list[dict[str, Any]],
+    history_items: list[dict[str, Any]],
+    commitment_items: list[dict[str, Any]],
+    now_iso: str,
+) -> dict[str, list[dict[str, Any]]]:
+    """Linhas raw de um projeto a partir do que a API devolveu; usada pela extração por cidade e pela nacional."""
+    investimentos = proj_data.get("investimentos_previstos") or []
+    vl_previsto_sum = (
+        sum(float(inv.get("vl_investimento_previsto") or 0.0) for inv in investimentos if isinstance(inv, dict))
+        if investimentos
+        else None
+    )
+    vl_previsto = proj_data.get("valor_investimento_previsto") or (
+        str(vl_previsto_sum) if vl_previsto_sum is not None else None
+    )
+    executores = proj_data.get("executores")
+    repassadores = proj_data.get("repassadores")
+    project_row = {
+        "portal_slug": portal_slug,
+        "id_projeto_investimento": pid,
+        "desc_nome": proj_data.get("desc_nome") or proj_data.get("nome_obra"),
+        "desc_funcao_social": proj_data.get("desc_funcao_social"),
+        "desc_projeto": proj_data.get("desc_projeto"),
+        "natureza_intervencao": proj_data.get("natureza_intervencao"),
+        "especie_intervencao": proj_data.get("especie_intervencao"),
+        "executores_json": json.dumps(executores, ensure_ascii=False) if executores else None,
+        "repassadores_json": json.dumps(repassadores, ensure_ascii=False) if repassadores else None,
+        "situacao": proj_data.get("situacao"),
+        "organizacao_resp": proj_data.get("organizacao_resp") or proj_data.get("orgao_responsavel"),
+        "valor_investimento_previsto": _text_or_none(vl_previsto),
+        "dt_inicial_prevista": proj_data.get("dt_inicial_prevista") or proj_data.get("data_inicio_prevista"),
+        "dt_final_prevista": proj_data.get("dt_final_prevista") or proj_data.get("data_fim_prevista"),
+        "data_extracao": now_iso,
+    }
+    pins = proj_data.get("pins") or []
+    geometries = (
+        [_geometry_row(portal_slug, pid, index, pin, "pin", now_iso) for index, pin in enumerate(pins)]
+        if pins
+        else [
+            _geometry_row(portal_slug, pid, index, point, None, now_iso) for index, point in enumerate(geometry_points)
+        ]
+    )
+    executions = [
+        {
+            "portal_slug": portal_slug,
+            "id_projeto_investimento": pid,
+            "id_execucao_fisica": str(item.get("id_execucao_fisica")),
+            "percentual_execucao_fisica": _text_or_none(item.get("percentual_execucao_fisica")),
+            "dt_inicial_execucao": item.get("dt_inicial_execucao"),
+            "dt_final_execucao": item.get("dt_final_execucao"),
+            "tipo_instrumento": item.get("tipo_instrumento"),
+            "tipo_forma_execucao": item.get("tipo_forma_execucao"),
+            "dt_cadastro_execucao": item.get("dt_cadastro_execucao"),
+            "dt_atualizacao_execucao": item.get("dt_atualizacao_execucao"),
+            "data_medicao": item.get("data_medicao"),
+            "data_extracao": now_iso,
+        }
+        for item in execution_items
+    ]
+    history = [
+        {
+            "portal_slug": portal_slug,
+            "id_projeto_investimento": pid,
+            "id_historico_situacao_investimento": str(item.get("id_historico_situacao_investimento")),
+            "descricao_historico_situacao_investimento": item.get("descricao_historico_situacao_investimento"),
+            "data_historico_situacao_investimento": item.get("data_historico_situacao_investimento"),
+            "justificativa_cancelada_paralisada": item.get("justificativa_cancelada_paralisada"),
+            "possui_tratativas_situacao_investimento": item.get("possui_tratativas_situacao_investimento"),
+            "fase_tratativas_situacao_investimento": item.get("fase_tratativas_situacao_investimento"),
+            "data_extracao": now_iso,
+        }
+        for item in history_items
+    ]
+    commitments = [
+        {
+            "portal_slug": portal_slug,
+            "id_projeto_investimento": pid,
+            "nr_empenho": str(item["nr_empenho"]),
+            "ug_emitente": _text_or_none(item.get("ug_emitente")),
+            "valor_empenho": _text_or_none(item.get("valor_empenho")),
+            "data_emissao": item.get("data_emissao"),
+            "sistema_origem_empenho": item.get("sistema_origem_empenho"),
+            "natureza_despesa": _text_or_none(item.get("natureza_despesa")),
+            "fonte": _text_or_none(item.get("fonte")),
+            "programa_trabalho": _text_or_none(item.get("programa_trabalho")),
+            "plano_interno": _text_or_none(item.get("plano_interno")),
+            "acao_orcamentaria": _text_or_none(item.get("acao_orcamentaria")),
+            "descricao_empenho": item.get("descricao_empenho"),
+            "data_extracao": now_iso,
+        }
+        for item in commitment_items
+        if item.get("nr_empenho")
+    ]
+    return {
+        "projetos": [project_row],
+        "geometrias": geometries,
+        "execucoes_fisicas": executions,
+        "historico_paralisacoes": history,
+        "empenhos": commitments,
+    }
+
+
 class ObrasGovExtractor:
     """Cliente para extração dos dados abertos de obras públicas do ObrasGov.br."""
 
@@ -100,6 +240,13 @@ class ObrasGovExtractor:
         if last_err:
             raise last_err
         raise RuntimeError(f"Falha ao consultar ObrasGov após {self.max_retries} tentativas: {url}")
+
+    def fetch_page(
+        self, endpoint: str, page: int, page_size: int, session: requests.Session | None = None
+    ) -> dict[str, Any] | None:
+        """Uma página do endpoint sem filtro (varredura nacional); `None` quando a API devolve vazio."""
+        payload = self._request(endpoint, params={"pagina": page, "tamanho_da_pagina": page_size}, session=session)
+        return payload if isinstance(payload, dict) else None
 
     def extract_geometrias_por_ibge(
         self,
@@ -267,13 +414,7 @@ class ObrasGovExtractor:
                     cod_ibge,
                     portal_slug,
                 )
-                return {
-                    "projetos": [],
-                    "geometrias": [],
-                    "execucoes_fisicas": [],
-                    "historico_paralisacoes": [],
-                    "empenhos": [],
-                }
+                return empty_obrasgov_rows()
 
             # Agrupa geometrias iniciais por id de projeto
             pontos_por_projeto: dict[str, list[dict[str, Any]]] = {}
@@ -288,12 +429,7 @@ class ObrasGovExtractor:
 
             logger.info("Encontrados %d projetos únicos para extração de detalhes.", len(ids_projetos))
 
-            projetos_rows: list[dict[str, Any]] = []
-            geometrias_rows: list[dict[str, Any]] = []
-            execucoes_rows: list[dict[str, Any]] = []
-            historicos_rows: list[dict[str, Any]] = []
-            empenhos_rows: list[dict[str, Any]] = []
-
+            rows = empty_obrasgov_rows()
             for pid in ids_projetos:
                 try:
                     # 1. Detalhes do Projeto
@@ -301,184 +437,22 @@ class ObrasGovExtractor:
                     if not proj_data:
                         logger.debug("Detalhes não encontrados para projeto %s", pid)
                         continue
-
-                    investimentos = proj_data.get("investimentos_previstos") or []
-                    vl_previsto_sum = (
-                        sum(
-                            float(inv.get("vl_investimento_previsto") or 0.0)
-                            for inv in investimentos
-                            if isinstance(inv, dict)
-                        )
-                        if investimentos
-                        else None
+                    project_rows = build_project_rows(
+                        portal_slug,
+                        pid,
+                        proj_data,
+                        pontos_por_projeto.get(pid, []),
+                        self.extract_execucoes_fisicas(pid, session=session),
+                        self.extract_historico_paralisacoes(pid, session=session),
+                        self.extract_empenhos(pid, session=session),
+                        now_iso,
                     )
-
-                    vl_previsto = proj_data.get("valor_investimento_previsto") or (
-                        str(vl_previsto_sum) if vl_previsto_sum is not None else None
-                    )
-
-                    executores = proj_data.get("executores")
-                    repassadores = proj_data.get("repassadores")
-                    executores_json = json.dumps(executores, ensure_ascii=False) if executores else None
-                    repassadores_json = json.dumps(repassadores, ensure_ascii=False) if repassadores else None
-
-                    projetos_rows.append(
-                        {
-                            "portal_slug": portal_slug,
-                            "id_projeto_investimento": pid,
-                            "desc_nome": proj_data.get("desc_nome") or proj_data.get("nome_obra"),
-                            "desc_funcao_social": proj_data.get("desc_funcao_social"),
-                            "desc_projeto": proj_data.get("desc_projeto"),
-                            "natureza_intervencao": proj_data.get("natureza_intervencao"),
-                            "especie_intervencao": proj_data.get("especie_intervencao"),
-                            "executores_json": executores_json,
-                            "repassadores_json": repassadores_json,
-                            "situacao": proj_data.get("situacao"),
-                            "organizacao_resp": proj_data.get("organizacao_resp") or proj_data.get("orgao_responsavel"),
-                            "valor_investimento_previsto": str(vl_previsto) if vl_previsto is not None else None,
-                            "dt_inicial_prevista": proj_data.get("dt_inicial_prevista")
-                            or proj_data.get("data_inicio_prevista"),
-                            "dt_final_prevista": proj_data.get("dt_final_prevista")
-                            or proj_data.get("data_fim_prevista"),
-                            "data_extracao": now_iso,
-                        }
-                    )
-
-                    # 2. Geometrias / Coordenadas
-                    pins = proj_data.get("pins") or []
-                    if pins:
-                        for idx, pin_item in enumerate(pins):
-                            pin_lat = pin_item.get("latitude")
-                            pin_lon = pin_item.get("longitude")
-                            if isinstance(pin_lat, str):
-                                pin_lat = pin_lat.strip("()")
-                            if isinstance(pin_lon, str):
-                                pin_lon = pin_lon.strip("()")
-                            id_geo = pin_item.get("id_geometria")
-                            id_geo_str = str(id_geo) if id_geo is not None else str(idx)
-                            geometrias_rows.append(
-                                {
-                                    "portal_slug": portal_slug,
-                                    "id_projeto_investimento": pid,
-                                    "id_geometria": id_geo_str,
-                                    "latitude": str(pin_lat) if pin_lat is not None else None,
-                                    "longitude": str(pin_lon) if pin_lon is not None else None,
-                                    "pin": pin_item.get("pin"),
-                                    "origem_geometria": pin_item.get("origem_geometria") or "pin",
-                                    "data_extracao": now_iso,
-                                }
-                            )
-                    else:
-                        for idx, geo_item in enumerate(pontos_por_projeto.get(pid, [])):
-                            g_lat = geo_item.get("latitude")
-                            g_lon = geo_item.get("longitude")
-                            if isinstance(g_lat, str):
-                                g_lat = g_lat.strip("()")
-                            if isinstance(g_lon, str):
-                                g_lon = g_lon.strip("()")
-                            id_geo = geo_item.get("id_geometria")
-                            id_geo_str = str(id_geo) if id_geo is not None else str(idx)
-                            geometrias_rows.append(
-                                {
-                                    "portal_slug": portal_slug,
-                                    "id_projeto_investimento": pid,
-                                    "id_geometria": id_geo_str,
-                                    "latitude": str(g_lat) if g_lat is not None else None,
-                                    "longitude": str(g_lon) if g_lon is not None else None,
-                                    "pin": geo_item.get("pin"),
-                                    "origem_geometria": geo_item.get("origem_geometria"),
-                                    "data_extracao": now_iso,
-                                }
-                            )
-
-                    # 3. Execuções Físicas
-                    exec_items = self.extract_execucoes_fisicas(pid, session=session)
-                    for exc in exec_items:
-                        pct = exc.get("percentual_execucao_fisica")
-                        execucoes_rows.append(
-                            {
-                                "portal_slug": portal_slug,
-                                "id_projeto_investimento": pid,
-                                "id_execucao_fisica": str(exc.get("id_execucao_fisica")),
-                                "percentual_execucao_fisica": str(pct) if pct is not None else None,
-                                "dt_inicial_execucao": exc.get("dt_inicial_execucao"),
-                                "dt_final_execucao": exc.get("dt_final_execucao"),
-                                "tipo_instrumento": exc.get("tipo_instrumento"),
-                                "tipo_forma_execucao": exc.get("tipo_forma_execucao"),
-                                "dt_cadastro_execucao": exc.get("dt_cadastro_execucao"),
-                                "dt_atualizacao_execucao": exc.get("dt_atualizacao_execucao"),
-                                "data_medicao": exc.get("data_medicao"),
-                                "data_extracao": now_iso,
-                            }
-                        )
-
-                    # 4. Histórico de paralisações
-                    hist_items = self.extract_historico_paralisacoes(pid, session=session)
-                    for h in hist_items:
-                        historicos_rows.append(
-                            {
-                                "portal_slug": portal_slug,
-                                "id_projeto_investimento": pid,
-                                "id_historico_situacao_investimento": str(h.get("id_historico_situacao_investimento")),
-                                "descricao_historico_situacao_investimento": h.get(
-                                    "descricao_historico_situacao_investimento"
-                                ),
-                                "data_historico_situacao_investimento": h.get("data_historico_situacao_investimento"),
-                                "justificativa_cancelada_paralisada": h.get("justificativa_cancelada_paralisada"),
-                                "possui_tratativas_situacao_investimento": h.get(
-                                    "possui_tratativas_situacao_investimento"
-                                ),
-                                "fase_tratativas_situacao_investimento": h.get("fase_tratativas_situacao_investimento"),
-                                "data_extracao": now_iso,
-                            }
-                        )
-
-                    # 5. Empenhos federais (SIAFI / Transferegov.br)
-                    emp_items = self.extract_empenhos(pid, session=session)
-                    for emp in emp_items:
-                        nr_emp = emp.get("nr_empenho")
-                        if not nr_emp:
-                            continue
-                        empenhos_rows.append(
-                            {
-                                "portal_slug": portal_slug,
-                                "id_projeto_investimento": pid,
-                                "nr_empenho": str(nr_emp),
-                                "ug_emitente": str(emp.get("ug_emitente"))
-                                if emp.get("ug_emitente") is not None
-                                else None,
-                                "valor_empenho": str(emp.get("valor_empenho"))
-                                if emp.get("valor_empenho") is not None
-                                else None,
-                                "data_emissao": emp.get("data_emissao"),
-                                "sistema_origem_empenho": emp.get("sistema_origem_empenho"),
-                                "natureza_despesa": str(emp.get("natureza_despesa"))
-                                if emp.get("natureza_despesa") is not None
-                                else None,
-                                "fonte": str(emp.get("fonte")) if emp.get("fonte") is not None else None,
-                                "programa_trabalho": str(emp.get("programa_trabalho"))
-                                if emp.get("programa_trabalho") is not None
-                                else None,
-                                "plano_interno": str(emp.get("plano_interno"))
-                                if emp.get("plano_interno") is not None
-                                else None,
-                                "acao_orcamentaria": str(emp.get("acao_orcamentaria"))
-                                if emp.get("acao_orcamentaria") is not None
-                                else None,
-                                "descricao_empenho": emp.get("descricao_empenho"),
-                                "data_extracao": now_iso,
-                            }
-                        )
+                    for table, table_rows in project_rows.items():
+                        rows[table].extend(table_rows)
                 except Exception as e:
                     logger.warning("Erro ao extrair detalhes do projeto %s (%s): %s", pid, portal_slug, e)
                     continue
 
-            return {
-                "projetos": projetos_rows,
-                "geometrias": geometrias_rows,
-                "execucoes_fisicas": execucoes_rows,
-                "historico_paralisacoes": historicos_rows,
-                "empenhos": empenhos_rows,
-            }
+            return rows
         finally:
             session.close()

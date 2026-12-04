@@ -1,8 +1,9 @@
+import { requirePortalSlug } from "../lib/cli-portal";
 import { dispatchRadarDigest } from "../lib/radar-digest";
 
 function parseArgs() {
   const args = process.argv.slice(2);
-  let portalSlug = "porciuncula_prefeitura";
+  let portalSlug: string | undefined;
   let ano: number | undefined;
   let dryRun = false;
   let baseUrl: string | undefined;
@@ -35,7 +36,15 @@ function parseArgs() {
     }
   }
 
-  return { portalSlug, ano, dryRun, baseUrl };
+  return {
+    portalSlug: requirePortalSlug(
+      portalSlug,
+      "digest:send --portal <slug> [--ano <ano>] [--dry-run]",
+    ),
+    ano,
+    dryRun,
+    baseUrl,
+  };
 }
 
 async function main() {

@@ -32,7 +32,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: ['explosao_comissionados', 'rombo_caixa', 'pico_despesa_homologa', 'concentracao_dispensa', 'opacidade_gastos_genericos', 'inadimplencia_aporte_rpps', 'retencao_patronal_rpps', 'desconto_nulo_pregao', 'desagio_extremo_inexequibilidade', 'inconsistencia_vinculo_pessoal', 'dependencia_transferencias', 'desidratacao_patrimonio_rpps', 'despesa_pessoal_limite_lrf']
+                values: ['explosao_comissionados', 'rombo_caixa', 'pico_despesa_homologa', 'concentracao_dispensa', 'opacidade_gastos_genericos', 'inadimplencia_aporte_rpps', 'retencao_patronal_rpps', 'inconsistencia_vinculo_pessoal', 'dependencia_transferencias', 'desidratacao_patrimonio_rpps', 'despesa_pessoal_limite_lrf']
 
       - name: dimensao_referencia
         description: "Dimensão temática ou discriminador em snake_case que sofreu a anomalia (ex: saude, educacao, comissionados, recursos_livres, dispensas, aporte_atuarial, contribuicao_patronal, patrimonio_previdenciario)."
@@ -77,6 +77,10 @@ models:
         description: "Número do processo licitatório relacionado à anomalia (preenchido exclusivamente para anomalias de compras públicas)."
         data_type: text
 
+      - name: numero_controle_pncp
+        description: "Chave única da compra no PNCP a que o alerta se refere (preenchida só nos alertas de deságio e desconto de compras); permite abrir exatamente uma compra."
+        data_type: text
+
       - name: metodo_deteccao
         description: "Método estatístico utilizado para detectar a anomalia."
         data_type: text
@@ -86,6 +90,13 @@ unit_tests:
     description: "Valida deteccao de anomalias previdenciarias de aporte atuarial e retencao patronal"
     model: fct_anomalias_fiscais_metricas
     given:
+      - input: ref('seed_pncp_modalidades')
+        rows: []
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: qualidade_dado, chave: desconto_esperado_pregao_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 10 }
+          - { dominio: qualidade_dado, chave: desagio_extremo_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 50 }
+          - { dominio: qualidade_dado, chave: valor_minimo_licitacao_anomalia_reais, ano_inicio: null, ano_fim: 2099, valor_num: 20000 }
       - input: ref('fct_despesas')
         rows: []
       - input: ref('fct_pessoal_regime_metricas')
@@ -99,19 +110,19 @@ unit_tests:
       - input: ref('fct_previdencia_tendencia_atuarial_metricas')
         rows:
           # Inadimplencia critica (< 70% adimplencia => desvio > 30%)
-          - { portal_slug: "porciuncula_prefeitura", ano: 2024, aporte_exigido: 1000000.00, aporte_quitado: 650000.00, taxa_adimplencia: 65.00, amortizacao_divida: 0.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2024, aporte_exigido: 1000000.00, aporte_quitado: 650000.00, taxa_adimplencia: 65.00, amortizacao_divida: 0.00 }
           # Inadimplencia alta (70% <= adimplencia < 90% => desvio <= 30%)
-          - { portal_slug: "porciuncula_prefeitura", ano: 2023, aporte_exigido: 500000.00, aporte_quitado: 400000.00, taxa_adimplencia: 80.00, amortizacao_divida: 0.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2023, aporte_exigido: 500000.00, aporte_quitado: 400000.00, taxa_adimplencia: 80.00, amortizacao_divida: 0.00 }
           # Adimplente (>= 90% adimplencia) -> deve ser ignorado
-          - { portal_slug: "porciuncula_prefeitura", ano: 2022, aporte_exigido: 800000.00, aporte_quitado: 760000.00, taxa_adimplencia: 95.00, amortizacao_divida: 0.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2022, aporte_exigido: 800000.00, aporte_quitado: 760000.00, taxa_adimplencia: 95.00, amortizacao_divida: 0.00 }
           # Sem aporte exigido -> deve ser ignorado
-          - { portal_slug: "porciuncula_prefeitura", ano: 2021, aporte_exigido: 0.00, aporte_quitado: 0.00, taxa_adimplencia: 100.00, amortizacao_divida: 0.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2021, aporte_exigido: 0.00, aporte_quitado: 0.00, taxa_adimplencia: 100.00, amortizacao_divida: 0.00 }
       - input: ref('fct_previdencia_historia_metricas')
         rows:
           # Retencao patronal critica (> 20.000)
-          - { portal_slug: "porciuncula_prefeitura", ano: 2024, rombo_patronal_nao_repassado: 50000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2024, rombo_patronal_nao_repassado: 50000.00 }
           # Retencao residual (<= 20.000) -> deve ser ignorado
-          - { portal_slug: "porciuncula_prefeitura", ano: 2023, rombo_patronal_nao_repassado: 5000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2023, rombo_patronal_nao_repassado: 5000.00 }
       - input: ref('fct_licitacoes_itens')
         rows: []
       - input: ref('fct_pessoal')
@@ -124,59 +135,21 @@ unit_tests:
         rows: []
     expect:
       rows:
-        - { portal_slug: "porciuncula_prefeitura", ano: 2024, tipo_anomalia: "inadimplencia_aporte_rpps", dimensao_referencia: "aporte_atuarial", grau_severidade: "critico", desvio_percentual: 35.00, valor_observado: 650000.00, valor_esperado: 1000000.00, mes_inicial: 1, mes_final: 12, licitacao_numero: null, metodo_deteccao: "limite_normativo_adimplencia" }
-        - { portal_slug: "porciuncula_prefeitura", ano: 2024, tipo_anomalia: "retencao_patronal_rpps", dimensao_referencia: "contribuicao_patronal", grau_severidade: "critico", desvio_percentual: 100.00, valor_observado: 50000.00, valor_esperado: 0.00, mes_inicial: 1, mes_final: 12, licitacao_numero: null, metodo_deteccao: "fluxo_patronal_em_aberto" }
-        - { portal_slug: "porciuncula_prefeitura", ano: 2023, tipo_anomalia: "inadimplencia_aporte_rpps", dimensao_referencia: "aporte_atuarial", grau_severidade: "alto", desvio_percentual: 20.00, valor_observado: 400000.00, valor_esperado: 500000.00, mes_inicial: 1, mes_final: 12, licitacao_numero: null, metodo_deteccao: "limite_normativo_adimplencia" }
-
-  - name: test_fct_anomalias_fiscais_licitacoes_pncp
-    description: "Valida deteccao de anomalias licitatorias de desconto nulo em pregao e desagio extremo"
-    model: fct_anomalias_fiscais_metricas
-    given:
-      - input: ref('fct_despesas')
-        rows: []
-      - input: ref('fct_pessoal_regime_metricas')
-        rows: []
-      - input: ref('fct_saldo_caixa_siconfi')
-        rows: []
-      - input: ref('fct_opacidade_contabil_metricas')
-        rows: []
-      - input: ref('fct_previdencia_tendencia_atuarial_metricas')
-        rows: []
-      - input: ref('fct_previdencia_historia_metricas')
-        rows: []
-      - input: ref('fct_pessoal')
-        rows: []
-      - input: ref('fct_fontes_receita_metricas')
-        rows: []
-      - input: ref('fct_previdencia_patrimonio_historico_metricas')
-        rows: []
-      - input: ref('fct_pessoal_folha_metricas')
-        rows: []
-      - input: ref('fct_licitacoes')
-        rows:
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, licitacao_numero: "000517", modalidade: "Pregão Eletrônico" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, licitacao_numero: "000290", modalidade: "Pregão Eletrônico" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, licitacao_numero: "000100", modalidade: "Pregão Eletrônico" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, licitacao_numero: "000200", modalidade: "Pregão Eletrônico" }
-      - input: ref('fct_licitacoes_itens')
-        rows:
-          # Desconto nulo em pregao (homologado R$ 50.000, desconto 0.00%) -> anomalia critica
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, licitacao_numero: "000517", numero_item: 1, valor_total_estimado: 50000.00, valor_total_homologado: 50000.00 }
-          # Desagio extremo (estimado R$ 100.000, homologado R$ 30.000 => desconto 70.00%) -> anomalia critica
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, licitacao_numero: "000290", numero_item: 1, valor_total_estimado: 100000.00, valor_total_homologado: 30000.00 }
-          # Competitiva normal (desconto 20.00%) -> sem anomalia
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, licitacao_numero: "000100", numero_item: 1, valor_total_estimado: 50000.00, valor_total_homologado: 40000.00 }
-          # Desconto nulo mas abaixo da materialidade (< 20.000) -> sem anomalia
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, licitacao_numero: "000200", numero_item: 1, valor_total_estimado: 5000.00, valor_total_homologado: 5000.00 }
-    expect:
-      rows:
-        - { portal_slug: "porciuncula_prefeitura", ano: 2026, tipo_anomalia: "desconto_nulo_pregao", dimensao_referencia: "licitacao_000517", grau_severidade: "critico", desvio_percentual: 10.00, valor_observado: 0.00, valor_esperado: 10.00, mes_inicial: 1, mes_final: 12, licitacao_numero: "000517", metodo_deteccao: "limite_competitividade_pregao" }
-        - { portal_slug: "porciuncula_prefeitura", ano: 2026, tipo_anomalia: "desagio_extremo_inexequibilidade", dimensao_referencia: "licitacao_000290", grau_severidade: "critico", desvio_percentual: 20.00, valor_observado: 70.00, valor_esperado: 50.00, mes_inicial: 1, mes_final: 12, licitacao_numero: "000290", metodo_deteccao: "limite_inexequibilidade_art59" }
+        - { portal_slug: "porciuncula-rj", ano: 2024, tipo_anomalia: "inadimplencia_aporte_rpps", dimensao_referencia: "aporte_atuarial", grau_severidade: "critico", desvio_percentual: 35.00, valor_observado: 650000.00, valor_esperado: 1000000.00, mes_inicial: 1, mes_final: 12, licitacao_numero: null, metodo_deteccao: "limite_normativo_adimplencia" }
+        - { portal_slug: "porciuncula-rj", ano: 2024, tipo_anomalia: "retencao_patronal_rpps", dimensao_referencia: "contribuicao_patronal", grau_severidade: "critico", desvio_percentual: 100.00, valor_observado: 50000.00, valor_esperado: 0.00, mes_inicial: 1, mes_final: 12, licitacao_numero: null, metodo_deteccao: "fluxo_patronal_em_aberto" }
+        - { portal_slug: "porciuncula-rj", ano: 2023, tipo_anomalia: "inadimplencia_aporte_rpps", dimensao_referencia: "aporte_atuarial", grau_severidade: "alto", desvio_percentual: 20.00, valor_observado: 400000.00, valor_esperado: 500000.00, mes_inicial: 1, mes_final: 12, licitacao_numero: null, metodo_deteccao: "limite_normativo_adimplencia" }
 
   - name: test_fct_anomalias_fiscais_pessoal_divergencias
     description: "Valida deteccao de anomalias de harmonizacao cadastral de pessoal sob Art. 37 da CF/88"
     model: fct_anomalias_fiscais_metricas
     given:
+      - input: ref('seed_pncp_modalidades')
+        rows: []
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: qualidade_dado, chave: desconto_esperado_pregao_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 10 }
+          - { dominio: qualidade_dado, chave: desagio_extremo_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 50 }
+          - { dominio: qualidade_dado, chave: valor_minimo_licitacao_anomalia_reais, ano_inicio: null, ano_fim: 2099, valor_num: 20000 }
       - input: ref('fct_despesas')
         rows: []
       - input: ref('fct_pessoal_regime_metricas')
@@ -202,61 +175,68 @@ unit_tests:
       - input: ref('fct_pessoal')
         rows:
           # 2026: 31 divergencias (> 30 => critico)
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m01", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m02", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m03", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m04", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m05", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m06", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m07", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m08", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m09", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m10", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m11", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m12", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m13", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m14", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m15", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m16", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m17", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m18", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m19", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m20", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m21", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m22", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m23", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m24", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m25", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m26", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m27", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m28", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m29", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m30", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, matricula: "m31", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m01", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m02", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m03", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m04", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m05", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m06", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m07", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m08", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m09", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m10", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m11", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m12", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m13", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m14", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m15", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m16", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m17", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m18", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m19", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m20", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m21", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m22", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m23", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m24", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m25", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m26", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m27", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m28", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m29", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m30", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2026, matricula: "m31", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
           # 2025: 8 divergencias (6 a 30 => alto)
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, matricula: "m01", vinculo: "Contratado", categoria_funcional: "Excepcional Interesse Público", categoria_regime: "contrato_temporario" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, matricula: "m02", vinculo: "Contratado", categoria_funcional: "Excepcional Interesse Público", categoria_regime: "contrato_temporario" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, matricula: "m03", vinculo: "Contratado", categoria_funcional: "Excepcional Interesse Público", categoria_regime: "contrato_temporario" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, matricula: "m04", vinculo: "Contratado", categoria_funcional: "Excepcional Interesse Público", categoria_regime: "contrato_temporario" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, matricula: "m05", vinculo: "Contratado", categoria_funcional: "Excepcional Interesse Público", categoria_regime: "contrato_temporario" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, matricula: "m06", vinculo: "Contratado", categoria_funcional: "Excepcional Interesse Público", categoria_regime: "contrato_temporario" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, matricula: "m07", vinculo: "Contratado", categoria_funcional: "Excepcional Interesse Público", categoria_regime: "contrato_temporario" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, matricula: "m08", vinculo: "Contratado", categoria_funcional: "Excepcional Interesse Público", categoria_regime: "contrato_temporario" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, matricula: "m01", vinculo: "Contratado", categoria_funcional: "Excepcional Interesse Público", categoria_regime: "contrato_temporario" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, matricula: "m02", vinculo: "Contratado", categoria_funcional: "Excepcional Interesse Público", categoria_regime: "contrato_temporario" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, matricula: "m03", vinculo: "Contratado", categoria_funcional: "Excepcional Interesse Público", categoria_regime: "contrato_temporario" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, matricula: "m04", vinculo: "Contratado", categoria_funcional: "Excepcional Interesse Público", categoria_regime: "contrato_temporario" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, matricula: "m05", vinculo: "Contratado", categoria_funcional: "Excepcional Interesse Público", categoria_regime: "contrato_temporario" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, matricula: "m06", vinculo: "Contratado", categoria_funcional: "Excepcional Interesse Público", categoria_regime: "contrato_temporario" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, matricula: "m07", vinculo: "Contratado", categoria_funcional: "Excepcional Interesse Público", categoria_regime: "contrato_temporario" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, matricula: "m08", vinculo: "Contratado", categoria_funcional: "Excepcional Interesse Público", categoria_regime: "contrato_temporario" }
           # 2024: 2 divergencias (<= 5 => moderado)
-          - { portal_slug: "porciuncula_prefeitura", ano: 2024, matricula: "m01", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2024, matricula: "m02", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2024, matricula: "m01", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2024, matricula: "m02", vinculo: "Agente Político", categoria_funcional: "Comissão", categoria_regime: "comissionado" }
           # 2023: Vínculo regular (efetivo) -> não deve gerar anomalia
-          - { portal_slug: "porciuncula_prefeitura", ano: 2023, matricula: "m01", vinculo: "Efetivo", categoria_funcional: "Efetivo", categoria_regime: "estatutario" }
+          - { portal_slug: "porciuncula-rj", ano: 2023, matricula: "m01", vinculo: "Efetivo", categoria_funcional: "Efetivo", categoria_regime: "estatutario" }
     expect:
       rows:
-        - { portal_slug: "porciuncula_prefeitura", ano: 2026, tipo_anomalia: "inconsistencia_vinculo_pessoal", dimensao_referencia: "quadro_pessoal", grau_severidade: "critico", desvio_percentual: 100.00, valor_observado: 31.00, valor_esperado: 0.00, mes_inicial: 1, mes_final: 12, licitacao_numero: null, metodo_deteccao: "harmonizacao_cadastral_art37" }
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, tipo_anomalia: "inconsistencia_vinculo_pessoal", dimensao_referencia: "quadro_pessoal", grau_severidade: "alto", desvio_percentual: 100.00, valor_observado: 8.00, valor_esperado: 0.00, mes_inicial: 1, mes_final: 12, licitacao_numero: null, metodo_deteccao: "harmonizacao_cadastral_art37" }
-        - { portal_slug: "porciuncula_prefeitura", ano: 2024, tipo_anomalia: "inconsistencia_vinculo_pessoal", dimensao_referencia: "quadro_pessoal", grau_severidade: "moderado", desvio_percentual: 100.00, valor_observado: 2.00, valor_esperado: 0.00, mes_inicial: 1, mes_final: 12, licitacao_numero: null, metodo_deteccao: "harmonizacao_cadastral_art37" }
+        - { portal_slug: "porciuncula-rj", ano: 2026, tipo_anomalia: "inconsistencia_vinculo_pessoal", dimensao_referencia: "quadro_pessoal", grau_severidade: "critico", desvio_percentual: 100.00, valor_observado: 31.00, valor_esperado: 0.00, mes_inicial: 1, mes_final: 12, licitacao_numero: null, metodo_deteccao: "harmonizacao_cadastral_art37" }
+        - { portal_slug: "porciuncula-rj", ano: 2025, tipo_anomalia: "inconsistencia_vinculo_pessoal", dimensao_referencia: "quadro_pessoal", grau_severidade: "alto", desvio_percentual: 100.00, valor_observado: 8.00, valor_esperado: 0.00, mes_inicial: 1, mes_final: 12, licitacao_numero: null, metodo_deteccao: "harmonizacao_cadastral_art37" }
+        - { portal_slug: "porciuncula-rj", ano: 2024, tipo_anomalia: "inconsistencia_vinculo_pessoal", dimensao_referencia: "quadro_pessoal", grau_severidade: "moderado", desvio_percentual: 100.00, valor_observado: 2.00, valor_esperado: 0.00, mes_inicial: 1, mes_final: 12, licitacao_numero: null, metodo_deteccao: "harmonizacao_cadastral_art37" }
 
   - name: test_fct_anomalias_fiscais_dependencia_transferencias
     description: "Valida deteccao de anomalias de dependencia de transferencias sob Art. 11 da LRF para anos fechados"
     model: fct_anomalias_fiscais_metricas
     given:
+      - input: ref('seed_pncp_modalidades')
+        rows: []
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: qualidade_dado, chave: desconto_esperado_pregao_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 10 }
+          - { dominio: qualidade_dado, chave: desagio_extremo_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 50 }
+          - { dominio: qualidade_dado, chave: valor_minimo_licitacao_anomalia_reais, ano_inicio: null, ano_fim: 2099, valor_num: 20000 }
       - input: ref('fct_despesas')
         rows: []
       - input: ref('fct_pessoal_regime_metricas')
@@ -278,23 +258,30 @@ unit_tests:
       - input: ref('fct_fontes_receita_metricas')
         rows:
           # 2024: ano fechado com receita propria 5% (< 10% => anomalia critica)
-          - { portal_slug: "porciuncula_prefeitura", ano: 2024, total_arrecadado: 1000000.00, receita_propria_arrecadado: 50000.00, total_previsto: 1000000.00, receita_propria_previsto: 50000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2024, total_arrecadado: 1000000.00, receita_propria_arrecadado: 50000.00, total_previsto: 1000000.00, receita_propria_previsto: 50000.00 }
           # 2023: ano fechado com receita propria 15% (>= 10% => sem anomalia)
-          - { portal_slug: "porciuncula_prefeitura", ano: 2023, total_arrecadado: 1000000.00, receita_propria_arrecadado: 150000.00, total_previsto: 1000000.00, receita_propria_previsto: 150000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2023, total_arrecadado: 1000000.00, receita_propria_arrecadado: 150000.00, total_previsto: 1000000.00, receita_propria_previsto: 150000.00 }
           # 2026: ano corrente em andamento com 4% (< 10% mas corrente => sem anomalia)
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, total_arrecadado: 1000000.00, receita_propria_arrecadado: 40000.00, total_previsto: 1000000.00, receita_propria_previsto: 40000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2026, total_arrecadado: 1000000.00, receita_propria_arrecadado: 40000.00, total_previsto: 1000000.00, receita_propria_previsto: 40000.00 }
       - input: ref('fct_previdencia_patrimonio_historico_metricas')
         rows: []
       - input: ref('fct_pessoal_folha_metricas')
         rows: []
     expect:
       rows:
-        - { portal_slug: "porciuncula_prefeitura", ano: 2024, tipo_anomalia: "dependencia_transferencias", dimensao_referencia: "receita_propria", grau_severidade: "critico", desvio_percentual: 5.00, valor_observado: 5.00, valor_esperado: 10.00, mes_inicial: 1, mes_final: 12, licitacao_numero: null, metodo_deteccao: "art11_lrf_arrecadacao_propria" }
+        - { portal_slug: "porciuncula-rj", ano: 2024, tipo_anomalia: "dependencia_transferencias", dimensao_referencia: "receita_propria", grau_severidade: "critico", desvio_percentual: 5.00, valor_observado: 5.00, valor_esperado: 10.00, mes_inicial: 1, mes_final: 12, licitacao_numero: null, metodo_deteccao: "art11_lrf_arrecadacao_propria" }
 
   - name: test_fct_anomalias_fiscais_desidratacao_patrimonio_rpps
     description: "Valida deteccao de desidratacao de patrimonio do RPPS superior a 20% em janela trienal para anos fechados"
     model: fct_anomalias_fiscais_metricas
     given:
+      - input: ref('seed_pncp_modalidades')
+        rows: []
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: qualidade_dado, chave: desconto_esperado_pregao_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 10 }
+          - { dominio: qualidade_dado, chave: desagio_extremo_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 50 }
+          - { dominio: qualidade_dado, chave: valor_minimo_licitacao_anomalia_reais, ano_inicio: null, ano_fim: 2099, valor_num: 20000 }
       - input: ref('fct_despesas')
         rows: []
       - input: ref('fct_pessoal_regime_metricas')
@@ -320,25 +307,32 @@ unit_tests:
       - input: ref('fct_previdencia_patrimonio_historico_metricas')
         rows:
           # 2021: base inicial do historico
-          - { portal_slug: "porciuncula_prefeitura", ano: 2021, patrimonio_total: 60000000.00, inconsistencia_declaracao_flag: false }
+          - { portal_slug: "porciuncula-rj", ano: 2021, patrimonio_total: 60000000.00, inconsistencia_declaracao_flag: false }
           # 2022: ano com inconsistencia na declaracao -> deve ser expurgado da janela
-          - { portal_slug: "porciuncula_prefeitura", ano: 2022, patrimonio_total: 0.00, inconsistencia_declaracao_flag: true }
+          - { portal_slug: "porciuncula-rj", ano: 2022, patrimonio_total: 0.00, inconsistencia_declaracao_flag: true }
           # 2023: exercicio valido (patrimonio 45.42M)
-          - { portal_slug: "porciuncula_prefeitura", ano: 2023, patrimonio_total: 45420000.00, inconsistencia_declaracao_flag: false }
+          - { portal_slug: "porciuncula-rj", ano: 2023, patrimonio_total: 45420000.00, inconsistencia_declaracao_flag: false }
           # 2024: compara com 2021 (lag 2 nos validos: 2021, 2023, 2024) -> 55M vs 60M = -8.33% (sem anomalia)
-          - { portal_slug: "porciuncula_prefeitura", ano: 2024, patrimonio_total: 55000000.00, inconsistencia_declaracao_flag: false }
+          - { portal_slug: "porciuncula-rj", ano: 2024, patrimonio_total: 55000000.00, inconsistencia_declaracao_flag: false }
           # 2025: compara com 2023 (lag 2 nos validos) -> 35.98M vs 45.42M = -20.78% (< -20% em ano fechado => critico)
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, patrimonio_total: 35980000.00, inconsistencia_declaracao_flag: false }
+          - { portal_slug: "porciuncula-rj", ano: 2025, patrimonio_total: 35980000.00, inconsistencia_declaracao_flag: false }
           # 2026: ano corrente -> deve ser ignorado pelo filtro ano < extract(year from current_date)
-          - { portal_slug: "porciuncula_prefeitura", ano: 2026, patrimonio_total: 20000000.00, inconsistencia_declaracao_flag: false }
+          - { portal_slug: "porciuncula-rj", ano: 2026, patrimonio_total: 20000000.00, inconsistencia_declaracao_flag: false }
     expect:
       rows:
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, tipo_anomalia: "desidratacao_patrimonio_rpps", dimensao_referencia: "patrimonio_previdenciario", grau_severidade: "critico", desvio_percentual: 20.78, valor_observado: 35980000.00, valor_esperado: 45420000.00, mes_inicial: 1, mes_final: 12, licitacao_numero: null, metodo_deteccao: "variacao_trienal_patrimonio" }
+        - { portal_slug: "porciuncula-rj", ano: 2025, tipo_anomalia: "desidratacao_patrimonio_rpps", dimensao_referencia: "patrimonio_previdenciario", grau_severidade: "critico", desvio_percentual: 20.78, valor_observado: 35980000.00, valor_esperado: 45420000.00, mes_inicial: 1, mes_final: 12, licitacao_numero: null, metodo_deteccao: "variacao_trienal_patrimonio" }
 
   - name: test_fct_anomalias_fiscais_despesa_pessoal_lrf
     description: "Valida deteccao de anomalia quando a despesa total com pessoal ultrapassa o limite maximo legal de 54% da LRF para anos fechados"
     model: fct_anomalias_fiscais_metricas
     given:
+      - input: ref('seed_pncp_modalidades')
+        rows: []
+      - input: ref('seed_constantes_fiscais')
+        rows:
+          - { dominio: qualidade_dado, chave: desconto_esperado_pregao_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 10 }
+          - { dominio: qualidade_dado, chave: desagio_extremo_percentual, ano_inicio: null, ano_fim: 2099, valor_num: 50 }
+          - { dominio: qualidade_dado, chave: valor_minimo_licitacao_anomalia_reais, ano_inicio: null, ano_fim: 2099, valor_num: 20000 }
       - input: ref('fct_despesas')
         rows: []
       - input: ref('fct_pessoal_regime_metricas')
@@ -362,18 +356,18 @@ unit_tests:
       - input: ref('fct_pessoal_folha_metricas')
         rows:
           # 2024: 56.58M de pessoal sobre 100M de RCL = 56.58% (> 54.00% em ano fechado => critico)
-          - { portal_slug: "natividade_prefeitura", ano: 2024, despesa_total_pessoal_lrf: 56580000.00 }
+          - { portal_slug: "natividade-rj", ano: 2024, despesa_total_pessoal_lrf: 56580000.00 }
           # 2023: 50.00M de pessoal sobre 100M de RCL = 50.00% (<= 54.00% => sem anomalia)
-          - { portal_slug: "natividade_prefeitura", ano: 2023, despesa_total_pessoal_lrf: 50000000.00 }
+          - { portal_slug: "natividade-rj", ano: 2023, despesa_total_pessoal_lrf: 50000000.00 }
           # 2026: 58.00M de pessoal sobre 100M de RCL = 58.00% (ano corrente em aberto => sem anomalia)
-          - { portal_slug: "natividade_prefeitura", ano: 2026, despesa_total_pessoal_lrf: 58000000.00 }
+          - { portal_slug: "natividade-rj", ano: 2026, despesa_total_pessoal_lrf: 58000000.00 }
       - input: ref('fct_fontes_receita_metricas')
         rows:
-          - { portal_slug: "natividade_prefeitura", ano: 2024, receita_corrente_liquida: 100000000.00, total_arrecadado: 100000000.00, receita_propria_arrecadado: 20000000.00, total_previsto: 100000000.00, receita_propria_previsto: 20000000.00 }
-          - { portal_slug: "natividade_prefeitura", ano: 2023, receita_corrente_liquida: 100000000.00, total_arrecadado: 100000000.00, receita_propria_arrecadado: 20000000.00, total_previsto: 100000000.00, receita_propria_previsto: 20000000.00 }
-          - { portal_slug: "natividade_prefeitura", ano: 2026, receita_corrente_liquida: 100000000.00, total_arrecadado: 100000000.00, receita_propria_arrecadado: 20000000.00, total_previsto: 100000000.00, receita_propria_previsto: 20000000.00 }
+          - { portal_slug: "natividade-rj", ano: 2024, receita_corrente_liquida: 100000000.00, total_arrecadado: 100000000.00, receita_propria_arrecadado: 20000000.00, total_previsto: 100000000.00, receita_propria_previsto: 20000000.00 }
+          - { portal_slug: "natividade-rj", ano: 2023, receita_corrente_liquida: 100000000.00, total_arrecadado: 100000000.00, receita_propria_arrecadado: 20000000.00, total_previsto: 100000000.00, receita_propria_previsto: 20000000.00 }
+          - { portal_slug: "natividade-rj", ano: 2026, receita_corrente_liquida: 100000000.00, total_arrecadado: 100000000.00, receita_propria_arrecadado: 20000000.00, total_previsto: 100000000.00, receita_propria_previsto: 20000000.00 }
     expect:
       rows:
-        - { portal_slug: "natividade_prefeitura", ano: 2024, tipo_anomalia: "despesa_pessoal_limite_lrf", dimensao_referencia: "limite_maximo_executivo", grau_severidade: "critico", desvio_percentual: 2.58, valor_observado: 56.58, valor_esperado: 54.00, mes_inicial: 1, mes_final: 12, licitacao_numero: null, metodo_deteccao: "art20_lrf_limite_maximo" }
+        - { portal_slug: "natividade-rj", ano: 2024, tipo_anomalia: "despesa_pessoal_limite_lrf", dimensao_referencia: "limite_maximo_executivo", grau_severidade: "critico", desvio_percentual: 2.58, valor_observado: 56.58, valor_esperado: 54.00, mes_inicial: 1, mes_final: 12, licitacao_numero: null, metodo_deteccao: "art20_lrf_limite_maximo" }
 
 

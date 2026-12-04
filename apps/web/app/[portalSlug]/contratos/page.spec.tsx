@@ -16,45 +16,45 @@ describe("ContratosPage redirect route", () => {
   it("deve redirecionar com parâmetro 'numero' codificado para a visualização de contratos em licitações", async () => {
     await expect(
       ContratosPage({
-        params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+        params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
         searchParams: Promise.resolve({ numero: "001/2024" }),
       }),
     ).rejects.toThrow(
-      "NEXT_REDIRECT: /porciuncula_prefeitura/licitacoes?contratoNumero=001%2F2024#contratos-servicos-vigentes",
+      "NEXT_REDIRECT: /porciuncula-rj/licitacoes?contratoNumero=001%2F2024#contratos-servicos-vigentes",
     );
 
     expect(permanentRedirect).toHaveBeenCalledWith(
-      "/porciuncula_prefeitura/licitacoes?contratoNumero=001%2F2024#contratos-servicos-vigentes",
+      "/porciuncula-rj/licitacoes?contratoNumero=001%2F2024#contratos-servicos-vigentes",
     );
   });
 
   it("deve suportar parâmetro alternativo 'contratoNumero'", async () => {
     await expect(
       ContratosPage({
-        params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+        params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
         searchParams: Promise.resolve({ contratoNumero: "CTR-42" }),
       }),
     ).rejects.toThrow(
-      "NEXT_REDIRECT: /porciuncula_prefeitura/licitacoes?contratoNumero=CTR-42#contratos-servicos-vigentes",
+      "NEXT_REDIRECT: /porciuncula-rj/licitacoes?contratoNumero=CTR-42#contratos-servicos-vigentes",
     );
 
     expect(permanentRedirect).toHaveBeenCalledWith(
-      "/porciuncula_prefeitura/licitacoes?contratoNumero=CTR-42#contratos-servicos-vigentes",
+      "/porciuncula-rj/licitacoes?contratoNumero=CTR-42#contratos-servicos-vigentes",
     );
   });
 
   it("deve redirecionar para a âncora padrão quando nenhum número de contrato for informado", async () => {
     await expect(
       ContratosPage({
-        params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+        params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
         searchParams: Promise.resolve({}),
       }),
     ).rejects.toThrow(
-      "NEXT_REDIRECT: /porciuncula_prefeitura/licitacoes#contratos-servicos-vigentes",
+      "NEXT_REDIRECT: /porciuncula-rj/licitacoes#contratos-servicos-vigentes",
     );
 
     expect(permanentRedirect).toHaveBeenCalledWith(
-      "/porciuncula_prefeitura/licitacoes#contratos-servicos-vigentes",
+      "/porciuncula-rj/licitacoes#contratos-servicos-vigentes",
     );
   });
 
@@ -76,33 +76,33 @@ describe("ContratosPage redirect route", () => {
   it("deve tratar parâmetros como array extraindo o primeiro elemento sem lançar TypeError", async () => {
     await expect(
       ContratosPage({
-        params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+        params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
         searchParams: Promise.resolve({
           numero: ["123/2024", "456/2024"],
           ano: ["2024", "2025"],
         }),
       }),
     ).rejects.toThrow(
-      "NEXT_REDIRECT: /porciuncula_prefeitura/licitacoes?contratoNumero=123%2F2024&ano=2024#contratos-servicos-vigentes",
+      "NEXT_REDIRECT: /porciuncula-rj/licitacoes?contratoNumero=123%2F2024&ano=2024#contratos-servicos-vigentes",
     );
 
     expect(permanentRedirect).toHaveBeenCalledWith(
-      "/porciuncula_prefeitura/licitacoes?contratoNumero=123%2F2024&ano=2024#contratos-servicos-vigentes",
+      "/porciuncula-rj/licitacoes?contratoNumero=123%2F2024&ano=2024#contratos-servicos-vigentes",
     );
   });
 
   it("deve repassar o parâmetro ano mesmo sem número de contrato", async () => {
     await expect(
       ContratosPage({
-        params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+        params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
         searchParams: Promise.resolve({ ano: "2025" }),
       }),
     ).rejects.toThrow(
-      "NEXT_REDIRECT: /porciuncula_prefeitura/licitacoes?ano=2025#contratos-servicos-vigentes",
+      "NEXT_REDIRECT: /porciuncula-rj/licitacoes?ano=2025#contratos-servicos-vigentes",
     );
 
     expect(permanentRedirect).toHaveBeenCalledWith(
-      "/porciuncula_prefeitura/licitacoes?ano=2025#contratos-servicos-vigentes",
+      "/porciuncula-rj/licitacoes?ano=2025#contratos-servicos-vigentes",
     );
   });
 });

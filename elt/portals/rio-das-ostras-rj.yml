@@ -1,0 +1,13 @@
+slug: rio-das-ostras-rj
+display_name: Prefeitura de Rio das Ostras
+uf: RJ
+cod_ibge: 3304524
+portal_url: ''
+base_host: ''
+cidade_clean: RIO DAS OSTRAS
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/rio-das-ostras-rj.png
+cnpj_prefeitura: '39223581000166'

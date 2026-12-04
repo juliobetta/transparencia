@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@transparencia/db", () => ({
+  farmaciaForaDaBaseNacional: vi.fn(),
+  getCoberturaPorSecao: vi.fn(),
   getFarmaciaIndiceAlfabetico: vi.fn(),
   getFarmaciaLotesAVencer: vi.fn(),
   getFarmaciaSentinelas: vi.fn(),
@@ -9,6 +11,8 @@ vi.mock("@transparencia/db", () => ({
 }));
 
 const {
+  farmaciaForaDaBaseNacional,
+  getCoberturaPorSecao,
   getFarmaciaIndiceAlfabetico,
   getFarmaciaLotesAVencer,
   getFarmaciaSentinelas,
@@ -61,6 +65,24 @@ describe("loadFarmaciaData", () => {
     vi.mocked(getFarmaciaIndiceAlfabetico).mockReset();
     vi.mocked(getFarmaciaIndiceAlfabetico).mockResolvedValue(null as never);
     vi.mocked(getFarmaciaLotesAVencer).mockResolvedValue(null as never);
+    vi.mocked(getCoberturaPorSecao).mockResolvedValue([] as never);
+    vi.mocked(farmaciaForaDaBaseNacional).mockReturnValue(false);
+  });
+
+  it("marca a farmácia fora da base nacional e trata falha da cobertura como falha comum", async () => {
+    vi.mocked(getFarmaciaSus).mockResolvedValue({ unidades: [] } as never);
+    vi.mocked(getPortalConfig).mockResolvedValue(null as never);
+    vi.mocked(getCoberturaPorSecao).mockResolvedValue([] as never);
+    vi.mocked(farmaciaForaDaBaseNacional).mockReturnValue(true);
+
+    const fora = await loadFarmaciaData("portal_x", {});
+    expect(fora.foraDaBaseNacional).toBe(true);
+
+    vi.mocked(getCoberturaPorSecao).mockRejectedValue(new Error("falha"));
+    vi.mocked(farmaciaForaDaBaseNacional).mockReturnValue(false);
+    const falha = await loadFarmaciaData("portal_x", {});
+    expect(falha.foraDaBaseNacional).toBe(false);
+    expect(farmaciaForaDaBaseNacional).toHaveBeenLastCalledWith([]);
   });
 
   it("repassa a busca com o limite maximo de unidades e usa o nome do portal", async () => {

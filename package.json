@@ -1,19 +1,19 @@
 {
   "name": "transparencia-monorepo",
   "private": true,
-  "version": "2.1.6",
+  "version": "2.2.0",
   "scripts": {
     "build": "turbo build",
     "dev": "turbo dev",
     "db:migrate": "pnpm --filter @transparencia/db migrate",
     "lint": "biome check --diagnostic-level=error .",
     "lint:fix": "biome check --write --unsafe .",
-    "test": "turbo test",
-    "typecheck": "turbo typecheck"
+    "test": "turbo test --concurrency=1",
+    "typecheck": "turbo typecheck --concurrency=2"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.6",
-    "turbo": "2.11.10",
+    "@biomejs/biome": "2.6.8",
+    "turbo": "2.11.11",
     "typescript": "7.0.2"
   },
   "packageManager": "pnpm@11.17.0"

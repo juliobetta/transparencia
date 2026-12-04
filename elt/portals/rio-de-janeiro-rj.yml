@@ -1,0 +1,13 @@
+slug: rio-de-janeiro-rj
+display_name: Prefeitura de Rio de Janeiro
+uf: RJ
+cod_ibge: 3304557
+portal_url: ''
+base_host: ''
+cidade_clean: RIO DE JANEIRO
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/rio-de-janeiro-rj.svg
+cnpj_prefeitura: '42498733000148'

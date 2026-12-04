@@ -75,7 +75,7 @@ describe("newsletter api routes", () => {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             email: "invalido",
-            portalSlug: "porciuncula_prefeitura",
+            portalSlug: "porciuncula-rj",
           }),
         },
       );
@@ -94,7 +94,7 @@ describe("newsletter api routes", () => {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             email: "bot@spam.com",
-            portalSlug: "porciuncula_prefeitura",
+            portalSlug: "porciuncula-rj",
             b_empresa_url: "http://bot.com",
           }),
         },
@@ -117,7 +117,7 @@ describe("newsletter api routes", () => {
           },
           body: JSON.stringify({
             email: "cidadao.valido@exemplo.com",
-            portalSlug: "porciuncula_prefeitura",
+            portalSlug: "porciuncula-rj",
             clientRenderTime: Date.now() - 5000,
           }),
         },
@@ -143,7 +143,7 @@ describe("newsletter api routes", () => {
             },
             body: JSON.stringify({
               email: `teste${i}@exemplo.com`,
-              portalSlug: "porciuncula_prefeitura",
+              portalSlug: "porciuncula-rj",
             }),
           },
         );
@@ -161,7 +161,7 @@ describe("newsletter api routes", () => {
           },
           body: JSON.stringify({
             email: "teste_blocked@exemplo.com",
-            portalSlug: "porciuncula_prefeitura",
+            portalSlug: "porciuncula-rj",
           }),
         },
       );
@@ -181,7 +181,7 @@ describe("newsletter api routes", () => {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             email: "confirm_user@exemplo.com",
-            portalSlug: "porciuncula_prefeitura",
+            portalSlug: "porciuncula-rj",
           }),
         },
       );
@@ -193,7 +193,7 @@ describe("newsletter api routes", () => {
       const res = await confirmGet(confirmReq);
       expect(res.status).toBe(307); // Redirect status
       expect(res.headers.get("Location")).toContain(
-        "/porciuncula_prefeitura?newsletter=confirmed",
+        "/porciuncula-rj?newsletter=confirmed",
       );
     });
 
@@ -215,7 +215,7 @@ describe("newsletter api routes", () => {
       const res = await unsubGet(req);
       expect(res.status).toBe(307);
       expect(res.headers.get("Location")).toContain(
-        "/porciuncula_prefeitura?newsletter=unsubscribed",
+        "/porciuncula-rj?newsletter=unsubscribed",
       );
     });
 

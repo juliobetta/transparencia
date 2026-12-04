@@ -49,7 +49,7 @@ describe("PessoalRegimeSection Component", () => {
       <PessoalRegimeSection
         data={mockData}
         ano={2026}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -71,7 +71,7 @@ describe("PessoalRegimeSection Component", () => {
       <PessoalRegimeSection
         data={mockData}
         ano={2026}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         totalDivergencias={187}
       />,
     );
@@ -96,7 +96,7 @@ describe("PessoalRegimeSection Component", () => {
       <PessoalRegimeSection
         data={mockData}
         ano={2022}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         totalDivergencias={1}
       />,
     );
@@ -110,7 +110,7 @@ describe("PessoalRegimeSection Component", () => {
       <PessoalRegimeSection
         data={mockData}
         ano={2025}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         totalDivergencias={0}
       />,
     );
@@ -123,7 +123,7 @@ describe("PessoalRegimeSection Component", () => {
       <PessoalRegimeSection
         data={mockData}
         ano={2025}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -170,7 +170,7 @@ describe("PessoalRegimeSection Component", () => {
       <PessoalRegimeSection
         data={mockData}
         ano={2025}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -230,7 +230,7 @@ describe("PessoalRegimeSection Component", () => {
       <PessoalRegimeSection
         data={mockData}
         ano={2026}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         totalDivergencias={1}
         servidoresDivergentes={mockServidoresDivergentes}
       />,

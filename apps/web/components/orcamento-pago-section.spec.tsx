@@ -15,7 +15,7 @@ const baseProps: OrcamentoPagoSectionProps = {
   percentualPagoAnoAnterior: 91,
   posicaoFinanceira: null,
   ano: 2026,
-  orcamentoDetailUrl: "/porciuncula_prefeitura/orcamento?exercicio=2026",
+  orcamentoDetailUrl: "/porciuncula-rj/orcamento?exercicio=2026",
   hasEntityFilter: false,
 };
 

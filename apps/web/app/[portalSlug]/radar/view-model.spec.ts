@@ -16,12 +16,22 @@ function makeRawRadarData(overrides: Partial<RawData> = {}): RawData {
     } as unknown as RawData["portalConfig"],
     entidades: [],
     alertas: [],
+    semProvedorMunicipal: false,
     entidade: undefined,
     ...overrides,
   };
 }
 
 describe("buildRadarHistoricoViewModel", () => {
+  it("sem provedor municipal: marca que não há dados da Prefeitura, mesmo com alertas vazios", () => {
+    const vm = buildRadarHistoricoViewModel(
+      makeRawRadarData({ semProvedorMunicipal: true }),
+    );
+
+    expect(vm.semDadosMunicipais).toBe(true);
+    expect(vm.hasAlertas).toBe(false);
+  });
+
   it("retorna emptyState amigável e seções vazias quando não houver alertas", () => {
     const raw = makeRawRadarData({ alertas: [] });
     const vm = buildRadarHistoricoViewModel(raw);
@@ -49,6 +59,7 @@ describe("buildRadarHistoricoViewModel", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "iqr_processos",
         },
         // Alertas de 2026
@@ -65,6 +76,7 @@ describe("buildRadarHistoricoViewModel", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "limite_normativo",
         },
         {
@@ -80,6 +92,7 @@ describe("buildRadarHistoricoViewModel", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "iqr_estoque",
         },
         // Alerta de 2024
@@ -96,6 +109,7 @@ describe("buildRadarHistoricoViewModel", () => {
           mesInicial: 12,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "iqr_estoque",
         },
       ],
@@ -145,6 +159,7 @@ describe("buildRadarHistoricoViewModel", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "limite_normativo",
         },
       ],

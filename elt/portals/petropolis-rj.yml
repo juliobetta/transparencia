@@ -1,0 +1,13 @@
+slug: petropolis-rj
+display_name: Prefeitura de Petrópolis
+uf: RJ
+cod_ibge: 3303906
+portal_url: ''
+base_host: ''
+cidade_clean: PETROPOLIS
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/petropolis-rj.png
+cnpj_prefeitura: '29138344000143'

@@ -2,6 +2,12 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { loadReceitasData } from "./loader";
 
+// Sem banco nos testes de página: nenhuma cidade fica sem provedor municipal.
+vi.mock("@transparencia/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@transparencia/db")>()),
+  getPortalConfig: vi.fn().mockResolvedValue(null),
+}));
+
 type RawData = Awaited<ReturnType<typeof loadReceitasData>>;
 
 const { loadReceitasDataMock } = vi.hoisted(() => ({
@@ -41,7 +47,7 @@ function makeFonte(overrides: Record<string, unknown> = {}) {
 
 function makeRaw(overrides: Record<string, unknown> = {}): RawData {
   return {
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     context: {
       selectedYear: 2024,
       isCurrentYear: false,
@@ -62,7 +68,7 @@ function makeRaw(overrides: Record<string, unknown> = {}): RawData {
 }
 
 const props = {
-  params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+  params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
   searchParams: Promise.resolve({}),
 };
 
@@ -135,7 +141,7 @@ describe("ReceitasPage", () => {
         radarAlertas: [
           {
             anomaliaId: "anomalia-dep-1",
-            portalSlug: "porciuncula_prefeitura",
+            portalSlug: "porciuncula-rj",
             ano: 2024,
             tipoAnomalia: "dependencia_transferencias",
             dimensaoReferencia: "receita_propria",
@@ -146,6 +152,7 @@ describe("ReceitasPage", () => {
             mesInicial: 1,
             mesFinal: 12,
             licitacaoNumero: null,
+            numeroControlePncp: null,
             metodoDeteccao: "art11_lrf_arrecadacao_propria",
           },
         ],

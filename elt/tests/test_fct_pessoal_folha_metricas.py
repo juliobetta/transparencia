@@ -6,8 +6,8 @@ import pytest
 from sqlalchemy import text
 
 _ANO = 2041
-_PORTAL = "porciuncula_prefeitura"
-_OUTRO_PORTAL = "natividade_prefeitura"
+_PORTAL = "porciuncula-rj"
+_OUTRO_PORTAL = "natividade-rj"
 
 # (portal, numero, elemento, tpem, descricao, empenhado, pago, datae)
 _EMPENHOS = [

@@ -2,7 +2,6 @@
 
 import argparse
 import csv
-import importlib
 import json
 import logging
 import re
@@ -11,7 +10,6 @@ import time
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
-from typing import cast
 
 from dotenv import load_dotenv
 from sqlalchemy import MetaData, Table, text
@@ -19,7 +17,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from elt.core.config import PortalConfig, resolve_key_cols, resolve_raw_schema, tag_rows_with_portal
 from elt.core.db import get_engine
-from elt.extract.base import EndpointConfig
+from elt.extract.endpoints import endpoint_configs_for
 from elt.extract.errors import SUSPICIOUS_EMPTY, UNEXPECTED_ERROR
 from elt.load.coletas import (
     MUNICIPAL_PORTAL_SOURCE,
@@ -149,12 +147,27 @@ def _upsert_raw(engine, schema: str, table: str, rows: list[dict], key_cols: lis
 
 
 def _farmacia_collection_succeeded(directory: Path) -> bool:
-    """Coleta com falha da Farmácia SUS também gera arquivos; só a com sucesso conta como coleta da fonte."""
+    """Coleta com falha da Farmácia SUS também gera arquivos; só sucesso e sem_dado contam como coleta da fonte."""
     coletas_file = directory / "coletas.json"
     if not coletas_file.exists():
         return False
     rows = json.loads(coletas_file.read_text(encoding="utf-8"))
-    return any(row.get("status_coleta") == "sucesso" for row in rows)
+    return any(row.get("status_coleta") in {"sucesso", "sem_dado"} for row in rows)
+
+
+def _farmacia_sem_dado(files: list[Path]) -> bool:
+    """API da farmácia sem registro de estoque (`sem_dado`): resposta vazia legítima, não apagão."""
+    return any(
+        row.get("status_coleta") == "sem_dado"
+        for coletas_file in {file.parent / _FARMACIA_HISTORY_FILE for file in files}
+        if coletas_file.exists()
+        for row in json.loads(coletas_file.read_text(encoding="utf-8"))
+    )
+
+
+def _farmacia_stock_rows(directory: Path) -> int:
+    stock_file = directory / "estoque_medicamentos.json"
+    return len(json.loads(stock_file.read_text(encoding="utf-8"))) if stock_file.exists() else 0
 
 
 # Pasta de cada fonte fora do portal municipal -> código do catálogo (seed_fontes_coleta).
@@ -165,7 +178,14 @@ _SOURCE_BY_TABLE = {
     "siops_indicadores": "siops",
     "pncp": "pncp",
     "obrasgov": "obrasgov",
+    "tcerj_contratos": "tce_estadual",
+    "emendas_federais_principal": "emendas_federais",
+    "emendas_federais_por_favorecido": "emendas_federais",
+    "emendas_federais_plano_transferencia_especial": "emendas_federais",
+    "emendas_federais_convenios": "emendas_federais",
+    "emendas_federais_parcerias": "emendas_federais",
     "farmacia_sus": "farmacia_sus",
+    "farmacia_sus_uf": "farmacia_sus_uf",
 }
 _FARMACIA_HISTORY_FILE = "coletas.json"
 
@@ -208,7 +228,7 @@ def _suspicious_empty_sources(engine, portal_slug: str, files_by_source: dict[st
     candidates = {
         fonte: [file for file in files if not (fonte == "farmacia_sus" and file.name == _FARMACIA_HISTORY_FILE)]
         for fonte, files in files_by_source.items()
-        if empty_response_is_suspicious(fonte)
+        if empty_response_is_suspicious(fonte) and not (fonte == "farmacia_sus" and _farmacia_sem_dado(files))
     }
     return {
         fonte: SUSPICIOUS_EMPTY
@@ -221,15 +241,19 @@ def main() -> None:
     load_dotenv()
 
     parser = argparse.ArgumentParser(description="Load raw JSON files into raw_<slug> PostgreSQL schema")
-    parser.add_argument("--portal", required=True, help="Portal slug (e.g. porciuncula_prefeitura)")
+    parser.add_argument("--portal", required=True, help="Portal slug (e.g. nome-do-municipio-uf)")
     parser.add_argument("--dir", help="Raw run directory path (default: latest under data/raw_runs/)")
     args = parser.parse_args()
 
     started_at = time.monotonic()
     portal = PortalConfig.load(args.portal)
-    mod = importlib.import_module(f"elt.extract.{portal.provider}.{portal.slug}.api_endpoints")
-    endpoint_configs = cast(list[EndpointConfig], mod.ENDPOINT_CONFIGS)
-    schema = resolve_raw_schema(portal)
+    if portal.provider:
+        endpoint_configs = endpoint_configs_for(portal)
+        schema = resolve_raw_schema(portal)
+    else:
+        logger.info("Portal %s has no municipal provider; loading national sources only", portal.slug)
+        endpoint_configs = []
+        schema = ""
 
     run_dir_path = args.dir
     if not run_dir_path:
@@ -243,7 +267,8 @@ def main() -> None:
         raise ValueError(f"Directory {run_dir_path} does not exist.")
 
     try:
-        extraction_dt = datetime.strptime(run_dir.name, "%Y%m%d_%H%M%S")
+        # O orquestrador nomeia a pasta `AAAAMMDD_HHMMSS_<microssegundos>_<fonte>`: a data é o prefixo.
+        extraction_dt = datetime.strptime(run_dir.name[:15], "%Y%m%d_%H%M%S")
         extraction_date = extraction_dt.isoformat(sep=" ")
     except ValueError:
         extraction_dt = None
@@ -351,6 +376,31 @@ def main() -> None:
                 if is_known_file:
                     rows_loaded["pncp"] += count
                 continue
+            if table == "tcerj_contratos":
+                from elt.load.tcerj import load_tcerj_year
+
+                count = load_tcerj_year(
+                    engine,
+                    table.removeprefix("tcerj_"),
+                    portal.slug,
+                    int(json_file.stem),
+                    json.loads(json_file.read_text(encoding="utf-8")),
+                    extraction_dt.astimezone() if extraction_dt else datetime.now().astimezone(),
+                )
+                rows_loaded["tce_estadual"] += count
+                continue
+            if table.startswith("emendas_federais_"):
+                from elt.load.emendas_federais import load_emendas_federais
+
+                count = load_emendas_federais(
+                    engine,
+                    table.removeprefix("emendas_federais_"),
+                    portal.slug,
+                    json.loads(json_file.read_text(encoding="utf-8")),
+                    extraction_dt.astimezone() if extraction_dt else datetime.now().astimezone(),
+                )
+                rows_loaded["emendas_federais"] += count
+                continue
             if table == "obrasgov":
                 from elt.load.obrasgov import (
                     ensure_obrasgov_tables,
@@ -397,6 +447,13 @@ def main() -> None:
                 if is_known_file:
                     rows_loaded["obrasgov"] += count
                 continue
+            if table == "farmacia_sus_uf":
+                from elt.load.farmacia_sus import load_municipios_por_sistema
+
+                count = load_municipios_por_sistema(engine, json.loads(json_file.read_text(encoding="utf-8")))
+                logger.info("Loaded farmacia_sus_uf (%s) → %d rows into raw_farmacia_sus", json_file.name, count)
+                rows_loaded["farmacia_sus_uf"] += count
+                continue
             if table == "farmacia_sus":
                 if json_file.parent not in farmacia_dirs_carregados:
                     from elt.load.farmacia_sus import load_farmacia_sus_dir
@@ -405,7 +462,8 @@ def main() -> None:
                     count = load_farmacia_sus_dir(engine, json_file.parent, portal.slug)
                     logger.info("Loaded farmacia_sus (%s) → %d rows into raw_farmacia_sus", json_file.parent, count)
                     if _farmacia_collection_succeeded(json_file.parent):
-                        rows_loaded["farmacia_sus"] += count
+                        # Conta só o estoque: a API sem estoque (sem_dado) fica com zero linhas, mesmo com CNES.
+                        rows_loaded["farmacia_sus"] += _farmacia_stock_rows(json_file.parent)
                 continue
             logger.warning("No endpoint config for table: %s", table)
             continue
@@ -433,7 +491,7 @@ def main() -> None:
         )
         rows_loaded[MUNICIPAL_PORTAL_SOURCE] += count
 
-    if extraction_date:
+    if extraction_date and portal.provider:
         _upsert_raw(
             engine,
             resolve_raw_schema(portal),
@@ -452,8 +510,9 @@ def main() -> None:
     else:
         logger.warning("Run directory %s has no timestamp; collections not recorded", run_dir.name)
 
-    log_scale_report(engine, f"raw_{portal.provider}", time.monotonic() - started_at)
-    logger.info("Load complete → schema: %s", schema)
+    if portal.provider:
+        log_scale_report(engine, schema, time.monotonic() - started_at)
+    logger.info("Load complete → schema: %s", schema or "national sources only")
     if failures:
         logger.error("Load finished with failed source(s): %s", sorted(failures))
         sys.exit(1)

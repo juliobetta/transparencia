@@ -1,0 +1,13 @@
+slug: barra-mansa-rj
+display_name: Prefeitura de Barra Mansa
+uf: RJ
+cod_ibge: 3300407
+portal_url: ''
+base_host: ''
+cidade_clean: BARRA MANSA
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/barra-mansa-rj.jpg
+cnpj_prefeitura: '28695658000184'

@@ -149,7 +149,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Extrai e carrega matrículas da educação infantil e do fundamental municipais (Censo Escolar)"
     )
-    parser.add_argument("--portal", required=True, help="Slug do portal (ex: porciuncula_prefeitura)")
+    parser.add_argument("--portal", required=True, help="Slug do portal (ex: nome-do-municipio-uf)")
     parser.add_argument("--years", nargs="+", type=int, help="Anos (default: ano_inicial até o ano corrente)")
     parser.add_argument("--dry-run", action="store_true", help="Só extrai e valida, sem gravar no banco")
     args = parser.parse_args()

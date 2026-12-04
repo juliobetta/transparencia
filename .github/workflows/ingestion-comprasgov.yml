@@ -1,0 +1,26 @@
+name: Ingestion (ComprasGov)
+
+on:
+  schedule:
+    # 0 23 * * 0
+    # O repositório do ComprasGov é regerado aos domingos de manhã (últimos arquivos observados por volta das 14h).
+    # Domingo 23h UTC roda horas depois da regeração, sem coincidir com o semanal (sábado), o diário (segunda a
+    # sexta) nem atrasar a fonte uma semana; só o mensal (dia 3) pode cair no mesmo dia e a fila do dbt é compartilhada.
+    - cron: "0 23 * * 0"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Executar em modo dry-run (só HEAD dos arquivos: lista os meses que seriam baixados)"
+        type: boolean
+        default: false
+
+jobs:
+  ingest:
+    # Ligar com a variavel de repositorio INGESTION_SCHEDULE_ENABLED=true (a mesma dos demais grupos).
+    if: ${{ github.event_name != 'schedule' || vars.INGESTION_SCHEDULE_ENABLED == 'true' }}
+    uses: ./.github/workflows/ingestion-group.yml
+    with:
+      only: ""
+      dry_run: ${{ inputs.dry_run || false }}
+      comprasgov: true
+    secrets: inherit

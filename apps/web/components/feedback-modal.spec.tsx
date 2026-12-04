@@ -32,7 +32,7 @@ describe("FeedbackModal", () => {
       <FeedbackModal
         isOpen={true}
         onClose={vi.fn()}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         municipioNome="Porciúncula"
       />,
     );
@@ -48,7 +48,7 @@ describe("FeedbackModal", () => {
     expect(posthog.capture).toHaveBeenCalledWith(
       "feedback_modal_opened",
       expect.objectContaining({
-        portal_slug: "porciuncula_prefeitura",
+        portal_slug: "porciuncula-rj",
       }),
     );
   });
@@ -126,7 +126,7 @@ describe("FeedbackModal", () => {
       <FeedbackModal
         isOpen={true}
         onClose={handleClose}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         municipioNome="Porciúncula"
       />,
     );
@@ -164,7 +164,7 @@ describe("FeedbackModal", () => {
         "O valor empenhado no contrato nº 123 diverge do diário oficial.",
       emailRetorno: "cidadao@exemplo.com",
       rotaPagina: window.location.pathname,
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
     });
     expect(posthog.capture).not.toHaveBeenCalledWith(
       "feedback_submitted",

@@ -905,3 +905,52 @@ export async function getFarmaciaEstoqueExportRecords(
     dataValidade: toIsoDateString(linha.data_validade),
   }));
 }
+
+export interface FarmaciaMunicipiosPorSistemaDTO {
+  siglaSistemaOrigem: string;
+  totalMunicipiosNoSistema: number;
+  totalMunicipiosUf: number;
+  dataColeta: string | null;
+}
+
+/**
+ * Municípios da UF do portal por sistema de origem do estoque (`horus`,
+ * `si_bnafar`; `sem_estoque` agrupa os sem registro e `sistema_nao_informado`
+ * os com estoque sem sigla), na coleta estadual mais recente. A UF vem do
+ * código IBGE do portal; portal sem esse código devolve lista vazia.
+ */
+export async function getFarmaciaMunicipiosPorSistema(
+  portalSlug: string,
+): Promise<FarmaciaMunicipiosPorSistemaDTO[]> {
+  if (!isPortalSlugValido(portalSlug)) return [];
+  const slug = portalSlug.trim();
+
+  const linhas = await db
+    .selectFrom("fct_farmacia_municipios_por_sistema as sistemas")
+    .innerJoin("dim_portais as portais", (join) =>
+      join.onRef(
+        sql`left(portais.cod_ibge::text, 2)`,
+        "=",
+        "sistemas.codigo_uf",
+      ),
+    )
+    .select([
+      "sistemas.sigla_sistema_origem",
+      "sistemas.total_municipios_no_sistema",
+      "sistemas.total_municipios_uf",
+      "sistemas.data_coleta",
+    ])
+    .where("portais.portal_slug", "=", slug)
+    .where("portais.cod_ibge", "is not", null)
+    .orderBy("sistemas.total_municipios_no_sistema", "desc")
+    .orderBy("sistemas.sigla_sistema_origem")
+    .execute();
+
+  return linhas.map((l) => ({
+    siglaSistemaOrigem: l.sigla_sistema_origem,
+    totalMunicipiosNoSistema:
+      toNumberOrNull(l.total_municipios_no_sistema) ?? 0,
+    totalMunicipiosUf: toNumberOrNull(l.total_municipios_uf) ?? 0,
+    dataColeta: toIsoDateString(l.data_coleta),
+  }));
+}

@@ -56,6 +56,7 @@ despesas_anomalias as (
         1::integer as mes_inicial,
         12::integer as mes_final,
         null::text as licitacao_numero,
+        null::text as numero_controle_pncp,
         'iqr_fluxo_homologo'::text as metodo_deteccao
     from despesas_anuais h
     join despesas_stats s on h.portal_slug = s.portal_slug and h.funcao_nome = s.funcao_nome
@@ -111,6 +112,7 @@ comissionados_anomalias as (
         1::integer as mes_inicial,
         12::integer as mes_final,
         null::text as licitacao_numero,
+        null::text as numero_controle_pncp,
         case
             when c.valor_observado > s.q3 + 1.5 * (s.q3 - s.q1) then 'iqr_estoque'
             else 'desvio_mediana_estoque'
@@ -161,6 +163,7 @@ caixa_anomalias as (
         c.mes_referencia::integer as mes_inicial,
         c.mes_referencia::integer as mes_final,
         null::text as licitacao_numero,
+        null::text as numero_controle_pncp,
         'iqr_estoque'::text as metodo_deteccao
     from caixa c
     join caixa_stats s on c.portal_slug = s.portal_slug
@@ -233,6 +236,7 @@ dispensas_anomalias as (
         1::integer as mes_inicial,
         12::integer as mes_final,
         null::text as licitacao_numero,
+        null::text as numero_controle_pncp,
         'iqr_processos'::text as metodo_deteccao
     from dispensas_calc d
     join dispensas_stats s on d.portal_slug = s.portal_slug
@@ -255,6 +259,7 @@ opacidade_anomalias as (
         1::integer as mes_inicial,
         12::integer as mes_final,
         null::text as licitacao_numero,
+        null::text as numero_controle_pncp,
         'limite_normativo_opacidade'::text as metodo_deteccao
     from {{ ref('fct_opacidade_contabil_metricas') }}
     where taxa_valor_opacidade_pct > 30.00
@@ -273,6 +278,7 @@ caprem_atuarial_anomalias as (
         1::integer as mes_inicial,
         12::integer as mes_final,
         null::text as licitacao_numero,
+        null::text as numero_controle_pncp,
         'limite_normativo_adimplencia'::text as metodo_deteccao
     from {{ ref('fct_previdencia_tendencia_atuarial_metricas') }}
     where aporte_exigido > 0
@@ -292,78 +298,11 @@ caprem_patronal_anomalias as (
         1::integer as mes_inicial,
         12::integer as mes_final,
         null::text as licitacao_numero,
+        null::text as numero_controle_pncp,
         'fluxo_patronal_em_aberto'::text as metodo_deteccao
     from {{ ref('fct_previdencia_historia_metricas') }}
     where rombo_patronal_nao_repassado > 20000.00
       and ano >= {{ var('ano_inicial_historico', 2021) }}
-),
-
-licitacoes_itens_agrupadas as (
-    select
-        portal_slug,
-        ano,
-        licitacao_numero,
-        sum(valor_total_estimado) as total_estimado,
-        sum(valor_total_homologado) as total_homologado,
-        case
-            when sum(valor_total_estimado) > 0
-            then round(((sum(valor_total_estimado) - sum(valor_total_homologado)) / sum(valor_total_estimado) * 100.0)::numeric, 2)
-            else 0.00
-        end as desconto_global
-    from {{ ref('fct_licitacoes_itens') }}
-    where valor_total_homologado is not null
-      and ano >= {{ var('ano_inicial_historico', 2021) }}
-    group by portal_slug, ano, licitacao_numero
-),
-
-pregoes as (
-    select distinct
-        portal_slug,
-        ano,
-        licitacao_numero
-    from {{ ref('fct_licitacoes') }}
-    where ano >= {{ var('ano_inicial_historico', 2021) }}
-      and {{ target.schema }}.unaccent(lower(coalesce(modalidade, ''))) like '%pregao%'
-),
-
-desconto_nulo_anomalias as (
-    select
-        i.portal_slug,
-        i.ano,
-        'desconto_nulo_pregao'::text as tipo_anomalia,
-        ('licitacao_' || lower(regexp_replace(trim(i.licitacao_numero), '[^a-zA-Z0-9]+', '_', 'g')))::text as dimensao_referencia,
-        i.desconto_global::numeric as valor_observado,
-        10.00::numeric as valor_esperado,
-        round((10.00 - i.desconto_global)::numeric, 2) as desvio_percentual,
-        1::integer as mes_inicial,
-        12::integer as mes_final,
-        i.licitacao_numero::text as licitacao_numero,
-        'limite_competitividade_pregao'::text as metodo_deteccao
-    from licitacoes_itens_agrupadas i
-    join pregoes p
-        on p.portal_slug = i.portal_slug
-       and p.ano = i.ano
-       and p.licitacao_numero = i.licitacao_numero
-    where i.desconto_global < 1.00
-      and i.total_homologado >= 20000.00
-),
-
-desagio_extremo_anomalias as (
-    select
-        portal_slug,
-        ano,
-        'desagio_extremo_inexequibilidade'::text as tipo_anomalia,
-        ('licitacao_' || lower(regexp_replace(trim(licitacao_numero), '[^a-zA-Z0-9]+', '_', 'g')))::text as dimensao_referencia,
-        desconto_global::numeric as valor_observado,
-        50.00::numeric as valor_esperado,
-        round((desconto_global - 50.00)::numeric, 2) as desvio_percentual,
-        1::integer as mes_inicial,
-        12::integer as mes_final,
-        licitacao_numero::text as licitacao_numero,
-        'limite_inexequibilidade_art59'::text as metodo_deteccao
-    from licitacoes_itens_agrupadas
-    where desconto_global >= 50.00
-      and total_estimado >= 20000.00
 ),
 
 pessoal_filtrado as (
@@ -389,6 +328,7 @@ pessoal_divergencias_anomalias as (
         1::integer as mes_inicial,
         12::integer as mes_final,
         null::text as licitacao_numero,
+        null::text as numero_controle_pncp,
         'harmonizacao_cadastral_art37'::text as metodo_deteccao
     from pessoal_filtrado
     where {{ target.schema }}.unaccent(lower(coalesce(vinculo, ''))) like '%agente%politico%'
@@ -430,6 +370,7 @@ dependencia_transferencias_anomalias as (
         1::integer as mes_inicial,
         12::integer as mes_final,
         null::text as licitacao_numero,
+        null::text as numero_controle_pncp,
         'art11_lrf_arrecadacao_propria'::text as metodo_deteccao
     from {{ ref('fct_fontes_receita_metricas') }}
     where ano < extract(year from current_date)
@@ -481,6 +422,7 @@ caprem_desidratacao_anomalias as (
         1::integer as mes_inicial,
         12::integer as mes_final,
         null::text as licitacao_numero,
+        null::text as numero_controle_pncp,
         'variacao_trienal_patrimonio'::text as metodo_deteccao
     from caprem_desidratacao_janela
     where valor_esperado is not null
@@ -523,6 +465,7 @@ despesa_pessoal_anomalias as (
         1::integer as mes_inicial,
         12::integer as mes_final,
         null::text as licitacao_numero,
+        null::text as numero_controle_pncp,
         'art20_lrf_limite_maximo'::text as metodo_deteccao
     from despesa_pessoal_anual p
     join rcl_anual r on p.portal_slug = r.portal_slug and p.ano = r.ano
@@ -546,10 +489,6 @@ todas_anomalias as (
     union all
     select * from caprem_patronal_anomalias
     union all
-    select * from desconto_nulo_anomalias
-    union all
-    select * from desagio_extremo_anomalias
-    union all
     select * from pessoal_divergencias_anomalias
     union all
     select * from dependencia_transferencias_anomalias
@@ -572,16 +511,6 @@ select
                 when desvio_percentual > 30.0 then 'critico'
                 else 'alto'
             end
-        when tipo_anomalia = 'desconto_nulo_pregao' then
-            case
-                when valor_observado <= 0.20 or desvio_percentual >= 9.80 then 'critico'
-                else 'alto'
-            end
-        when tipo_anomalia = 'desagio_extremo_inexequibilidade' then
-            case
-                when valor_observado >= 65.00 then 'critico'
-                else 'alto'
-            end
         when tipo_anomalia = 'inconsistencia_vinculo_pessoal' then
             case
                 when valor_observado > 30 then 'critico'
@@ -598,5 +527,6 @@ select
     mes_inicial,
     mes_final,
     licitacao_numero,
+    numero_controle_pncp,
     metodo_deteccao
 from todas_anomalias

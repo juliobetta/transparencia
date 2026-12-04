@@ -1,0 +1,13 @@
+slug: mangaratiba-rj
+display_name: Prefeitura de Mangaratiba
+uf: RJ
+cod_ibge: 3302601
+portal_url: ''
+base_host: ''
+cidade_clean: MANGARATIBA
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/mangaratiba-rj.svg
+cnpj_prefeitura: '29138310000159'

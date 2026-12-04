@@ -1,15 +1,11 @@
 import { getPortalSlugs } from "@transparencia/db";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { PageEyebrow } from "@/components/page-eyebrow";
 import { createPortalMetadata } from "@/lib/metadata";
 
-export const dynamic = "force-static";
-export const dynamicParams = false;
-
-export async function generateStaticParams() {
-  return (await getPortalSlugs()).map((portalSlug) => ({ portalSlug }));
-}
+export const dynamic = "force-dynamic";
 
 interface SobrePageProps {
   params: Promise<{ portalSlug: string }>;
@@ -29,6 +25,7 @@ export async function generateMetadata({
 
 export default async function SobrePage({ params }: SobrePageProps) {
   const { portalSlug } = await params;
+  if (!(await getPortalSlugs()).includes(portalSlug)) notFound();
   return (
     <div className="space-y-10">
       <div className="space-y-2">

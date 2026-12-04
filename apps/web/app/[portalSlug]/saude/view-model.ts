@@ -14,6 +14,8 @@ export function buildSaudeViewModel(raw: SaudeRawData) {
     redePorMilMoradores: raw.redePorMilMoradores,
     producaoSus: raw.producaoSus,
     farmaciaResumo: raw.farmaciaResumo,
+    semPortalMunicipal: raw.semPortalMunicipal,
+    fiscalizacaoFederal: raw.fiscalizacaoFederal,
     portalUrl: raw.portalConfig?.portalUrl ?? "",
     dataColeta: raw.portalConfig?.dataExtracao ?? "",
     saude: raw.saude,

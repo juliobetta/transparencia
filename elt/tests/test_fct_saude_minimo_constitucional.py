@@ -13,6 +13,7 @@ _ANO_CONFERENCIA = 2034
 _ANO_DIVERGENTE = 2035
 _ANO_LIMITE = 2036
 _ANO_UMA_VIA_NULA = 2037
+_ANO_TRANSFERENCIAS = 2038
 _ANOS = [
     _ANO_FECHADO,
     _ANO_SEM_DADO,
@@ -21,9 +22,10 @@ _ANOS = [
     _ANO_DIVERGENTE,
     _ANO_LIMITE,
     _ANO_UMA_VIA_NULA,
+    _ANO_TRANSFERENCIAS,
 ]
-_PORTAL = "porciuncula_prefeitura"
-_OUTRO_PORTAL = "natividade_prefeitura"
+_PORTAL = "porciuncula-rj"
+_OUTRO_PORTAL = "natividade-rj"
 
 # (portal, ano, periodo, tipo_periodo, via, indicador, unidade, valor)
 _LINHAS = [
@@ -67,6 +69,11 @@ _LINHAS = [
     (_PORTAL, _ANO_UMA_VIA_NULA, 6, "anual", "consulta_ano", "3.2", "percentual", None),
     (_OUTRO_PORTAL, _ANO_UMA_VIA_NULA, 6, "anual", "tabnet", "3.2", "percentual", None),
     (_OUTRO_PORTAL, _ANO_UMA_VIA_NULA, 6, "anual", "consulta_ano", "3.2", "percentual", "20.00"),
+    # 3.1: diferença de 23,14 pontos passa do limiar; 7,30 pontos não passa
+    (_PORTAL, _ANO_TRANSFERENCIAS, 6, "anual", "tabnet", "3.1", "percentual", "50.78"),
+    (_PORTAL, _ANO_TRANSFERENCIAS, 6, "anual", "consulta_ano", "3.1", "percentual", "73.92"),
+    (_OUTRO_PORTAL, _ANO_TRANSFERENCIAS, 6, "anual", "tabnet", "3.1", "percentual", "40.00"),
+    (_OUTRO_PORTAL, _ANO_TRANSFERENCIAS, 6, "anual", "consulta_ano", "3.1", "percentual", "47.30"),
     # base da conferência
     (_PORTAL, _ANO_CONFERENCIA, 6, "anual", "tabnet", "3.2", "percentual", "15.00"),
     (
@@ -164,6 +171,18 @@ def test_divergencia_entre_vias_fica_exposta_sem_escolha_silenciosa(conn):
     assert linha.indicadores_divergentes == "despesa_saude_por_habitante"
     assert _linha(conn, _OUTRO_PORTAL, _ANO_FECHADO).divergencia_entre_vias is False
     assert _linha(conn, _PORTAL, _ANO_PARCIAL).divergencia_entre_vias is False
+
+
+@pytest.mark.usefixtures("seed_siops")
+def test_nota_do_3_1_so_passa_do_limiar_do_seed(conn):
+    acima = _linha(conn, _PORTAL, _ANO_TRANSFERENCIAS)
+    assert acima.percentual_transferencias_saude == Decimal("73.92")
+    assert acima.percentual_transferencias_saude_tabnet == Decimal("50.78")
+    assert acima.divergencia_transferencias_acima_do_limiar is True
+    abaixo = _linha(conn, _OUTRO_PORTAL, _ANO_TRANSFERENCIAS)
+    assert abaixo.divergencia_entre_vias is True
+    assert abaixo.divergencia_transferencias_acima_do_limiar is False
+    assert _linha(conn, _PORTAL, _ANO_FECHADO).divergencia_transferencias_acima_do_limiar is False
 
 
 @pytest.mark.usefixtures("seed_siops")

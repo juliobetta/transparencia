@@ -16,7 +16,7 @@ import {
   fmtLicitacaoModalidade,
   fmtLicitacaoSituacao,
   fmtLicitacaoSituacaoCodigo,
-  ModalDialog,
+  fmtPercent,
 } from "@transparencia/ui";
 import {
   AlertCircle,
@@ -27,6 +27,10 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { pncpSearchUrlByProcess } from "@/components/compra-pncp-modal";
+import { EmpenhosDoProcessoTable } from "@/components/empenhos-do-processo-table";
+import { LicitacaoDetalheModal } from "@/components/licitacao-detalhe-modal";
+import { somarTotaisDosEmpenhos } from "@/components/totais-dos-empenhos-panel";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
 import { urlLegislacao } from "@/lib/constants/legislacao";
 
@@ -37,6 +41,12 @@ export interface LicitacoesEmAndamentoSectionProps {
   itensByLicitacao?: Record<string, LicitacaoItemDTO[]>;
   portalSlug?: string;
   ano?: number;
+  /** Município do portal ativo (da camada de dados); sem ele o link do PNCP busca só pelo número. */
+  municipio?: { nome: string; uf: string; codIbge?: number };
+  /** Id do elemento raiz; mude quando houver duas seções na mesma página. */
+  sectionId?: string;
+  /** Abre o modal a partir de `?numero=` e dos eventos de busca; só uma seção da página deve fazer isso. */
+  observarUrl?: boolean;
   /** Oculta o cabeçalho próprio quando a página já apresenta a seção. */
   hideHeader?: boolean;
   /** Oculta a busca da tabela; a página de licitações já filtra por fora. */
@@ -65,6 +75,9 @@ const SITUACAO_BADGE_VARIANT: Record<
   cancelada: "default",
 };
 
+const AVISO_LICITACAO_DERIVADA =
+  "Este processo não está na lista de licitações publicada pela Prefeitura. Montamos a ficha a partir dos empenhos (valores reservados para pagar a compra) que citam o processo. O valor é a soma desses empenhos, já descontados os cancelamentos. Não é o valor da licitação nem o homologado.";
+
 const SEM_VALOR_HOMOLOGADO_TEXTO: Record<LicitacaoSituacaoCodigo, string> = {
   em_andamento: "ainda não homologada",
   classificada: "ainda não homologada",
@@ -75,6 +88,13 @@ const SEM_VALOR_HOMOLOGADO_TEXTO: Record<LicitacaoSituacaoCodigo, string> = {
   fracassada: "—",
   cancelada: "—",
 };
+
+/** A compra derivada dos empenhos não tem abertura: a data dela é a do primeiro empenho. */
+function rotuloDataAbertura(item: { fonteObjeto?: string | null }) {
+  return item.fonteObjeto === "empenhos_do_portal"
+    ? "Primeiro empenho"
+    : "Abertura";
+}
 
 function situacaoBadgeVariant(codigo?: LicitacaoSituacaoCodigo | null) {
   return SITUACAO_BADGE_VARIANT[codigo ?? "nao_informada"];
@@ -127,6 +147,7 @@ function calcularEconomia(
 function getFonteObjetoBadge(fonteObjeto?: string | null): string | undefined {
   if (fonteObjeto === "pncp") return "PNCP";
   if (fonteObjeto === "contrato_local") return "Contrato Local";
+  if (fonteObjeto === "empenhos_do_portal") return "Derivada dos empenhos";
   return undefined;
 }
 
@@ -141,12 +162,27 @@ export function LicitacoesEmAndamentoSection({
   itensByLicitacao,
   portalSlug,
   ano,
+  municipio,
+  sectionId = "licitacoes-em-andamento",
+  observarUrl = true,
   hideHeader = false,
   hideSearch = true,
   className,
 }: LicitacoesEmAndamentoSectionProps) {
   const [selectedLicitacaoForItens, setSelectedLicitacaoForItens] =
     useState<LicitacaoTableRow | null>(null);
+  const [empenhosDaSelecionada, setEmpenhosDaSelecionada] = useState<{
+    licitacaoId: string;
+    totalEmpenhos: number;
+  } | null>(null);
+  const selecionadaId = selectedLicitacaoForItens?.licitacaoId;
+  const registrarTotalEmpenhos = useCallback(
+    (totalEmpenhos: number) => {
+      if (selecionadaId)
+        setEmpenhosDaSelecionada({ licitacaoId: selecionadaId, totalEmpenhos });
+    },
+    [selecionadaId],
+  );
   const [openedFromSearch, setOpenedFromSearch] = useState(false);
   const [fromContrato, setFromContrato] = useState<FromContratoState | null>(
     null,
@@ -301,6 +337,7 @@ export function LicitacoesEmAndamentoSection({
 
   useEffect(() => {
     if (typeof window === "undefined") return;
+    if (!observarUrl) return;
     if (tableData.length === 0) return;
 
     const checkAndOpenLicitacao = async (
@@ -527,7 +564,17 @@ export function LicitacoesEmAndamentoSection({
       window.removeEventListener("licitacao:selected", handleCustomSelect);
       window.removeEventListener("popstate", handlePopState);
     };
-  }, [tableData, portalSlug, ano]);
+  }, [tableData, portalSlug, ano, observarUrl]);
+
+  // Lista só de compras derivadas dos empenhos: não há abertura nem valor estimado, só o que foi empenhado.
+  const apenasDerivadasDosEmpenhos =
+    tableData.length > 0 &&
+    tableData.every((item) => item.fonteObjeto === "empenhos_do_portal");
+
+  // Totais da lista inteira (não da página), só quando todas as compras vêm dos empenhos.
+  const totaisDosEmpenhos = apenasDerivadasDosEmpenhos
+    ? somarTotaisDosEmpenhos(tableData)
+    : null;
 
   const columns: Column<LicitacaoTableRow>[] = [
     {
@@ -535,7 +582,7 @@ export function LicitacoesEmAndamentoSection({
       accessorKey: "licitacaoNumero",
       sortable: true,
       className:
-        "whitespace-nowrap font-bold numeric text-left text-ink tabular-nums",
+        "w-px whitespace-nowrap font-bold numeric text-left text-ink tabular-nums",
       renderCell: (row) => (
         <button
           type="button"
@@ -551,7 +598,9 @@ export function LicitacoesEmAndamentoSection({
       header: "Objeto",
       accessorKey: "objeto",
       sortable: true,
-      className: "min-w-[160px] max-w-[240px] text-ink",
+      className: totaisDosEmpenhos
+        ? "min-w-[120px] max-w-[150px] text-ink"
+        : "min-w-[160px] max-w-[240px] text-ink",
       renderCell: (row) => (
         <p
           className="text-ink line-clamp-2 text-xs leading-relaxed"
@@ -568,24 +617,45 @@ export function LicitacoesEmAndamentoSection({
       className: "min-w-[7rem] max-w-[9rem] text-mute2",
     },
     {
-      header: "Abertura",
+      header: apenasDerivadasDosEmpenhos ? "Primeiro empenho" : "Abertura",
       accessorKey: "dataAbertura",
       sortable: true,
       className: "whitespace-nowrap numeric text-left text-mute2 tabular-nums",
-      renderCell: (row) =>
-        row.dataAbertura ? fmtDate(row.dataAbertura) : "Não informada",
+      renderCell: (row) => {
+        if (!row.dataAbertura) return "Não informada";
+        return (
+          <>
+            {fmtDate(row.dataAbertura)}
+            {row.fonteObjeto === "empenhos_do_portal" &&
+              !apenasDerivadasDosEmpenhos && (
+                <span className="caption ml-1 font-normal">
+                  primeiro empenho
+                </span>
+              )}
+          </>
+        );
+      },
     },
     {
-      header: "Valor Est.",
+      header: apenasDerivadasDosEmpenhos ? "Empenhado" : "Valor Est.",
       accessorKey: "valorFinal",
       sortable: true,
       align: "right",
       className: "whitespace-nowrap",
+      footer: totaisDosEmpenhos ? (
+        <span className="numeric text-ink font-bold">
+          {fmtCurrency(totaisDosEmpenhos.empenhado)}
+        </span>
+      ) : undefined,
       renderCell: (row) => {
         if (typeof row.valorFinal === "number" && row.valorFinal > 0) {
           return (
             <span className="numeric text-ink text-left font-bold tabular-nums">
               {fmtCurrency(row.valorFinal)}
+              {row.fonteObjeto === "empenhos_do_portal" &&
+                !apenasDerivadasDosEmpenhos && (
+                  <span className="caption ml-1 font-normal">empenhado</span>
+                )}
             </span>
           );
         }
@@ -593,6 +663,50 @@ export function LicitacoesEmAndamentoSection({
       },
       exportValue: (row) => (row.valorFinal !== null ? row.valorFinal : ""),
     },
+    ...(totaisDosEmpenhos
+      ? [
+          {
+            header: "Liquidado",
+            accessorKey: "valorLiquidado" as const,
+            sortable: true,
+            align: "right" as const,
+            className: "whitespace-nowrap",
+            footer: (
+              <span className="numeric text-ink font-bold">
+                {fmtCurrency(totaisDosEmpenhos.liquidado)}
+              </span>
+            ),
+            renderCell: (row: LicitacaoTableRow) => (
+              <span className="numeric text-ink text-left tabular-nums">
+                {fmtCurrency(row.valorLiquidado ?? 0)}
+              </span>
+            ),
+            exportValue: (row: LicitacaoTableRow) => row.valorLiquidado ?? "",
+          },
+        ]
+      : []),
+    ...(totaisDosEmpenhos
+      ? [
+          {
+            header: "Pago",
+            accessorKey: "valorPago" as const,
+            sortable: true,
+            align: "right" as const,
+            className: "whitespace-nowrap",
+            footer: (
+              <span className="numeric text-ink font-bold">
+                {fmtCurrency(totaisDosEmpenhos.pago)}
+              </span>
+            ),
+            renderCell: (row: LicitacaoTableRow) => (
+              <span className="numeric text-ink text-left tabular-nums">
+                {fmtCurrency(row.valorPago ?? 0)}
+              </span>
+            ),
+            exportValue: (row: LicitacaoTableRow) => row.valorPago ?? "",
+          },
+        ]
+      : []),
     {
       header: "Órgão",
       accessorKey: "entidadeNome",
@@ -612,9 +726,88 @@ export function LicitacoesEmAndamentoSection({
     },
   ];
 
+  const renderDerivadaExpandedRow = (row: LicitacaoTableRow) => {
+    const empenhado = row.valorEmpenhadoLiquido ?? row.valorFinal ?? 0;
+    const pago = row.valorPago ?? 0;
+    const percentualPago =
+      empenhado > 0 ? Math.min(100, (pago / empenhado) * 100) : 0;
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="default">
+            {getFonteObjetoBadge("empenhos_do_portal")}
+          </Badge>
+        </div>
+        <p className="text-ink">{row.objeto || "—"}</p>
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <div>
+            <dt className="eyebrow">Processo</dt>
+            <dd className="numeric text-ink mt-1 text-left tabular-nums">
+              {row.licitacaoNumero || "S/N"}
+            </dd>
+          </div>
+          <div>
+            <dt className="eyebrow">Entregue e conferido</dt>
+            <dd className="text-ink mt-1 font-bold tabular-nums">
+              {fmtCurrency(row.valorLiquidado ?? 0)}
+            </dd>
+          </div>
+          <div>
+            <dt className="eyebrow">Pago</dt>
+            <dd className="text-ink mt-1 font-bold tabular-nums">
+              {fmtCurrency(pago)}
+            </dd>
+          </div>
+          <div>
+            <dt className="eyebrow">Falta pagar</dt>
+            <dd className="text-warn-text mt-1 font-bold tabular-nums">
+              {fmtCurrency(Math.max(empenhado - pago, 0))}
+            </dd>
+          </div>
+        </dl>
+        <div className="space-y-1.5">
+          <div
+            className="bg-line h-1 w-full overflow-hidden rounded-full"
+            role="progressbar"
+            aria-label="Percentual do empenhado já pago"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percentualPago}
+          >
+            <div
+              className="bg-brand-fill h-full"
+              style={{
+                width: `${percentualPago > 0 ? Math.max(percentualPago, 1) : 0}%`,
+              }}
+            />
+          </div>
+          <p className="caption tabular-nums">
+            {fmtPercent(percentualPago)} do empenhado foi pago
+          </p>
+        </div>
+        {row.entidadeNome && (
+          <p className="caption uppercase">{row.entidadeNome}</p>
+        )}
+        <div>
+          <button
+            type="button"
+            onClick={() => handleOpenRowDetails(row)}
+            className="text-brand-text inline-flex min-h-11 cursor-pointer items-center underline underline-offset-2"
+            title="Visualizar detalhes da licitação"
+          >
+            Ver detalhes
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   const renderLicitacaoExpandedRow = (row: LicitacaoTableRow) => {
     const valorEst = row.valorEstimado ?? row.valorFinal;
     const fonteBadge = getFonteObjetoBadge(row.fonteObjeto);
+    if (row.fonteObjeto === "empenhos_do_portal") {
+      return renderDerivadaExpandedRow(row);
+    }
     return (
       <div className="space-y-4">
         <p className="text-ink">{row.objeto || "—"}</p>
@@ -624,7 +817,7 @@ export function LicitacoesEmAndamentoSection({
             <dd className="text-ink mt-1">{row.modalidadeFormatada}</dd>
           </div>
           <div>
-            <dt className="eyebrow">Abertura</dt>
+            <dt className="eyebrow">{rotuloDataAbertura(row)}</dt>
             <dd className="numeric text-ink mt-1 text-left tabular-nums">
               {row.dataAbertura ? fmtDate(row.dataAbertura) : "Não informada"}
             </dd>
@@ -708,6 +901,9 @@ export function LicitacoesEmAndamentoSection({
             </button>
             <span className="numeric text-ink shrink-0 text-left text-sm font-bold tabular-nums">
               {valorEst ? fmtCurrency(valorEst) : "Não divulgado"}
+              {row.fonteObjeto === "empenhos_do_portal" && valorEst && (
+                <span className="caption ml-1 font-normal">empenhado</span>
+              )}
             </span>
           </div>
           <p className="text-ink line-clamp-2 text-xs leading-snug">
@@ -722,6 +918,11 @@ export function LicitacoesEmAndamentoSection({
             </span>
             <span className="numeric text-left tabular-nums">
               {row.dataAbertura ? fmtDate(row.dataAbertura) : "Não informada"}
+              {row.dataAbertura && row.fonteObjeto === "empenhos_do_portal" && (
+                <span className="caption ml-1 font-normal">
+                  primeiro empenho
+                </span>
+              )}
             </span>
           </div>
         </div>
@@ -745,7 +946,7 @@ export function LicitacoesEmAndamentoSection({
 
   return (
     <section
-      id="licitacoes-em-andamento"
+      id={sectionId}
       aria-labelledby="licitacoes-em-andamento-heading"
       className={cn("scroll-mt-6 space-y-6", className)}
     >
@@ -845,148 +1046,194 @@ export function LicitacoesEmAndamentoSection({
               exportFilename="licitacoes_em_andamento.csv"
               recordLabel="licitações"
               rowKey="licitacaoId"
+              footerLabel={totaisDosEmpenhos ? "Total da lista" : undefined}
+              footerSummary={
+                totaisDosEmpenhos && (
+                  <dl
+                    aria-label="Soma exata dos empenhos de todos os processos da lista"
+                    className="text-mute2 flex flex-wrap gap-x-6 gap-y-1 sm:hidden"
+                  >
+                    <div className="flex gap-1.5">
+                      <dt>Empenhado:</dt>
+                      <dd className="numeric text-ink text-left font-semibold">
+                        {fmtCurrency(totaisDosEmpenhos.empenhado)}
+                      </dd>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <dt>Entregue e conferido:</dt>
+                      <dd className="numeric text-ink text-left font-semibold">
+                        {fmtCurrency(totaisDosEmpenhos.liquidado)}
+                      </dd>
+                    </div>
+                    <div className="flex gap-1.5">
+                      <dt>Pago:</dt>
+                      <dd className="numeric text-ink text-left font-semibold">
+                        {fmtCurrency(totaisDosEmpenhos.pago)}
+                      </dd>
+                    </div>
+                  </dl>
+                )
+              }
             />
           </div>
         </div>
       )}
 
-      {/* Diálogo / Modal de Itens Licitados via ModalDialog */}
-      <ModalDialog
-        isOpen={!!selectedLicitacaoForItens}
-        onClose={handleCloseModal}
-        onBack={fromContrato || openedFromSearch ? handleBack : undefined}
-        backLabel={
-          fromContrato
-            ? `Voltar ao Contrato${fromContrato.contratoNumero ? ` nº ${fromContrato.contratoNumero}` : ""}`
-            : "Voltar aos resultados da busca"
-        }
-        zIndex={openedFromSearch || fromContrato ? "z-[60]" : undefined}
-        title={`Processo ${selectedLicitacaoForItens?.licitacaoNumero || "S/N"}`}
-        subtitle={
-          selectedLicitacaoForItens?.entidadeNome || "Licitação Pública"
-        }
-        badge={(() => {
-          if (!selectedLicitacaoForItens) return undefined;
-          const { situacaoCodigo, situacaoFormatada } =
-            selectedLicitacaoForItens;
+      {selectedLicitacaoForItens &&
+        (() => {
+          const itens =
+            dynamicItensByLicitacao[
+              selectedLicitacaoForItens.licitacaoNumero
+            ] ??
+            itensByLicitacao?.[selectedLicitacaoForItens.licitacaoNumero] ??
+            [];
+
+          const temEmpenhos =
+            empenhosDaSelecionada?.licitacaoId ===
+              selectedLicitacaoForItens.licitacaoId &&
+            empenhosDaSelecionada.totalEmpenhos > 0;
+          const ehDerivadaDosEmpenhos =
+            selectedLicitacaoForItens.fonteObjeto === "empenhos_do_portal";
+
           return (
-            <Badge variant={situacaoBadgeVariant(situacaoCodigo)}>
-              {situacaoFormatada}
-            </Badge>
-          );
-        })()}
-        maxWidth="5xl"
-        footer={
-          selectedLicitacaoForItens ? (
-            <div className="flex w-full items-center justify-between text-xs">
-              <span className="text-mute2">
-                {(
-                  dynamicItensByLicitacao[
-                    selectedLicitacaoForItens.licitacaoNumero
-                  ] ??
-                  itensByLicitacao?.[selectedLicitacaoForItens.licitacaoNumero]
-                )?.length || 0}{" "}
-                itens listados
-              </span>
-              {selectedLicitacaoForItens.linkSistemaOrigem && (
-                <a
-                  href={selectedLicitacaoForItens.linkSistemaOrigem}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-brand hover:text-ink inline-flex items-center gap-1 font-medium hover:underline"
-                >
-                  <span>Abrir Sala de Disputa no PNCP</span>
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </a>
-              )}
-            </div>
-          ) : undefined
-        }
-      >
-        {selectedLicitacaoForItens &&
-          (() => {
-            const itens =
-              dynamicItensByLicitacao[
-                selectedLicitacaoForItens.licitacaoNumero
-              ] ??
-              itensByLicitacao?.[selectedLicitacaoForItens.licitacaoNumero] ??
-              [];
-
-            return (
-              <div className="space-y-6 py-2">
-                {selectedLicitacaoForItens.ano &&
-                  ano &&
-                  selectedLicitacaoForItens.ano !== ano && (
-                    <div className="border-warn-text/30 bg-warn-fill/10 text-warn-text flex flex-wrap items-center justify-between gap-3 rounded-md border px-4 py-3 text-xs">
-                      <div className="flex items-center gap-2">
-                        <AlertCircle className="text-warn-text h-4 w-4 shrink-0" />
-                        <span>
-                          Este processo pertence ao exercício de{" "}
-                          <strong className="font-semibold">
-                            {selectedLicitacaoForItens.ano}
-                          </strong>{" "}
-                          (você está navegando no painel de{" "}
-                          <strong className="font-semibold">{ano}</strong>).
-                        </span>
-                      </div>
-                      <Link
-                        href={`/${portalSlug || "portal"}/licitacoes?ano=${selectedLicitacaoForItens.ano}&numero=${encodeURIComponent(selectedLicitacaoForItens.licitacaoNumero || "")}#licitacoes-em-andamento`}
-                        className="text-warn-text decoration-warn-text/40 hover:text-ink inline-flex items-center gap-1 font-semibold underline underline-offset-2 transition-colors"
-                      >
-                        <span>
-                          Mudar painel para {selectedLicitacaoForItens.ano}
-                        </span>
-                      </Link>
-                    </div>
-                  )}
-
-                {/* Bloco 1: Órgão, Modalidade, Abertura e Ano */}
-                <div className="border-line bg-line2 grid grid-cols-1 gap-4 rounded-md border p-3.5 sm:grid-cols-2 sm:gap-6 sm:p-4 lg:grid-cols-4">
-                  <div className="min-w-0">
-                    <span className="text-mute2 text-xs font-semibold tracking-wider uppercase">
-                      Órgão Licitante
+            <LicitacaoDetalheModal
+              isOpen
+              onClose={handleCloseModal}
+              onBack={fromContrato || openedFromSearch ? handleBack : undefined}
+              backLabel={
+                fromContrato
+                  ? `Voltar ao Contrato${fromContrato.contratoNumero ? ` nº ${fromContrato.contratoNumero}` : ""}`
+                  : "Voltar aos resultados da busca"
+              }
+              zIndex={openedFromSearch || fromContrato ? "z-[60]" : undefined}
+              title={`Processo ${selectedLicitacaoForItens.licitacaoNumero || "S/N"}`}
+              subtitle={
+                selectedLicitacaoForItens.entidadeNome || "Licitação Pública"
+              }
+              badge={(() => {
+                if (!selectedLicitacaoForItens) return undefined;
+                const { situacaoCodigo, situacaoFormatada } =
+                  selectedLicitacaoForItens;
+                if (ehDerivadaDosEmpenhos) {
+                  return (
+                    <Badge variant="default">
+                      {getFonteObjetoBadge("empenhos_do_portal")}
+                    </Badge>
+                  );
+                }
+                return (
+                  <Badge variant={situacaoBadgeVariant(situacaoCodigo)}>
+                    {situacaoFormatada}
+                  </Badge>
+                );
+              })()}
+              footer={
+                selectedLicitacaoForItens ? (
+                  <div className="flex w-full items-center justify-between text-xs">
+                    <span className="text-mute2">
+                      {!ehDerivadaDosEmpenhos &&
+                        `${itens.length} itens listados`}
                     </span>
-                    <p className="text-ink mt-0.5 text-sm font-semibold [overflow-wrap:anywhere] break-words [word-break:break-word]">
-                      {selectedLicitacaoForItens.entidadeNome ||
-                        "Não informado"}
-                    </p>
-                  </div>
-
-                  <div className="min-w-0">
-                    <span className="text-mute2 text-xs font-semibold tracking-wider uppercase">
-                      Modalidade
-                    </span>
-                    <p className="text-ink mt-0.5 text-sm font-medium [overflow-wrap:anywhere] break-words [word-break:break-word]">
-                      {selectedLicitacaoForItens.modalidadeFormatada ||
-                        fmtLicitacaoModalidade(
-                          selectedLicitacaoForItens.modalidade,
+                    {ehDerivadaDosEmpenhos && (
+                      <a
+                        href={pncpSearchUrlByProcess(
+                          selectedLicitacaoForItens.licitacaoNumero,
+                          selectedLicitacaoForItens.ano,
+                          municipio,
                         )}
-                    </p>
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={`Busca pelo número do processo${municipio ? ` em ${municipio.nome}` : ""}; ele pode não estar no PNCP`}
+                        className="text-brand hover:text-ink inline-flex items-center gap-1 font-medium hover:underline"
+                      >
+                        <span>Consultar no PNCP</span>
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </a>
+                    )}
+                    {selectedLicitacaoForItens.linkSistemaOrigem && (
+                      <a
+                        href={selectedLicitacaoForItens.linkSistemaOrigem}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-brand hover:text-ink inline-flex items-center gap-1 font-medium hover:underline"
+                      >
+                        <span>Abrir Sala de Disputa no PNCP</span>
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </a>
+                    )}
                   </div>
-
-                  <div className="min-w-0">
-                    <span className="text-mute2 text-xs font-semibold tracking-wider uppercase">
-                      Data de Abertura
-                    </span>
-                    <p className="text-ink mt-0.5 text-sm font-medium">
-                      {selectedLicitacaoForItens.dataAbertura
-                        ? fmtDate(selectedLicitacaoForItens.dataAbertura)
-                        : "Não informada"}
+                ) : undefined
+              }
+              notice={
+                <>
+                  {selectedLicitacaoForItens.fonteObjeto ===
+                    "empenhos_do_portal" && (
+                    <p
+                      className="border-line bg-line2 text-ink rounded-md border px-4 py-3 text-xs"
+                      data-testid="aviso-licitacao-derivada"
+                    >
+                      {AVISO_LICITACAO_DERIVADA}
                     </p>
-                  </div>
-
-                  <div className="min-w-0">
-                    <span className="text-mute2 text-xs font-semibold tracking-wider uppercase">
-                      Exercício
-                    </span>
-                    <p className="text-ink mt-0.5 text-sm font-medium">
-                      {selectedLicitacaoForItens.ano || "—"}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Bloco de Rastreabilidade Orçamentária e Fonte de Recursos */}
-                {selectedLicitacaoForItens.fontesRecursos && (
+                  )}
+                  {selectedLicitacaoForItens.ano &&
+                    ano &&
+                    selectedLicitacaoForItens.ano !== ano && (
+                      <div className="border-warn-text/30 bg-warn-fill/10 text-warn-text flex flex-wrap items-center justify-between gap-3 rounded-md border px-4 py-3 text-xs">
+                        <div className="flex items-center gap-2">
+                          <AlertCircle className="text-warn-text h-4 w-4 shrink-0" />
+                          <span>
+                            Este processo pertence ao exercício de{" "}
+                            <strong className="font-semibold">
+                              {selectedLicitacaoForItens.ano}
+                            </strong>{" "}
+                            (você está navegando no painel de{" "}
+                            <strong className="font-semibold">{ano}</strong>).
+                          </span>
+                        </div>
+                        <Link
+                          href={`/${portalSlug || "portal"}/licitacoes?ano=${selectedLicitacaoForItens.ano}&numero=${encodeURIComponent(selectedLicitacaoForItens.licitacaoNumero || "")}#licitacoes-em-andamento`}
+                          className="text-warn-text decoration-warn-text/40 hover:text-ink inline-flex items-center gap-1 font-semibold underline underline-offset-2 transition-colors"
+                        >
+                          <span>
+                            Mudar painel para {selectedLicitacaoForItens.ano}
+                          </span>
+                        </Link>
+                      </div>
+                    )}
+                </>
+              }
+              metadados={[
+                {
+                  rotulo: "Órgão Licitante",
+                  valor:
+                    selectedLicitacaoForItens.entidadeNome || "Não informado",
+                  destaque: true,
+                },
+                {
+                  rotulo: "Modalidade",
+                  valor:
+                    selectedLicitacaoForItens.modalidadeFormatada ||
+                    fmtLicitacaoModalidade(
+                      selectedLicitacaoForItens.modalidade,
+                    ),
+                },
+                {
+                  rotulo:
+                    selectedLicitacaoForItens.fonteObjeto ===
+                    "empenhos_do_portal"
+                      ? "Primeiro empenho"
+                      : "Data de Abertura",
+                  valor: selectedLicitacaoForItens.dataAbertura
+                    ? fmtDate(selectedLicitacaoForItens.dataAbertura)
+                    : "Não informada",
+                },
+                {
+                  rotulo: "Exercício",
+                  valor: selectedLicitacaoForItens.ano || "—",
+                },
+              ]}
+              beforeObject={
+                selectedLicitacaoForItens.fontesRecursos && (
                   <div className="border-brand/30 bg-brand/10 rounded-md border p-3.5 sm:p-4">
                     <div className="flex items-center justify-between">
                       <span className="text-brand text-xs font-semibold tracking-wider uppercase">
@@ -1018,94 +1265,86 @@ export function LicitacoesEmAndamentoSection({
                         ))}
                     </div>
                   </div>
+                )
+              }
+              objeto={selectedLicitacaoForItens.objeto}
+              complemento={selectedLicitacaoForItens.discriminacao}
+              valoresEmpenhados={(() => {
+                if (
+                  selectedLicitacaoForItens.fonteObjeto !== "empenhos_do_portal"
+                )
+                  return undefined;
+                return {
+                  valorEmpenhado:
+                    selectedLicitacaoForItens.valorEmpenhadoLiquido ?? null,
+                  valorLiquidado:
+                    selectedLicitacaoForItens.valorLiquidado ?? null,
+                  valorPago: selectedLicitacaoForItens.valorPago ?? null,
+                };
+              })()}
+              cartoes={{
+                valorEstimado: (() => {
+                  const estimado =
+                    selectedLicitacaoForItens.valorFinal ||
+                    selectedLicitacaoForItens.valorEstimado ||
+                    selectedLicitacaoForItens.valor;
+                  return estimado ? fmtCurrency(estimado) : "Não divulgado";
+                })(),
+                valorHomologado: selectedLicitacaoForItens.valorHomologado
+                  ? fmtCurrency(selectedLicitacaoForItens.valorHomologado)
+                  : textoSemValorHomologado(
+                      selectedLicitacaoForItens.situacaoCodigo,
+                    ),
+                economia: (() => {
+                  const estimado =
+                    selectedLicitacaoForItens.valorFinal ??
+                    selectedLicitacaoForItens.valorEstimado ??
+                    selectedLicitacaoForItens.valor;
+                  const homologado = selectedLicitacaoForItens.valorHomologado;
+                  if (!estimado || !homologado || estimado <= homologado)
+                    return null;
+                  const valor = estimado - homologado;
+                  return { valor, percentual: (valor / estimado) * 100 };
+                })(),
+              }}
+            >
+              {portalSlug &&
+                selectedLicitacaoForItens.licitacaoNumero &&
+                selectedLicitacaoForItens.empresaId && (
+                  <EmpenhosDoProcessoTable
+                    key={selectedLicitacaoForItens.licitacaoId}
+                    portalSlug={portalSlug}
+                    licitacaoNumero={selectedLicitacaoForItens.licitacaoNumero}
+                    ano={selectedLicitacaoForItens.ano}
+                    empresaId={selectedLicitacaoForItens.empresaId}
+                    modalidade={selectedLicitacaoForItens.modalidade}
+                    origem={ehDerivadaDosEmpenhos ? "derivada" : "licitacao"}
+                    onTotalCarregado={registrarTotalEmpenhos}
+                  />
                 )}
-
-                {/* Bloco 2: Objeto Integral da Licitação */}
-                <div className="min-w-0">
-                  <span className="text-mute2 text-xs font-semibold tracking-wider uppercase">
-                    Objeto Integral da Licitação
-                  </span>
-                  <div className="border-line bg-page text-ink mt-1.5 rounded-md border p-3.5 text-sm leading-relaxed [overflow-wrap:anywhere] break-words [word-break:break-word] whitespace-pre-wrap sm:p-4">
-                    {selectedLicitacaoForItens.objeto ||
-                      "Objeto não informado."}
-                  </div>
-                  {selectedLicitacaoForItens.discriminacao &&
-                    selectedLicitacaoForItens.discriminacao !==
-                      selectedLicitacaoForItens.objeto && (
-                      <div className="text-mute2 mt-2 text-xs [overflow-wrap:anywhere] break-words [word-break:break-word]">
-                        <span className="text-mute2 font-semibold">
-                          Detalhamento complementar:{" "}
-                        </span>
-                        <span>{selectedLicitacaoForItens.discriminacao}</span>
-                      </div>
-                    )}
-                </div>
-
-                {/* Bloco 3: Grid de Valores Financeiros */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-                  <div className="border-line bg-page min-w-0 rounded-md border p-3.5">
-                    <span className="text-mute2 text-xs font-medium">
-                      Valor Estimado
-                    </span>
-                    <p className="numeric text-ink mt-1 text-left text-base font-semibold tabular-nums sm:text-lg">
-                      {selectedLicitacaoForItens.valorFinal
-                        ? fmtCurrency(selectedLicitacaoForItens.valorFinal)
-                        : selectedLicitacaoForItens.valorEstimado
-                          ? fmtCurrency(selectedLicitacaoForItens.valorEstimado)
-                          : selectedLicitacaoForItens.valor
-                            ? fmtCurrency(selectedLicitacaoForItens.valor)
-                            : "Não divulgado"}
-                    </p>
-                  </div>
-
-                  <div className="border-line bg-page rounded-md border p-3.5">
-                    <span className="text-mute2 text-xs font-medium">
-                      Valor Homologado
-                    </span>
-                    <p className="numeric text-ink mt-1 text-left text-base font-semibold tabular-nums sm:text-lg">
-                      {selectedLicitacaoForItens.valorHomologado
-                        ? fmtCurrency(selectedLicitacaoForItens.valorHomologado)
-                        : textoSemValorHomologado(
-                            selectedLicitacaoForItens.situacaoCodigo,
-                          )}
-                    </p>
-                  </div>
-
-                  <div className="border-line bg-page rounded-md border p-3.5">
-                    <span className="text-mute2 text-xs font-medium">
-                      Economia Obtida
-                    </span>
-                    {(() => {
-                      const est =
-                        selectedLicitacaoForItens.valorFinal ??
-                        selectedLicitacaoForItens.valorEstimado ??
-                        selectedLicitacaoForItens.valor;
-                      const hom = selectedLicitacaoForItens.valorHomologado;
-                      if (est && hom && est > hom) {
-                        const diff = est - hom;
-                        const pct = (diff / est) * 100;
-                        return (
-                          <p className="numeric text-ok-text mt-1 text-left text-base font-semibold tabular-nums sm:text-lg">
-                            {fmtCurrency(diff)}{" "}
-                            <span className="font-sans text-xs">
-                              (-{pct.toFixed(1)}%)
-                            </span>
-                          </p>
-                        );
-                      }
-                      return (
-                        <p className="text-mute3 mt-1 text-sm font-semibold">
-                          —
-                        </p>
-                      );
-                    })()}
-                  </div>
-                </div>
-
-                {/* Bloco 4: Itens Licitados */}
+              {!ehDerivadaDosEmpenhos && (
                 <div className="space-y-2.5">
-                  <h3>Itens Licitados</h3>
+                  {!(itens.length === 0 && temEmpenhos && !loadingDetails) && (
+                    <h3>Itens Licitados</h3>
+                  )}
                   {(() => {
+                    if (itens.length === 0 && temEmpenhos && !loadingDetails) {
+                      // os empenhos acima já mostram o que foi comprado; sobra só o caminho para o edital
+                      return selectedLicitacaoForItens.linkSistemaOrigem ? (
+                        <a
+                          href={selectedLicitacaoForItens.linkSistemaOrigem}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-brand-text inline-flex min-h-11 items-center gap-1 underline underline-offset-2"
+                        >
+                          Ver o edital na sala de disputa pública
+                          <ExternalLink
+                            className="h-3.5 w-3.5 shrink-0"
+                            aria-hidden="true"
+                          />
+                        </a>
+                      ) : null;
+                    }
                     if (itens.length === 0) {
                       return (
                         <div className="border-line bg-page rounded-md border py-10 text-center">
@@ -1339,10 +1578,10 @@ export function LicitacoesEmAndamentoSection({
                     );
                   })()}
                 </div>
-              </div>
-            );
-          })()}
-      </ModalDialog>
+              )}
+            </LicitacaoDetalheModal>
+          );
+        })()}
     </section>
   );
 }

@@ -9,6 +9,11 @@ import { sendNewsletterConfirmationEmail } from "../../../../lib/resend";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const MENSAGEM_NEUTRA =
+  "Se este e-mail ainda não estava inscrito, enviamos um pedido de confirmação.";
+const MENSAGEM_FALHA =
+  "Não foi possível processar sua inscrição agora. Tente de novo em instantes.";
+
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => null);
@@ -105,6 +110,11 @@ export async function POST(req: Request) {
     // 7. Gravação transacional via dbWrite
     const subscriber = await subscribeNewsletter(portalSlug, email);
 
+    // Já confirmado: não reenvia nada e responde igual, para a resposta não revelar quem está inscrito.
+    if (subscriber.status === "confirmado") {
+      return NextResponse.json({ success: true, message: MENSAGEM_NEUTRA });
+    }
+
     // 8. Disparo do e-mail de confirmação (Double Opt-In)
     const requestOrigin = new URL(req.url).origin;
     const baseUrl = env.NEXT_PUBLIC_APP_URL || requestOrigin;
@@ -119,28 +129,13 @@ export async function POST(req: Request) {
     });
 
     if (!emailResult.success) {
-      return NextResponse.json(
-        {
-          error:
-            emailResult.error ||
-            "Não foi possível enviar o e-mail de confirmação.",
-        },
-        { status: 500 },
-      );
+      return NextResponse.json({ error: MENSAGEM_FALHA }, { status: 500 });
     }
 
-    return NextResponse.json({
-      success: true,
-      message:
-        "E-mail de confirmação enviado! Por favor, verifique sua caixa de entrada para ativar o recebimento.",
-    });
+    return NextResponse.json({ success: true, message: MENSAGEM_NEUTRA });
   } catch (err) {
-    const errorMsg =
-      err instanceof Error
-        ? err.message
-        : "Erro interno ao processar inscrição.";
     // biome-ignore lint/suspicious/noConsole: log de erro do handler
     console.error("[api/newsletter/subscribe] Erro:", err);
-    return NextResponse.json({ error: errorMsg }, { status: 500 });
+    return NextResponse.json({ error: MENSAGEM_FALHA }, { status: 500 });
   }
 }

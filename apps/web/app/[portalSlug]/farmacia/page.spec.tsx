@@ -244,13 +244,38 @@ describe("FarmaciaPage", () => {
     ).toBeNull();
   });
 
-  it("indisponivel: mensagem neutra", async () => {
+  it("indisponivel por falha: mensagem de instabilidade, sem busca, com o subtítulo e a seção de direitos", async () => {
     loadFarmaciaDataMock.mockResolvedValue(makeRaw({ status: "indisponivel" }));
     render(await FarmaciaPage(props));
+    expect(screen.getByText(/Consulte em qual unidade/)).toBeInTheDocument();
+    expect(
+      screen.getByText("Quem pode retirar remédio na Farmácia SUS?"),
+    ).toBeInTheDocument();
     expect(screen.getByText(/não estão disponíveis/)).toBeInTheDocument();
+    expect(screen.queryByText(/base nacional/)).toBeNull();
     expect(
       screen.queryByRole("form", { name: "Busca de remédios" }),
     ).toBeNull();
+  });
+
+  it("indisponivel fora da base nacional: diz isso, sem instabilidade, obrigação ou acusação", async () => {
+    loadFarmaciaDataMock.mockResolvedValue({
+      ...makeRaw({ status: "indisponivel" }),
+      foraDaBaseNacional: true,
+    });
+    render(await FarmaciaPage(props));
+    const aviso = screen.getByText(
+      "O estoque de medicamentos desta cidade não aparece na base nacional.",
+    );
+    expect(aviso).toBeInTheDocument();
+    expect(screen.queryByText(/não estão disponíveis/)).toBeNull();
+    expect(screen.queryByText(/Consulte em qual unidade/)).toBeNull();
+    expect(
+      screen.queryByText("Quem pode retirar remédio na Farmácia SUS?"),
+    ).toBeNull();
+    expect(aviso.parentElement?.textContent).not.toMatch(
+      /obrigat|descumpr|lei /i,
+    );
   });
 
   it("dica de 2 letras so aparece em conforme com busca curta", async () => {

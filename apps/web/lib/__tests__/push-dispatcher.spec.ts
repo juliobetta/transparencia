@@ -56,7 +56,7 @@ describe("push-dispatcher", () => {
     const subs = [
       {
         id: "sub-1",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         endpoint: "https://push.service/sub-1",
         p256dh: "key1",
         auth: "auth1",
@@ -64,7 +64,7 @@ describe("push-dispatcher", () => {
       },
       {
         id: "sub-2",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         endpoint: "https://push.service/sub-2",
         p256dh: "key2",
         auth: "auth2",
@@ -76,10 +76,10 @@ describe("push-dispatcher", () => {
     mockSendNotification.mockResolvedValue({ statusCode: 201 });
 
     const result = await dispatchPushNotification({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       title: "Nova Atualização Fiscal",
       body: "Dados atualizados com sucesso",
-      url: "/porciuncula_prefeitura",
+      url: "/porciuncula-rj",
     });
 
     expect(result.totalSubscribers).toBe(2);
@@ -100,7 +100,7 @@ describe("push-dispatcher", () => {
       JSON.stringify({
         title: "Nova Atualização Fiscal",
         body: "Dados atualizados com sucesso",
-        url: "/porciuncula_prefeitura",
+        url: "/porciuncula-rj",
       }),
       { TTL: 86400 },
     );
@@ -118,21 +118,21 @@ describe("push-dispatcher", () => {
     const subs = [
       {
         id: "sub-1",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         endpoint: "https://push.service/expired-410",
         p256dh: "key1",
         auth: "auth1",
       },
       {
         id: "sub-2",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         endpoint: "https://push.service/active",
         p256dh: "key2",
         auth: "auth2",
       },
       {
         id: "sub-3",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         endpoint: "https://push.service/expired-404",
         p256dh: "key3",
         auth: "auth3",
@@ -157,7 +157,7 @@ describe("push-dispatcher", () => {
     });
 
     const result = await dispatchPushNotification({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       title: "Alerta Fiscal",
       body: "Atualização de receitas",
     });
@@ -183,7 +183,7 @@ describe("push-dispatcher", () => {
     const subs = [
       {
         id: "sub-1",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         endpoint: "https://push.service/sub-extracoes",
         p256dh: "key1",
         auth: "auth1",
@@ -191,7 +191,7 @@ describe("push-dispatcher", () => {
       },
       {
         id: "sub-2",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         endpoint: "https://push.service/sub-versoes",
         p256dh: "key2",
         auth: "auth2",
@@ -203,7 +203,7 @@ describe("push-dispatcher", () => {
     mockSendNotification.mockResolvedValue({ statusCode: 201 });
 
     const result = await dispatchPushNotification({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       title: "Nova Extração",
       body: "Dados fiscais extraídos",
       topic: "extracoes",
@@ -227,7 +227,7 @@ describe("push-dispatcher", () => {
     const subs = [
       {
         id: "sub-1",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         endpoint: "https://push.service/sub-error-500",
         p256dh: "key1",
         auth: "auth1",
@@ -240,7 +240,7 @@ describe("push-dispatcher", () => {
     );
 
     const result = await dispatchPushNotification({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       title: "Alerta de Falha",
       body: "Erro transitório no push service",
     });
@@ -263,7 +263,7 @@ describe("push-dispatcher", () => {
     const subs = [
       {
         id: "sub-1",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         endpoint: "https://push.service/sub-1",
         p256dh: "k",
         auth: "a",
@@ -273,7 +273,7 @@ describe("push-dispatcher", () => {
     mockGetActivePushSubscriptions.mockResolvedValue(subs);
 
     const result = await dispatchPushNotification({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       title: "Teste Dry-Run",
       body: "Corpo do teste",
       dryRun: true,
@@ -303,7 +303,7 @@ describe("push-dispatcher", () => {
     mockGetActivePushSubscriptions.mockResolvedValue([
       {
         id: "sub-1",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         endpoint: "https://push.service/sub-1",
         p256dh: "k",
         auth: "a",
@@ -311,7 +311,7 @@ describe("push-dispatcher", () => {
     ]);
 
     const result = await dispatchPushNotification({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       title: "Teste Sem VAPID",
       body: "Corpo",
     });

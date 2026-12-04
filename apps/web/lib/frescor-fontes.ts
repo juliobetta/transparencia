@@ -20,6 +20,8 @@ export interface FonteComoAtualizamosViewModel {
   dataVerificacao: string | null;
   situacao: FrescorFonteDTO["situacao"];
   dadosAte: string | null;
+  /** Texto de "Dados até": o período, a data da coleta quando a fonte não informa período, ou "Ainda não disponível" se nunca coletada. */
+  dadosAteTexto: string;
   avisoDado: string | null;
 }
 
@@ -90,7 +92,7 @@ export function warningForStatus(
   return null;
 }
 
-/** Período no tamanho que a fonte publica: "abril de 2026", "1º quadrimestre de 2026", "1º semestre de 2026" ou a data. */
+/** Período no tamanho que a fonte publica: "abril de 2026", "2º bimestre de 2026", "1º quadrimestre de 2026", "1º semestre de 2026" ou a data. */
 export function formatPublishedPeriod(
   periodoMaisRecente: string | null,
   granularidade: FrescorFonteDTO["granularidadePeriodo"],
@@ -110,8 +112,22 @@ export function formatPublishedPeriod(
       year: "numeric",
     });
   }
-  const mesesPorPeriodo = granularidade === "quadrimestre" ? 4 : 6;
+  const mesesPorPeriodo = { bimestre: 2, quadrimestre: 4, semestre: 6 }[
+    granularidade
+  ];
   return `${Math.ceil(mes / mesesPorPeriodo)}º ${granularidade} de ${ano}`;
+}
+
+/** Três estados: com período, coletada sem período publicado pela fonte e nunca coletada. */
+export function textoDadosAte(
+  dadosAte: string | null,
+  dataVerificacao: string | null,
+): string {
+  if (dadosAte) return dadosAte;
+  if (dataVerificacao) {
+    return `Coletado em ${dataVerificacao}; a fonte não informa até que mês vão os dados`;
+  }
+  return "Ainda não disponível";
 }
 
 /** A defasagem esperada é estimativa do catálogo: o aviso nunca a apresenta como fato medido. */
@@ -168,6 +184,10 @@ export function buildSourceRows(
       dataVerificacao: formatVerificationDate(linha.ultimaColetaEm),
       situacao: linha.situacao,
       dadosAte,
+      dadosAteTexto: textoDadosAte(
+        dadosAte,
+        formatVerificationDate(linha.ultimaColetaEm),
+      ),
       avisoDado: warningForDataStatus(linha.situacaoDado, dadosAte),
     };
   });

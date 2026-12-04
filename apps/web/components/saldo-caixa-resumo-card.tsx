@@ -1,19 +1,16 @@
 import type { SiconfiPosicaoFinanceiraDTO } from "@transparencia/db";
-import {
-  corDoGrafico,
-  ExternalLinkPill,
-  fmtCompact,
-  fmtPercent,
-} from "@transparencia/ui";
+import { ExternalLinkPill, fmtCompact, fmtPercent } from "@transparencia/ui";
 import { AlertCircle, ArrowRight, Info } from "lucide-react";
 import Link from "next/link";
 import type React from "react";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
+import { BarraComposicaoSaldo } from "./barra-composicao-saldo";
 
 export interface SaldoCaixaResumoCardProps {
   posicaoFinanceira?: SiconfiPosicaoFinanceiraDTO | null;
   ano: number;
-  detailUrl: string;
+  /** Página do detalhamento por entidade; sem ela (cidade sem portal municipal) os links não aparecem. */
+  detailUrl?: string;
   hasEntityFilter?: boolean;
   className?: string;
 }
@@ -123,15 +120,17 @@ export function SaldoCaixaResumoCard({
             Aguardando homologação da remessa MSC pelo Tesouro Nacional para o
             exercício de {ano}.
           </p>
-          <div className="mt-3">
-            <Link
-              href={detailUrl}
-              className="text-brand inline-flex items-center gap-1 text-xs font-semibold hover:underline"
-            >
-              <span>Ver execução orçamentária municipal</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
+          {detailUrl && (
+            <div className="mt-3">
+              <Link
+                href={detailUrl}
+                className="text-brand inline-flex items-center gap-1 text-xs font-semibold hover:underline"
+              >
+                <span>Ver execução orçamentária municipal</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          )}
         </div>
       </section>
     );
@@ -205,29 +204,10 @@ export function SaldoCaixaResumoCard({
         </div>
 
         <div className="space-y-2 md:pt-6">
-          <div
-            className="bg-track flex h-2 w-full gap-0.5 overflow-hidden"
-            role="progressbar"
-            aria-valuenow={Math.round(pctLivres)}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label={`Composição do saldo: ${Math.round(pctLivres)}% livres, ${Math.round(pctVinculados)}% vinculados`}
-          >
-            <div
-              className="transition-all duration-300"
-              style={{
-                width: `${pctLivres}%`,
-                backgroundColor: corDoGrafico("ok"),
-              }}
-            />
-            <div
-              className="transition-all duration-300"
-              style={{
-                width: `${pctVinculados}%`,
-                backgroundColor: corDoGrafico("warn"),
-              }}
-            />
-          </div>
+          <BarraComposicaoSaldo
+            percentualLivres={pctLivres}
+            percentualVinculados={pctVinculados}
+          />
 
           <div className="text-mute2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
             <p>
@@ -249,13 +229,17 @@ export function SaldoCaixaResumoCard({
             Saldo em contas bancárias não equivale a superávit orçamentário
             livre.
           </p>
-          <Link
-            href={detailUrl}
-            className="text-brand inline-flex items-center gap-1 text-xs font-medium hover:underline"
-          >
-            <span>Ver detalhamento por entidade em Execução Orçamentária</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          {detailUrl && (
+            <Link
+              href={detailUrl}
+              className="text-brand inline-flex items-center gap-1 text-xs font-medium hover:underline"
+            >
+              <span>
+                Ver detalhamento por entidade em Execução Orçamentária
+              </span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          )}
         </div>
       </div>
     </section>
