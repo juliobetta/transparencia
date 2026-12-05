@@ -30,7 +30,9 @@ const loadFavorecidosCached = createCachedDataLoader(
 const reportFailure =
   (route: string) =>
   (erro: unknown): null => {
-    getPostHogServer()?.captureException(erro as Error, undefined, { route });
+    getPostHogServer()?.captureException(erro as Error, {
+      properties: { route },
+    });
     return null;
   };
 

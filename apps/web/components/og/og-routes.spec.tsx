@@ -175,13 +175,11 @@ describe("OpenGraph Image Route Handlers", () => {
     expect(
       (response as unknown as MockResponse).jsx.props.cities,
     ).toBeUndefined();
-    expect(mockCaptureException).toHaveBeenCalledWith(
-      expect.any(Error),
-      undefined,
-      expect.objectContaining({
+    expect(mockCaptureException).toHaveBeenCalledWith(expect.any(Error), {
+      properties: expect.objectContaining({
         route: "og:landing",
       }),
-    );
+    });
   });
 
   it("gera o card da Visão Geral (Homepage)", async () => {
@@ -398,14 +396,12 @@ describe("OpenGraph Image Route Handlers", () => {
     const response = await generateImage({ params });
     expect(response).toBeDefined();
     expect(response).toHaveProperty("jsx");
-    expect(mockCaptureException).toHaveBeenCalledWith(
-      expect.any(Error),
-      undefined,
-      expect.objectContaining({
+    expect(mockCaptureException).toHaveBeenCalledWith(expect.any(Error), {
+      properties: expect.objectContaining({
         portalSlug: "porciuncula-rj",
         route: "og:homepage",
       }),
-    );
+    });
   });
 
   it("gera o card de Open Graph para a página temática de Educação", async () => {

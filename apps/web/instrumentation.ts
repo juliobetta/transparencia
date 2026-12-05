@@ -39,16 +39,19 @@ export const onRequestError: Instrumentation.onRequestError = async (
 
   const error = err as Error & { digest?: string };
 
-  posthog.captureException(error, distinctId, {
-    // O `digest` é o identificador que o Next.js mostra ao usuário; guardá-lo
-    // permite cruzar o erro exibido no cliente com o evento no PostHog.
-    digest: error.digest,
-    path: request.path,
-    method: request.method,
-    router_kind: context.routerKind,
-    route_path: context.routePath,
-    route_type: context.routeType,
-    render_source: context.renderSource,
+  posthog.captureException(error, {
+    distinctId,
+    properties: {
+      // O `digest` é o identificador que o Next.js mostra ao usuário; guardá-lo
+      // permite cruzar o erro exibido no cliente com o evento no PostHog.
+      digest: error.digest,
+      path: request.path,
+      method: request.method,
+      router_kind: context.routerKind,
+      route_path: context.routePath,
+      route_type: context.routeType,
+      render_source: context.renderSource,
+    },
   });
 
   await posthog.flush();
