@@ -48,8 +48,10 @@ export default async function Image() {
   } catch (error) {
     const posthog = getPostHogServer();
     if (posthog) {
-      posthog.captureException(error as Error, undefined, {
-        route: "og:landing",
+      posthog.captureException(error as Error, {
+        properties: {
+          route: "og:landing",
+        },
       });
     }
 
