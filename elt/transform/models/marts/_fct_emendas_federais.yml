@@ -71,10 +71,13 @@ models:
           - accepted_values:
               values: [ente_municipal, empresario_individual, fornecedor]
       - name: natureza_juridica_codigo
+        description: "Natureza jurídica do favorecido em snake_case, como vem da fonte. O domínio é aberto (tabela oficial da Receita), então código novo só gera aviso (não falha o CI); o SQL do mart só exibe nomes de um subconjunto fixo."
         tests:
           - not_null
           - accepted_values:
-              values: [fundo_publico_da_administracao_direta_municipal, municipio, sociedade_empresaria_limitada, sociedade_anonima_aberta, associacao_privada, empresario_individual, entidade_sindical, cooperativa, organizacao_religiosa, fundacao_privada, fundacao_publica_de_direito_publico_municipal, sociedade_anonima_fechada, sociedade_simples_limitada, nao_informada]
+              values: [associacao_privada, autarquia_federal, autarquia_municipal, consorcio_publico_de_direito_publico_associacao_publica, cooperativa, empresa_individual_de_responsabilidade_limitada_de_natureza_empresaria, empresa_publica, empresa_simples_de_inovacao_inova_simples, empresario_individual, entidade_sindical, estado_ou_distrito_federal, fundacao_privada, fundacao_publica_de_direito_publico_estadual_ou_do_distrito_federal, fundacao_publica_de_direito_publico_municipal, fundo_publico_da_administracao_direta_estadual_ou_do_distrito_federal, fundo_publico_da_administracao_direta_municipal, municipio, organizacao_internacional, organizacao_religiosa, organizacao_social_os, orgao_publico_do_poder_executivo_estadual_ou_do_distrito_federal, orgao_publico_do_poder_judiciario_estadual, sociedade_anonima_aberta, sociedade_anonima_fechada, sociedade_de_economia_mista, sociedade_empresaria_limitada, sociedade_simples_limitada, sociedade_simples_pura]
+              config:
+                severity: warn
 
   - name: fct_emendas_federais_instrumento
     description: "Convênios e parcerias ligados a emendas federais do município (objeto do repasse), uma linha por instrumento. O valor é o pactuado, nunca o recebido, e não se soma a ele nem ao pago."
