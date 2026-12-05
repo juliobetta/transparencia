@@ -156,7 +156,7 @@ export function ExtractionNotificationBanner({
   return (
     <aside
       aria-label="Aviso de novos dados disponíveis"
-      className="border-brand/30 bg-brand/10 text-ink fixed right-4 bottom-20 left-4 z-50 max-w-md rounded-lg border p-3.5 text-xs shadow-lg backdrop-blur-xs transition-all sm:right-4 sm:bottom-4 sm:left-auto sm:text-sm"
+      className="border-brand-fill bg-page text-ink fixed right-4 bottom-20 left-4 z-50 max-w-md rounded-lg border p-3.5 text-xs shadow-lg transition-all sm:right-4 sm:bottom-4 sm:left-auto sm:text-sm"
     >
       <div className="flex items-start gap-2.5">
         <Megaphone
