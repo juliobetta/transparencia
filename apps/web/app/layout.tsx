@@ -157,9 +157,11 @@ export default async function RootLayout({
           `[layout] entidades do portal ${slug} indisponíveis`,
           error,
         );
-        getPostHogServer()?.captureException(error as Error, undefined, {
-          portalSlug: slug,
-          route: "layout:entidades",
+        getPostHogServer()?.captureException(error as Error, {
+          properties: {
+            portalSlug: slug,
+            route: "layout:entidades",
+          },
         });
       },
     ),

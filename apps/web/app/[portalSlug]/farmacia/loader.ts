@@ -107,15 +107,19 @@ async function fetchRawFarmaciaData(
           ? context.itensVisiveis
           : FARMACIA_INDICE_ITENS_POR_LETRA,
     }).catch((erro: unknown) => {
-      getPostHogServer()?.captureException(erro as Error, undefined, {
-        route: "farmacia:indice-az",
+      getPostHogServer()?.captureException(erro as Error, {
+        properties: {
+          route: "farmacia:indice-az",
+        },
       });
       return null;
     }),
     // Só distingue "fora da base nacional" de falha passageira: falha dela cai no texto de falha.
     getCoberturaPorSecao(tenantSlug).catch((erro: unknown) => {
-      getPostHogServer()?.captureException(erro as Error, undefined, {
-        route: "farmacia:cobertura",
+      getPostHogServer()?.captureException(erro as Error, {
+        properties: {
+          route: "farmacia:cobertura",
+        },
       });
       return [];
     }),
