@@ -5,8 +5,18 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-05
+
+### 🌟 Destaques da Versão (População e carga diária mais estável)
+* **Habitantes ao lado de cada cidade:** o cidadão vê o tamanho da cidade nos seletores, na home e no menu.
+* **Coleta diária mais resiliente:** a queda de uma fonte nacional deixa de reprovar a carga inteira; o dado anterior segue no ar.
+
 ### ✨ Novas Funcionalidades (Added)
 * **População das cidades:** o número de habitantes aparece abaixo do nome de cada cidade nos seletores e na home, ao lado do total de cidades de cada região ("10 cidades (2,4 mi habitantes)") e, no desktop, abaixo do nome da cidade atual no menu. Vem da população residente do Ministério da Saúde, no ano mais recente de cada cidade.
+
+### 🐛 Correções & Refinamentos (Fixed & Polish)
+* **Carga diária não reprova por queda da fonte nacional:** quando a mesma fonte falha em todos os portais (ex.: API de dados abertos da Saúde recusando a conexão do runner), o passo final avisa em vez de reprovar o job; o dado anterior é preservado e a falha segue registrada em `raw_coletas.registro_coletas`. Falha em parte dos portais ou em fontes diferentes continua reprovando.
+* **Natureza jurídica do favorecido de emenda federal:** `natureza_juridica_codigo` em `fct_emendas_federais_favorecido` mantém `not_null` e passa a avisar (`severity: warn`) sobre código fora da lista conhecida, em vez de falhar o teste a cada código novo da fonte.
 
 ## [2.2.0] - 2026-12-04
 
