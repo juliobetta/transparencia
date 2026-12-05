@@ -80,3 +80,45 @@ def test_report_warns_and_does_not_raise_when_metrics_unavailable(monkeypatch, c
     with caplog.at_level(logging.WARNING):
         log_scale_report(None, "raw_x", 1.0)
     assert "indisponíveis" in caplog.text
+
+
+def test_count_municipalities_unions_slugs_across_indexed_and_unindexed_tables(pg):
+    from sqlalchemy import create_engine, text
+
+    eng = create_engine(pg.url().replace("postgresql://", "postgresql+psycopg2://", 1))
+    with eng.begin() as conn:
+        conn.execute(text("DROP SCHEMA IF EXISTS raw_escala CASCADE"))
+        conn.execute(text("CREATE SCHEMA raw_escala"))
+        conn.execute(
+            text("CREATE TABLE raw_escala.com_indice (portal_slug text, ano int, PRIMARY KEY (portal_slug, ano))")
+        )
+        conn.execute(
+            text(
+                "CREATE TABLE raw_escala.indice_nao_inicial (ano int, portal_slug text, PRIMARY KEY (ano, portal_slug))"
+            )
+        )
+        conn.execute(text("CREATE TABLE raw_escala.sem_indice (portal_slug text)"))
+        conn.execute(text("CREATE TABLE raw_escala.indice_vazio (portal_slug text)"))
+        conn.execute(text("CREATE INDEX ON raw_escala.indice_vazio (portal_slug)"))
+        conn.execute(text("CREATE TABLE raw_escala.indice_so_nulos (portal_slug text)"))
+        conn.execute(text("CREATE INDEX ON raw_escala.indice_so_nulos (portal_slug)"))
+        conn.execute(text("INSERT INTO raw_escala.indice_so_nulos VALUES (NULL), (NULL)"))
+        conn.execute(text("CREATE TABLE raw_escala.sem_coluna (ano int)"))
+        conn.execute(text("INSERT INTO raw_escala.com_indice VALUES ('a', 1), ('a', 2), ('b', 1), ('c', 1)"))
+        conn.execute(text("INSERT INTO raw_escala.indice_nao_inicial VALUES (1, 'c'), (1, 'd')"))
+        conn.execute(text("INSERT INTO raw_escala.sem_indice VALUES ('e'), ('e'), (NULL), ('a')"))
+        conn.execute(text("INSERT INTO raw_escala.sem_coluna VALUES (1)"))
+
+    tables = [
+        TableScale(n, 0, 0, 0)
+        for n in ("com_indice", "indice_nao_inicial", "sem_indice", "sem_coluna", "indice_vazio", "indice_so_nulos")
+    ]
+
+    assert scale_monitor.count_municipalities(eng, "raw_escala", tables) == 5
+
+    with eng.connect() as conn:
+        assert scale_monitor._tables_indexed_by_portal_slug(conn, "raw_escala") == {
+            "com_indice",
+            "indice_vazio",
+            "indice_so_nulos",
+        }
