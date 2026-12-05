@@ -14,6 +14,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../utils/cn";
+import { fmtPopulationLabel } from "../utils/formatters";
 import { Button } from "./button";
 
 /** Contrato estrutural do agrupamento de `@transparencia/db` (a UI não importa a camada de dados). */
@@ -22,6 +23,7 @@ export interface CitySelectorPortal {
   displayName: string;
   uf?: string;
   regiao?: string;
+  populacaoResidente?: number;
 }
 
 export interface CitySelectorCity<T extends CitySelectorPortal> {
@@ -37,6 +39,7 @@ export interface CitySelectorRegionGroup<T extends CitySelectorPortal> {
   withoutRegion: boolean;
   withoutHeader: boolean;
   cidades: CitySelectorCity<T>[];
+  populacaoResidenteTotal?: number;
 }
 
 export interface CitySelectorUfGroup<T extends CitySelectorPortal> {
@@ -210,8 +213,11 @@ function CitySelectorPanel<T extends CitySelectorPortal>({
   ) => {
     const current = cidade.portal.portalSlug === selectedSlug;
     const classes = cn(
-      "focus-visible:outline-focus-ring hover:bg-line2 flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-2 py-2 text-left text-sm break-words focus-visible:outline-2 focus-visible:outline-offset-2",
+      "focus-visible:outline-focus-ring hover:bg-line2 text-ink flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 px-2 py-2 text-left text-sm break-words focus-visible:outline-2 focus-visible:outline-offset-2",
       current && "font-semibold",
+    );
+    const populationLabel = fmtPopulationLabel(
+      cidade.portal.populacaoResidente,
     );
     const content = (
       <>
@@ -230,6 +236,11 @@ function CitySelectorPanel<T extends CitySelectorPortal>({
               {[extra?.regiao, multiUf && searching ? cidade.uf : ""]
                 .filter(Boolean)
                 .join(" · ")}
+            </span>
+          ) : null}
+          {populationLabel ? (
+            <span className="text-mute block text-xs font-normal">
+              {populationLabel}
             </span>
           ) : null}
         </span>
@@ -356,7 +367,11 @@ function CitySelectorPanel<T extends CitySelectorPortal>({
           const label = regiao.withoutRegion
             ? WITHOUT_REGION_LABEL
             : regiao.nome;
-          const total = plural(regiao.cidades.length, "cidade", "cidades");
+          const populationTotal = fmtPopulationLabel(
+            regiao.populacaoResidenteTotal,
+            true,
+          );
+          const total = `${plural(regiao.cidades.length, "cidade", "cidades")}${populationTotal ? ` (${populationTotal})` : ""}`;
           const isOpen = variant === "page" || openRegions.includes(key);
           const listId = `${baseId}-${key.replace(/\W+/g, "-")}`;
           return (
@@ -571,6 +586,7 @@ export function CitySelector<T extends CitySelectorPortal>(
         .group([current])
         .flatMap((g) => g.regions.flatMap((r) => r.cidades))[0]?.nome
     : undefined;
+  const currentPopulation = fmtPopulationLabel(current?.populacaoResidente);
   const choose = (slug: string) => {
     onSelect?.(slug);
     close();
@@ -661,7 +677,14 @@ export function CitySelector<T extends CitySelectorPortal>(
             : "border-line bg-page hover:border-mute3 min-h-11 rounded-md border px-2.5 py-1.5 text-sm",
         )}
       >
-        <span className="truncate">{currentName ?? triggerLabel}</span>
+        <span className="min-w-0">
+          <span className="block truncate">{currentName ?? triggerLabel}</span>
+          {currentPopulation ? (
+            <span className="text-mute hidden truncate text-xs font-normal md:block">
+              {currentPopulation}
+            </span>
+          ) : null}
+        </span>
         <ChevronDown
           aria-hidden="true"
           strokeWidth={1.6}
@@ -691,26 +714,31 @@ export function CitySelector<T extends CitySelectorPortal>(
           )
         : null}
 
-      {open && variant === "sheet" ? (
-        <div
-          id={`${baseId}-panel`}
-          ref={sheetRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Escolher cidade"
-          onKeyDown={trapFocus}
-          className="bg-page border-ink fixed inset-x-0 top-12 bottom-0 z-50 flex flex-col border-t"
-        >
-          <div className="border-line flex items-center justify-between border-b px-4 py-2">
-            <p className="font-serif text-sm font-bold">Escolher cidade</p>
-            <Button onClick={() => close()}>
-              <X aria-hidden="true" strokeWidth={1.6} className="h-4 w-4" />
-              Fechar
-            </Button>
-          </div>
-          <div className="overflow-y-auto overscroll-contain p-4">{panel}</div>
-        </div>
-      ) : null}
+      {open && variant === "sheet"
+        ? createPortal(
+            <div
+              id={`${baseId}-panel`}
+              ref={sheetRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Escolher cidade"
+              onKeyDown={trapFocus}
+              className="bg-page border-ink fixed inset-x-0 top-12 bottom-0 z-50 flex flex-col border-t"
+            >
+              <div className="border-line flex items-center justify-between border-b px-4 py-2">
+                <p className="font-serif text-sm font-bold">Escolher cidade</p>
+                <Button onClick={() => close()}>
+                  <X aria-hidden="true" strokeWidth={1.6} className="h-4 w-4" />
+                  Fechar
+                </Button>
+              </div>
+              <div className="overflow-y-auto overscroll-contain p-4">
+                {panel}
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

@@ -651,3 +651,13 @@ status: open
 - source_spec: `_bmad-output/implementation-artifacts/28-21c-teto-rgf-e-msc-concorrente.md`
   summary: `test_msc_nunca_roda_junto_com_outra_fonte` só rastreia comandos com `--only`; estender às fases de ComprasGov, UF e PNCP.
   evidence: revisão da 28.21c (2026-12-04), adiado; hoje o teste pega a MSC misturada com fontes por cidade, mas não com essas três fases.
+
+## Deferred from: code review (2026-12-04)
+
+- `packages/db/src/queries/obras.ts` — `id_projeto` com `%` ou `_` age como curinga no `LIKE` das buscas por obra. Pré-existente (a refatoração só moveu o texto para o CTE); `strpos` evitaria.
+- `elt/transform/models/marts/fct_farmacia_estoque.sql` — nenhum teste confere o índice `(portal_slug, status_conformidade)` em `pg_indexes`; em `test_mode` o mart é view e o índice é ignorado. Exigiria build não-test_mode.
+- `packages/db/src/queries/obras.ts` (`getContratosPorObrasBatch`) — mover o vínculo obra↔contrato para um mart dbt `fct_obras_contratos` (`portal_slug`, `id_projeto`, `contrato_id`, `tipo_vinculo` = `numero_obra` | `id_no_texto` | `projeto_no_texto`, mais `licitacao_ano` já resolvido). Hoje a regra de negócio roda por requisição em TypeScript (≈270 mil `LIKE`, ~272 ms mesmo após normalizar o texto uma vez); no mart rodaria uma vez por build e a query viraria um join por índice, com testes unitários dbt por tipo de vínculo (regras 14 e 22). Custo: mart novo com yml/contrato/testes, query reescrita, reconstrução em produção antes do deploy do web (exige autorização) e prova de equivalência lado a lado (roteiro com tabelas temporárias já usado na revisão); preservar a ordenação e o `DISTINCT ON (obra, contrato_numero)`. Decisão de 2026-12-04: feito como mudança separada, medindo no local antes e depois.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-populacao-abaixo-de-cada-cidade.md`
+  summary: A soma de habitantes da região (`populacaoResidenteTotal`) é parcial quando só parte das cidades tem população, mas aparece ao lado do total de cidades sem aviso.
+  evidence: `sumPopulation` em `packages/db/src/portais-agrupamento.ts` soma só quem tem dado. Hoje as 92 cidades têm 2025, então não ocorre; passa a ocorrer ao cadastrar cidade sem população na fonte. Decidir com o Julio: ocultar a soma quando incompleta ou marcar como parcial.

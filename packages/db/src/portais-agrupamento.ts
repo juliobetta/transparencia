@@ -9,6 +9,7 @@ export interface GroupablePortal {
   displayName: string;
   uf?: string;
   regiao?: string;
+  populacaoResidente?: number;
 }
 
 export interface GroupedCity<T extends GroupablePortal = GroupablePortal> {
@@ -30,6 +31,8 @@ export interface RegionGroup<T extends GroupablePortal = GroupablePortal> {
   /** UF com uma única cidade: a cidade aparece direto, sem cabeçalho de região. */
   withoutHeader: boolean;
   cidades: GroupedCity<T>[];
+  /** Soma da população das cidades do grupo; ausente quando nenhuma tem população. */
+  populacaoResidenteTotal?: number;
 }
 
 export interface UfGroup<T extends GroupablePortal = GroupablePortal> {
@@ -69,6 +72,14 @@ export const cityName = (displayName: string): string =>
 export const normalizeSearchText = (text: string): string =>
   text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
+const sumPopulation = (cidades: GroupedCity[]): number | undefined => {
+  const total = cidades.reduce(
+    (sum, cidade) => sum + (cidade.portal.populacaoResidente ?? 0),
+    0,
+  );
+  return total > 0 ? total : undefined;
+};
+
 export function groupPortaisByUfAndRegiao<T extends GroupablePortal>(
   portais: T[],
 ): UfGroup<T>[] {
@@ -106,6 +117,7 @@ export function groupPortaisByUfAndRegiao<T extends GroupablePortal>(
           withoutRegion: regiao === "",
           withoutHeader: inUf.length === 1,
           cidades: [...inGroup].sort((a, b) => compareText(a.nome, b.nome)),
+          populacaoResidenteTotal: sumPopulation(inGroup),
         }));
       return { uf, totalCities: inUf.length, regions };
     });

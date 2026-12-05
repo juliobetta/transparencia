@@ -60,6 +60,7 @@ export interface PortalOption {
   slugsLegados?: string[];
   uf?: string;
   regiao?: string;
+  populacaoResidente?: number;
   portalUrl?: string;
   anoInicial?: number;
   dataExtracao?: string;

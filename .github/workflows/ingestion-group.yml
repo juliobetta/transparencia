@@ -332,13 +332,16 @@ jobs:
         run: |
           # O loader registra a falha em raw_coletas.registro_coletas e sai com código 1; seguimos até o dbt
           # (o mart já mostra a falha) e o passo final reprova o job.
+          set -o pipefail
           : > load_failures.txt
+          : > load_failure_sources.txt
           for portal in $(echo '${{ needs.setup.outputs.portals }}' | jq -r '.[]'); do
             if [ -d "data/raw_runs/$portal" ]; then
               echo "=== Carregando dados no Postgres para: $portal ==="
-              if ! uv run --project elt python -m elt.load.run --portal "$portal"; then
+              if ! uv run --project elt python -m elt.load.run --portal "$portal" 2>&1 | tee load_portal.log; then
                 echo "::error::Carga com falha de fonte para $portal (dado anterior preservado)"
                 echo "$portal" >> load_failures.txt
+                grep -o "failed source(s): .*" load_portal.log | tail -1 >> load_failure_sources.txt
               fi
             else
               echo "Aviso: Sem dados brutos baixados para $portal. Pulando load."
@@ -399,6 +402,15 @@ jobs:
         if: ${{ always() && !inputs.dry_run }}
         run: |
           if [ -s load_failures.txt ]; then
+            # Mesma fonte falhando em todos os portais carregados indica queda da fonte nacional (ex.: API do
+            # Ministério da Saúde recusando o runner): o dado anterior foi preservado, então avisa sem reprovar.
+            carregados=$(find data/raw_runs -mindepth 1 -maxdepth 1 -type d | wc -l)
+            falhas=$(wc -l < load_failures.txt)
+            fontes_distintas=$(sort -u load_failure_sources.txt | wc -l)
+            if [ "$falhas" -ge "$carregados" ] && [ "$fontes_distintas" -eq 1 ]; then
+              echo "::warning::Fonte nacional fora do ar em todos os portais ($(sort -u load_failure_sources.txt)); dado anterior preservado"
+              exit 0
+            fi
             echo "::error::Carga com falha de fonte nos portais: $(paste -sd, load_failures.txt)"
             exit 1
           fi

@@ -5,6 +5,7 @@ import {
   fmtLicitacaoModalidade,
   fmtLicitacaoSituacaoCodigo,
   fmtPercent,
+  fmtPopulationLabel,
   getPartialYearPeriod,
   maskCpfCnpj,
 } from "../formatters";
@@ -224,4 +225,23 @@ describe("fmtPercent", () => {
     expect(fmtPercent(54.5, 1)).toBe("54,5%");
     expect(fmtPercent(undefined, 0)).toBe("0%");
   });
+});
+
+describe("fmtPopulationLabel", () => {
+  it("formata com milhar pt-BR", () => {
+    expect(fmtPopulationLabel(179142)).toBe("179.142 habitantes");
+    expect(fmtPopulationLabel(5602)).toBe("5.602 habitantes");
+  });
+
+  it("no modo compacto abrevia só a partir de 1 milhão", () => {
+    expect(fmtPopulationLabel(2_400_000, true)).toBe("2,4 mi habitantes");
+    expect(fmtPopulationLabel(850_123, true)).toBe("850.123 habitantes");
+  });
+
+  it.each([[null], [undefined], [0], [-5]])(
+    "devolve null sem população (%s)",
+    (populacao) => {
+      expect(fmtPopulationLabel(populacao)).toBeNull();
+    },
+  );
 });

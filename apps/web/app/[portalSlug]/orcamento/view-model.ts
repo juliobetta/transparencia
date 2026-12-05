@@ -75,8 +75,6 @@ export function buildOrcamentoViewModel(raw: OrcamentoRawData) {
     evolucaoMensal: raw.evolucaoMensal,
     hasEntityFilter,
     // A dívida é do Executivo inteiro: com um órgão filtrado ela não se aplica.
-    divida: hasEntityFilter
-      ? null
-      : lrfDividaEntrada(raw.dividaPorAno?.get(raw.context.selectedYear)),
+    divida: hasEntityFilter ? null : lrfDividaEntrada(raw.lrfDivida),
   };
 }

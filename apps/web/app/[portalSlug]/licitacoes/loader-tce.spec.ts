@@ -102,8 +102,8 @@ describe("loadContratosTceData", () => {
     const dados = await loadContratosTceData("cidade", {});
     expect(dados.tce).toBeNull();
     expect(dados.pncp).not.toBeNull();
-    expect(captureExceptionMock).toHaveBeenCalledWith(erro, undefined, {
-      route: "licitacoes:tce",
+    expect(captureExceptionMock).toHaveBeenCalledWith(erro, {
+      properties: { route: "licitacoes:tce" },
     });
   });
 

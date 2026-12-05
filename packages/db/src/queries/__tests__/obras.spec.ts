@@ -582,6 +582,52 @@ describe("obras queries", () => {
       expect(contratos[0].contratoNumero).toBe("CTR-020/2024");
     });
 
+    it("deve correlacionar a menção do ID ignorando acentuação e caixa", async () => {
+      await seedObra({
+        portalSlug: PORTAL_A,
+        idProjeto: "Praça-5521",
+        nomeObra: "Reforma da Praça Central",
+      });
+
+      await seedContrato({
+        portalSlug: PORTAL_A,
+        ano: 2024,
+        contratoNumero: "CTR-025/2024",
+        fornecedorNome: "PAISAGISMO LTDA",
+        fornecedorCpfCnpj: "55666777000188",
+        objeto: "Obras de requalificação da PRACA-5521 no centro",
+        valorContrato: 150000,
+        modalidade: "dispensa",
+        vencimentoAtual: "2099-06-30",
+      });
+
+      const contratos = await getContratosPorObra(PORTAL_A, "Praça-5521");
+      expect(contratos).toHaveLength(1);
+      expect(contratos[0].contratoNumero).toBe("CTR-025/2024");
+    });
+
+    it("não deve correlacionar contratos de outro portal com o mesmo texto", async () => {
+      await seedObra({
+        portalSlug: PORTAL_A,
+        idProjeto: "PROJ-7733",
+        nomeObra: "Obra isolada",
+      });
+
+      await seedContrato({
+        portalSlug: PORTAL_B,
+        ano: 2024,
+        contratoNumero: "CTR-026/2024",
+        fornecedorNome: "OUTRA PREFEITURA LTDA",
+        fornecedorCpfCnpj: "66777888000199",
+        objeto: "Execução do PROJ-7733",
+        valorContrato: 90000,
+        modalidade: "dispensa",
+        vencimentoAtual: "2099-06-30",
+      });
+
+      expect(await getContratosPorObra(PORTAL_A, "PROJ-7733")).toEqual([]);
+    });
+
     it("deve correlacionar contratos contendo 'PROJETO <id>' para IDs curtos (< 4 caracteres)", async () => {
       await seedObra({
         portalSlug: PORTAL_A,

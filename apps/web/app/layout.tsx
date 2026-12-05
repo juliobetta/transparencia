@@ -2,7 +2,6 @@ import {
   getAllPortais,
   getEntidades,
   getRadarAnomaliasCountByYear,
-  portalSemProvedorMunicipal,
 } from "@transparencia/db";
 import type { MultiSelectOption, PortalOption } from "@transparencia/ui";
 import { Analytics } from "@vercel/analytics/next";
@@ -27,6 +26,7 @@ import { PwaInstaller } from "@/components/pwa-installer";
 import { env } from "@/env";
 import { loadEntidadesByPortal } from "@/lib/entidades-by-portal";
 import { formatBaseUrl } from "@/lib/metadata";
+import { toPortalOption } from "@/lib/portal-option";
 import { buildRadarAlertsByPortal } from "@/lib/radar-alerts-by-portal";
 import { scriptAntiFlashTema } from "@/lib/tema-script";
 import { getPostHogServer } from "@/posthog-server";
@@ -157,9 +157,11 @@ export default async function RootLayout({
           `[layout] entidades do portal ${slug} indisponíveis`,
           error,
         );
-        getPostHogServer()?.captureException(error as Error, undefined, {
-          portalSlug: slug,
-          route: "layout:entidades",
+        getPostHogServer()?.captureException(error as Error, {
+          properties: {
+            portalSlug: slug,
+            route: "layout:entidades",
+          },
         });
       },
     ),
@@ -170,18 +172,7 @@ export default async function RootLayout({
     radarAlertsList,
   );
 
-  const portalOptions: PortalOption[] = portais.map((p) => ({
-    portalSlug: p.portalSlug,
-    displayName: p.displayName,
-    slugsLegados: p.slugsLegados,
-    uf: p.uf,
-    regiao: p.regiao,
-    portalUrl: p.portalUrl,
-    anoInicial: p.anoInicial,
-    dataExtracao: p.dataExtracao,
-    previdencia: p.previdencia,
-    semProvedorMunicipal: portalSemProvedorMunicipal(p),
-  }));
+  const portalOptions: PortalOption[] = portais.map(toPortalOption);
 
   // O layout raiz não tem município ativo: o schema fica genérico e cada página de portal complementa.
   const governmentOrganizationSchema = generateGovernmentOrganizationSchema({});

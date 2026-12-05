@@ -109,9 +109,11 @@ export default async function Image({
   } catch (_error) {
     const posthog = getPostHogServer();
     if (posthog) {
-      posthog.captureException(_error as Error, undefined, {
-        portalSlug,
-        route: "og:licitacoes",
+      posthog.captureException(_error as Error, {
+        properties: {
+          portalSlug,
+          route: "og:licitacoes",
+        },
       });
     }
 

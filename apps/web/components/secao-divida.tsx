@@ -18,11 +18,13 @@ function DetalhesDivida({ detalhes }: { detalhes: DetalhesDividaModel }) {
       title={TEXTOS_DIVIDA.detalhes.titulo}
     >
       <p>{detalhes.explicacao}</p>
-      <table>
+      <table className="w-full table-fixed">
         <thead>
           <tr>
-            <th scope="col">{TEXTOS_DIVIDA.detalhes.colunaItem}</th>
-            <th scope="col" className="numeric">
+            <th scope="col" className="w-1/2 whitespace-normal">
+              {TEXTOS_DIVIDA.detalhes.colunaItem}
+            </th>
+            <th scope="col" className="numeric w-1/2 whitespace-normal">
               {detalhes.periodoRotulo}
             </th>
           </tr>
@@ -30,8 +32,12 @@ function DetalhesDivida({ detalhes }: { detalhes: DetalhesDividaModel }) {
         <tbody>
           {detalhes.linhas.map((linha) => (
             <tr key={linha.rotulo}>
-              <th scope="row">{linha.rotulo}</th>
-              <td className="numeric">{linha.valorTexto}</td>
+              <th scope="row" className="whitespace-normal">
+                {linha.rotulo}
+              </th>
+              <td className="numeric wrap-break-word whitespace-normal">
+                {linha.valorTexto}
+              </td>
             </tr>
           ))}
         </tbody>

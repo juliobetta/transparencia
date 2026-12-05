@@ -501,12 +501,37 @@ export interface DespesaRow {
   subfuncao?: string;
   subfuncaoNome?: string;
   descricao?: string;
+  licitacaoNumero?: string;
+  fonteRecursoDesc?: string;
   empenhado?: number;
   liquidado?: number;
   pago?: number;
 }
 
+// Espelha a derivação de licitacao_numero_base e licitacao_ano de fct_despesas (dbt).
+function derivarLicitacaoDaDespesa(
+  licitacaoNumero: string | undefined,
+  ano: number,
+): { numeroBase: string | null; anoLicitacao: number } {
+  if (licitacaoNumero === undefined) {
+    return { numeroBase: null, anoLicitacao: ano };
+  }
+  const [base = "", sufixo = ""] = licitacaoNumero.split("/");
+  const numeroBase = base.trim() === "" ? null : base.trim();
+  if (/^[0-9]{2}$/.test(sufixo)) {
+    return { numeroBase, anoLicitacao: 2000 + Number(sufixo) };
+  }
+  if (/^[0-9]{4}$/.test(sufixo)) {
+    return { numeroBase, anoLicitacao: Number(sufixo) };
+  }
+  return { numeroBase, anoLicitacao: ano };
+}
+
 export async function seedDespesa(row: DespesaRow): Promise<void> {
+  const { numeroBase, anoLicitacao } = derivarLicitacaoDaDespesa(
+    row.licitacaoNumero,
+    row.ano,
+  );
   await db
     .insertInto("fct_despesas")
     .values({
@@ -524,6 +549,10 @@ export async function seedDespesa(row: DespesaRow): Promise<void> {
       subfuncao: row.subfuncao ?? null,
       subfuncao_nome: row.subfuncaoNome ?? null,
       descricao: row.descricao ?? null,
+      licitacao_numero: row.licitacaoNumero ?? null,
+      licitacao_numero_base: numeroBase,
+      licitacao_ano: anoLicitacao,
+      fonte_recurso_desc: row.fonteRecursoDesc ?? null,
       empenhado: row.empenhado ?? 0,
       liquidado: row.liquidado ?? 0,
       pago: row.pago ?? 0,

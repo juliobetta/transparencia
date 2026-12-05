@@ -1,7 +1,10 @@
 -- Fato: estoque de medicamentos da Farmacia SUS (BNAFAR/Horus) e conformidade com a Lei 14.654/2023.
 -- Grao: uma linha por item de estoque vigente (portal conforme) ou uma linha de status por portal (apagao/indisponivel).
 {{ config(
-    materialized = 'view' if var('test_mode', false) else 'table'
+    materialized = 'view' if var('test_mode', false) else 'table',
+    indexes = [
+        {'columns': ['portal_slug', 'status_conformidade']}
+    ]
 ) }}
 
 {% set limite_dias_defasagem = var('farmacia_sus_limite_dias_defasagem', 15) %}

@@ -3,7 +3,11 @@
 import { BProgress } from "@bprogress/core";
 import type { PortalConfig } from "@transparencia/db";
 import { cityGrouper } from "@transparencia/db/src/portais-agrupamento";
-import { CITY_SELECTOR_MIN_FOR_SEARCH, CitySelector } from "@transparencia/ui";
+import {
+  CITY_SELECTOR_MIN_FOR_SEARCH,
+  CitySelector,
+  fmtPopulationLabel,
+} from "@transparencia/ui";
 import { ArrowRight, Landmark } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -201,6 +205,8 @@ function MunicipalLandingContent({ portais }: MunicipalLandingClientProps) {
             );
           })();
 
+          const populationLabel = fmtPopulationLabel(portal.populacaoResidente);
+
           const tags = [
             "Orçamento",
             "Compras",
@@ -229,6 +235,11 @@ function MunicipalLandingContent({ portais }: MunicipalLandingClientProps) {
                     <p className="text-mute mt-0.5 text-xs">
                       {portal.uf} • Prefeitura Municipal
                     </p>
+                    {populationLabel ? (
+                      <p className="text-mute mt-0.5 text-xs">
+                        {populationLabel}
+                      </p>
+                    ) : null}
                   </div>
                 </div>
 

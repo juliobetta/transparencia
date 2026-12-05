@@ -100,9 +100,11 @@ export default async function Image({
   } catch (_error) {
     const posthog = getPostHogServer();
     if (posthog) {
-      posthog.captureException(_error as Error, undefined, {
-        portalSlug,
-        page: "radar-og-image",
+      posthog.captureException(_error as Error, {
+        properties: {
+          portalSlug,
+          page: "radar-og-image",
+        },
       });
     }
 

@@ -17,6 +17,40 @@ const portal = (
   regiao,
 });
 
+describe("groupPortaisByUfAndRegiao: população", () => {
+  const comPopulacao = (
+    nome: string,
+    regiao: string,
+    populacaoResidente?: number,
+  ) => ({ ...portal(nome, "UF-A", regiao), populacaoResidente });
+
+  it("soma a população por região e deixa vazio quando nenhuma cidade tem dado", () => {
+    const [grupo] = groupPortaisByUfAndRegiao([
+      comPopulacao("Cidade A", "Região 1", 1000),
+      comPopulacao("Cidade B", "Região 1", 500),
+      comPopulacao("Cidade C", "Região 1"),
+      comPopulacao("Cidade D", "Região 2"),
+    ]);
+    expect(grupo.regions.map((r) => r.populacaoResidenteTotal)).toEqual([
+      1500,
+      undefined,
+    ]);
+  });
+
+  it("não mistura população de UFs diferentes", () => {
+    const groups = groupPortaisByUfAndRegiao([
+      { ...portal("Cidade A", "UF-A", "R"), populacaoResidente: 10 },
+      { ...portal("Cidade B", "UF-B", "R"), populacaoResidente: 20 },
+    ]);
+    expect(
+      groups.map((g) => [g.uf, g.regions[0].populacaoResidenteTotal]),
+    ).toEqual([
+      ["UF-A", 10],
+      ["UF-B", 20],
+    ]);
+  });
+});
+
 describe("groupPortaisByUfAndRegiao", () => {
   it("lista vazia devolve estrutura vazia", () => {
     expect(groupPortaisByUfAndRegiao([])).toEqual([]);
