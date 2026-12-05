@@ -141,7 +141,7 @@ async function fetchRawOrcamentoData(
     evolucaoMensal,
     execucaoAnoAnterior,
     posicaoFiscal,
-    dividaPorAno,
+    lrfDivida,
   ] = await Promise.all([
     getExecucaoOrcamentariaMetrics(tenantSlug, selectedYear, empresaIds),
     getOrcamentoFuncionalMetrics(tenantSlug, selectedYear, empresaIds),
@@ -151,9 +151,10 @@ async function fetchRawOrcamentoData(
     getExecucaoAnoAnterior(tenantSlug, selectedYear, empresaIds),
     getPosicaoFiscalMetrics(tenantSlug, selectedYear, empresaIds),
     // Dívida do RGF (Siconfi), de qualquer cidade; sem dívida publicada ou com falha, a seção não aparece.
-    getRgfDividaPorAno({ years: [selectedYear], portalSlug: tenantSlug }).catch(
-      () => null,
-    ),
+    // Só a entrada do ano sai do loader: o cache guarda JSON e um Map voltaria como {}.
+    getRgfDividaPorAno({ years: [selectedYear], portalSlug: tenantSlug })
+      .then((porAno) => porAno.get(selectedYear) ?? null)
+      .catch(() => null),
   ]);
 
   const items = mapExecucaoMetricsToLegacyItems(execucaoMetrics);
@@ -169,7 +170,7 @@ async function fetchRawOrcamentoData(
     restosPagosNoAno: posicaoFiscal?.restosPagosNoAno ?? 0,
     posicaoFinanceira,
     evolucaoMensal,
-    dividaPorAno,
+    lrfDivida,
   };
 }
 

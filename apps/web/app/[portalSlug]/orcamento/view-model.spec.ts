@@ -85,24 +85,19 @@ describe("buildOrcamentoViewModel", () => {
   });
 
   it("a dívida segue o ano escolhido e some com um órgão filtrado", () => {
-    const dividaPorAno = new Map([
-      [
-        2024,
-        {
-          ano: 2024,
-          rgf: { periodo: 3, statusDivida: "abaixo_do_alerta" },
-          baseLegalLimite: null,
-        },
-      ],
-    ]);
+    const lrfDivida = {
+      ano: 2024,
+      rgf: { periodo: 3, statusDivida: "abaixo_do_alerta" },
+      baseLegalLimite: null,
+    };
     expect(
-      buildOrcamentoViewModel(makeRaw({ dividaPorAno })).divida?.periodo,
+      buildOrcamentoViewModel(makeRaw({ lrfDivida })).divida?.periodo,
     ).toBe(3);
     expect(buildOrcamentoViewModel(makeRaw()).divida).toBeNull();
     expect(
       buildOrcamentoViewModel(
         makeRaw({
-          dividaPorAno,
+          lrfDivida,
           context: {
             selectedYear: 2024,
             isCurrentYear: false,
@@ -111,5 +106,17 @@ describe("buildOrcamentoViewModel", () => {
         }),
       ).divida,
     ).toBeNull();
+  });
+
+  it("a dívida sobrevive ao cache, que guarda o dado bruto como JSON", () => {
+    const raw = makeRaw({
+      lrfDivida: {
+        ano: 2024,
+        rgf: { periodo: 3, statusDivida: "abaixo_do_alerta" },
+        baseLegalLimite: null,
+      },
+    });
+    const cached = JSON.parse(JSON.stringify(raw)) as typeof raw;
+    expect(buildOrcamentoViewModel(cached).divida?.periodo).toBe(3);
   });
 });
