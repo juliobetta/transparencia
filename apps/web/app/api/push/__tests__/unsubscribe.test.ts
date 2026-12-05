@@ -51,7 +51,7 @@ describe("POST /api/push/unsubscribe", () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         endpoint: "https://fcm.googleapis.com/fcm/send/token-to-remove",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
       }),
     });
 
@@ -63,7 +63,7 @@ describe("POST /api/push/unsubscribe", () => {
 
     expect(mockRemovePushSubscription).toHaveBeenCalledWith(
       "https://fcm.googleapis.com/fcm/send/token-to-remove",
-      "porciuncula_prefeitura",
+      "porciuncula-rj",
     );
   });
 

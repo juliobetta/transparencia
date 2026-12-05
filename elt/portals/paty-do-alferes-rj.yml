@@ -1,0 +1,13 @@
+slug: paty-do-alferes-rj
+display_name: Prefeitura de Paty do Alferes
+uf: RJ
+cod_ibge: 3303856
+portal_url: ''
+base_host: ''
+cidade_clean: PATY DO ALFERES
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/paty-do-alferes-rj.png
+cnpj_prefeitura: '31844889000117'

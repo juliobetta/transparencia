@@ -36,7 +36,7 @@ sources:
           - name: data_referencia
           - name: data_extracao
       - name: siconfi_rgf
-        description: RGF Anexo 01 (Demonstrativo da Despesa com Pessoal) do SICONFI/STN, Poder Executivo municipal, por período (quadrimestral ou semestral). Um registro por portal e chave do demonstrativo
+        description: RGF Anexos 01 (despesa com pessoal), 02 (dívida consolidada) e 06 (simplificado) do SICONFI/STN, Poder Executivo municipal, por período (quadrimestral ou semestral). Um registro por portal e chave do demonstrativo
         meta:
           primary_key: [portal_slug, ano, cod_ibge, periodicidade, periodo, anexo, cod_conta, coluna, rotulo]
         columns:

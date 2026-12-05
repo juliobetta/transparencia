@@ -16,9 +16,7 @@ describe("ShareButton Component", () => {
     vi.restoreAllMocks();
     document.title = "";
     Object.defineProperty(window, "location", {
-      value: new URL(
-        "https://transparencia.app/porciuncula_prefeitura?ano=2024",
-      ),
+      value: new URL("https://transparencia.app/porciuncula-rj?ano=2024"),
       writable: true,
       configurable: true,
     });
@@ -204,12 +202,12 @@ describe("ShareButton Component", () => {
 
     await waitFor(() => {
       expect(mockClipboardWrite).toHaveBeenCalledWith(
-        "https://transparencia.app/porciuncula_prefeitura?ano=2024",
+        "https://transparencia.app/porciuncula-rj?ano=2024",
       );
       expect(screen.getByText("Link copiado!")).toBeInTheDocument();
       expect(mockOnShare).toHaveBeenCalledWith({
         method: "clipboard",
-        url: "https://transparencia.app/porciuncula_prefeitura?ano=2024",
+        url: "https://transparencia.app/porciuncula-rj?ano=2024",
       });
     });
   });
@@ -317,7 +315,7 @@ describe("ShareButton Component", () => {
     render(
       <ShareButton
         variant="inline"
-        url="/porciuncula_prefeitura/obras?ano=2024"
+        url="/porciuncula-rj/obras?ano=2024"
         onShare={onShare}
       />,
     );
@@ -325,12 +323,12 @@ describe("ShareButton Component", () => {
 
     await waitFor(() => {
       expect(mockClipboardWrite).toHaveBeenCalledWith(
-        "https://transparencia.app/porciuncula_prefeitura/obras?ano=2024",
+        "https://transparencia.app/porciuncula-rj/obras?ano=2024",
       );
     });
     expect(onShare).toHaveBeenCalledWith({
       method: "clipboard",
-      url: "https://transparencia.app/porciuncula_prefeitura/obras?ano=2024",
+      url: "https://transparencia.app/porciuncula-rj/obras?ano=2024",
     });
     expect(await screen.findByText("Link copiado!")).toBeInTheDocument();
   });

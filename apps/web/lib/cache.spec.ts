@@ -50,12 +50,12 @@ describe("createCachedDataLoader", () => {
     const rawFn = vi.fn().mockResolvedValue("dados-brutos");
     const cachedLoader = createCachedDataLoader(rawFn, "visao-geral", 3600);
 
-    const result = await cachedLoader("porciuncula_prefeitura", 2024);
+    const result = await cachedLoader("porciuncula-rj", 2024);
 
     expect(result).toBe("dados-producao");
     expect(mockUnstableCache).toHaveBeenCalledTimes(1);
 
-    const expectedKey = `visao-geral-v${version}-${JSON.stringify(["porciuncula_prefeitura", 2024])}`;
+    const expectedKey = `visao-geral-v${version}-${JSON.stringify(["porciuncula-rj", 2024])}`;
     expect(mockUnstableCache).toHaveBeenCalledWith(
       expect.any(Function),
       [expectedKey],
@@ -64,8 +64,8 @@ describe("createCachedDataLoader", () => {
         tags: [
           "visao-geral",
           "portal-data",
-          "portal:porciuncula_prefeitura",
-          "visao-geral:porciuncula_prefeitura",
+          "portal:porciuncula-rj",
+          "visao-geral:porciuncula-rj",
         ],
       },
     );
@@ -75,7 +75,7 @@ describe("createCachedDataLoader", () => {
     const passedCallback = mockUnstableCache.mock.calls[0][0];
     const callbackResult = await passedCallback();
     expect(callbackResult).toBe("dados-brutos");
-    expect(rawFn).toHaveBeenCalledWith("porciuncula_prefeitura", 2024);
+    expect(rawFn).toHaveBeenCalledWith("porciuncula-rj", 2024);
   });
 
   it("deve usar o TTL padrao de 86400 segundos (24h) quando nao especificado", async () => {

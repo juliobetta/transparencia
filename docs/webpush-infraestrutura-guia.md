@@ -80,7 +80,7 @@ Criada pela migração [`002_create_push_subscriptions.ts`](file:///Volumes/Proj
 | Coluna | Tipo | Restrições / Padrão | Descrição |
 |---|---|---|---|
 | `id` | `uuid` | PK, `gen_random_uuid()` | Identificador único do registro |
-| `portal_slug` | `text` | NOT NULL | Tenant municipal vinculado (ex: `porciuncula_prefeitura`) |
+| `portal_slug` | `text` | NOT NULL | Tenant municipal vinculado (ex: `porciuncula-rj`) |
 | `endpoint` | `text` | NOT NULL, UNIQUE | URL única do canal de push do dispositivo |
 | `p256dh` | `text` | NOT NULL | Chave pública P-256 do cliente (65 bytes descodificados) |
 | `auth` | `text` | NOT NULL | Segredo de autenticação simétrica gerado pelo navegador |
@@ -187,7 +187,7 @@ O repositório fornece alvos dedicados no Makefile:
 make push/dry-run
 
 # Simulação com filtros de portal e tópico:
-make push/dry-run PORTAL=porciuncula_prefeitura TOPIC=extracoes
+make push/dry-run PORTAL=porciuncula-rj TOPIC=extracoes
 
 # Envio real para a base de inscritos:
 make push/send TITLE="Alerta Fiscal" BODY="Novos dados disponíveis no portal"
@@ -230,7 +230,7 @@ if (permission === "granted") {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       subscription: sub.toJSON()
     })
   });

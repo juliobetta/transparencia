@@ -47,4 +47,4 @@ COPY . /app/elt
 
 # Ponto de entrada padrão para o orquestrador do pipeline
 ENTRYPOINT ["python", "-m", "elt.orchestrator"]
-CMD ["--portal", "porciuncula_prefeitura"]
+# Sem CMD padrão: o município é sempre argumento explícito (--portal <slug>).

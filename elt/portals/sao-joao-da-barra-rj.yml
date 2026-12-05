@@ -1,0 +1,13 @@
+slug: sao-joao-da-barra-rj
+display_name: Prefeitura de São João da Barra
+uf: RJ
+cod_ibge: 3305000
+portal_url: ''
+base_host: ''
+cidade_clean: SAO JOAO DA BARRA
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/sao-joao-da-barra-rj.jpg
+cnpj_prefeitura: '29116902000170'

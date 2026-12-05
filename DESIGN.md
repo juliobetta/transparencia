@@ -429,6 +429,10 @@ Cabeçalho de seção, em `packages/ui` (`SectionHeader`): filete de 2px `{color
 
 `CollapsibleSection` em `packages/ui`: mesma abertura do `section-header` (filete de 2px `{colors.ink}` no topo e título `h2` serifado), com chevron de 16px à esquerda e o resumo numérico logo abaixo do título em `{typography.body}` de 14px, `{colors.mute}`. A área do `summary` tem 44px de altura mínima e usa o `{colors.focus-ring}` no foco. O corpo aberto mantém o ritmo da `section`.
 
+### `filtered-list`
+
+Lista de compras do PNCP em `/licitacoes`: usa a `DenseTable` sem variação (cabeçalho, linhas, accordion, busca, paginação e CSV vêm dela). Colunas: processo, objeto, modalidade, data, valor est. O accordion segue o das licitações de cidades com portal próprio: objeto completo, `dl` com modalidade, data, situação (`Badge`) e homologação, órgão em `{typography.caption}` caixa alta e links "Ver detalhes", "Sala de Disputa" e "Ver no PNCP". Sem token novo.
+
 ### `ModalDialog`
 
 O detalhamento completo abre em `ModalDialog` do design system (regra 24). Este spec não altera o `ModalDialog`; só exige que o conteúdo use os elementos base e papéis.

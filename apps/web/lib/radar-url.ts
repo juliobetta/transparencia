@@ -6,12 +6,11 @@ export interface BuildAlertaUrlOptions {
 }
 
 export type AlertaUrlInput = Pick<RadarCivicoAlertaDTO, "tipoAnomalia"> &
-  Partial<Pick<RadarCivicoAlertaDTO, "portalSlug" | "ano" | "licitacaoNumero">>;
+  Partial<Pick<RadarCivicoAlertaDTO, "portalSlug" | "ano">>;
 
 interface AnomalyRouteConfig {
   path: string;
   anchor?: string;
-  isLicitacaoItem?: boolean;
 }
 
 function getAnomalyRouteConfig(tipoAnomalia: TipoAnomalia): AnomalyRouteConfig {
@@ -38,10 +37,6 @@ function getAnomalyRouteConfig(tipoAnomalia: TipoAnomalia): AnomalyRouteConfig {
       return { path: "/previdencia", anchor: "#patrimonio" };
     case "concentracao_dispensa":
       return { path: "/licitacoes" };
-    case "desconto_nulo_pregao":
-      return { path: "/licitacoes", anchor: "#itens", isLicitacaoItem: true };
-    case "desagio_extremo_inexequibilidade":
-      return { path: "/licitacoes", anchor: "#itens", isLicitacaoItem: true };
     default:
       return { path: "" };
   }
@@ -78,13 +73,6 @@ export function buildAlertaUrl(
     alerta.ano > 0
   ) {
     queryParams.push(`ano=${alerta.ano}`);
-  }
-
-  if (config.isLicitacaoItem) {
-    const cleanNumero = alerta.licitacaoNumero?.trim();
-    if (cleanNumero) {
-      queryParams.push(`numero=${encodeURIComponent(cleanNumero)}`);
-    }
   }
 
   const cleanEntidade = opts?.entidade?.trim();

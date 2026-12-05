@@ -1,0 +1,26 @@
+[
+  {
+    "from": "/porciuncula",
+    "to": "/porciuncula-rj"
+  },
+  {
+    "from": "/porciuncula-prefeitura",
+    "to": "/porciuncula-rj"
+  },
+  {
+    "from": "/porciuncula_prefeitura",
+    "to": "/porciuncula-rj"
+  },
+  {
+    "from": "/natividade",
+    "to": "/natividade-rj"
+  },
+  {
+    "from": "/natividade-prefeitura",
+    "to": "/natividade-rj"
+  },
+  {
+    "from": "/natividade_prefeitura",
+    "to": "/natividade-rj"
+  }
+]

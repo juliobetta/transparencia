@@ -1,0 +1,13 @@
+slug: conceicao-de-macabu-rj
+display_name: Prefeitura de Conceição de Macabu
+uf: RJ
+cod_ibge: 3301405
+portal_url: ''
+base_host: ''
+cidade_clean: CONCEICAO DE MACABU
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/conceicao-de-macabu-rj.jpg
+cnpj_prefeitura: '29115466000114'

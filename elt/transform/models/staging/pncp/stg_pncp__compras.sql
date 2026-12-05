@@ -2,29 +2,11 @@
 -- Casts text → numeric/date/integer e padroniza nomes de colunas em snake_case.
 
 with source as (
-    select * from {{ source('raw_pncp', 'compras') }}
+    {{ pncp_origens('compras', ['numero_controle_pncp', 'cnpj_orgao', 'ano_compra', 'sequencial_compra', 'numero_compra', 'processo', 'objeto_compra', 'link_sistema_origem', 'modalidade_id', 'modalidade_nome', 'situacao_compra_id', 'situacao_compra_nome', 'data_publicacao_pncp', 'data_abertura_proposta', 'valor_total_estimado', 'valor_total_homologado', 'informacao_complementar', 'srp', 'razao_social_orgao', 'nome_unidade_orgao', 'data_atualizacao_global', 'data_extracao']) }}
 ),
 
-orgaos as (
-    select
-        portal_slug,
-        empresa_id::text as empresa_id,
-        regexp_replace(cnpj, '[^0-9]', '', 'g') as cnpj_clean
-    from {{ ref('seed_porciuncula_prefeitura_orgaos') }}
-    union all
-    select
-        portal_slug,
-        empresa_id::text as empresa_id,
-        regexp_replace(cnpj, '[^0-9]', '', 'g') as cnpj_clean
-    from {{ ref('seed_natividade_prefeitura_orgaos') }}
-),
-
-orgaos_dedup as (
-    select distinct on (cnpj_clean)
-        portal_slug,
-        empresa_id,
-        cnpj_clean
-    from orgaos
+portais_ibge as (
+    {{ pncp_portais_por_ibge() }}
 ),
 
 renamed as (
@@ -64,21 +46,22 @@ renamed as (
             else null
         end as valor_total_homologado,
         nullif(trim(informacao_complementar::text), '') as informacao_complementar,
-        nullif(trim(srp::text), '') as srp
+        nullif(trim(srp::text), '') as srp,
+        nullif(trim(razao_social_orgao::text), '') as razao_social_orgao,
+        nullif(trim(nome_unidade_orgao::text), '') as nome_unidade_orgao,
+        nullif(trim(data_atualizacao_global::text), '') as data_atualizacao_global,
+        origem_dado,
+        lpad(nullif(trim(cod_ibge::text), ''), 7, '0') as cod_ibge
     from source
 )
 
-select
+-- o portal vem do cod_ibge do repositório
+select distinct on (pt.portal_slug, r.numero_controle_pncp)
     r.numero_controle_pncp,
     r.cnpj_orgao,
-    coalesce(o.portal_slug, case
-        when regexp_replace(coalesce(r.cnpj_orgao, ''), '[^0-9]', '', 'g') = '28920304000196' then 'natividade_prefeitura'
-        else 'porciuncula_prefeitura'
-    end) as portal_slug,
-    coalesce(o.empresa_id, case
-        when regexp_replace(coalesce(r.cnpj_orgao, ''), '[^0-9]', '', 'g') = '28920304000196' then '6'
-        else '7'
-    end) as empresa_id,
+    pt.portal_slug as portal_slug,
+    pt.empresa_id as empresa_id,
+    r.origem_dado,
     r.ano_compra,
     r.sequencial_compra,
     r.numero_compra,
@@ -87,6 +70,7 @@ select
     r.link_sistema_origem,
     r.modalidade_id,
     r.modalidade_nome,
+    m.modalidade as modalidade_codigo,
     r.situacao_compra_id,
     r.situacao_compra_nome,
     r.data_publicacao_pncp,
@@ -94,7 +78,13 @@ select
     r.valor_total_estimado,
     r.valor_total_homologado,
     r.informacao_complementar,
-    r.srp
+    r.srp,
+    r.razao_social_orgao,
+    r.nome_unidade_orgao,
+    r.data_atualizacao_global
 from renamed r
-left join orgaos_dedup o
-    on o.cnpj_clean = regexp_replace(coalesce(r.cnpj_orgao, ''), '[^0-9]', '', 'g')
+left join {{ ref('seed_pncp_modalidades') }} m
+    on m.modalidade_id = r.modalidade_id
+left join portais_ibge pt
+    on pt.cod_ibge = r.cod_ibge
+order by pt.portal_slug, r.numero_controle_pncp

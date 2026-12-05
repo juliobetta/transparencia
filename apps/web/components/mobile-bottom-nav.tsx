@@ -4,9 +4,9 @@ import {
   buildNavUrl,
   buildTemasNavItems,
   cn,
+  findPortalBySegment,
   type MultiSelectOption,
   type PortalOption,
-  resolvePortalSlug,
 } from "@transparencia/ui";
 import { LayoutDashboard, Menu, X } from "lucide-react";
 import Link from "next/link";
@@ -138,11 +138,7 @@ export function MobileBottomNav({
   const activePortalSlug = (() => {
     if (segments.length > 0) {
       const firstSegment = segments[0];
-      const match = portais?.find(
-        (p) =>
-          p.portalSlug === firstSegment ||
-          p.portalSlug === resolvePortalSlug(firstSegment),
-      );
+      const match = findPortalBySegment(portais, firstSegment);
       if (match) return match.portalSlug;
     }
     return portalSlug;

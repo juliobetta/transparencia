@@ -13,6 +13,7 @@ import { useState } from "react";
 import { VerDetalhesLink } from "@/components/educacao/ver-detalhes-link";
 import { LeiLink, LinhaLeiEFonte } from "@/components/lei-e-fonte";
 import { FONTES_OFICIAIS } from "@/lib/constants/fontes-oficiais";
+import { TEXTOS_PERIODO_OCULTO } from "@/lib/dado-a-conferir";
 
 export interface SaudeMinimoDestaqueProps {
   minimoSaude: SaudeMinimoConstitucionalDTO;
@@ -30,6 +31,8 @@ function descreverResultado(minimoSaude: SaudeMinimoConstitucionalDTO): string {
   const { atual, minimo, ano } = minimoSaude;
   const aplicado = valorOuTraco(minimo.percentualAplicado, fmtPercent);
   switch (minimo.resultado) {
+    case "dados_incompletos":
+      return `O SIOPS, sistema do governo federal em que a Prefeitura informa quanto aplica em saúde, ainda não tem os dados completos de ${ano}, por isso não mostramos os percentuais deste ano. Isso não quer dizer que a Prefeitura deixou de gastar com saúde; eles aparecem quando o SIOPS tiver os dados completos.`;
     case "parcial":
       return `Valor parcial de ${ano}${atual && minimo.mesesCobertos ? `, até o ${atual.periodo}º bimestre (${minimo.mesesCobertos} primeiros meses)` : ""}. O mínimo vale para o ano inteiro; só dá para conferir quando o ano fecha.`;
     case "abaixo":
@@ -51,9 +54,29 @@ const ALERTAS: Partial<
   >
 > = {
   parcial: { tipo: "info", titulo: "Ano em andamento" },
+  dados_incompletos: { tipo: "info", titulo: "Dados do ano ainda incompletos" },
   abaixo: { tipo: "warning", titulo: "Abaixo do exigido" },
   indeterminado: { tipo: "info", titulo: "Valor em conferência" },
 };
+
+function tituloDoAlerta({
+  resultado,
+  ano,
+  limite,
+  tituloPadrao,
+}: {
+  resultado: SaudeMinimoConstitucionalDTO["minimo"]["resultado"];
+  ano: number;
+  limite: number | null;
+  tituloPadrao: string;
+}): string {
+  if (resultado === "dados_incompletos")
+    return `Dados de ${ano} ainda incompletos`;
+  if (resultado === "abaixo" && limite !== null) {
+    return `Abaixo dos ${formatarLimite(limite)} exigidos`;
+  }
+  return tituloPadrao;
+}
 
 /** Topo de /saude: o percentual do SIOPS frente ao mínimo, com lei, fonte e data em que o portal consultou o SIOPS. */
 export function SaudeMinimoDestaque({
@@ -129,11 +152,12 @@ export function SaudeMinimoDestaque({
       {mensagem && alerta && resultado !== "parcial" && (
         <AlertBox
           type={alerta.tipo}
-          title={
-            resultado === "abaixo" && limite !== null
-              ? `Abaixo dos ${formatarLimite(limite)} exigidos`
-              : alerta.titulo
-          }
+          title={tituloDoAlerta({
+            resultado,
+            ano,
+            limite,
+            tituloPadrao: alerta.titulo,
+          })}
         >
           {mensagem}
         </AlertBox>
@@ -184,6 +208,17 @@ export function SaudeMinimoDestaque({
                 valor={valorOuTraco(atual.despesaTotalSaude, fmtCurrency)}
               />
               <LinhaDetalhe
+                rotulo="Parte da despesa com saúde paga com transferências de outros governos"
+                valor={
+                  atual.ocultoPorAnoAnterior
+                    ? TEXTOS_PERIODO_OCULTO.celula
+                    : valorOuTraco(
+                        atual.percentualTransferenciasSaude,
+                        fmtPercent,
+                      )
+                }
+              />
+              <LinhaDetalhe
                 rotulo="Despesa com saúde por habitante"
                 valor={valorOuTraco(
                   atual.despesaSaudePorHabitante,
@@ -191,6 +226,32 @@ export function SaudeMinimoDestaque({
                 )}
               />
             </dl>
+            {atual.ocultoPorAnoAnterior && (
+              <p className="caption" data-testid="nota-indicador-oculto">
+                {TEXTOS_PERIODO_OCULTO.indicadorSaude}
+              </p>
+            )}
+            {atual.transferenciasSaudeAcimaDaDespesaTotal &&
+              !atual.ocultoPorAnoAnterior && (
+                <p className="caption" data-testid="nota-transferencias-acima">
+                  Este percentual passa de 100% porque a Prefeitura recebeu do
+                  SUS mais do que gastou em saúde no período.
+                  {atual.situacao === "parcial" &&
+                    " O ano ainda está em andamento."}
+                </p>
+              )}
+            {atual.divergenciaTransferenciasAcimaDoLimiar &&
+              !atual.ocultoPorAnoAnterior &&
+              atual.percentualTransferenciasSaude !== null &&
+              atual.percentualTransferenciasSaudeTabnet !== null && (
+                <p className="caption" data-testid="nota-divergencia-siops">
+                  Duas consultas ao governo federal deram números diferentes
+                  para este ano:{" "}
+                  {fmtPercent(atual.percentualTransferenciasSaudeTabnet)} e{" "}
+                  {fmtPercent(atual.percentualTransferenciasSaude)}. Mostramos o
+                  da consulta por ano. Ainda não sabemos o motivo da diferença.
+                </p>
+              )}
             {atual.coletadoEm && (
               <p className="caption">
                 Dados consultados no SIOPS em {fmtDate(atual.coletadoEm)}.

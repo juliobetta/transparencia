@@ -1,4 +1,9 @@
 import { db } from "../client";
+import {
+  getAnoRecenteInicial,
+  type OcultacaoPorAnoAnteriorDTO,
+  ocultacaoPorAnoAnterior,
+} from "./ano-recente";
 
 export const SITUACOES_SAUDE_MINIMO = [
   "encerrado",
@@ -12,6 +17,7 @@ export const RESULTADOS_SAUDE_MINIMO = [
   "cumpriu",
   "abaixo",
   "parcial",
+  "dados_incompletos",
   "indeterminado",
   "sem_dado",
 ] as const;
@@ -19,21 +25,37 @@ export const RESULTADOS_SAUDE_MINIMO = [
 /**
  * `indeterminado`: o SIOPS tem o percentual, mas as duas vias de coleta divergem e o mart
  * não afirma cumprimento; a tela cita só o valor oficial e não compara com o mínimo.
+ * `dados_incompletos`: ano em andamento com percentual aplicado zerado, o SIOPS ainda não tem os dados
+ * completos do ano; os percentuais do ano vêm nulos e a tela não mostra número.
  */
 export type ResultadoSaudeMinimo = (typeof RESULTADOS_SAUDE_MINIMO)[number];
 
 /** Indicadores do SIOPS de um exercício, calculados pelo Ministério da Saúde com dados da Prefeitura. */
-export interface SaudeMinimoAnoDTO {
+export interface SaudeMinimoAnoDTO extends OcultacaoPorAnoAnteriorDTO {
   ano: number;
   /** Período mais avançado disponível (6 = 6º bimestre, fechamento). */
   periodo: number;
   situacao: SituacaoSaudeMinimo;
+  /**
+   * Ano em andamento com percentual aplicado exatamente zero (`transmissao_incompleta` do mart): o SIOPS ainda não
+   * computou a despesa do ano. Nesse caso os percentuais, a despesa por habitante e a nota de mais de 100% vêm vazios.
+   */
+  anoEmTransmissaoIncompleta: boolean;
   /** Indicador 3.2 do SIOPS, em pontos percentuais (15.00, não 0.15). */
   percentualAplicadoSaude: number | null;
   /** Indicador 2.1, em R$ da época. */
   despesaSaudePorHabitante: number | null;
-  /** Indicador 3.1, em pontos percentuais. */
+  /**
+   * Indicador 3.1, em pontos percentuais. Em `ocultoPorAnoAnterior` (só este indicador: as duas vias divergem acima
+   * do limiar em ano anterior ao recente) a tela não mostra o 3.1 nem a nota; os demais indicadores seguem.
+   */
   percentualTransferenciasSaude: number | null;
+  /** Indicador 3.1 pela via TABNET, só para a nota de divergência com a consulta por ano. */
+  percentualTransferenciasSaudeTabnet: number | null;
+  /** As duas vias do 3.1 diferem mais que o limiar do portal (seed `qualidade_dado`, não é regra legal). */
+  divergenciaTransferenciasAcimaDoLimiar: boolean;
+  /** O 3.1 passa de 100%: a Prefeitura recebeu do SUS mais do que gastou em saúde no período (não é erro de conta). */
+  transferenciasSaudeAcimaDaDespesaTotal: boolean;
   receitaImpostosTransferenciasConstitucionais: number | null;
   despesaRecursosProprios: number | null;
   despesaTotalSaude: number | null;
@@ -89,11 +111,14 @@ interface SaudeMinimoLinha {
   ano: unknown;
   periodo: unknown;
   situacao: unknown;
+  transmissao_incompleta: boolean | null;
   percentual_aplicado_saude: unknown;
   minimo_aplicacao_saude_percentual: unknown;
   cumpre_minimo: boolean | null;
   despesa_saude_por_habitante: unknown;
   percentual_transferencias_saude: unknown;
+  percentual_transferencias_saude_tabnet: unknown;
+  divergencia_transferencias_acima_do_limiar: boolean | null;
   receita_impostos_transferencias_constitucionais: unknown;
   despesa_recursos_proprios: unknown;
   despesa_total_saude: unknown;
@@ -102,32 +127,63 @@ interface SaudeMinimoLinha {
   coletado_em: unknown;
 }
 
-const mapearAno = (linha: SaudeMinimoLinha): SaudeMinimoAnoDTO => ({
-  ano: Number(linha.ano),
-  periodo: Number(linha.periodo),
-  situacao: linha.situacao as SituacaoSaudeMinimo,
-  percentualAplicadoSaude: numeroOuNulo(linha.percentual_aplicado_saude),
-  despesaSaudePorHabitante: numeroOuNulo(linha.despesa_saude_por_habitante),
-  percentualTransferenciasSaude: numeroOuNulo(
-    linha.percentual_transferencias_saude,
-  ),
-  receitaImpostosTransferenciasConstitucionais: numeroOuNulo(
-    linha.receita_impostos_transferencias_constitucionais,
-  ),
-  despesaRecursosProprios: numeroOuNulo(linha.despesa_recursos_proprios),
-  despesaTotalSaude: numeroOuNulo(linha.despesa_total_saude),
-  divergenciaEntreVias: linha.divergencia_entre_vias === true,
-  indicadoresDivergentes: linha.indicadores_divergentes
-    ? linha.indicadores_divergentes.split(",")
-    : [],
-  coletadoEm: dataOuNulo(linha.coletado_em),
-});
+/** O 3.1 é transferências sobre despesa total: acima de 100 pontos, a receita do SUS superou a despesa. */
+const TRANSFERENCIAS_IGUAIS_A_DESPESA_TOTAL_PONTOS = 100;
+
+const mapearAno = (
+  linha: SaudeMinimoLinha,
+  anoRecenteInicial: number | null,
+): SaudeMinimoAnoDTO => {
+  const emTransmissaoIncompleta = linha.transmissao_incompleta === true;
+  const semNumeroDoAno = <T>(valor: T): T | null =>
+    emTransmissaoIncompleta ? null : valor;
+  const percentualTransferencias = semNumeroDoAno(
+    numeroOuNulo(linha.percentual_transferencias_saude),
+  );
+  return {
+    ano: Number(linha.ano),
+    periodo: Number(linha.periodo),
+    situacao: linha.situacao as SituacaoSaudeMinimo,
+    anoEmTransmissaoIncompleta: emTransmissaoIncompleta,
+    percentualAplicadoSaude: semNumeroDoAno(
+      numeroOuNulo(linha.percentual_aplicado_saude),
+    ),
+    despesaSaudePorHabitante: semNumeroDoAno(
+      numeroOuNulo(linha.despesa_saude_por_habitante),
+    ),
+    percentualTransferenciasSaude: percentualTransferencias,
+    percentualTransferenciasSaudeTabnet: numeroOuNulo(
+      linha.percentual_transferencias_saude_tabnet,
+    ),
+    divergenciaTransferenciasAcimaDoLimiar:
+      linha.divergencia_transferencias_acima_do_limiar === true,
+    transferenciasSaudeAcimaDaDespesaTotal:
+      (percentualTransferencias ?? 0) >
+      TRANSFERENCIAS_IGUAIS_A_DESPESA_TOTAL_PONTOS,
+    receitaImpostosTransferenciasConstitucionais: numeroOuNulo(
+      linha.receita_impostos_transferencias_constitucionais,
+    ),
+    despesaRecursosProprios: numeroOuNulo(linha.despesa_recursos_proprios),
+    despesaTotalSaude: numeroOuNulo(linha.despesa_total_saude),
+    divergenciaEntreVias: linha.divergencia_entre_vias === true,
+    indicadoresDivergentes: linha.indicadores_divergentes
+      ? linha.indicadores_divergentes.split(",")
+      : [],
+    coletadoEm: dataOuNulo(linha.coletado_em),
+    ...ocultacaoPorAnoAnterior({
+      ano: Number(linha.ano),
+      marcado: linha.divergencia_transferencias_acima_do_limiar === true,
+      anoRecenteInicial,
+    }),
+  };
+};
 
 const classificarResultado = (
   linha: SaudeMinimoLinha | undefined,
   limite: number | null,
 ): ResultadoSaudeMinimo => {
   if (!linha) return "sem_dado";
+  if (linha.transmissao_incompleta === true) return "dados_incompletos";
   const percentual = numeroOuNulo(linha.percentual_aplicado_saude);
   if (percentual === null || limite === null) return "sem_dado";
   if (linha.situacao === "parcial") return "parcial";
@@ -169,18 +225,21 @@ export async function getSaudeMinimoConstitucional({
   const cleanSlug = portalSlug?.trim();
   if (!cleanSlug) return dtoVazio(ano);
 
-  const [linhas, limites] = await Promise.all([
+  const [linhas, limites, anoRecenteInicial] = await Promise.all([
     db
       .selectFrom("fct_saude_minimo_constitucional")
       .select([
         "ano",
         "periodo",
         "situacao",
+        "transmissao_incompleta",
         "percentual_aplicado_saude",
         "minimo_aplicacao_saude_percentual",
         "cumpre_minimo",
         "despesa_saude_por_habitante",
         "percentual_transferencias_saude",
+        "percentual_transferencias_saude_tabnet",
+        "divergencia_transferencias_acima_do_limiar",
         "receita_impostos_transferencias_constitucionais",
         "despesa_recursos_proprios",
         "despesa_total_saude",
@@ -201,6 +260,7 @@ export async function getSaudeMinimoConstitucional({
       .orderBy("ano_inicio", "desc")
       .limit(1)
       .execute(),
+    getAnoRecenteInicial(cleanSlug),
   ]);
 
   const linhaAtual = linhas.find((linha) => Number(linha.ano) === ano);
@@ -209,7 +269,7 @@ export async function getSaudeMinimoConstitucional({
     numeroOuNulo(limites[0]?.valor_num);
 
   const serie = linhas
-    .map(mapearAno)
+    .map((linha) => mapearAno(linha, anoRecenteInicial))
     .filter(
       (item) =>
         item.situacao === "encerrado" &&
@@ -222,10 +282,13 @@ export async function getSaudeMinimoConstitucional({
   return {
     portalSlug: cleanSlug,
     ano,
-    atual: linhaAtual ? mapearAno(linhaAtual) : null,
+    atual: linhaAtual ? mapearAno(linhaAtual, anoRecenteInicial) : null,
     minimo: {
       limite,
-      percentualAplicado: numeroOuNulo(linhaAtual?.percentual_aplicado_saude),
+      percentualAplicado:
+        resultado === "dados_incompletos"
+          ? null
+          : numeroOuNulo(linhaAtual?.percentual_aplicado_saude),
       resultado,
       comparavel: resultado === "cumpriu" || resultado === "abaixo",
       mesesCobertos:

@@ -214,20 +214,6 @@ export function formatFactualNarrative(
     return `Em ${ano}, foram apurados ${obs} em contribuições previdenciárias patronais liquidadas e não repassadas tempestivamente ao RPPS.`;
   }
 
-  if (alerta.tipoAnomalia === "desconto_nulo_pregao") {
-    const ano = alerta.ano || anoContexto;
-    const obs = formatPercentNumber(alerta.valorObservado ?? 0);
-    const esp = formatPercentNumber(alerta.valorEsperado ?? 10);
-    return `Em ${ano}, o certame licitatório registrou desconto homologado de apenas ${obs}%, indicando ausência de competitividade efetiva em relação à margem prudencial esperada (${esp}%).`;
-  }
-
-  if (alerta.tipoAnomalia === "desagio_extremo_inexequibilidade") {
-    const ano = alerta.ano || anoContexto;
-    const obs = formatPercentNumber(alerta.valorObservado ?? 0);
-    const esp = formatPercentNumber(alerta.valorEsperado ?? 50);
-    return `Em ${ano}, o certame licitatório registrou deságio homologado expressivo de ${obs}%, patamar que exige comprovação de exequibilidade da proposta contratual (${esp}%).`;
-  }
-
   if (alerta.tipoAnomalia === "inconsistencia_vinculo_pessoal") {
     const ano = alerta.ano || anoContexto;
     const obs = fmtNumber(Math.round(alerta.valorObservado ?? 0));

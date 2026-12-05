@@ -3,13 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@transparencia/db", () => ({
   getAllPortais: vi.fn().mockResolvedValue([
     {
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       displayName: "Prefeitura de Porciúncula",
       uf: "RJ",
       brasaoAsset: "brasao-porciuncula.png",
     },
     {
-      portalSlug: "natividade_prefeitura",
+      portalSlug: "natividade-rj",
       displayName: "Prefeitura de Natividade",
       uf: "RJ",
       brasaoAsset: "brasao-natividade.png",
@@ -21,7 +21,7 @@ vi.mock("@transparencia/db", () => ({
     brasaoAsset: "brasao-porciuncula.png",
   }),
   getResumoEducacao: vi.fn().mockResolvedValue({
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     ano: 2025,
     notaIdeb: 5.9,
     crescimentoPontosIdeb: 1.4,
@@ -110,6 +110,7 @@ vi.mock("@transparencia/db", () => ({
   }),
   getObraDetalhe: vi.fn().mockResolvedValue(null),
   getRadarCivicoAlertas: vi.fn().mockResolvedValue([]),
+  portalSemProvedorMunicipal: vi.fn().mockReturnValue(false),
 }));
 
 // Mock ImageResponse from next/og as a class constructor
@@ -144,7 +145,7 @@ type MockResponse = {
 };
 
 describe("OpenGraph Image Route Handlers", () => {
-  const params = Promise.resolve({ portalSlug: "porciuncula_prefeitura" });
+  const params = Promise.resolve({ portalSlug: "porciuncula-rj" });
 
   it("gera o card da Página Inicial (Landing Page)", async () => {
     const { default: generateImage } = await import(
@@ -282,10 +283,9 @@ describe("OpenGraph Image Route Handlers", () => {
     expect((response as unknown as MockResponse).jsx.props.brasaoAsset).toBe(
       "brasao-porciuncula.png",
     );
-    expect(getResumoObrasPorPortal).toHaveBeenCalledWith(
-      "porciuncula_prefeitura",
-      { ano: new Date().getFullYear() },
-    );
+    expect(getResumoObrasPorPortal).toHaveBeenCalledWith("porciuncula-rj", {
+      ano: new Date().getFullYear(),
+    });
   });
 
   it("gera o card do Radar Cívico com anomalias críticas destacadas", async () => {
@@ -293,7 +293,7 @@ describe("OpenGraph Image Route Handlers", () => {
     vi.mocked(getRadarCivicoAlertas).mockResolvedValueOnce([
       {
         anomaliaId: "crit-1",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2025,
         tipoAnomalia: "explosao_comissionados",
         grauSeveridade: "critico",
@@ -309,12 +309,28 @@ describe("OpenGraph Image Route Handlers", () => {
     expect(response).toHaveProperty("jsx");
   });
 
+  it("não consulta os alertas do Radar de cidade sem portal municipal", async () => {
+    const { getRadarCivicoAlertas, portalSemProvedorMunicipal } = await import(
+      "@transparencia/db"
+    );
+    vi.mocked(getRadarCivicoAlertas).mockClear();
+    vi.mocked(portalSemProvedorMunicipal).mockReturnValueOnce(true);
+
+    const { default: generateImage } = await import(
+      "../../app/[portalSlug]/radar/opengraph-image"
+    );
+    const response = await generateImage({ params });
+
+    expect(response).toBeDefined();
+    expect(getRadarCivicoAlertas).not.toHaveBeenCalled();
+  });
+
   it("gera o card do Radar Cívico sem anomalias críticas (estado normal)", async () => {
     const { getRadarCivicoAlertas } = await import("@transparencia/db");
     vi.mocked(getRadarCivicoAlertas).mockResolvedValueOnce([
       {
         anomaliaId: "mod-1",
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         ano: 2025,
         tipoAnomalia: "concentracao_dispensa",
         grauSeveridade: "moderado",
@@ -386,7 +402,7 @@ describe("OpenGraph Image Route Handlers", () => {
       expect.any(Error),
       undefined,
       expect.objectContaining({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         route: "og:homepage",
       }),
     );

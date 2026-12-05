@@ -48,7 +48,7 @@ models:
         data_type: text
         constraints:
           - type: not_null
-        description: "`nacional`, `estadual` ou `municipal`: define de onde a tela tira o link."
+        description: "`nacional`, `federal`, `estadual` ou `municipal`: define de onde a tela tira o link."
       - name: tolerancia_dias
         data_type: integer
         description: "Dias sem coleta aceitos antes de a coleta ser considerada atrasada. Nulo em fontes sob demanda."
@@ -74,17 +74,22 @@ models:
         description: "Quando a última tentativa de coleta falhou; nulo se nunca falhou. Não altera `ultima_coleta_em`, que é só a última coleta com sucesso."
       - name: ultimo_erro_codigo
         data_type: text
-        description: "Motivo da última falha: fonte_fora_do_ar, formato_mudou, resposta_vazia_suspeita ou erro_inesperado."
+        description: "Motivo da última falha: fonte_fora_do_ar, formato_mudou, resposta_vazia_suspeita, erro_inesperado, ente_sem_correspondencia ou ente_ambiguo."
       - name: periodo_mais_recente_fim
         data_type: date
-        description: "Fim do período mais recente que a fonte publicou (último dia do mês, quadrimestre ou semestre; a própria data na farmácia). Nulo nas fontes sem período e quando o portal não tem dados."
+        description: "Fim do período mais recente que a fonte publicou (último dia do mês, bimestre, quadrimestre ou semestre; a própria data na farmácia, nas emendas e no PNCP). Nulo nas fontes sem período e quando o portal não tem dados."
       - name: granularidade_periodo
         data_type: text
-        description: "Tamanho do período mais recente: dia, mes, quadrimestre ou semestre. Nulo junto com `periodo_mais_recente_fim`."
+        description: "Tamanho do período mais recente: dia, mes, bimestre, quadrimestre ou semestre. Nulo junto com `periodo_mais_recente_fim`."
         tests:
           - accepted_values:
               arguments:
-                values: [dia, mes, quadrimestre, semestre]
+                values: [dia, mes, bimestre, quadrimestre, semestre]
       - name: defasagem_publicacao_dias
         data_type: integer
         description: "Dias entre o fim do período e a publicação que o portal considera normais. Estimativa do catálogo (NÃO VERIFICADO); nulo nas fontes sem período."
+      - name: periodo_no_prazo
+        data_type: boolean
+        constraints:
+          - type: not_null
+        description: "O período mais recente publicado ainda é o esperado hoje (regra no macro `periodo_no_prazo`). Falso quando a fonte não publicou o período que já deveria existir."

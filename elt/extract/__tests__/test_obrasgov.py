@@ -104,7 +104,7 @@ def test_obrasgov_extractor_success():
         return None
 
     with patch.object(extractor, "_request", side_effect=fake_request):
-        data = extractor.extract(portal_slug="porciuncula_prefeitura", cod_ibge=3304102)
+        data = extractor.extract(portal_slug="porciuncula-rj", cod_ibge=3304102)
 
     assert len(data["projetos"]) == 1
     assert data["projetos"][0]["id_projeto_investimento"] == "PROJ-01"
@@ -116,7 +116,7 @@ def test_obrasgov_extractor_success():
     assert "Fundo Municipal de Educação" in data["projetos"][0]["executores_json"]
     assert "FNDE" in data["projetos"][0]["repassadores_json"]
     assert data["projetos"][0]["valor_investimento_previsto"] == "500000.0"
-    assert data["projetos"][0]["portal_slug"] == "porciuncula_prefeitura"
+    assert data["projetos"][0]["portal_slug"] == "porciuncula-rj"
 
     assert len(data["geometrias"]) == 1
     assert data["geometrias"][0]["latitude"] == "-22.12345678"
@@ -170,7 +170,7 @@ def test_load_obrasgov_idempotency(engine):
 
     projetos = [
         {
-            "portal_slug": "porciuncula_prefeitura",
+            "portal_slug": "porciuncula-rj",
             "id_projeto_investimento": "OBRA-100",
             "desc_nome": "Reforma da UBS Centro",
             "situacao": "Em Execução",
@@ -184,7 +184,7 @@ def test_load_obrasgov_idempotency(engine):
 
     geometrias = [
         {
-            "portal_slug": "porciuncula_prefeitura",
+            "portal_slug": "porciuncula-rj",
             "id_projeto_investimento": "OBRA-100",
             "id_geometria": "0",
             "latitude": "-20.95847000",
@@ -196,7 +196,7 @@ def test_load_obrasgov_idempotency(engine):
 
     execucoes = [
         {
-            "portal_slug": "porciuncula_prefeitura",
+            "portal_slug": "porciuncula-rj",
             "id_projeto_investimento": "OBRA-100",
             "id_execucao_fisica": "1",
             "percentual_execucao_fisica": "60.00",
@@ -207,7 +207,7 @@ def test_load_obrasgov_idempotency(engine):
 
     historico = [
         {
-            "portal_slug": "porciuncula_prefeitura",
+            "portal_slug": "porciuncula-rj",
             "id_projeto_investimento": "OBRA-100",
             "id_historico_situacao_investimento": "1",
             "descricao_historico_situacao_investimento": "Paralisada",
@@ -219,7 +219,7 @@ def test_load_obrasgov_idempotency(engine):
 
     empenhos = [
         {
-            "portal_slug": "porciuncula_prefeitura",
+            "portal_slug": "porciuncula-rj",
             "id_projeto_investimento": "OBRA-100",
             "nr_empenho": "2024NE000001",
             "ug_emitente": "175004",
@@ -281,7 +281,7 @@ def test_extract_run_only_obrasgov(tmp_path, monkeypatch):
     test_args = [
         "run.py",
         "--portal",
-        "porciuncula_prefeitura",
+        "porciuncula-rj",
         "--years",
         "2024",
         "--only",
@@ -314,7 +314,7 @@ def test_extract_run_only_obrasgov(tmp_path, monkeypatch):
 def test_load_run_obrasgov(tmp_path):
     import elt.load.run as load_run
 
-    run_dir = tmp_path / "data" / "raw_runs" / "porciuncula_prefeitura" / "20260101_120000"
+    run_dir = tmp_path / "data" / "raw_runs" / "porciuncula-rj" / "20260101_120000"
     obrasgov_dir = run_dir / "obrasgov"
     obrasgov_dir.mkdir(parents=True)
 
@@ -341,7 +341,7 @@ def test_load_run_obrasgov(tmp_path):
     test_args = [
         "run.py",
         "--portal",
-        "porciuncula_prefeitura",
+        "porciuncula-rj",
         "--dir",
         str(run_dir),
     ]

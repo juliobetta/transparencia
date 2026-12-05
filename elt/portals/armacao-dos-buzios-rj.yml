@@ -1,0 +1,13 @@
+slug: armacao-dos-buzios-rj
+display_name: Prefeitura de Armação dos Búzios
+uf: RJ
+cod_ibge: 3300233
+portal_url: ''
+base_host: ''
+cidade_clean: ARMACAO DOS BUZIOS
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/armacao-dos-buzios-rj.png
+cnpj_prefeitura: '01616171000102'

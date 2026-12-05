@@ -1,0 +1,13 @@
+slug: mesquita-rj
+display_name: Prefeitura de Mesquita
+uf: RJ
+cod_ibge: 3302858
+portal_url: ''
+base_host: ''
+cidade_clean: MESQUITA
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/mesquita-rj.svg
+cnpj_prefeitura: 04132090000125

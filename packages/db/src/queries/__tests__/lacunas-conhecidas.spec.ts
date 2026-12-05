@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "../../client";
-import { getLacunasConhecidas } from "../lacunas-conhecidas";
+import {
+  getAvisoRgfAusente,
+  getLacunasConhecidas,
+} from "../lacunas-conhecidas";
 
 const PORTAL_TESTE = "portal_lacunas_teste";
 const OUTRO_PORTAL = "portal_lacunas_outro_teste";
@@ -108,5 +111,75 @@ describe("getLacunasConhecidas", () => {
     await expect(getLacunasConhecidas(PORTAL_TESTE, "ontem")).rejects.toThrow(
       "dataReferencia inválida",
     );
+  });
+});
+
+describe("getAvisoRgfAusente", () => {
+  const PORTAL_COM_AVISO = "portal_aviso_rgf_teste";
+  const PORTAL_SEM_AVISO = "portal_sem_aviso_rgf_teste";
+  const referencia = "2031-06-10";
+
+  async function limparAvisos() {
+    await db
+      .deleteFrom("fct_lacunas_conhecidas")
+      .where("portal_slug", "in", [PORTAL_COM_AVISO, PORTAL_SEM_AVISO])
+      .execute();
+  }
+
+  beforeAll(async () => {
+    await limparAvisos();
+    await db
+      .insertInto("fct_lacunas_conhecidas")
+      .values([
+        {
+          ...linha({
+            portalSlug: PORTAL_COM_AVISO,
+            codigo: "rgf_ausente",
+            vigenciaInicio: "2030-04-30",
+          }),
+          texto_cidadao: "O Siconfi não traz o RGF depois de 30/04/2030.",
+        },
+        linha({
+          portalSlug: PORTAL_COM_AVISO,
+          codigo: "outra_lacuna",
+          vigenciaInicio: "2030-04-30",
+        }),
+        linha({
+          portalSlug: PORTAL_SEM_AVISO,
+          codigo: "outra_lacuna",
+          vigenciaInicio: "2030-04-30",
+        }),
+      ])
+      .execute();
+  });
+
+  afterAll(limparAvisos);
+
+  it("devolve só o texto da lacuna rgf_ausente do portal", async () => {
+    expect(await getAvisoRgfAusente(PORTAL_COM_AVISO, referencia, 2030)).toBe(
+      "O Siconfi não traz o RGF depois de 30/04/2030.",
+    );
+  });
+
+  it("vale a partir do ano em que a vigência começa e some nos anos anteriores", async () => {
+    expect(await getAvisoRgfAusente(PORTAL_COM_AVISO, referencia, 2031)).toBe(
+      "O Siconfi não traz o RGF depois de 30/04/2030.",
+    );
+    expect(
+      await getAvisoRgfAusente(PORTAL_COM_AVISO, referencia, 2029),
+    ).toBeNull();
+  });
+
+  it("devolve null sem a lacuna rgf_ausente, sem portal e antes da vigência", async () => {
+    expect(
+      await getAvisoRgfAusente(PORTAL_SEM_AVISO, referencia, 2030),
+    ).toBeNull();
+    expect(await getAvisoRgfAusente("  ", referencia, 2030)).toBeNull();
+    expect(
+      await getAvisoRgfAusente(PORTAL_COM_AVISO, "2030-04-29", 2030),
+    ).toBeNull();
+    await expect(
+      getAvisoRgfAusente(PORTAL_COM_AVISO, "ontem", 2030),
+    ).rejects.toThrow("dataReferencia inválida");
   });
 });

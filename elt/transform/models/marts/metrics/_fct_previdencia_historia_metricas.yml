@@ -144,22 +144,22 @@ unit_tests:
     given:
       - input: ref('dim_portais')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", previdencia_sigla: "CAPREM", previdencia_cnpj: "01180031000134", plano_saude_habilitado: true, plano_saude_sigla: "CASP", plano_saude_nome: "Caixa de Assistência dos Servidores Públicos", plano_saude_cnpj: "07573075000100" }
+          - { portal_slug: "porciuncula-rj", previdencia_sigla: "CAPREM", previdencia_cnpj: "01180031000134", plano_saude_habilitado: true, plano_saude_sigla: "CASP", plano_saude_nome: "Caixa de Assistência dos Servidores Públicos", plano_saude_cnpj: "07573075000100" }
       - input: ref('fct_despesas')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, elemento: "97", fornecedor_nome: "CAPREM", natureza_despesa: "APORTE ATUARIAL", descricao: "COBERTURA DEFICIT ATUARIAL", fornecedor_cpf_cnpj: "07.573.075/0001-00", empenhado_liquido: 100000.00, liquidado: 100000.00, pago: 80000.00, tipo_empenho: "OR", fonte: "exercicio" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, elemento: "13", fornecedor_nome: "CAPREM", natureza_despesa: "CONTRIBUICAO PATRONAL RPPS", descricao: "CONTRIBUICAO PATRONAL", fornecedor_cpf_cnpj: "07.573.075/0001-00", empenhado_liquido: 50000.00, liquidado: 50000.00, pago: 30000.00, tipo_empenho: "OR", fonte: "exercicio" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, elemento: "97", fornecedor_nome: "CAPREM", natureza_despesa: "APORTE ATUARIAL", descricao: "COBERTURA DEFICIT ATUARIAL", fornecedor_cpf_cnpj: "07.573.075/0001-00", empenhado_liquido: 100000.00, liquidado: 100000.00, pago: 80000.00, tipo_empenho: "OR", fonte: "exercicio" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, elemento: "13", fornecedor_nome: "CAPREM", natureza_despesa: "CONTRIBUICAO PATRONAL RPPS", descricao: "CONTRIBUICAO PATRONAL", fornecedor_cpf_cnpj: "07.573.075/0001-00", empenhado_liquido: 50000.00, liquidado: 50000.00, pago: 30000.00, tipo_empenho: "OR", fonte: "exercicio" }
           # Empenho estimativo (ES) para período futuro: NÃO deve inflar o rombo patronal, pois ainda não foi liquidado
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, elemento: "13", fornecedor_nome: "CAPREM", natureza_despesa: "CONTRIBUICAO PATRONAL RPPS", descricao: "RECOLHIMENTO CAPREM REFERENTE AO PERIODO DE SETEMBRO A DEZEMBRO", fornecedor_cpf_cnpj: "07.573.075/0001-00", empenhado_liquido: 40000.00, liquidado: 0.00, pago: 0.00, tipo_empenho: "ES", fonte: "exercicio" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, elemento: "71", fornecedor_nome: "CAPREM", natureza_despesa: "AMORTIZACAO DIVIDA", descricao: "AMORTIZACAO CADPREV", fornecedor_cpf_cnpj: "07.573.075/0001-00", empenhado_liquido: 20000.00, liquidado: 20000.00, pago: 20000.00, tipo_empenho: "OR", fonte: "exercicio" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, elemento: "13", fornecedor_nome: "CAPREM", natureza_despesa: "CONTRIBUICAO PATRONAL RPPS", descricao: "RECOLHIMENTO CAPREM REFERENTE AO PERIODO DE SETEMBRO A DEZEMBRO", fornecedor_cpf_cnpj: "07.573.075/0001-00", empenhado_liquido: 40000.00, liquidado: 0.00, pago: 0.00, tipo_empenho: "ES", fonte: "exercicio" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, elemento: "71", fornecedor_nome: "CAPREM", natureza_despesa: "AMORTIZACAO DIVIDA", descricao: "AMORTIZACAO CADPREV", fornecedor_cpf_cnpj: "07.573.075/0001-00", empenhado_liquido: 20000.00, liquidado: 20000.00, pago: 20000.00, tipo_empenho: "OR", fonte: "exercicio" }
           # Linha de restos a pagar que DEVE ser ignorada pelo filtro fonte = 'exercicio'
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, elemento: "13", fornecedor_nome: "CAPREM", natureza_despesa: "RESTOS RPPS", descricao: "RESTOS RPPS", fornecedor_cpf_cnpj: "07.573.075/0001-00", empenhado_liquido: 99999.00, liquidado: 99999.00, pago: 99999.00, tipo_empenho: "OR", fonte: "restos_a_pagar" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, elemento: "13", fornecedor_nome: "CAPREM", natureza_despesa: "RESTOS RPPS", descricao: "RESTOS RPPS", fornecedor_cpf_cnpj: "07.573.075/0001-00", empenhado_liquido: 99999.00, liquidado: 99999.00, pago: 99999.00, tipo_empenho: "OR", fonte: "restos_a_pagar" }
           # Linha de INSS geral que DEVE ser ignorada por não pertencer ao CAPREM/CASP
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, elemento: "13", fornecedor_nome: "INSS RECEITA FEDERAL", natureza_despesa: "INSS GERAL", descricao: "INSS FOLHA DIVERSA", fornecedor_cpf_cnpj: "00.000.000/0001-00", empenhado_liquido: 500000.00, liquidado: 500000.00, pago: 500000.00, tipo_empenho: "OR", fonte: "exercicio" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, elemento: "13", fornecedor_nome: "INSS RECEITA FEDERAL", natureza_despesa: "INSS GERAL", descricao: "INSS FOLHA DIVERSA", fornecedor_cpf_cnpj: "00.000.000/0001-00", empenhado_liquido: 500000.00, liquidado: 500000.00, pago: 500000.00, tipo_empenho: "OR", fonte: "exercicio" }
       - input: ref('fct_pessoal')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, categoria_regime: "efetivo_concurso" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, categoria_regime: "comissionado" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, categoria_regime: "efetivo_concurso" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, categoria_regime: "comissionado" }
     expect:
       rows:
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, total_aporte_exigido: 100000.00, total_aporte_quitado: 80000.00, taxa_adimplencia_aporte: 80.0000, total_empenhado_patronal: 90000.00, total_liquidado_patronal: 50000.00, total_pago_patronal: 30000.00, rombo_patronal_nao_repassado: 20000.00, total_amortizacao_divida: 20000.00, total_casp_plano_saude: 0.00, total_empenhado: 710000.00, total_liquidado: 670000.00, total_pago: 630000.00, servidores_efetivos: 1, servidores_temporarios: 1 }
+        - { portal_slug: "porciuncula-rj", ano: 2025, total_aporte_exigido: 100000.00, total_aporte_quitado: 80000.00, taxa_adimplencia_aporte: 80.0000, total_empenhado_patronal: 90000.00, total_liquidado_patronal: 50000.00, total_pago_patronal: 30000.00, rombo_patronal_nao_repassado: 20000.00, total_amortizacao_divida: 20000.00, total_casp_plano_saude: 0.00, total_empenhado: 710000.00, total_liquidado: 670000.00, total_pago: 630000.00, servidores_efetivos: 1, servidores_temporarios: 1 }

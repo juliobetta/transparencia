@@ -1,0 +1,13 @@
+slug: tangua-rj
+display_name: Prefeitura de Tanguá
+uf: RJ
+cod_ibge: 3305752
+portal_url: ''
+base_host: ''
+cidade_clean: TANGUA
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/tangua-rj.png
+cnpj_prefeitura: 01612089000100

@@ -1,4 +1,8 @@
-import { getRadarAnomaliasCount } from "@transparencia/db";
+import {
+  getPortalConfig,
+  getRadarAnomaliasCount,
+  portalSemProvedorMunicipal,
+} from "@transparencia/db";
 import { type NextRequest, NextResponse } from "next/server";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
@@ -43,10 +47,12 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
   }
 
   try {
-    const count = await getRadarAnomaliasCount({
-      portalSlug,
-      ano,
-    });
+    // Cidade sem portal municipal não mostra contagem do Radar (mesma regra do menu).
+    const portalConfig = await getPortalConfig(portalSlug);
+    const count =
+      portalConfig !== null && portalSemProvedorMunicipal(portalConfig)
+        ? 0
+        : await getRadarAnomaliasCount({ portalSlug, ano });
 
     return NextResponse.json(
       { count },

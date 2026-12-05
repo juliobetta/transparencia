@@ -2,6 +2,12 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { loadOrcamentoData } from "./loader";
 
+// Sem banco nos testes de página: nenhuma cidade fica sem provedor municipal.
+vi.mock("@transparencia/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@transparencia/db")>()),
+  getPortalConfig: vi.fn().mockResolvedValue(null),
+}));
+
 type RawData = Awaited<ReturnType<typeof loadOrcamentoData>>;
 
 const { loadOrcamentoDataMock } = vi.hoisted(() => ({
@@ -16,7 +22,7 @@ const { default: OrcamentoPage } = await import("./page");
 
 function makeRaw(overrides: Record<string, unknown> = {}): RawData {
   return {
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     context: {
       selectedYear: 2024,
       isCurrentYear: false,
@@ -41,7 +47,7 @@ function makeRaw(overrides: Record<string, unknown> = {}): RawData {
 }
 
 const props = {
-  params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+  params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
   searchParams: Promise.resolve({}),
 };
 
@@ -159,7 +165,7 @@ describe("OrcamentoPage", () => {
     loadOrcamentoDataMock.mockResolvedValue(
       makeRaw({
         posicaoFinanceira: {
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2024,
           mesMaisRecente: 12,
           dataHomologacao: "2024-12-31",
@@ -234,7 +240,7 @@ describe("OrcamentoPage", () => {
           entidadesIds: ["1"],
         },
         posicaoFinanceira: {
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2024,
           mesMaisRecente: 12,
           dataHomologacao: "2024-12-31",
@@ -274,7 +280,7 @@ describe("OrcamentoPage", () => {
     loadOrcamentoDataMock.mockResolvedValue(
       makeRaw({
         posicaoFinanceira: {
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2024,
           mesMaisRecente: 12,
           dataHomologacao: "2024-12-31",
@@ -300,7 +306,7 @@ describe("OrcamentoPage", () => {
           previdencia: [],
         },
         evolucaoMensal: {
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2024,
           pontos: [
             {
@@ -342,5 +348,46 @@ describe("OrcamentoPage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Menor saldo do ano")).toBeInTheDocument();
     expect(screen.getByText("Queda desde o maior saldo")).toBeInTheDocument();
+  });
+
+  it("mostra a dívida em #divida quando o RGF do ano existe e não mostra sem ele", async () => {
+    const divida = {
+      ano: 2024,
+      periodo: 2,
+      periodicidade: "quadrimestral",
+      origemAnexo: "divida_consolidada",
+      dividaConsolidada: 150_000_000,
+      deducoesDividaConsolidada: 90_000_000,
+      dividaConsolidadaLiquida: 60_000_000,
+      limiteDividaReais: 120_000_000,
+      limitePercentualReceita: 120,
+      alertaPercentualDoLimite: 90,
+      percentualDoLimite: 50,
+      statusDivida: "abaixo_do_alerta",
+      baseLegalLimite: null,
+    };
+    loadOrcamentoDataMock.mockResolvedValue(
+      makeRaw({
+        lrfDivida: { ano: 2024, rgf: divida, baseLegalLimite: null },
+      }),
+    );
+    const { container } = render(await OrcamentoPage(props));
+
+    expect(
+      screen.getByRole("heading", {
+        name: "A Prefeitura deve mais do que tem?",
+      }),
+    ).toBeInTheDocument();
+    expect(container.querySelector("#divida")).toContainElement(
+      screen.getByTestId("divida-manchete"),
+    );
+  });
+
+  it("sem RGF da dívida no ano, a seção não aparece", async () => {
+    loadOrcamentoDataMock.mockResolvedValue(makeRaw());
+    const { container } = render(await OrcamentoPage(props));
+
+    expect(container.querySelector("#divida")).toBeNull();
+    expect(screen.queryByTestId("secao-divida")).not.toBeInTheDocument();
   });
 });

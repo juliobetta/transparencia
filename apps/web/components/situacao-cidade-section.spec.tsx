@@ -119,3 +119,202 @@ describe("SituacaoCidadeSection mini mapa de obras", () => {
     expect(detalhes).toContain("/p/obras?ano=2024");
   });
 });
+
+describe("SituacaoCidadeSection educação e saúde", () => {
+  const educacaoResumo = {
+    ano: 2024,
+    notaIdebTexto: "6,1",
+    enfaseTom: "neutro",
+    enfaseTitulo: null,
+    evolucaoTexto: null,
+    evolucaoTom: "neutro",
+    notaAnteriorTexto: null,
+    metaTexto: null,
+    metaTom: "neutro",
+    rankingTexto: "1º de 92 municípios",
+    rankingFraseEstado: "1º entre 92 municípios do estado no Ideb",
+    rankingVariacaoTexto: null,
+    rankingVariacaoTom: "neutro",
+    exercicioDespesa: 2024,
+    despesaLiquidadaEducacaoTexto: null,
+    despesaLiquidadaEducacaoCompleta: null,
+  };
+
+  it("educação mostra a posição no estado como linha de texto simples, sem painel nem eyebrow", () => {
+    render(
+      <SituacaoCidadeSection
+        {...propsBase}
+        educacaoResumo={
+          educacaoResumo as unknown as React.ComponentProps<
+            typeof SituacaoCidadeSection
+          >["educacaoResumo"]
+        }
+      />,
+    );
+    expect(
+      screen.getByText("1º entre 92 municípios do estado no Ideb"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Posição no estado")).toBeNull();
+  });
+
+  const gradeDoCard = (nome: string) =>
+    screen.getByRole("article", { name: nome }).firstElementChild;
+
+  it("educação sem mínimo constitucional não tem o que mostrar à direita e vira coluna única", () => {
+    render(
+      <SituacaoCidadeSection
+        {...propsBase}
+        educacaoResumo={
+          educacaoResumo as unknown as React.ComponentProps<
+            typeof SituacaoCidadeSection
+          >["educacaoResumo"]
+        }
+      />,
+    );
+    expect(gradeDoCard("Educação")?.className).not.toContain("md:grid-cols-2");
+  });
+
+  it("educação com mínimo constitucional preenche a direita e segue em duas colunas", () => {
+    render(
+      <SituacaoCidadeSection
+        {...propsBase}
+        educacaoResumo={
+          educacaoResumo as unknown as React.ComponentProps<
+            typeof SituacaoCidadeSection
+          >["educacaoResumo"]
+        }
+        minimoEducacao={{
+          limite: 25,
+          percentualAplicado: 27.3,
+          baseLegal: "CF/88, art. 212",
+          urlBaseLegal: "https://www.planalto.gov.br/x",
+        }}
+      />,
+    );
+    expect(gradeDoCard("Educação")?.className).toContain("md:grid-cols-2");
+  });
+
+  it("saúde sem farmácia e sem mínimo constitucional não gera card: nunca existe saúde sem detalhe", () => {
+    render(
+      <SituacaoCidadeSection
+        {...propsBase}
+        farmaciaStatus="indisponivel"
+        minimoSaude={null}
+      />,
+    );
+    expect(screen.queryByRole("article", { name: "Saúde" })).toBeNull();
+  });
+
+  it("saúde sem farmácia: barra Aplicado / Exigido por lei e só o SIOPS como fonte", () => {
+    render(
+      <SituacaoCidadeSection
+        {...propsBase}
+        farmaciaStatus="indisponivel"
+        minimoSaude={{
+          limite: 15,
+          percentualAplicado: 21.4,
+          baseLegal: "LC 141/2012",
+          urlBaseLegal: "https://www.planalto.gov.br/x",
+        }}
+      />,
+    );
+    expect(screen.getByText(/Aplicado: 21,4%/)).toBeInTheDocument();
+    expect(screen.getByText(/Exigido por lei: 15,0%/)).toBeInTheDocument();
+    expect(screen.queryByText("BNAFAR")).toBeNull();
+    expect(screen.getAllByText("SIOPS").length).toBeGreaterThan(0);
+  });
+
+  it("saúde com dados do ano incompletos: texto neutro, sem barra, sem 'Aplicado' e sem duplicar a manchete", () => {
+    render(
+      <SituacaoCidadeSection
+        {...propsBase}
+        ano={2026}
+        farmaciaStatus="indisponivel"
+        situacao={{
+          ...propsBase.situacao,
+          saude: { estado: "dados_incompletos", ...semAtencao },
+        }}
+        minimoSaude={{
+          limite: 15,
+          percentualAplicado: 0,
+          baseLegal: "LC 141/2012",
+          urlBaseLegal: "https://www.planalto.gov.br/x",
+        }}
+      />,
+    );
+
+    expect(
+      screen.getAllByText(
+        /Em andamento: ainda não há dados completos de saúde de 2026/,
+      ),
+    ).toHaveLength(1);
+    expect(screen.queryByText(/Aplicado:/)).toBeNull();
+    expect(screen.queryByText(/Exigido por lei/)).toBeNull();
+    expect(screen.queryByRole("meter", { hidden: true })).toBeNull();
+    expect(screen.queryByText(/0,0%/)).toBeNull();
+  });
+});
+
+describe("SituacaoCidadeSection limite de gasto com pessoal e coluna única", () => {
+  const lrfPessoal = {
+    ano: 2024,
+    periodo: 2,
+    periodicidade: "quadrimestral",
+    percentualDespesaPessoal: 37.65,
+    despesaPessoal12Meses: 100_000_000,
+    receitaCorrenteLiquidaAjustada: 265_000_000,
+    statusLrf: "normal",
+    limites: { maximo: 54, prudencial: 51.3, alerta: 48.6 },
+  };
+  const emendasResumo = {
+    ano: 2024,
+    recebidoFavorecido: 1_000_000,
+    pagoEmenda: 900_000,
+    quantidadeEmendas: 3,
+    quantidadeChegou: 2,
+  };
+  const comCards = {
+    ...propsBase,
+    lrfPessoal,
+    lrfDetailUrl: "/p/pessoal",
+    emendasResumo,
+    emendasDetailUrl: "/p/emendas",
+  } as unknown as React.ComponentProps<typeof SituacaoCidadeSection>;
+
+  const gradeDoCard = (nome: string) =>
+    screen.getByRole("article", { name: nome }).firstElementChild;
+
+  it("LRF preenche a direita com a barra do limite legal, a lei e os valores do RGF", () => {
+    render(<SituacaoCidadeSection {...comCards} />);
+    expect(
+      screen.getByText("O gasto com pessoal passou do limite?"),
+    ).toHaveClass("eyebrow");
+    expect(
+      screen.getByText(
+        /^Em andamento: 37,65% da receita nos 12 meses até o fim do 2º quadrimestre de 2024 \(limite de 54,00%\)\.$/,
+      ),
+    ).toBeInTheDocument();
+    // O par aplicado / limite não repete a linha de status.
+    expect(screen.queryByText(/^Aplicado:/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", {
+        name: "Lei de Responsabilidade Fiscal, art. 20",
+      }),
+    ).toHaveAttribute("href", expect.stringContaining("lcp101.htm#art20"));
+    expect(
+      screen.getByText(/em gasto com pessoal, para uma receita/),
+    ).toBeInTheDocument();
+    expect(gradeDoCard("Gasto com pessoal")?.className).toContain(
+      "md:grid-cols-2",
+    );
+  });
+
+  it("emendas, sem nada para a direita, vira coluna única; saúde e obras seguem em duas colunas", () => {
+    render(<SituacaoCidadeSection {...comCards} />);
+    expect(gradeDoCard("Emendas federais")?.className).not.toContain(
+      "md:grid-cols-2",
+    );
+    expect(gradeDoCard("Saúde")?.className).toContain("md:grid-cols-2");
+    expect(gradeDoCard("Obras")?.className).toContain("md:grid-cols-2");
+  });
+});

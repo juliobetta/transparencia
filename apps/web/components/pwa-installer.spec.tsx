@@ -22,7 +22,7 @@ vi.mock("posthog-js", () => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/porciuncula_prefeitura",
+  usePathname: () => "/porciuncula-rj",
 }));
 
 describe("PwaInstaller Component", () => {

@@ -10,7 +10,11 @@ _SCHEMA = "raw_coletas"
 def portais(conn):
     slugs = [
         row[0]
-        for row in conn.execute(text("SELECT portal_slug FROM analytics.dim_portais ORDER BY portal_slug LIMIT 2"))
+        for row in conn.execute(
+            text(
+                "SELECT portal_slug FROM analytics.dim_portais WHERE nullif(trim(base_host), '') IS NOT NULL ORDER BY portal_slug LIMIT 2"
+            )
+        )
     ]
     assert len(slugs) == 2
     return slugs
@@ -95,7 +99,10 @@ def test_catalog_description_and_tolerance_are_passed_through(conn, portais):
 
     assert all(descricao for descricao, _ in by_source.values())
     assert by_source["portal_municipal"][1] == 4
-    assert {fonte for fonte, (_, tolerancia) in by_source.items() if tolerancia is None} == {"emendas_estaduais"}
+    assert {fonte for fonte, (_, tolerancia) in by_source.items() if tolerancia is None} == {
+        "emendas_estaduais",
+        "farmacia_sus_uf",
+    }
 
 
 @pytest.mark.usefixtures("coleta")
@@ -233,3 +240,109 @@ def test_publication_lag_comes_from_catalog_for_period_sources(conn, portais):
     lags = {fonte: _published_period(conn, portais[0], fonte)[2] for fonte in _PERIOD_SOURCES}
 
     assert lags == {"siconfi_msc": 60, "siconfi_rgf": 45, "farmacia_sus": 15}
+
+
+# periodo_no_prazo: fim do periodo + duracao (dia 0, mes 1, bimestre 2, quadrimestre 4, semestre 6) + prazo em dias.
+# Data de referencia fixa em 2026-11-30; os casos "vencido_2026" ficam no mesmo ano da referencia para provar que o
+# ano corrente nao da folga. Nomes curtos: o preview do dbt show trunca textos longos.
+_PRAZO_CASOS = [
+    ("mes_no_prazo", "2026-10-31", "mes", 60, True),
+    ("mes_vencido_2026", "2026-07-31", "mes", 60, False),
+    ("bim_no_prazo", "2026-08-31", "bimestre", 40, True),
+    ("bim_vencido_2026", "2026-06-30", "bimestre", 40, False),
+    ("quad_vencido_2026", "2026-04-30", "quadrimestre", 45, False),
+    ("quad_no_prazo", "2026-08-31", "quadrimestre", 45, True),
+    ("sem_no_prazo", "2026-06-30", "semestre", 45, True),
+    ("dia_no_prazo", "2026-11-25", "dia", 10, True),
+    ("dia_vencido", "2026-11-10", "dia", 10, False),
+    ("mes_ultimo_dia", "2026-10-31", "mes", 0, True),
+    ("mes_dia_seguinte", "2026-10-29", "mes", 0, False),
+    ("gran_desconhecida", "2026-11-29", "ano", 365, False),
+    ("sem_periodo", None, "mes", 60, False),
+]
+
+
+@pytest.mark.usefixtures("engine")
+def test_periodo_no_prazo_por_granularidade_sem_folga_do_ano_corrente(pg):
+    from elt.conftest import _run_dbt
+
+    def literal_data(fim):
+        return "null::date" if fim is None else "date '" + fim + "'"
+
+    valores = ", ".join(
+        f"('{nome}', {literal_data(fim)}, '{gran}', {prazo})" for nome, fim, gran, prazo, _ in _PRAZO_CASOS
+    )
+    consulta = (
+        f"with casos(nome, fim, gran, prazo) as (values {valores}) "
+        "select nome, ({{ periodo_no_prazo('fim', 'gran', 'prazo', \"date '2026-11-30'\") }}) as no_prazo from casos"
+    )
+
+    saida = _run_dbt(pg.url(), "show", "--inline", consulta, "--limit", "50").stdout
+
+    linhas = [
+        [campo.strip() for campo in linha.strip("| ").split("|")]
+        for linha in saida.splitlines()
+        if linha.startswith("| ")
+    ]
+    obtido = {nome: valor == "True" for nome, valor in linhas if nome in {caso[0] for caso in _PRAZO_CASOS}}
+    esperado = {nome: no_prazo for nome, _, _, _, no_prazo in _PRAZO_CASOS}
+    assert obtido == esperado
+
+
+@pytest.mark.usefixtures("engine")
+def test_siops_e_siope_tem_prazo_da_regua_no_catalogo(pg):
+    from elt.conftest import _run_dbt
+
+    _run_dbt(pg.url(), "test", "--select", "seed_fontes_coleta")
+
+
+def test_prazo_da_regua_vale_so_para_as_fontes_que_dependem_dele(conn):
+    prazos = dict(conn.execute(text("SELECT fonte, prazo_regua_dias FROM seed_fontes_coleta")).fetchall())
+
+    assert prazos["siops"] == 60 and prazos["siope"] == 60
+    assert {fonte for fonte, prazo in prazos.items() if prazo is not None} == {"siops", "siope"}
+
+
+def _siops_no_prazo(conn, portal):
+    return conn.execute(
+        text("SELECT periodo_no_prazo FROM analytics.fct_coletas_por_fonte WHERE portal_slug = :p AND fonte = 'siops'"),
+        {"p": portal},
+    ).scalar()
+
+
+def _prazos_do_siops(conn, regua, defasagem, tolerancia):
+    conn.execute(
+        text(
+            "UPDATE seed_fontes_coleta SET prazo_regua_dias = :r, defasagem_publicacao_dias = :d, tolerancia_dias = :t "
+            "WHERE fonte = 'siops'"
+        ),
+        {"r": regua, "d": defasagem, "t": tolerancia},
+    )
+
+
+def test_periodo_no_prazo_usa_prazo_regua_depois_defasagem_e_por_fim_a_tolerancia(conn, portais):
+    portal = portais[0]
+    # Último período do SIOPS em 2022-02-28: vencido com qualquer prazo realista; só um prazo enorme o mantém no prazo.
+    conn.execute(
+        text(
+            "INSERT INTO raw_siops.siops_indicadores "
+            "(portal_slug, ano, periodo, tipo_periodo, via, codigo_indicador, unidade, valor, coletado_em) "
+            "VALUES (:p, 2022, 1, 'bimestral', 'consulta_ano', '3.1', 'percentual', 20.0, now())"
+        ),
+        {"p": portal},
+    )
+    muito = 100000
+
+    _prazos_do_siops(conn, regua=60, defasagem=None, tolerancia=40)
+    assert _siops_no_prazo(conn, portal) is False
+    _prazos_do_siops(conn, regua=muito, defasagem=0, tolerancia=0)
+    assert _siops_no_prazo(conn, portal) is True, "prazo_regua_dias vence a defasagem e a tolerância"
+    _prazos_do_siops(conn, regua=0, defasagem=muito, tolerancia=muito)
+    assert _siops_no_prazo(conn, portal) is False, "prazo_regua_dias preenchido não cai na defasagem"
+    _prazos_do_siops(conn, regua=None, defasagem=muito, tolerancia=0)
+    assert _siops_no_prazo(conn, portal) is True, "sem prazo_regua_dias vale a defasagem"
+    _prazos_do_siops(conn, regua=None, defasagem=None, tolerancia=muito)
+    assert _siops_no_prazo(conn, portal) is True, "sem os dois vale a tolerância"
+    _prazos_do_siops(conn, regua=None, defasagem=None, tolerancia=0)
+    assert _siops_no_prazo(conn, portal) is False
+    conn.rollback()

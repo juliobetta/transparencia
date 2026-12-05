@@ -1,0 +1,13 @@
+slug: sao-pedro-da-aldeia-rj
+display_name: Prefeitura de São Pedro da Aldeia
+uf: RJ
+cod_ibge: 3305208
+portal_url: ''
+base_host: ''
+cidade_clean: SAO PEDRO DA ALDEIA
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/sao-pedro-da-aldeia-rj.jpg
+cnpj_prefeitura: '28909604000174'

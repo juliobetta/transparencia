@@ -1,0 +1,9 @@
+# API aberta do TCE-RJ (dados.tcerj.tc.br). A fonte só atende municípios das UFs listadas e só roda para portal sem provedor municipal; o extrator ignora os demais.
+base_url: https://dados.tcerj.tc.br/api/v1
+ufs:
+  - RJ
+# Anos anteriores não são carregados (o portal não confere séries antigas).
+ano_minimo: 2021
+# Registrado no mapa de endpoints (spike) e não carregado.
+endpoints_nao_carregados:
+  - obras_paralisadas

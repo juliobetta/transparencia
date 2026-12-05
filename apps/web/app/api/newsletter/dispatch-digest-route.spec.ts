@@ -26,7 +26,7 @@ describe("POST /api/newsletter/dispatch-digest", () => {
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ portalSlug: "porciuncula_prefeitura" }),
+        body: JSON.stringify({ portalSlug: "porciuncula-rj" }),
       },
     );
     const res1 = await POST(req1);
@@ -41,7 +41,7 @@ describe("POST /api/newsletter/dispatch-digest", () => {
           "Content-Type": "application/json",
           Authorization: "Bearer token-errado",
         },
-        body: JSON.stringify({ portalSlug: "porciuncula_prefeitura" }),
+        body: JSON.stringify({ portalSlug: "porciuncula-rj" }),
       },
     );
     const res2 = await POST(req2);
@@ -69,7 +69,7 @@ describe("POST /api/newsletter/dispatch-digest", () => {
   it("deve executar com sucesso e retornar 200 com o resultado do despacho", async () => {
     mockDispatchRadarDigest.mockResolvedValueOnce({
       success: true,
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2025,
       totalSubscribers: 10,
       sentCount: 10,
@@ -87,7 +87,7 @@ describe("POST /api/newsletter/dispatch-digest", () => {
           Authorization: "Bearer super-secret-token",
         },
         body: JSON.stringify({
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2025,
           dryRun: false,
         }),
@@ -100,7 +100,7 @@ describe("POST /api/newsletter/dispatch-digest", () => {
     expect(data.success).toBe(true);
     expect(data.sentCount).toBe(10);
     expect(mockDispatchRadarDigest).toHaveBeenCalledWith({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2025,
       dryRun: false,
     });
@@ -109,7 +109,7 @@ describe("POST /api/newsletter/dispatch-digest", () => {
   it("deve retornar 500 se o despacho falhar", async () => {
     mockDispatchRadarDigest.mockResolvedValueOnce({
       success: false,
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2025,
       totalSubscribers: 1,
       sentCount: 0,
@@ -127,7 +127,7 @@ describe("POST /api/newsletter/dispatch-digest", () => {
           Authorization: "Bearer super-secret-token",
         },
         body: JSON.stringify({
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
         }),
       },
     );
@@ -141,7 +141,7 @@ describe("POST /api/newsletter/dispatch-digest", () => {
   it("deve aceitar ano enviado como string numérica no payload e repassar como número", async () => {
     mockDispatchRadarDigest.mockResolvedValueOnce({
       success: true,
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2025,
       totalSubscribers: 5,
       sentCount: 5,
@@ -159,7 +159,7 @@ describe("POST /api/newsletter/dispatch-digest", () => {
           Authorization: "Bearer super-secret-token",
         },
         body: JSON.stringify({
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: "2025",
         }),
       },
@@ -168,7 +168,7 @@ describe("POST /api/newsletter/dispatch-digest", () => {
     const res = await POST(req);
     expect(res.status).toBe(200);
     expect(mockDispatchRadarDigest).toHaveBeenCalledWith({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2025,
       dryRun: false,
     });

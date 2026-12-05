@@ -1,0 +1,13 @@
+slug: sao-goncalo-rj
+display_name: Prefeitura de São Gonçalo
+uf: RJ
+cod_ibge: 3304904
+portal_url: ''
+base_host: ''
+cidade_clean: SAO GONCALO
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/sao-goncalo-rj.svg
+cnpj_prefeitura: '28636579000100'

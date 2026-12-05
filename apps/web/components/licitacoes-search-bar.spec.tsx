@@ -52,9 +52,7 @@ describe("LicitacoesSearchBar", () => {
   });
 
   it("renderiza a barra de busca principal corretamente", () => {
-    render(
-      <LicitacoesSearchBar portalSlug="porciuncula_prefeitura" ano={2024} />,
-    );
+    render(<LicitacoesSearchBar portalSlug="porciuncula-rj" ano={2024} />);
 
     expect(
       screen.getByLabelText(/Abrir busca global de licitações e contratos/i),
@@ -65,9 +63,7 @@ describe("LicitacoesSearchBar", () => {
   });
 
   it("abre o modal spotlight ao clicar na barra de busca principal", () => {
-    render(
-      <LicitacoesSearchBar portalSlug="porciuncula_prefeitura" ano={2024} />,
-    );
+    render(<LicitacoesSearchBar portalSlug="porciuncula-rj" ano={2024} />);
 
     expect(
       screen.queryByTestId("mock-spotlight-modal"),
@@ -82,9 +78,7 @@ describe("LicitacoesSearchBar", () => {
   });
 
   it("abre o modal spotlight ao pressionar Ctrl+K ou Cmd+K", () => {
-    render(
-      <LicitacoesSearchBar portalSlug="porciuncula_prefeitura" ano={2024} />,
-    );
+    render(<LicitacoesSearchBar portalSlug="porciuncula-rj" ano={2024} />);
 
     expect(
       screen.queryByTestId("mock-spotlight-modal"),
@@ -101,9 +95,7 @@ describe("LicitacoesSearchBar", () => {
   });
 
   it("exibe a pílula flutuante quando o scroll ultrapassa a barra de busca", () => {
-    render(
-      <LicitacoesSearchBar portalSlug="porciuncula_prefeitura" ano={2024} />,
-    );
+    render(<LicitacoesSearchBar portalSlug="porciuncula-rj" ano={2024} />);
 
     const floatingButton = screen.getByLabelText(
       /Abrir busca rápida de licitações e contratos/i,
@@ -133,9 +125,7 @@ describe("LicitacoesSearchBar", () => {
   });
 
   it("abre o modal spotlight ao clicar na pílula flutuante", () => {
-    render(
-      <LicitacoesSearchBar portalSlug="porciuncula_prefeitura" ano={2024} />,
-    );
+    render(<LicitacoesSearchBar portalSlug="porciuncula-rj" ano={2024} />);
 
     const floatingButton = screen.getByLabelText(
       /Abrir busca rápida de licitações e contratos/i,
@@ -146,9 +136,7 @@ describe("LicitacoesSearchBar", () => {
   });
 
   it("esconde a pílula flutuante quando o modal spotlight já está aberto", () => {
-    render(
-      <LicitacoesSearchBar portalSlug="porciuncula_prefeitura" ano={2024} />,
-    );
+    render(<LicitacoesSearchBar portalSlug="porciuncula-rj" ano={2024} />);
 
     // Simula scroll passado
     act(() => {

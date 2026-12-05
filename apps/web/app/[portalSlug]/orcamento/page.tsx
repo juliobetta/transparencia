@@ -5,8 +5,11 @@ import { FunnelExecucaoHorizontal } from "@/components/funil-execucao-horizontal
 import { GastoPorFuncaoBars } from "@/components/gasto-por-funcao-bars";
 import { PageEyebrow } from "@/components/page-eyebrow";
 import { SaldoCaixaEntidadesSection } from "@/components/saldo-caixa-entidades-section";
-import { createPortalMetadata } from "@/lib/metadata";
+import { SecaoDivida } from "@/components/secao-divida";
+import { cidadeSemProvedorMunicipal } from "@/components/secao-indisponivel";
+import { createSecaoMunicipalMetadata } from "@/lib/metadata";
 import { loadOrcamentoData } from "./loader";
+import { OrcamentoSemProvedor } from "./orcamento-sem-provedor";
 import { buildOrcamentoViewModel } from "./view-model";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +23,7 @@ export async function generateMetadata({
   params,
 }: OrcamentoPageProps): Promise<Metadata> {
   const { portalSlug } = await params;
-  return createPortalMetadata("Orçamento", portalSlug, {
+  return createSecaoMunicipalMetadata("Orçamento", portalSlug, {
     description:
       "Acompanhamento da execução orçamentária municipal, dotação atualizada, empenho, liquidação e pagamento.",
     path: "/orcamento",
@@ -40,6 +43,14 @@ export default async function OrcamentoPage({
 }: OrcamentoPageProps) {
   const { portalSlug } = await params;
   const resolvedSearchParams = await searchParams;
+  if (await cidadeSemProvedorMunicipal(portalSlug)) {
+    return (
+      <OrcamentoSemProvedor
+        portalSlug={portalSlug}
+        searchParams={resolvedSearchParams}
+      />
+    );
+  }
   const rawData = await loadOrcamentoData(portalSlug, resolvedSearchParams);
   const viewModel = buildOrcamentoViewModel(rawData);
 
@@ -55,6 +66,7 @@ export default async function OrcamentoPage({
     funcItems,
     execucaoAnoAnterior,
     restosPagosNoAno,
+    divida,
   } = viewModel;
 
   const temOrcamento = totalDotacao > 0;
@@ -155,6 +167,12 @@ export default async function OrcamentoPage({
             portalSlug={portalSlug}
             hasEntityFilter={viewModel.hasEntityFilter}
           />
+        </div>
+      )}
+
+      {divida && (
+        <div id="divida">
+          <SecaoDivida divida={divida} />
         </div>
       )}
     </div>

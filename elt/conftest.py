@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 
 from scripts.build_test_db import create_raw_schema  # noqa: E402
 
-os.environ.setdefault("PORTAL_SLUG", "porciuncula_prefeitura")
+os.environ.setdefault("PORTAL_SLUG", "porciuncula-rj")
 
 
 _PROFILES_DIR = str(Path(__file__).parent / "transform")
@@ -150,7 +150,7 @@ def mock_sigcorp_fetch(mock_fiorilli_fetch):
     return mock_fiorilli_fetch
 
 
-def _run_dbt(pg_url: str, *args: str) -> None:
+def _run_dbt(pg_url: str, *args: str) -> subprocess.CompletedProcess:
     u = urlparse(pg_url)
     venv_dbt = Path(__file__).parent / ".venv" / "bin" / "dbt"
     dbt_bin = str(venv_dbt) if venv_dbt.exists() else "dbt"
@@ -163,11 +163,12 @@ def _run_dbt(pg_url: str, *args: str) -> None:
         "DBT_DBNAME": u.path.lstrip("/"),
         "DBT_ALLOW_EXPERIMENTAL_ADAPTERS": "true",
     }
-    subprocess.run(
+    return subprocess.run(
         [dbt_bin, *args, "--profiles-dir", _PROFILES_DIR, "--project-dir", _PROFILES_DIR],
         env=env,
         check=True,
         capture_output=True,
+        text=True,
     )
 
 

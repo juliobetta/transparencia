@@ -1,0 +1,13 @@
+slug: santa-maria-madalena-rj
+display_name: Prefeitura de Santa Maria Madalena
+uf: RJ
+cod_ibge: 3304607
+portal_url: ''
+base_host: ''
+cidade_clean: SANTA MARIA MADALENA
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/santa-maria-madalena-rj.jpg
+cnpj_prefeitura: '28645760000175'

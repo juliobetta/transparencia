@@ -1,0 +1,13 @@
+slug: angra-dos-reis-rj
+display_name: Prefeitura de Angra dos Reis
+uf: RJ
+cod_ibge: 3300100
+portal_url: ''
+base_host: ''
+cidade_clean: ANGRA DOS REIS
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/angra-dos-reis-rj.png
+cnpj_prefeitura: '29172467000109'

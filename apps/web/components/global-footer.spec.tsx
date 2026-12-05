@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GlobalFooter } from "./global-footer";
 
-let mockPathname = "/porciuncula_prefeitura";
+let mockPathname = "/porciuncula-rj";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => mockPathname,
@@ -34,7 +34,7 @@ vi.mock("posthog-js", () => ({
 
 describe("GlobalFooter", () => {
   beforeEach(() => {
-    mockPathname = "/porciuncula_prefeitura";
+    mockPathname = "/porciuncula-rj";
     mockCanInstall = true;
     mockPushSupported = true;
   });
@@ -64,7 +64,16 @@ describe("GlobalFooter", () => {
   });
 
   it("usa fundo invertido por tokens footer, logo com nome e botão primário de alertas", () => {
-    render(<GlobalFooter portalName="Porciúncula" />);
+    render(
+      <GlobalFooter
+        portais={[
+          {
+            portalSlug: "porciuncula-rj",
+            displayName: "Cidade Exemplo",
+          },
+        ]}
+      />,
+    );
     expect(screen.getByRole("contentinfo")).toHaveClass(
       "footer-surface",
       "border-t-2",
@@ -84,14 +93,10 @@ describe("GlobalFooter", () => {
   it("coluna Neste dispositivo renderiza push (com slug) e instalação em rota de portal", () => {
     render(
       <GlobalFooter
-        portais={[
-          { portalSlug: "porciuncula_prefeitura", displayName: "Porciúncula" },
-        ]}
+        portais={[{ portalSlug: "porciuncula-rj", displayName: "Porciúncula" }]}
       />,
     );
-    expect(screen.getByTestId("push-stub")).toHaveTextContent(
-      "porciuncula_prefeitura",
-    );
+    expect(screen.getByTestId("push-stub")).toHaveTextContent("porciuncula-rj");
     expect(screen.getByTestId("pwa-stub")).toBeInTheDocument();
   });
 
@@ -101,7 +106,7 @@ describe("GlobalFooter", () => {
       <GlobalFooter
         portalName="Porciúncula"
         stateUF="RJ"
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
     expect(screen.queryByText(/Porciúncula/)).not.toBeInTheDocument();
@@ -111,7 +116,16 @@ describe("GlobalFooter", () => {
   });
 
   it("renderiza botão de alertas por e-mail e abre modal ao clicar", () => {
-    render(<GlobalFooter portalName="Porciúncula" />);
+    render(
+      <GlobalFooter
+        portais={[
+          {
+            portalSlug: "porciuncula-rj",
+            displayName: "Cidade Exemplo",
+          },
+        ]}
+      />,
+    );
     const button = screen.getByRole("button", {
       name: /receber alertas por e-mail/i,
     });
@@ -137,7 +151,7 @@ describe("GlobalFooter", () => {
   });
 
   it("renderiza link do portal oficial e data de extração quando informados em página de portal", () => {
-    mockPathname = "/porciuncula_prefeitura";
+    mockPathname = "/porciuncula-rj";
     render(
       <GlobalFooter
         portalName="Porciúncula"
@@ -161,19 +175,19 @@ describe("GlobalFooter", () => {
     const { container } = render(
       <GlobalFooter
         portalName="Porciúncula"
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         lastExtractionDate="2026-09-20T10:00:00Z"
       />,
     );
     expect(
       screen.getByRole("link", { name: "Como atualizamos" }),
-    ).toHaveAttribute("href", "/porciuncula_prefeitura/como-atualizamos");
+    ).toHaveAttribute("href", "/porciuncula-rj/como-atualizamos");
     expect(
       screen.getByRole("link", { name: "Metodologia e fontes" }),
-    ).toHaveAttribute("href", "/porciuncula_prefeitura/metodologia");
+    ).toHaveAttribute("href", "/porciuncula-rj/metodologia");
     expect(screen.getByRole("link", { name: "Sobre" })).toHaveAttribute(
       "href",
-      "/porciuncula_prefeitura/sobre",
+      "/porciuncula-rj/sobre",
     );
     expect(container.querySelector(".bg-ok-fill")).toBeNull();
   });
@@ -234,5 +248,14 @@ describe("GlobalFooter", () => {
     expect(screen.getByText("Neste dispositivo")).toBeInTheDocument();
     expect(screen.queryByTestId("push-stub")).not.toBeInTheDocument();
     expect(screen.getByTestId("pwa-stub")).toBeInTheDocument();
+  });
+
+  it("na rota raiz, sem município ativo, não oferece o botão de alertas por e-mail", () => {
+    mockPathname = "/";
+    render(<GlobalFooter />);
+
+    expect(
+      screen.queryByRole("button", { name: /receber alertas por e-mail/i }),
+    ).not.toBeInTheDocument();
   });
 });

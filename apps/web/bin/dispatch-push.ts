@@ -1,9 +1,10 @@
 import { closeDb } from "@transparencia/db";
+import { requirePortalSlug } from "../lib/cli-portal";
 import { dispatchPushNotification } from "../lib/push-dispatcher";
 
 function parseArgs() {
   const args = process.argv.slice(2);
-  let portalSlug = "porciuncula_prefeitura";
+  let portalSlug: string | undefined;
   let title = "MaisTransparencia - Atualização Fiscal";
   let body = "Novos dados fiscais foram disponibilizados no portal.";
   let url: string | undefined;
@@ -42,7 +43,17 @@ function parseArgs() {
     }
   }
 
-  return { portalSlug, title, body, url, topic, dryRun };
+  return {
+    portalSlug: requirePortalSlug(
+      portalSlug,
+      "push:send --portal <slug> [--title ...] [--body ...] [--dry-run]",
+    ),
+    title,
+    body,
+    url,
+    topic,
+    dryRun,
+  };
 }
 
 async function main() {

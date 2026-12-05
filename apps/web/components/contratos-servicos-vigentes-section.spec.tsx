@@ -13,7 +13,7 @@ describe("ContratosServicosVigentesSection", () => {
   const mockContratos: ContratoServicoVigente[] = [
     {
       contratoServicoId: "ctr-1",
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       empresaId: "2",
       orgaoNome: "Fundo Municipal de Saúde",
       ano: 2024,
@@ -38,7 +38,7 @@ describe("ContratosServicosVigentesSection", () => {
     },
     {
       contratoServicoId: "ctr-2",
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2024,
       contratoNumero: "0010/24",
       fornecedorNome: "AUTO POSTO CENTRAL LTDA",
@@ -55,7 +55,7 @@ describe("ContratosServicosVigentesSection", () => {
     },
     {
       contratoServicoId: "ctr-3",
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2024,
       contratoNumero: "0005/24",
       fornecedorNome: "CONSTRUTORA NORTE LTDA",
@@ -76,7 +76,7 @@ describe("ContratosServicosVigentesSection", () => {
     vi.clearAllMocks();
     global.fetch = vi.fn();
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
-    window.history.replaceState(null, "", "/porciuncula_prefeitura/licitacoes");
+    window.history.replaceState(null, "", "/porciuncula-rj/licitacoes");
   });
 
   afterEach(() => {
@@ -87,7 +87,7 @@ describe("ContratosServicosVigentesSection", () => {
     render(
       <ContratosServicosVigentesSection
         contratos={mockContratos}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2024}
       />,
     );
@@ -110,13 +110,13 @@ describe("ContratosServicosVigentesSection", () => {
     window.history.replaceState(
       null,
       "",
-      "/porciuncula_prefeitura/licitacoes?contratoNumero=0043%2F24",
+      "/porciuncula-rj/licitacoes?contratoNumero=0043%2F24",
     );
 
     render(
       <ContratosServicosVigentesSection
         contratos={mockContratos}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2024}
       />,
     );
@@ -159,7 +159,7 @@ describe("ContratosServicosVigentesSection", () => {
     render(
       <ContratosServicosVigentesSection
         contratos={mockContratos}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2024}
       />,
     );
@@ -197,7 +197,7 @@ describe("ContratosServicosVigentesSection", () => {
     render(
       <ContratosServicosVigentesSection
         contratos={mockContratos}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2024}
       />,
     );
@@ -228,7 +228,7 @@ describe("ContratosServicosVigentesSection", () => {
       json: async () => ({
         contrato: {
           contratoServicoId: "ctr-externo-99",
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2024,
           contratoNumero: "0999/24",
           fornecedorNome: "FORNECEDOR EXTERNO API LTDA",
@@ -249,7 +249,7 @@ describe("ContratosServicosVigentesSection", () => {
     render(
       <ContratosServicosVigentesSection
         contratos={mockContratos}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2024}
       />,
     );
@@ -285,7 +285,7 @@ describe("ContratosServicosVigentesSection", () => {
     render(
       <ContratosServicosVigentesSection
         contratos={mockContratos}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2024}
       />,
     );
@@ -306,13 +306,13 @@ describe("ContratosServicosVigentesSection", () => {
     window.history.replaceState(
       null,
       "",
-      "/porciuncula_prefeitura/licitacoes?contratoNumero=0043%2F24",
+      "/porciuncula-rj/licitacoes?contratoNumero=0043%2F24",
     );
 
     render(
       <ContratosServicosVigentesSection
         contratos={mockContratos}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2024}
       />,
     );
@@ -333,13 +333,13 @@ describe("ContratosServicosVigentesSection", () => {
     window.history.replaceState(
       null,
       "",
-      "/porciuncula_prefeitura/licitacoes?contratoNumero=0043%2F24",
+      "/porciuncula-rj/licitacoes?contratoNumero=0043%2F24",
     );
 
     render(
       <ContratosServicosVigentesSection
         contratos={mockContratos}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2024}
       />,
     );
@@ -371,7 +371,7 @@ describe("ContratosServicosVigentesSection", () => {
     window.history.replaceState(
       null,
       "",
-      "/porciuncula_prefeitura/licitacoes?contratoNumero=0043%2F24",
+      "/porciuncula-rj/licitacoes?contratoNumero=0043%2F24",
     );
 
     const licitacaoSelectedListener = vi.fn();
@@ -380,7 +380,7 @@ describe("ContratosServicosVigentesSection", () => {
     render(
       <ContratosServicosVigentesSection
         contratos={mockContratos}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2024}
       />,
     );
@@ -402,7 +402,7 @@ describe("ContratosServicosVigentesSection", () => {
         expect.objectContaining({
           detail: expect.objectContaining({
             numero: "0015/24",
-            portalSlug: "porciuncula_prefeitura",
+            portalSlug: "porciuncula-rj",
             ano: 2024,
             fromContrato: expect.objectContaining({
               contratoNumero: "0043/24",
@@ -420,13 +420,13 @@ describe("ContratosServicosVigentesSection", () => {
     window.history.replaceState(
       null,
       "",
-      "/porciuncula_prefeitura/licitacoes?ano=2026",
+      "/porciuncula-rj/licitacoes?ano=2026",
     );
 
     render(
       <ContratosServicosVigentesSection
         contratos={mockContratos}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2026}
       />,
     );
@@ -453,14 +453,14 @@ describe("ContratosServicosVigentesSection", () => {
     expect(link).toBeInTheDocument();
     expect(link).toHaveAttribute(
       "href",
-      "/porciuncula_prefeitura/licitacoes?ano=2024&contratoNumero=0099%2F24#contratos-servicos-vigentes",
+      "/porciuncula-rj/licitacoes?ano=2024&contratoNumero=0099%2F24#contratos-servicos-vigentes",
     );
 
     // Simula a URL intermediária aplicada pelo Spotlight ao selecionar o item de 2024
     window.history.replaceState(
       null,
       "",
-      "/porciuncula_prefeitura/licitacoes?ano=2024&contratoNumero=0099%2F24#contratos-servicos-vigentes",
+      "/porciuncula-rj/licitacoes?ano=2024&contratoNumero=0099%2F24#contratos-servicos-vigentes",
     );
 
     const backButton = screen.getByRole("button", {
@@ -481,7 +481,7 @@ describe("ContratosServicosVigentesSection", () => {
     render(
       <ContratosServicosVigentesSection
         contratos={mockContratos}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2026}
       />,
     );
@@ -509,7 +509,7 @@ describe("ContratosServicosVigentesSection", () => {
       json: async () => ({
         contrato: {
           contratoServicoId: "ctr-2939-24",
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2025,
           contratoNumero: "2939/24",
           fornecedorNome: "ENGTEC ENGENHARIA E EMPREITEIRA ITAPERUNA LTDA",
@@ -530,13 +530,13 @@ describe("ContratosServicosVigentesSection", () => {
     window.history.replaceState(
       null,
       "",
-      "/porciuncula_prefeitura/licitacoes?contratoNumero=2939%2F24#contratos-servicos-vigentes",
+      "/porciuncula-rj/licitacoes?contratoNumero=2939%2F24#contratos-servicos-vigentes",
     );
 
     render(
       <ContratosServicosVigentesSection
         contratos={mockContratos}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2026}
       />,
     );
@@ -621,7 +621,7 @@ describe("ContratosServicosVigentesSection", () => {
             statusExecucao: "inexecutado",
           },
         ]}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2024}
       />,
     );
@@ -670,7 +670,7 @@ describe("ContratosServicosVigentesSection", () => {
     window.history.replaceState(
       null,
       "",
-      "/porciuncula_prefeitura/licitacoes?contratoNumero=0012%2F24",
+      "/porciuncula-rj/licitacoes?contratoNumero=0012%2F24",
     );
     const muitos: ContratoServicoVigente[] = Array.from(
       { length: 12 },
@@ -684,7 +684,7 @@ describe("ContratosServicosVigentesSection", () => {
     const { container } = render(
       <ContratosServicosVigentesSection
         contratos={muitos}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2024}
       />,
     );

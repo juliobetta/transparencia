@@ -1,0 +1,13 @@
+slug: pirai-rj
+display_name: Prefeitura de Piraí
+uf: RJ
+cod_ibge: 3304003
+portal_url: ''
+base_host: ''
+cidade_clean: PIRAI
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/pirai-rj.png
+cnpj_prefeitura: '29141322000132'

@@ -40,7 +40,7 @@ def create_tables(engine: Engine) -> None:
 
 def _get_table(db: Connectable, table_name: str, schema: str | None = None) -> Table:
     engine = db.engine if isinstance(db, Connection) else db
-    target_schema = schema or f"raw_{PortalConfig.load().provider}"
+    target_schema = schema or resolve_raw_schema(PortalConfig.from_env())
     key = (str(engine.url), f"{target_schema}.{table_name}")
     if key not in _table_cache:
         meta = MetaData()
@@ -110,4 +110,4 @@ def get_metadata(db: Connectable, key: str, portal_slug: str) -> str | None:
 
 
 def get_empresas(_conn: Connectable | None = None) -> dict[str, str]:
-    return PortalConfig.load().load_orgaos()
+    return PortalConfig.from_env().load_orgaos()

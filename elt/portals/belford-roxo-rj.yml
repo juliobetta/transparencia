@@ -1,0 +1,13 @@
+slug: belford-roxo-rj
+display_name: Prefeitura de Belford Roxo
+uf: RJ
+cod_ibge: 3300456
+portal_url: ''
+base_host: ''
+cidade_clean: BELFORD ROXO
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/belford-roxo-rj.svg
+cnpj_prefeitura: '39485438000142'

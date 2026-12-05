@@ -6,6 +6,7 @@ vi.mock("@transparencia/db", () => ({
   getPortalConfig: vi.fn(),
   getEntidades: vi.fn(),
   getRadarCivicoAlertas: vi.fn(),
+  portalSemProvedorMunicipal: vi.fn(() => false),
 }));
 
 describe("radar/loader", () => {

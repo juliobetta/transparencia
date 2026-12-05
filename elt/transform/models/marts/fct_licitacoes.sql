@@ -17,7 +17,10 @@ with licitacoes as (
         data_abertura,
         carona,
         fonte_objeto,
-        link_sistema_origem
+        link_sistema_origem,
+        valor_empenhado_liquido,
+        valor_liquidado,
+        valor_pago
     from {{ ref('int_licitacoes') }}
 )
 
@@ -38,5 +41,8 @@ select
     data_abertura,
     carona,
     fonte_objeto,
-    link_sistema_origem
+    link_sistema_origem,
+    valor_empenhado_liquido::numeric(15, 2) as valor_empenhado_liquido,
+    valor_liquidado::numeric(15, 2) as valor_liquidado,
+    valor_pago::numeric(15, 2) as valor_pago
 from licitacoes

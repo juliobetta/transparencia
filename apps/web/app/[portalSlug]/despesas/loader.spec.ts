@@ -43,6 +43,15 @@ describe("loadDespesasData", () => {
     ]);
   });
 
+  it("dá 404 quando o portal não tem entidades (sem provedor municipal)", async () => {
+    dbMocks.getEntidades.mockResolvedValue([]);
+
+    await expect(loadDespesasData("portal_x", {})).rejects.toMatchObject({
+      digest: expect.stringContaining("404"),
+    });
+    expect(dbMocks.getAnaliseDespesasMetrics).not.toHaveBeenCalled();
+  });
+
   it("consulta áreas e fornecedores com tenant, ano e entidades corretos", async () => {
     const resultado = await loadDespesasData("portal_x", { ano: "2024" });
 

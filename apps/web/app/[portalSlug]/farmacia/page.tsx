@@ -1,3 +1,4 @@
+import { TEXTO_FARMACIA_FORA_DA_BASE } from "@transparencia/db";
 import { AlertCircle } from "lucide-react";
 import type { Metadata } from "next";
 import { FarmaciaCabecalho } from "@/components/farmacia/farmacia-cabecalho";
@@ -56,6 +57,7 @@ export default async function FarmaciaPage({
       <div className="space-y-5">
         <FarmaciaCabecalho
           conforme={conforme}
+          foraDaBaseNacional={viewModel.foraDaBaseNacional}
           dataAtualizacao={viewModel.dataAtualizacao}
           action={viewModel.formAction}
           busca={viewModel.busca}
@@ -74,10 +76,24 @@ export default async function FarmaciaPage({
       {viewModel.status === "indisponivel" && (
         <div className="border-line flex flex-col items-center border-y px-4 py-8 text-center">
           <AlertCircle className="text-mute3 mb-2 h-6 w-6" aria-hidden="true" />
-          <p className="text-ink text-sm font-medium">
-            As informações sobre o estoque de medicamentos não estão disponíveis
-            no momento.
-          </p>
+          {viewModel.foraDaBaseNacional ? (
+            <>
+              <p className="text-ink text-sm font-medium">
+                {TEXTO_FARMACIA_FORA_DA_BASE}
+              </p>
+              <p className="caption mt-1">
+                Esta página usa a base nacional de estoque do Ministério da
+                Saúde, que mostra só o que a cidade envia a ela. Isso não diz se
+                há ou não remédio nas unidades de saúde. Para saber, procure a
+                unidade de saúde ou a Secretaria de Saúde.
+              </p>
+            </>
+          ) : (
+            <p className="text-ink text-sm font-medium">
+              As informações sobre o estoque de medicamentos não estão
+              disponíveis no momento.
+            </p>
+          )}
         </div>
       )}
 
@@ -117,7 +133,7 @@ export default async function FarmaciaPage({
         />
       )}
 
-      <FarmaciaDireitoRemedios />
+      {!viewModel.foraDaBaseNacional && <FarmaciaDireitoRemedios />}
 
       {conforme && (
         <FarmaciaFonteDados
