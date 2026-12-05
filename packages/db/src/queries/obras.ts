@@ -452,10 +452,20 @@ export async function getContratosPorObrasBatch(
     WITH obra_alvo AS (
       SELECT
         portal_slug,
-        id_projeto
+        id_projeto,
+        unaccent(lower(id_projeto)) AS termo_id,
+        unaccent(lower('projeto ' || id_projeto)) AS termo_projeto
       FROM fct_obras
       WHERE portal_slug = ${cleanSlug}
         AND id_projeto = ANY(${cleanIds})
+    ),
+    -- normaliza o texto de cada contrato uma única vez, e não a cada par obra x contrato
+    contrato_texto AS MATERIALIZED (
+      SELECT
+        contrato_id,
+        unaccent(lower(coalesce(objeto_completo, '') || ' ' || coalesce(objeto, ''))) AS texto
+      FROM fct_contratos
+      WHERE portal_slug = ${cleanSlug}
     )
     SELECT DISTINCT ON (o.id_projeto, c.contrato_numero)
       o.id_projeto AS obra_id_projeto,
@@ -504,6 +514,8 @@ export async function getContratosPorObrasBatch(
         LIMIT 1
       ) AS licitacao_ano
     FROM fct_contratos c
+    INNER JOIN contrato_texto t
+      ON t.contrato_id = c.contrato_id
     INNER JOIN obra_alvo o
       ON c.portal_slug = o.portal_slug
     WHERE
@@ -511,13 +523,9 @@ export async function getContratosPorObrasBatch(
       OR (
         length(o.id_projeto) >= 4
         AND NOT (o.id_projeto ~ '^[0-9]{4}$')
-        AND (
-          unaccent(lower(coalesce(c.objeto_completo, '') || ' ' || coalesce(c.objeto, ''))) LIKE '%' || unaccent(lower(o.id_projeto)) || '%'
-        )
+        AND t.texto LIKE '%' || o.termo_id || '%'
       )
-      OR (
-        unaccent(lower(coalesce(c.objeto_completo, '') || ' ' || coalesce(c.objeto, ''))) LIKE '%' || unaccent(lower('projeto ' || o.id_projeto)) || '%'
-      )
+      OR t.texto LIKE '%' || o.termo_projeto || '%'
     ORDER BY
       o.id_projeto ASC,
       c.contrato_numero ASC,
