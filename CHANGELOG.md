@@ -5,6 +5,9 @@ O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Unreleased]
 
+### ✨ Novas Funcionalidades (Added)
+* **População das cidades:** o número de habitantes aparece abaixo do nome de cada cidade nos seletores e na home, ao lado do total de cidades de cada região ("10 cidades (2,4 mi habitantes)") e, no desktop, abaixo do nome da cidade atual no menu. Vem da população residente do Ministério da Saúde, no ano mais recente de cada cidade.
+
 ## [2.2.0] - 2026-12-04
 
 ### 🌟 Destaques da Versão (Epic 28: Todas as cidades do RJ)

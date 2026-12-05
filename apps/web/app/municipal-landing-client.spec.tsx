@@ -70,6 +70,20 @@ describe("MunicipalLandingClient", () => {
     expect(mockPush).toHaveBeenCalledWith("/natividade-rj");
   });
 
+  it("mostra a população abaixo do nome só das cidades que têm o dado", () => {
+    const comPopulacao = [
+      {
+        ...mockPortais[0],
+        populacaoResidente: 179142,
+        anoPopulacaoReferencia: 2025,
+      },
+      mockPortais[1],
+    ] as PortalConfig[];
+    render(<MunicipalLandingClient portais={comPopulacao} />);
+    expect(screen.getByText("179.142 habitantes")).toBeInTheDocument();
+    expect(screen.getAllByText(/habitantes/)).toHaveLength(1);
+  });
+
   it("não dispara BProgress.start nem router.push se já estiver no mesmo portal", () => {
     currentPathname = "/porciuncula-rj";
     render(<MunicipalLandingClient portais={mockPortais} />);

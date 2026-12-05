@@ -43,6 +43,9 @@ export interface PortalConfig {
   codIbge?: number;
   /** Mesorregião do IBGE, do cadastro; ausente quando a cidade não tem região. */
   regiao?: string;
+  /** População residente estimada do ano mais recente da fonte; ausente quando a cidade não tem. */
+  populacaoResidente?: number;
+  anoPopulacaoReferencia?: number;
   dataExtracao: string;
   dataExtracaoDate: Date | null;
   previdencia: PrevidenciaConfig;
@@ -160,6 +163,8 @@ export function parseRowToPortalConfig(
     slugsLegados: parseSlugsLegados(row.slugs_legados),
     codIbge: Number(row.cod_ibge) || undefined,
     regiao: String(row.regiao ?? "").trim() || undefined,
+    populacaoResidente: Number(row.populacao_residente) || undefined,
+    anoPopulacaoReferencia: Number(row.ano_populacao_referencia) || undefined,
     dataExtracao: dataExtracaoStr,
     dataExtracaoDate,
     previdencia,

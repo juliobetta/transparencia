@@ -2,6 +2,16 @@ with portais as (
     select * from {{ ref('seed_portais') }}
 ),
 
+populacao_recente as (
+    select distinct on (portal_slug)
+        portal_slug,
+        total_populacao as populacao_residente,
+        ano as ano_populacao_referencia
+    from {{ ref('stg_saude_rede__populacao_residente') }}
+    where total_populacao > 0
+    order by portal_slug, ano desc
+),
+
 max_extracao as (
     select portal_slug, max(value)::date as value
     from {{ ref('dim_metadata') }}
@@ -33,6 +43,9 @@ select
     p.highlights_json,
     p.cod_ibge,
     p.regiao,
+    pr.populacao_residente,
+    pr.ano_populacao_referencia,
     coalesce(m.value, current_date) as data_extracao
 from portais p
 left join max_extracao m on p.portal_slug = m.portal_slug
+left join populacao_recente pr on p.portal_slug = pr.portal_slug
