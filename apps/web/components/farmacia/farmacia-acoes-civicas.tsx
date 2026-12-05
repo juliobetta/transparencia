@@ -29,10 +29,12 @@ const BOTOES_CLASS = {
   alerta: {
     principal: `${BOTAO_BASE} border-danger-text bg-page text-danger-text hover:bg-line2`,
     secundario: `${BOTAO_BASE} border-danger-text bg-page text-danger-text hover:bg-line2`,
+    copiado: `${BOTAO_BASE} border-ok-text bg-page text-ok-text hover:bg-line2`,
   },
   pedido: {
     principal: `${BOTAO_BASE} flex-1 border-brand bg-brand text-onink hover:opacity-90`,
     secundario: `${BOTAO_BASE} flex-1 border-line bg-page text-ink hover:bg-line2`,
+    copiado: `${BOTAO_BASE} flex-1 border-ok-text bg-page text-ok-text hover:bg-line2`,
   },
 } as const;
 
@@ -87,7 +89,11 @@ export function FarmaciaAcoesCivicas({
         <button
           type="button"
           onClick={handleCopiar}
-          className={`${BOTOES_CLASS[variante].principal} ${feedback === "copiado" ? "border-ok-text bg-ok-text text-onink hover:bg-ok-text" : ""}`}
+          className={
+            feedback === "copiado"
+              ? BOTOES_CLASS[variante].copiado
+              : BOTOES_CLASS[variante].principal
+          }
         >
           {feedback === "copiado" ? (
             <>

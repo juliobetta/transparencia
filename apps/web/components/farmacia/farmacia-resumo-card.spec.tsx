@@ -130,6 +130,10 @@ describe("FarmaciaResumoCard", () => {
     expect(
       await screen.findByText("Requerimento copiado."),
     ).toBeInTheDocument();
+    const copiado = screen.getByRole("button", { name: /Copiado/ });
+    expect(copiado).toHaveClass("border-ok-text", "bg-page", "text-ok-text");
+    expect(copiado).not.toHaveClass("text-danger-text");
+    expect(copiado).not.toHaveClass("text-onink");
   });
 
   it("indisponivel: nao renderiza nada, mesmo com textos", () => {

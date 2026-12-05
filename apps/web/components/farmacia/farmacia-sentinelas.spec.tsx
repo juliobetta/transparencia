@@ -215,7 +215,9 @@ describe("FarmaciaSentinelas", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Copiar pedido" }));
     const copiado = await screen.findByRole("button", { name: /Copiado/ });
-    expect(copiado).toHaveClass("bg-ok-text");
+    expect(copiado).toHaveClass("border-ok-text", "bg-page", "text-ok-text");
+    expect(copiado).not.toHaveClass("bg-ok-text");
+    expect(copiado).not.toHaveClass("text-onink");
 
     expect(
       screen.getByText(/Não aparecer na lista não quer dizer/),
