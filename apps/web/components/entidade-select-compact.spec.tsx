@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { EntidadeSelectCompact } from "./entidade-select-compact";
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/porciuncula_prefeitura",
+  usePathname: () => "/porciuncula-rj",
 }));
 
 describe("EntidadeSelectCompact Component", () => {
@@ -389,7 +389,7 @@ describe("Sidebar mobileHeaderRightSlot Integration", () => {
     render(
       <Sidebar
         portalName="Porciúncula"
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         mobileHeaderRightSlot={
           <span data-testid="custom-mobile-header-slot">Gatilho Entidade</span>
         }

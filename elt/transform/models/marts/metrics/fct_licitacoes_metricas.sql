@@ -19,7 +19,7 @@ licitacoes_proprias as (
         licitacao_numero,
         null::text as contrato_numero,
         null::text as fornecedor_nome,
-        coalesce(discriminacao, licitacao_numero) as objeto,
+        coalesce(discriminacao, case when fonte_objeto = 'empenhos_do_portal' then objeto end, licitacao_numero) as objeto,
         coalesce(nullif(trim(modalidade), ''), 'outros') as modalidade,
         null::text as fundlegal,
         carona,

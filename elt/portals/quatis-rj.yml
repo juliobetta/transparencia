@@ -1,0 +1,13 @@
+slug: quatis-rj
+display_name: Prefeitura de Quatis
+uf: RJ
+cod_ibge: 3304128
+portal_url: ''
+base_host: ''
+cidade_clean: QUATIS
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/quatis-rj.jpg
+cnpj_prefeitura: '39560008000148'

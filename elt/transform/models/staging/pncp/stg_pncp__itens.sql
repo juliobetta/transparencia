@@ -2,29 +2,11 @@
 -- Casts text → numeric/integer e padroniza quantidades e valores.
 
 with source as (
-    select * from {{ source('raw_pncp', 'itens') }}
+    {{ pncp_origens('itens', ['numero_controle_pncp', 'cnpj_orgao', 'ano_compra', 'sequencial_compra', 'numero_compra', 'numero_item', 'descricao', 'material_ou_servico', 'quantidade', 'unidade_medida', 'valor_unitario_estimado', 'valor_total_estimado', 'situacao_item', 'criterio_julgamento', 'data_extracao']) }}
 ),
 
-orgaos as (
-    select
-        portal_slug,
-        empresa_id::text as empresa_id,
-        regexp_replace(cnpj, '[^0-9]', '', 'g') as cnpj_clean
-    from {{ ref('seed_porciuncula_prefeitura_orgaos') }}
-    union all
-    select
-        portal_slug,
-        empresa_id::text as empresa_id,
-        regexp_replace(cnpj, '[^0-9]', '', 'g') as cnpj_clean
-    from {{ ref('seed_natividade_prefeitura_orgaos') }}
-),
-
-orgaos_dedup as (
-    select distinct on (cnpj_clean)
-        portal_slug,
-        empresa_id,
-        cnpj_clean
-    from orgaos
+portais_ibge as (
+    {{ pncp_portais_por_ibge() }}
 ),
 
 renamed as (
@@ -54,21 +36,18 @@ renamed as (
             else null
         end as valor_total_estimado,
         nullif(trim(situacao_item::text), '') as situacao_item,
-        nullif(trim(criterio_julgamento::text), '') as criterio_julgamento
+        nullif(trim(criterio_julgamento::text), '') as criterio_julgamento,
+        origem_dado,
+        lpad(nullif(trim(cod_ibge::text), ''), 7, '0') as cod_ibge
     from source
 )
 
 select distinct on (r.cnpj_orgao, r.ano_compra, r.sequencial_compra, r.numero_item)
     r.numero_controle_pncp,
     r.cnpj_orgao,
-    coalesce(o.portal_slug, case
-        when regexp_replace(coalesce(r.cnpj_orgao, ''), '[^0-9]', '', 'g') = '28920304000196' then 'natividade_prefeitura'
-        else 'porciuncula_prefeitura'
-    end) as portal_slug,
-    coalesce(o.empresa_id, case
-        when regexp_replace(coalesce(r.cnpj_orgao, ''), '[^0-9]', '', 'g') = '28920304000196' then '6'
-        else '7'
-    end) as empresa_id,
+    pt.portal_slug as portal_slug,
+    pt.empresa_id as empresa_id,
+    r.origem_dado,
     r.ano_compra,
     r.sequencial_compra,
     r.numero_compra,
@@ -82,8 +61,8 @@ select distinct on (r.cnpj_orgao, r.ano_compra, r.sequencial_compra, r.numero_it
     r.situacao_item,
     r.criterio_julgamento
 from renamed r
-left join orgaos_dedup o
-    on o.cnpj_clean = regexp_replace(coalesce(r.cnpj_orgao, ''), '[^0-9]', '', 'g')
+left join portais_ibge pt
+    on pt.cod_ibge = r.cod_ibge
 -- o raw traz o mesmo item com o número de controle curto (CNPJ-11/2026) e longo (CNPJ-1-000011/2026);
 -- fica o longo, que é o formato de stg_pncp__compras
 order by r.cnpj_orgao, r.ano_compra, r.sequencial_compra, r.numero_item, (r.numero_controle_pncp ~ '-1-') desc

@@ -120,7 +120,7 @@ describe("usePushNotifications", () => {
 
   it("realiza fluxo de subscribe com sucesso quando permissão é concedida", async () => {
     const { result } = renderHook(() =>
-      usePushNotifications({ portalSlug: "porciuncula_prefeitura" }),
+      usePushNotifications({ portalSlug: "porciuncula-rj" }),
     );
 
     await waitFor(() => {
@@ -145,13 +145,13 @@ describe("usePushNotifications", () => {
       expect.objectContaining({
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: expect.stringContaining('"portalSlug":"porciuncula_prefeitura"'),
+        body: expect.stringContaining('"portalSlug":"porciuncula-rj"'),
       }),
     );
     expect(result.current.isSubscribed).toBe(true);
     expect(posthog.capture).toHaveBeenCalledWith(
       "push_notification_subscribed",
-      { portal_slug: "porciuncula_prefeitura" },
+      { portal_slug: "porciuncula-rj" },
     );
   });
 
@@ -163,7 +163,7 @@ describe("usePushNotifications", () => {
     } as unknown as Response);
 
     const { result } = renderHook(() =>
-      usePushNotifications({ portalSlug: "porciuncula_prefeitura" }),
+      usePushNotifications({ portalSlug: "porciuncula-rj" }),
     );
 
     await waitFor(() => {
@@ -184,7 +184,7 @@ describe("usePushNotifications", () => {
     mockRequestPermission.mockResolvedValue("denied");
 
     const { result } = renderHook(() =>
-      usePushNotifications({ portalSlug: "porciuncula_prefeitura" }),
+      usePushNotifications({ portalSlug: "porciuncula-rj" }),
     );
 
     await waitFor(() => {
@@ -200,7 +200,7 @@ describe("usePushNotifications", () => {
     expect(result.current.permission).toBe("denied");
     expect(result.current.isSubscribed).toBe(false);
     expect(posthog.capture).toHaveBeenCalledWith("push_permission_denied", {
-      portal_slug: "porciuncula_prefeitura",
+      portal_slug: "porciuncula-rj",
     });
   });
 
@@ -211,7 +211,7 @@ describe("usePushNotifications", () => {
     });
 
     const { result } = renderHook(() =>
-      usePushNotifications({ portalSlug: "porciuncula_prefeitura" }),
+      usePushNotifications({ portalSlug: "porciuncula-rj" }),
     );
 
     await waitFor(() => {
@@ -232,14 +232,14 @@ describe("usePushNotifications", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           endpoint: "https://push.example.com/sub/active",
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
         }),
       }),
     );
     expect(result.current.isSubscribed).toBe(false);
     expect(posthog.capture).toHaveBeenCalledWith(
       "push_notification_unsubscribed",
-      { portal_slug: "porciuncula_prefeitura" },
+      { portal_slug: "porciuncula-rj" },
     );
   });
 
@@ -255,7 +255,7 @@ describe("usePushNotifications", () => {
       });
 
       const { result } = renderHook(() =>
-        usePushNotifications({ portalSlug: "porciuncula_prefeitura" }),
+        usePushNotifications({ portalSlug: "porciuncula-rj" }),
       );
       await waitFor(() => {
         expect(result.current.isSubscribed).toBe(true);
@@ -282,7 +282,7 @@ describe("usePushNotifications", () => {
     } as unknown as Response);
 
     const { result } = renderHook(() =>
-      usePushNotifications({ portalSlug: "porciuncula_prefeitura" }),
+      usePushNotifications({ portalSlug: "porciuncula-rj" }),
     );
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
@@ -304,7 +304,7 @@ describe("usePushNotifications", () => {
     ).NEXT_PUBLIC_VAPID_PUBLIC_KEY = undefined;
     try {
       const { result } = renderHook(() =>
-        usePushNotifications({ portalSlug: "porciuncula_prefeitura" }),
+        usePushNotifications({ portalSlug: "porciuncula-rj" }),
       );
       await waitFor(() => {
         expect(result.current.isLoading).toBe(false);
@@ -327,10 +327,10 @@ describe("usePushNotifications", () => {
 
   it("sincroniza em tempo real o estado de subscrição entre múltiplas instâncias do hook", async () => {
     const hookA = renderHook(() =>
-      usePushNotifications({ portalSlug: "porciuncula_prefeitura" }),
+      usePushNotifications({ portalSlug: "porciuncula-rj" }),
     );
     const hookB = renderHook(() =>
-      usePushNotifications({ portalSlug: "porciuncula_prefeitura" }),
+      usePushNotifications({ portalSlug: "porciuncula-rj" }),
     );
 
     await waitFor(() => {

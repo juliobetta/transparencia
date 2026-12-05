@@ -1,4 +1,5 @@
 import {
+  CODIGO_FUNCAO_SAUDE,
   getEntidades,
   getHistoriaSaudeMetrics,
   getLicitacaoItensBatch,
@@ -15,9 +16,11 @@ import {
   getSaudeProducaoSus,
   getSaudeRedePorMilMoradores,
   getTopFornecedoresExecucaoMetrics,
+  portalSemProvedorMunicipal,
   type SaudeFarmaciaResumoDTO,
 } from "@transparencia/db";
 import { createCachedDataLoader } from "@/lib/cache";
+import { carregarFiscalizacaoFederal } from "@/lib/fiscalizacao-federal";
 
 const FARMACIA_RESUMO_INDISPONIVEL: SaudeFarmaciaResumoDTO = {
   status: "indisponivel",
@@ -127,6 +130,17 @@ async function fetchRawSaudeData(
     ),
   ]);
 
+  // Sem dados do portal municipal, "Para fiscalizar" vem só das fontes federais.
+  const semPortalMunicipal =
+    portalConfig !== null && portalSemProvedorMunicipal(portalConfig);
+  const fiscalizacaoFederal = semPortalMunicipal
+    ? await carregarFiscalizacaoFederal({
+        portalSlug: tenantSlug,
+        ano: context.selectedYear,
+        codigoFuncao: CODIGO_FUNCAO_SAUDE,
+      })
+    : null;
+
   const itensByLicitacao = await getLicitacaoItensBatch(tenantSlug, {
     ano: context.selectedYear,
     licitacoesNumeros: licitacoesEmAndamento
@@ -190,6 +204,8 @@ async function fetchRawSaudeData(
     redePorMilMoradores,
     producaoSus,
     farmaciaResumo,
+    semPortalMunicipal,
+    fiscalizacaoFederal,
     saude,
   };
 }

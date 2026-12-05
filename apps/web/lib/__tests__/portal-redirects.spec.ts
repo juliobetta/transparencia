@@ -24,12 +24,33 @@ describe("next.config.js municipal alias redirects", () => {
     };
 
     // Natividade
-    checkRedirect("/natividade", "/natividade_prefeitura");
-    checkRedirect("/natividade/:path*", "/natividade_prefeitura/:path*");
+    checkRedirect("/natividade", "/natividade-rj");
+    checkRedirect("/natividade/:path*", "/natividade-rj/:path*");
 
     // Porciúncula
-    checkRedirect("/porciuncula", "/porciuncula_prefeitura");
-    checkRedirect("/porciuncula/:path*", "/porciuncula_prefeitura/:path*");
+    checkRedirect("/porciuncula", "/porciuncula-rj");
+    checkRedirect("/porciuncula/:path*", "/porciuncula-rj/:path*");
+
+    // Slugs antigos `nome_prefeitura`: direto ao slug novo, também na API e na imagem OG
+    checkRedirect("/porciuncula_prefeitura", "/porciuncula-rj");
+    checkRedirect("/porciuncula_prefeitura/:path*", "/porciuncula-rj/:path*");
+    checkRedirect(
+      "/api/porciuncula_prefeitura/:path*",
+      "/api/porciuncula-rj/:path*",
+    );
+    checkRedirect("/natividade_prefeitura/:path*", "/natividade-rj/:path*");
+    checkRedirect(
+      "/api/natividade_prefeitura/:path*",
+      "/api/natividade-rj/:path*",
+    );
+
+    // Sem cadeia: nenhum destino é, ele mesmo, a origem de outro redirect
+    const sources = new Set(redirects.map((r: { source: string }) => r.source));
+    const chained = redirects.filter(
+      (r: { source: string; destination: string }) =>
+        !r.source.startsWith("/:portalSlug") && sources.has(r.destination),
+    );
+    expect(chained).toEqual([]);
 
     // Previdência canônica
     checkRedirect("/:portalSlug/caprem", "/:portalSlug/previdencia");

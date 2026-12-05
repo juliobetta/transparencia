@@ -9,6 +9,7 @@ import {
   getPortalConfig,
   getServidoresDivergenciasCadastraisPessoal,
 } from "@transparencia/db";
+import { notFound } from "next/navigation";
 import { createCachedDataLoader } from "@/lib/cache";
 
 export interface PessoalSearchParams {
@@ -71,6 +72,10 @@ async function fetchRawPessoalData(
   const context = parsePessoalContext(searchParams);
   const { selectedYear, entidadesIds } = context;
   const empresaIds = await resolveEmpresaIds(tenantSlug, entidadesIds);
+  // Portal sem entidades não tem provedor municipal: esta página não existe para ele.
+  if (empresaIds.length === 0) {
+    notFound();
+  }
   const previousYear = selectedYear - 1;
 
   const [

@@ -4,9 +4,9 @@ import { clearRateLimits } from "../../../../lib/rate-limit";
 // Mock @transparencia/db
 vi.mock("@transparencia/db", () => ({
   getPortalConfig: vi.fn(async (slug: string) => {
-    if (slug === "porciuncula_prefeitura") {
+    if (slug === "porciuncula-rj") {
       return {
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         displayName: "Prefeitura de Porciúncula",
         uf: "RJ",
         portalUrl: "https://transparencia.porciuncula.rj.gov.br",
@@ -81,7 +81,7 @@ vi.mock("@transparencia/db", () => ({
   ]),
   getFarmaciaEstoqueExportRecords: vi.fn(async () => [
     {
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       codigoCnes: "1001",
       nomeUnidade: "UBS Centro",
       nomeMedicamento: "Dipirona 500mg",
@@ -110,10 +110,10 @@ describe("API Route: /api/[portalSlug]/export", () => {
   it("deve retornar 400 se o parâmetro 'tipo' for inválido ou ausente", async () => {
     const { GET } = await import("./route");
     const req = new Request(
-      "https://example.com/api/porciuncula_prefeitura/export?ano=2025",
+      "https://example.com/api/porciuncula-rj/export?ano=2025",
     );
     const context = {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     };
 
     const res = await GET(req, context);
@@ -125,10 +125,10 @@ describe("API Route: /api/[portalSlug]/export", () => {
   it("deve retornar 400 se o parâmetro 'ano' for inválido", async () => {
     const { GET } = await import("./route");
     const req = new Request(
-      "https://example.com/api/porciuncula_prefeitura/export?tipo=opacidade_99&ano=abc",
+      "https://example.com/api/porciuncula-rj/export?tipo=opacidade_99&ano=abc",
     );
     const context = {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     };
 
     const res = await GET(req, context);
@@ -140,10 +140,10 @@ describe("API Route: /api/[portalSlug]/export", () => {
   it("deve retornar 400 se tipo for gasto_sensivel e categoria estiver ausente ou inválida", async () => {
     const { GET } = await import("./route");
     const req = new Request(
-      "https://example.com/api/porciuncula_prefeitura/export?tipo=gasto_sensivel&ano=2025",
+      "https://example.com/api/porciuncula-rj/export?tipo=gasto_sensivel&ano=2025",
     );
     const context = {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     };
 
     const res = await GET(req, context);
@@ -155,10 +155,10 @@ describe("API Route: /api/[portalSlug]/export", () => {
   it("deve retornar 400 se tipo for funcao e funcaoCodigo estiver ausente", async () => {
     const { GET } = await import("./route");
     const req = new Request(
-      "https://example.com/api/porciuncula_prefeitura/export?tipo=funcao&ano=2025",
+      "https://example.com/api/porciuncula-rj/export?tipo=funcao&ano=2025",
     );
     const context = {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     };
 
     const res = await GET(req, context);
@@ -170,10 +170,10 @@ describe("API Route: /api/[portalSlug]/export", () => {
   it("deve retornar 400 se funcaoCodigo não tiver exatamente 2 dígitos", async () => {
     const { GET } = await import("./route");
     const req = new Request(
-      "https://example.com/api/porciuncula_prefeitura/export?tipo=funcao&ano=2025&funcaoCodigo=abc",
+      "https://example.com/api/porciuncula-rj/export?tipo=funcao&ano=2025&funcaoCodigo=abc",
     );
     const context = {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     };
 
     const res = await GET(req, context);
@@ -185,10 +185,10 @@ describe("API Route: /api/[portalSlug]/export", () => {
   it("deve retornar 400 se delimitador for inválido", async () => {
     const { GET } = await import("./route");
     const req = new Request(
-      "https://example.com/api/porciuncula_prefeitura/export?tipo=opacidade_99&ano=2025&delimitador=tab",
+      "https://example.com/api/porciuncula-rj/export?tipo=opacidade_99&ano=2025&delimitador=tab",
     );
     const context = {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     };
 
     const res = await GET(req, context);
@@ -215,17 +215,17 @@ describe("API Route: /api/[portalSlug]/export", () => {
   it("deve retornar status 200, cabeçalhos CSV, BOM UTF-8 e dados para gasto_sensivel", async () => {
     const { GET } = await import("./route");
     const req = new Request(
-      "https://example.com/api/porciuncula_prefeitura/export?tipo=gasto_sensivel&ano=2025&categoria=combustivel_frota&entidades=1,2",
+      "https://example.com/api/porciuncula-rj/export?tipo=gasto_sensivel&ano=2025&categoria=combustivel_frota&entidades=1,2",
     );
     const context = {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     };
 
     const res = await GET(req, context);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("text/csv; charset=utf-8");
     expect(res.headers.get("content-disposition")).toBe(
-      'attachment; filename="despesas_porciuncula_prefeitura_combustivel_frota_2025.csv"',
+      'attachment; filename="despesas_porciuncula-rj_combustivel_frota_2025.csv"',
     );
 
     const buffer = await res.arrayBuffer();
@@ -252,16 +252,16 @@ describe("API Route: /api/[portalSlug]/export", () => {
   it("deve suportar delimitador vírgula ',' e formatar decimais com ponto", async () => {
     const { GET } = await import("./route");
     const req = new Request(
-      "https://example.com/api/porciuncula_prefeitura/export?tipo=opacidade_99&ano=2025&delimitador=,",
+      "https://example.com/api/porciuncula-rj/export?tipo=opacidade_99&ano=2025&delimitador=,",
     );
     const context = {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     };
 
     const res = await GET(req, context);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-disposition")).toBe(
-      'attachment; filename="despesas_opacidade_residual_99_porciuncula_prefeitura_2025.csv"',
+      'attachment; filename="despesas_opacidade_residual_99_porciuncula-rj_2025.csv"',
     );
 
     const text = await res.text();
@@ -274,28 +274,28 @@ describe("API Route: /api/[portalSlug]/export", () => {
   it("deve retornar nome de arquivo correto para tipo funcao", async () => {
     const { GET } = await import("./route");
     const req = new Request(
-      "https://example.com/api/porciuncula_prefeitura/export?tipo=funcao&ano=2025&funcaoCodigo=10",
+      "https://example.com/api/porciuncula-rj/export?tipo=funcao&ano=2025&funcaoCodigo=10",
     );
     const context = {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     };
 
     const res = await GET(req, context);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-disposition")).toBe(
-      'attachment; filename="despesas_funcao_10_porciuncula_prefeitura_2025.csv"',
+      'attachment; filename="despesas_funcao_10_porciuncula-rj_2025.csv"',
     );
   });
 
   it("deve aplicar rate limit e retornar HTTP 429 após 30 requisições", async () => {
     const { GET } = await import("./route");
     const context = {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     };
 
     for (let i = 0; i < 30; i++) {
       const req = new Request(
-        "https://example.com/api/porciuncula_prefeitura/export?tipo=opacidade_99&ano=2025",
+        "https://example.com/api/porciuncula-rj/export?tipo=opacidade_99&ano=2025",
         { headers: { "x-forwarded-for": "192.168.1.50" } },
       );
       const res = await GET(req, context);
@@ -304,7 +304,7 @@ describe("API Route: /api/[portalSlug]/export", () => {
 
     // 31ª requisição deve ser bloqueada
     const blockedReq = new Request(
-      "https://example.com/api/porciuncula_prefeitura/export?tipo=opacidade_99&ano=2025",
+      "https://example.com/api/porciuncula-rj/export?tipo=opacidade_99&ano=2025",
       { headers: { "x-forwarded-for": "192.168.1.50" } },
     );
     const blockedRes = await GET(blockedReq, context);
@@ -322,10 +322,10 @@ describe("API Route: /api/[portalSlug]/export", () => {
 
     const { GET } = await import("./route");
     const req = new Request(
-      "https://example.com/api/porciuncula_prefeitura/export?tipo=opacidade_99&ano=2025",
+      "https://example.com/api/porciuncula-rj/export?tipo=opacidade_99&ano=2025",
     );
     const context = {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     };
 
     const res = await GET(req, context);
@@ -356,10 +356,10 @@ describe("API Route: /api/[portalSlug]/export", () => {
 
     const { GET } = await import("./route");
     const req = new Request(
-      "https://example.com/api/porciuncula_prefeitura/export?tipo=opacidade_99&ano=2025",
+      "https://example.com/api/porciuncula-rj/export?tipo=opacidade_99&ano=2025",
     );
     const context = {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     };
 
     const res = await GET(req, context);
@@ -374,17 +374,17 @@ describe("API Route: /api/[portalSlug]/export", () => {
   it("deve exportar CSV de saldo de caixa SICONFI com cabeçalhos e valores corretos", async () => {
     const { GET } = await import("./route");
     const req = new Request(
-      "https://example.com/api/porciuncula_prefeitura/export?tipo=saldo_caixa_siconfi&ano=2024&entidades=executivo",
+      "https://example.com/api/porciuncula-rj/export?tipo=saldo_caixa_siconfi&ano=2024&entidades=executivo",
     );
     const context = {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     };
 
     const res = await GET(req, context);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/csv");
     expect(res.headers.get("content-disposition")).toContain(
-      "saldo_caixa_siconfi_porciuncula_prefeitura_2024_executivo.csv",
+      "saldo_caixa_siconfi_porciuncula-rj_2024_executivo.csv",
     );
 
     const text = await res.text();
@@ -403,10 +403,10 @@ describe("API Route: /api/[portalSlug]/export", () => {
 
     const { GET } = await import("./route");
     const req = new Request(
-      "https://example.com/api/porciuncula_prefeitura/export?tipo=saldo_caixa_siconfi&ano=2024",
+      "https://example.com/api/porciuncula-rj/export?tipo=saldo_caixa_siconfi&ano=2024",
     );
     const context = {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     };
 
     const res = await GET(req, context);
@@ -418,17 +418,17 @@ describe("API Route: /api/[portalSlug]/export", () => {
   it("deve exportar CSV com sucesso para tipo 'pessoal_regime'", async () => {
     const { GET } = await import("./route");
     const req = new Request(
-      "https://example.com/api/porciuncula_prefeitura/export?tipo=pessoal_regime&ano=2025",
+      "https://example.com/api/porciuncula-rj/export?tipo=pessoal_regime&ano=2025",
     );
     const context = {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     };
 
     const res = await GET(req, context);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/csv");
     expect(res.headers.get("content-disposition")).toContain(
-      "pessoal_regime_porciuncula_prefeitura_2025.csv",
+      "pessoal_regime_porciuncula-rj_2025.csv",
     );
 
     const text = await res.text();
@@ -450,10 +450,10 @@ describe("API Route: /api/[portalSlug]/export", () => {
 
     const { GET } = await import("./route");
     const req = new Request(
-      "https://example.com/api/porciuncula_prefeitura/export?tipo=pessoal_regime&ano=2025",
+      "https://example.com/api/porciuncula-rj/export?tipo=pessoal_regime&ano=2025",
     );
     const context = {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     };
 
     const res = await GET(req, context);
@@ -463,24 +463,24 @@ describe("API Route: /api/[portalSlug]/export", () => {
   });
 
   const contextoPortal = {
-    params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+    params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
   };
   const urlEstoque =
-    "https://example.com/api/porciuncula_prefeitura/export?tipo=estoque_farmacia";
+    "https://example.com/api/porciuncula-rj/export?tipo=estoque_farmacia";
 
   it("exporta estoque_farmacia sem ano, com cabecalho e nome de arquivo", async () => {
     const { GET } = await import("./route");
     const res = await GET(new Request(urlEstoque), contextoPortal);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-disposition")).toContain(
-      'filename="estoque_farmacia_porciuncula_prefeitura.csv"',
+      'filename="estoque_farmacia_porciuncula-rj.csv"',
     );
     const text = await res.text();
     expect(text).toContain(
       "portal_slug;codigo_cnes;nome_unidade;nome_medicamento;numero_lote;quantidade_estoque;data_posicao_estoque;data_validade",
     );
     expect(text).toContain(
-      "porciuncula_prefeitura;1001;UBS Centro;Dipirona 500mg;L1;12,5;2026-10-18;\r\n",
+      "porciuncula-rj;1001;UBS Centro;Dipirona 500mg;L1;12,5;2026-10-18;\r\n",
     );
   });
 
@@ -503,7 +503,7 @@ describe("API Route: /api/[portalSlug]/export", () => {
       "@transparencia/db"
     );
     const base = {
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       codigoCnes: "1001",
       nomeUnidade: "UBS Centro",
       numeroLote: null,
@@ -561,7 +561,7 @@ describe("API Route: /api/[portalSlug]/export", () => {
     const { GET } = await import("./route");
     const semAno = await GET(
       new Request(
-        "https://example.com/api/porciuncula_prefeitura/export?tipo=opacidade_99",
+        "https://example.com/api/porciuncula-rj/export?tipo=opacidade_99",
       ),
       contextoPortal,
     );
@@ -577,10 +577,10 @@ describe("API Route: /api/[portalSlug]/export", () => {
 
 describe("GET /api/[portalSlug]/export tipo=restos_a_pagar", () => {
   const contextoPortal = {
-    params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+    params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
   };
   const urlRestos =
-    "https://example.com/api/porciuncula_prefeitura/export?tipo=restos_a_pagar&ano=2022";
+    "https://example.com/api/porciuncula-rj/export?tipo=restos_a_pagar&ano=2022";
 
   beforeEach(() => {
     clearRateLimits();
@@ -592,7 +592,7 @@ describe("GET /api/[portalSlug]/export tipo=restos_a_pagar", () => {
 
     expect(res.status).toBe(200);
     expect(res.headers.get("content-disposition")).toContain(
-      'filename="restos_a_pagar_porciuncula_prefeitura_2022.csv"',
+      'filename="restos_a_pagar_porciuncula-rj_2022.csv"',
     );
     const text = await res.text();
     expect(text).toContain(
@@ -613,11 +613,11 @@ describe("GET /api/[portalSlug]/export tipo=restos_a_pagar", () => {
       contextoPortal,
     );
     expect(res.headers.get("content-disposition")).toContain(
-      'filename="restos_a_pagar_porciuncula_prefeitura_2022_23.csv"',
+      'filename="restos_a_pagar_porciuncula-rj_2022_23.csv"',
     );
 
     expect(getRawRestosAPagarExportRecords).toHaveBeenLastCalledWith({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2022,
       empresaIds: ["2", "3"],
     });
@@ -627,7 +627,7 @@ describe("GET /api/[portalSlug]/export tipo=restos_a_pagar", () => {
     const { GET } = await import("./route");
     const res = await GET(
       new Request(
-        "https://example.com/api/porciuncula_prefeitura/export?tipo=restos_a_pagar",
+        "https://example.com/api/porciuncula-rj/export?tipo=restos_a_pagar",
       ),
       contextoPortal,
     );

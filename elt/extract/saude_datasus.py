@@ -466,6 +466,11 @@ def totais_por_fonte(linhas_por_tabela: dict[str, int]) -> dict[str, int]:
     }
 
 
+def slugs_pedidos(portais: list[str] | None, portal: str | None, todos: list[str]) -> list[str]:
+    """`--portais` (vários) tem prioridade sobre `--portal` (um); sem nenhum dos dois, todos os cadastrados."""
+    return portais or ([portal] if portal else todos)
+
+
 def main() -> None:
     from elt.core.config import PortalConfig
     from elt.core.db import get_engine
@@ -476,6 +481,11 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser(description="Extrai e carrega a rede e a produção de saúde do DATASUS")
     parser.add_argument("--portal", help="Slug de um portal (default: todos, agrupados por UF)")
+    parser.add_argument(
+        "--portais",
+        nargs="+",
+        help="Slugs de vários portais: os arquivos mensais de cada UF são lidos uma vez para todos eles",
+    )
     parser.add_argument("--uf", help="Só os portais desta UF (uma execução por UF no workflow mensal)")
     parser.add_argument("--list-ufs", action="store_true", help="Imprime as UFs dos portais cadastrados (JSON) e sai")
     parser.add_argument("--competencias", nargs="+", type=int, help="Competências AAAAMM (default: 4 últimas fechadas)")
@@ -483,9 +493,8 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true", help="Extrai e agrega, sem gravar no banco")
     args = parser.parse_args()
 
-    slugs = (
-        [args.portal] if args.portal else sorted(p.stem for p in (CAMINHO_FONTES.parents[1] / "portals").glob("*.yml"))
-    )
+    todos = sorted(p.stem for p in (CAMINHO_FONTES.parents[1] / "portals").glob("*.yml"))
+    slugs = slugs_pedidos(args.portais, args.portal, todos)
     portais = [PortalConfig.load(slug) for slug in slugs]
     if args.list_ufs:
         print(json.dumps(sorted({portal.uf for portal in portais})))

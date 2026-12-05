@@ -1,3 +1,4 @@
+import { getPortalConfig } from "@transparencia/db";
 import {
   AlertBox,
   fmtCompact,
@@ -10,15 +11,25 @@ import {
 import { ChevronDown, ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import { ContratosServicosVigentesSection } from "@/components/contratos-servicos-vigentes-section";
+import { DetalhesRecolhiveis } from "@/components/detalhes-recolhiveis";
+import { HeroDoisValores } from "@/components/hero-dois-valores";
 import { LicitacoesEmAndamentoSection } from "@/components/licitacoes-em-andamento-section";
 import { LicitacoesSearchBar } from "@/components/licitacoes-search-bar";
 import { LicitacoesTable } from "@/components/licitacoes-table";
 import { LicitacoesTempoNaPagina } from "@/components/licitacoes-tempo-na-pagina";
 import { PageEyebrow } from "@/components/page-eyebrow";
+import {
+  cidadeSemProvedorMunicipal,
+  SecaoIndisponivel,
+} from "@/components/secao-indisponivel";
+import { TotaisDosEmpenhosPanel } from "@/components/totais-dos-empenhos-panel";
 import { urlLegislacao } from "@/lib/constants/legislacao";
 import { createPortalMetadata } from "@/lib/metadata";
+import { ContratosTcePage } from "./contratos-tce-page";
 import { loadLicitacoesData } from "./loader";
+import { loadContratosTceData } from "./loader-tce";
 import { buildLicitacoesViewModel } from "./view-model";
+import { buildContratosTceViewModel } from "./view-model-tce";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +68,31 @@ export default async function LicitacoesPage({
 }: LicitacoesPageProps) {
   const { portalSlug } = await params;
   const resolvedSearchParams = await searchParams;
+  if (await cidadeSemProvedorMunicipal(portalSlug)) {
+    const dadosTce = await loadContratosTceData(
+      portalSlug,
+      resolvedSearchParams,
+    );
+    // Falha da consulta do Tribunal de Contas: página neutra, sem 404.
+    if (!dadosTce.tce) {
+      return (
+        <SecaoIndisponivel
+          portalSlug={portalSlug}
+          titulo="Licitações e contratos"
+        />
+      );
+    }
+    return (
+      <ContratosTcePage
+        viewModel={buildContratosTceViewModel({
+          ...dadosTce,
+          tce: dadosTce.tce,
+        })}
+      />
+    );
+  }
   const rawData = await loadLicitacoesData(portalSlug, resolvedSearchParams);
+  const portalConfig = await getPortalConfig(portalSlug);
   const termoBruto = Array.isArray(resolvedSearchParams.q)
     ? resolvedSearchParams.q[0]
     : resolvedSearchParams.q;
@@ -77,6 +112,7 @@ export default async function LicitacoesPage({
     numCasosFracionamento,
     contratosServicosVigentes,
     licitacoesEmAndamento,
+    licitacoesDerivadasDosEmpenhos,
     itensByLicitacao,
     alertaDispensa,
     taxaContratacaoDireta,
@@ -115,50 +151,36 @@ export default async function LicitacoesPage({
       />
 
       <section className="space-y-6" data-testid="licitacoes-destaque">
-        <div className="grid gap-6 sm:grid-cols-2">
-          <div className="space-y-2" data-testid="licitacoes-destaque-ativas">
-            <p className="eyebrow">
-              {isCurrentYear
-                ? "Quantas licitações estão ativas agora?"
-                : `Quantas licitações estiveram ativas em ${selectedYear}?`}
-            </p>
-            <p className="stat-value-lg text-brand-text">
-              {fmtNumber(quantidadeLicitacoesAtivas)}
-            </p>
-            <p className="caption">
-              {quantidadeLicitacoesAtivas > 0
-                ? "licitações ativas, abertas ou em andamento"
-                : isCurrentYear
-                  ? "nenhuma licitação ativa no momento"
-                  : `nenhuma licitação ativa em ${selectedYear}`}
-            </p>
-          </div>
-          <div
-            className="space-y-2"
-            data-testid="licitacoes-destaque-empenhado"
-          >
-            <p className="eyebrow">
-              {isCurrentYear
-                ? "Quanto já foi reservado"
-                : "Quanto foi reservado"}{" "}
-              para pagar contratos vigentes em {selectedYear}?
-            </p>
-            {quantidadeContratosVigentes > 0 ? (
-              <>
-                <p className="stat-value-lg text-brand-text">
-                  {fmtCompact(totalEmpenhadoContratosVigentes)}
-                </p>
-                <p className="caption">
-                  reservado (empenhado) em contratos vigentes em {selectedYear}
-                </p>
-              </>
-            ) : (
-              <p className="caption">
-                sem contratos vigentes em {selectedYear}
-              </p>
-            )}
-          </div>
-        </div>
+        <HeroDoisValores
+          primeiro={{
+            testId: "licitacoes-destaque-ativas",
+            pergunta: isCurrentYear
+              ? "Quantas licitações estão ativas agora?"
+              : `Quantas licitações estiveram ativas em ${selectedYear}?`,
+            valor: fmtNumber(quantidadeLicitacoesAtivas),
+            legenda: (() => {
+              if (quantidadeLicitacoesAtivas > 0)
+                return "licitações ativas, abertas ou em andamento";
+              return isCurrentYear
+                ? "nenhuma licitação ativa no momento"
+                : `nenhuma licitação ativa em ${selectedYear}`;
+            })(),
+          }}
+          segundo={{
+            testId: "licitacoes-destaque-empenhado",
+            pergunta: `${
+              isCurrentYear ? "Quanto já foi reservado" : "Quanto foi reservado"
+            } para pagar contratos vigentes em ${selectedYear}?`,
+            valor:
+              quantidadeContratosVigentes > 0
+                ? fmtCompact(totalEmpenhadoContratosVigentes)
+                : undefined,
+            legenda:
+              quantidadeContratosVigentes > 0
+                ? `reservado (empenhado) em contratos vigentes em ${selectedYear}`
+                : `sem contratos vigentes em ${selectedYear}`,
+          }}
+        />
 
         <IndicatorPanel>
           <Indicator
@@ -285,6 +307,15 @@ export default async function LicitacoesPage({
         itensByLicitacao={itensByLicitacao}
         portalSlug={portalSlug}
         ano={selectedYear}
+        municipio={
+          portalConfig
+            ? {
+                nome: portalConfig.displayName,
+                uf: portalConfig.uf,
+                codIbge: portalConfig.codIbge,
+              }
+            : undefined
+        }
       />
 
       {/* Section: Contratos de Serviços Vigentes */}
@@ -295,28 +326,75 @@ export default async function LicitacoesPage({
       />
 
       {/* Section 2: Contratos acima do limite, sem licitação */}
-      <section className="space-y-4">
-        <div className="border-ink border-t-2 pt-8">
-          <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-baseline">
-            <h2>Contratos acima do limite, sem licitação</h2>
-            <span className="text-mute3 text-xs font-medium">
-              {acimaLimiteGaps.length} contratos · exige justificativa formal
-            </span>
+      {acimaLimiteGaps.length > 0 && (
+        <section className="space-y-4">
+          <div className="border-ink border-t-2 pt-8">
+            <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-baseline">
+              <h2>Contratos acima do limite, sem licitação</h2>
+              <span className="text-mute3 text-xs font-medium">
+                {acimaLimiteGaps.length} contratos · exige justificativa formal
+              </span>
+            </div>
+
+            <p className="text-mute2 mb-4 text-xs leading-relaxed sm:text-sm">
+              Cada linha merece análise da justificativa oficial. Quando o mesmo
+              fornecedor aparece várias vezes com valores próximos ao teto de{" "}
+              {fmtCurrency(limiteDispensaComprasServicos)}, pode indicar{" "}
+              <strong className="text-ink font-semibold">fracionamento</strong>.
+            </p>
           </div>
 
-          <p className="text-mute2 mb-4 text-xs leading-relaxed sm:text-sm">
-            Cada linha merece análise da justificativa oficial. Quando o mesmo
-            fornecedor aparece várias vezes com valores próximos ao teto de{" "}
-            {fmtCurrency(limiteDispensaComprasServicos)}, pode indicar{" "}
-            <strong className="text-ink font-semibold">fracionamento</strong>.
-          </p>
-        </div>
+          <LicitacoesTable
+            data={acimaLimiteGaps}
+            fracionamentoVendors={fracionamentoVendorsMap}
+          />
+        </section>
+      )}
 
-        <LicitacoesTable
-          data={acimaLimiteGaps}
-          fracionamentoVendors={fracionamentoVendorsMap}
-        />
-      </section>
+      {/* Section 3 (especialista): processos que só aparecem nos empenhos */}
+      {licitacoesDerivadasDosEmpenhos.length > 0 && (
+        <section
+          className="space-y-4"
+          aria-labelledby="compras-so-nos-empenhos-heading"
+        >
+          <div className="border-ink border-t-2 pt-8">
+            <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-baseline">
+              <h2 id="compras-so-nos-empenhos-heading">
+                Compras que só aparecem nos empenhos
+              </h2>
+              <span className="text-mute3 text-xs font-medium">
+                {licitacoesDerivadasDosEmpenhos.length} processos
+              </span>
+            </div>
+            <p className="text-mute2 text-xs leading-relaxed sm:text-sm">
+              A Prefeitura pagou compras de processos que não estão na lista de
+              licitações publicada. Montamos a ficha de cada um a partir dos
+              empenhos. Pode ser só uma falha de publicação; vale consultar o
+              processo.
+            </p>
+          </div>
+          <TotaisDosEmpenhosPanel licitacoes={licitacoesDerivadasDosEmpenhos} />
+          <DetalhesRecolhiveis>
+            <LicitacoesEmAndamentoSection
+              licitacoes={licitacoesDerivadasDosEmpenhos}
+              portalSlug={portalSlug}
+              ano={selectedYear}
+              sectionId="compras-so-nos-empenhos"
+              observarUrl={false}
+              hideHeader
+              municipio={
+                portalConfig
+                  ? {
+                      nome: portalConfig.displayName,
+                      uf: portalConfig.uf,
+                      codIbge: portalConfig.codIbge,
+                    }
+                  : undefined
+              }
+            />
+          </DetalhesRecolhiveis>
+        </section>
+      )}
     </div>
   );
 }

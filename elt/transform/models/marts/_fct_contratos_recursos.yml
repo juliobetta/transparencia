@@ -81,16 +81,16 @@ unit_tests:
     given:
       - input: ref('dim_orgao')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", empresa_id: "7", orgao_id: "org-pref-7", orgao_nome: "PREFEITURA MUNICIPAL DE PORCIUNCULA", cnpj: "28920999000106" }
+          - { portal_slug: "porciuncula-rj", empresa_id: "7", orgao_id: "org-pref-7", orgao_nome: "PREFEITURA MUNICIPAL DE PORCIUNCULA", cnpj: "28920999000106" }
       - input: ref('fct_contratos')
         rows:
-          - { contrato_id: "c-001", portal_slug: "porciuncula_prefeitura", empresa_id: "7", ano: 2026, contrato_numero: "0010/26", licitacao_numero: "0005/26", fornecedor_cpf_cnpj: "11.111.111/0001-11", fornecedor_nome: "FORNECEDOR A", valor_contrato: 100000.00, valor_aditado: 0.00, empenhado: 100000.00 }
+          - { contrato_id: "c-001", portal_slug: "porciuncula-rj", empresa_id: "7", ano: 2026, contrato_numero: "0010/26", licitacao_numero: "0005/26", fornecedor_cpf_cnpj: "11.111.111/0001-11", fornecedor_nome: "FORNECEDOR A", valor_contrato: 100000.00, valor_aditado: 0.00, empenhado: 100000.00 }
       - input: ref('fct_despesas')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", empresa_id: "7", ano: 2026, licitacao_numero: "0005/26", fornecedor_cpf_cnpj: "11.111.111/0001-11", empenhado_liquido: 100000.00, liquidado: 60000.00, pago: 50000.00, fonte_recurso_desc: "1.540 - FUNDEB", funcao_nome: "Educação", programa_nome: "PROGRAMA EDUCACAO", projeto_atividade_nome: "ACAO ESCOLAR" }
+          - { portal_slug: "porciuncula-rj", empresa_id: "7", ano: 2026, licitacao_numero: "0005/26", fornecedor_cpf_cnpj: "11.111.111/0001-11", empenhado_liquido: 100000.00, liquidado: 60000.00, pago: 50000.00, fonte_recurso_desc: "1.540 - FUNDEB", funcao_nome: "Educação", programa_nome: "PROGRAMA EDUCACAO", projeto_atividade_nome: "ACAO ESCOLAR" }
     expect:
       rows:
-        - { contrato_id: "c-001", portal_slug: "porciuncula_prefeitura", ano: 2026, empresa_id: "7", orgao_id: "org-pref-7", orgao_nome: "PREFEITURA MUNICIPAL DE PORCIUNCULA", contrato_numero: "0010/26", licitacao_numero: "0005/26", fornecedor_nome: "FORNECEDOR A", fornecedor_cpf_cnpj: "11.111.111/0001-11", valor_contrato: 100000.00, valor_aditado: 0.00, total_empenhado: 100000.00, total_liquidado: 60000.00, total_pago: 50000.00, saldo_a_pagar: 50000.00, fonte_principal: "1.540 - FUNDEB", fontes_recursos: "1.540 - FUNDEB", principal_funcao: "Educação", principal_programa: "PROGRAMA EDUCACAO", principal_acao: "ACAO ESCOLAR" }
+        - { contrato_id: "c-001", portal_slug: "porciuncula-rj", ano: 2026, empresa_id: "7", orgao_id: "org-pref-7", orgao_nome: "PREFEITURA MUNICIPAL DE PORCIUNCULA", contrato_numero: "0010/26", licitacao_numero: "0005/26", fornecedor_nome: "FORNECEDOR A", fornecedor_cpf_cnpj: "11.111.111/0001-11", valor_contrato: 100000.00, valor_aditado: 0.00, total_empenhado: 100000.00, total_liquidado: 60000.00, total_pago: 50000.00, saldo_a_pagar: 50000.00, fonte_principal: "1.540 - FUNDEB", fontes_recursos: "1.540 - FUNDEB", principal_funcao: "Educação", principal_programa: "PROGRAMA EDUCACAO", principal_acao: "ACAO ESCOLAR" }
 
   - name: test_contratos_recursos_fallback_sem_licitacao
     description: "Valida fallback por fornecedor_cpf_cnpj quando o contrato não tem licitacao_numero"
@@ -98,13 +98,13 @@ unit_tests:
     given:
       - input: ref('dim_orgao')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", empresa_id: "2", orgao_id: "org-saude-2", orgao_nome: "FUNDO MUNICIPAL DE SAUDE", cnpj: "12097798000110" }
+          - { portal_slug: "porciuncula-rj", empresa_id: "2", orgao_id: "org-saude-2", orgao_nome: "FUNDO MUNICIPAL DE SAUDE", cnpj: "12097798000110" }
       - input: ref('fct_contratos')
         rows:
-          - { contrato_id: "c-002", portal_slug: "porciuncula_prefeitura", empresa_id: "2", ano: 2026, contrato_numero: "0020/26", licitacao_numero: null, fornecedor_cpf_cnpj: "22.222.222/0001-22", fornecedor_nome: "FORNECEDOR DISPENSA", valor_contrato: 30000.00, valor_aditado: 0.00, empenhado: 30000.00 }
+          - { contrato_id: "c-002", portal_slug: "porciuncula-rj", empresa_id: "2", ano: 2026, contrato_numero: "0020/26", licitacao_numero: null, fornecedor_cpf_cnpj: "22.222.222/0001-22", fornecedor_nome: "FORNECEDOR DISPENSA", valor_contrato: 30000.00, valor_aditado: 0.00, empenhado: 30000.00 }
       - input: ref('fct_despesas')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", empresa_id: "2", ano: 2026, licitacao_numero: null, fornecedor_cpf_cnpj: "22.222.222/0001-22", empenhado_liquido: 30000.00, liquidado: 30000.00, pago: 30000.00, fonte_recurso_desc: "1.600 - SUS", funcao_nome: "Saúde", programa_nome: "PROGRAMA SAUDE", projeto_atividade_nome: "ACAO SAUDE" }
+          - { portal_slug: "porciuncula-rj", empresa_id: "2", ano: 2026, licitacao_numero: null, fornecedor_cpf_cnpj: "22.222.222/0001-22", empenhado_liquido: 30000.00, liquidado: 30000.00, pago: 30000.00, fonte_recurso_desc: "1.600 - SUS", funcao_nome: "Saúde", programa_nome: "PROGRAMA SAUDE", projeto_atividade_nome: "ACAO SAUDE" }
     expect:
       rows:
-        - { contrato_id: "c-002", portal_slug: "porciuncula_prefeitura", ano: 2026, empresa_id: "2", orgao_id: "org-saude-2", orgao_nome: "FUNDO MUNICIPAL DE SAUDE", contrato_numero: "0020/26", licitacao_numero: null, fornecedor_nome: "FORNECEDOR DISPENSA", fornecedor_cpf_cnpj: "22.222.222/0001-22", valor_contrato: 30000.00, valor_aditado: 0.00, total_empenhado: 30000.00, total_liquidado: 30000.00, total_pago: 30000.00, saldo_a_pagar: 0.00, fonte_principal: "1.600 - SUS", fontes_recursos: "1.600 - SUS", principal_funcao: "Saúde", principal_programa: "PROGRAMA SAUDE", principal_acao: "ACAO SAUDE" }
+        - { contrato_id: "c-002", portal_slug: "porciuncula-rj", ano: 2026, empresa_id: "2", orgao_id: "org-saude-2", orgao_nome: "FUNDO MUNICIPAL DE SAUDE", contrato_numero: "0020/26", licitacao_numero: null, fornecedor_nome: "FORNECEDOR DISPENSA", fornecedor_cpf_cnpj: "22.222.222/0001-22", valor_contrato: 30000.00, valor_aditado: 0.00, total_empenhado: 30000.00, total_liquidado: 30000.00, total_pago: 30000.00, saldo_a_pagar: 0.00, fonte_principal: "1.600 - SUS", fontes_recursos: "1.600 - SUS", principal_funcao: "Saúde", principal_programa: "PROGRAMA SAUDE", principal_acao: "ACAO SAUDE" }

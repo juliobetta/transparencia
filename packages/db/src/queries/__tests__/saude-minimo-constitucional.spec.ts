@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   cleanupFixtures,
   createFixturePortalSlug,
+  seedAnoRecente,
   seedSaudeMinimo,
 } from "../../../tests/fixtures/seed";
 import { getSaudeMinimoConstitucional } from "../saude-minimo-constitucional";
@@ -48,6 +49,28 @@ describe("getSaudeMinimoConstitucional", () => {
     expect([resultado.anoInicial, resultado.anoFinal]).toEqual([2023, 2024]);
   });
 
+  it("sinaliza transferências do SUS acima da despesa total só quando o 3.1 passa de 100%, sem alterar o valor", async () => {
+    await seedSaudeMinimo([
+      { portalSlug: PORTAL_A, ano: 2022, percentualTransferenciasSaude: 100 },
+      { portalSlug: PORTAL_A, ano: 2023, percentualTransferenciasSaude: 125.2 },
+      { portalSlug: PORTAL_A, ano: 2024, percentualTransferenciasSaude: null },
+    ]);
+
+    const anoDe = async (ano: number) =>
+      (await getSaudeMinimoConstitucional({ portalSlug: PORTAL_A, ano })).atual;
+
+    expect(await anoDe(2023)).toMatchObject({
+      percentualTransferenciasSaude: 125.2,
+      transferenciasSaudeAcimaDaDespesaTotal: true,
+    });
+    expect((await anoDe(2022))?.transferenciasSaudeAcimaDaDespesaTotal).toBe(
+      false,
+    );
+    expect((await anoDe(2024))?.transferenciasSaudeAcimaDaDespesaTotal).toBe(
+      false,
+    );
+  });
+
   it("marca abaixo do mínimo sem tratar como zero", async () => {
     await seedSaudeMinimo({
       portalSlug: PORTAL_A,
@@ -84,6 +107,87 @@ describe("getSaudeMinimoConstitucional", () => {
     expect(resultado.minimo.resultado).toBe("parcial");
     expect(resultado.atual?.situacao).toBe("parcial");
     expect(resultado.serie).toEqual([]);
+  });
+
+  it("ano parcial com aplicado zerado e 3.1 absurdo vira dados_incompletos e anula os números do ano", async () => {
+    await seedSaudeMinimo({
+      portalSlug: PORTAL_A,
+      ano: 2026,
+      periodo: 4,
+      situacao: "parcial",
+      transmissaoIncompleta: true,
+      percentualAplicadoSaude: 0,
+      despesaSaudePorHabitante: 9.07,
+      percentualTransferenciasSaude: 7673.15,
+      minimoAplicacaoSaudePercentual: 15,
+      cumpreMinimo: null,
+    });
+
+    const resultado = await getSaudeMinimoConstitucional({
+      portalSlug: PORTAL_A,
+      ano: 2026,
+    });
+
+    expect(resultado.minimo.resultado).toBe("dados_incompletos");
+    expect(resultado.minimo.percentualAplicado).toBeNull();
+    expect(resultado.minimo.comparavel).toBe(false);
+    expect(resultado.minimo.mesesCobertos).toBeNull();
+    expect(resultado.atual?.anoEmTransmissaoIncompleta).toBe(true);
+    expect(resultado.atual?.percentualAplicadoSaude).toBeNull();
+    expect(resultado.atual?.despesaSaudePorHabitante).toBeNull();
+    expect(resultado.atual?.percentualTransferenciasSaude).toBeNull();
+    expect(resultado.atual?.transferenciasSaudeAcimaDaDespesaTotal).toBe(false);
+    expect(resultado.serie).toEqual([]);
+  });
+
+  it("aplicado zerado com 3.1 e gasto por habitante plausíveis também é dados_incompletos", async () => {
+    await seedSaudeMinimo({
+      portalSlug: PORTAL_A,
+      ano: 2026,
+      periodo: 5,
+      situacao: "parcial",
+      transmissaoIncompleta: true,
+      percentualAplicadoSaude: 0,
+      despesaSaudePorHabitante: 844.24,
+      percentualTransferenciasSaude: 59.29,
+      minimoAplicacaoSaudePercentual: 15,
+      cumpreMinimo: null,
+    });
+
+    const resultado = await getSaudeMinimoConstitucional({
+      portalSlug: PORTAL_A,
+      ano: 2026,
+    });
+
+    expect(resultado.minimo.resultado).toBe("dados_incompletos");
+    expect(resultado.atual?.despesaSaudePorHabitante).toBeNull();
+    expect(resultado.atual?.percentualTransferenciasSaude).toBeNull();
+  });
+
+  it("3.1 acima de 100% com aplicado normal no ano parcial continua parcial e mantém o número e a nota", async () => {
+    await seedSaudeMinimo({
+      portalSlug: PORTAL_A,
+      ano: 2026,
+      periodo: 4,
+      situacao: "parcial",
+      transmissaoIncompleta: false,
+      percentualAplicadoSaude: 21.36,
+      despesaSaudePorHabitante: 768.5,
+      percentualTransferenciasSaude: 108.56,
+      minimoAplicacaoSaudePercentual: 15,
+      cumpreMinimo: null,
+    });
+
+    const resultado = await getSaudeMinimoConstitucional({
+      portalSlug: PORTAL_A,
+      ano: 2026,
+    });
+
+    expect(resultado.minimo.resultado).toBe("parcial");
+    expect(resultado.minimo.percentualAplicado).toBe(21.36);
+    expect(resultado.atual?.anoEmTransmissaoIncompleta).toBe(false);
+    expect(resultado.atual?.percentualTransferenciasSaude).toBe(108.56);
+    expect(resultado.atual?.transferenciasSaudeAcimaDaDespesaTotal).toBe(true);
   });
 
   it("devolve indeterminado quando as vias divergem e cita os indicadores", async () => {
@@ -236,5 +340,30 @@ describe("getSaudeMinimoConstitucional", () => {
 
     expect(resultado.serie.map((item) => item.ano)).toEqual([2020, 2021, 2022]);
     expect([resultado.anoInicial, resultado.anoFinal]).toEqual([2020, 2022]);
+  });
+
+  it("oculta o 3.1 divergente acima do limiar em ano anterior ao recente e mantém o do ano recente", async () => {
+    await seedAnoRecente(PORTAL_A, 2025);
+    const divergente = (ano: number) =>
+      seedSaudeMinimo({
+        portalSlug: PORTAL_A,
+        ano,
+        percentualAplicadoSaude: 20,
+        percentualTransferenciasSaude: 18,
+        percentualTransferenciasSaudeTabnet: 40,
+        divergenciaEntreVias: true,
+        divergenciaTransferenciasAcimaDoLimiar: true,
+      });
+    await divergente(2024);
+    await divergente(2025);
+
+    const anoDe = async (ano: number) =>
+      (await getSaudeMinimoConstitucional({ portalSlug: PORTAL_A, ano })).atual;
+
+    expect(await anoDe(2024)).toMatchObject({
+      ocultoPorAnoAnterior: true,
+      motivoOcultacao: "valores_inconsistentes_entre_si",
+    });
+    expect((await anoDe(2025))?.ocultoPorAnoAnterior).toBe(false);
   });
 });

@@ -1,0 +1,13 @@
+slug: sao-sebastiao-do-alto-rj
+display_name: Prefeitura de São Sebastião do Alto
+uf: RJ
+cod_ibge: 3305307
+portal_url: ''
+base_host: ''
+cidade_clean: SAO SEBASTIAO DO ALTO
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/sao-sebastiao-do-alto-rj.jpg
+cnpj_prefeitura: '28645786000113'

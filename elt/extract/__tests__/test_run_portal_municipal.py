@@ -40,11 +40,7 @@ def harness(monkeypatch, tmp_path):
         load_orgaos=lambda: {1: "Prefeitura"},
     )
     monkeypatch.setattr(extract_run.PortalConfig, "load", lambda slug: portal)
-    monkeypatch.setattr(
-        extract_run,
-        "importlib",
-        SimpleNamespace(import_module=lambda name: SimpleNamespace(ENDPOINT_CONFIGS=endpoints)),
-    )
+    monkeypatch.setattr(extract_run, "endpoint_configs_for", lambda portal: endpoints)
     farmacia_calls = []
     monkeypatch.setattr(
         "elt.extract.farmacia_sus.FarmaciaSusExtractor",

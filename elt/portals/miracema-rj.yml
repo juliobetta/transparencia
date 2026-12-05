@@ -1,0 +1,13 @@
+slug: miracema-rj
+display_name: Prefeitura de Miracema
+uf: RJ
+cod_ibge: 3303005
+portal_url: ''
+base_host: ''
+cidade_clean: MIRACEMA
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/miracema-rj.jpg
+cnpj_prefeitura: '29114121000146'

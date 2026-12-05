@@ -1,0 +1,28 @@
+portal_slug,dominio,ano,periodicidade,periodo,classificacao,nota
+angra-dos-reis-rj,divida,2021,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+barra-do-pirai-rj,divida,2023,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+barra-mansa-rj,divida,2021,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+barra-mansa-rj,divida,2021,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+barra-mansa-rj,divida,2022,quadrimestral,2,indeterminado,"receita 383,1 mi vs mediana 682,0 mi da série não marcada (56%): a evidência não decide"
+barra-mansa-rj,divida,2022,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+barra-mansa-rj,divida,2023,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+barra-mansa-rj,divida,2023,quadrimestral,3,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+barra-mansa-rj,divida,2024,quadrimestral,1,erro_da_fonte,"receita 133,6 mi vs mediana 864,2 mi da série não marcada (15%): receita lançada parcial; percentual distorcido pelo denominador"
+barra-mansa-rj,divida,2024,quadrimestral,2,erro_da_fonte,"receita 409,5 mi vs mediana 882,5 mi da série não marcada (46%): receita lançada parcial; percentual distorcido pelo denominador"
+barra-mansa-rj,pessoal,2022,quadrimestral,2,indeterminado,"receita 383,1 mi vs mediana 715,4 mi da série não marcada (54%); gasto 304,8 mi (106% da mediana): a evidência não decide"
+barra-mansa-rj,pessoal,2024,quadrimestral,1,erro_da_fonte,"receita 133,6 mi vs mediana 794,0 mi da série não marcada (17%); gasto 292,4 mi (81% da mediana): receita lançada parcial; gasto estável"
+barra-mansa-rj,pessoal,2024,quadrimestral,2,indeterminado,"receita 409,5 mi vs mediana 845,8 mi da série não marcada (48%); gasto 299,5 mi (73% da mediana): a evidência não decide"
+porto-real-rj,divida,2021,semestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+porto-real-rj,divida,2021,semestral,2,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+porto-real-rj,divida,2022,semestral,2,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+porto-real-rj,divida,2023,semestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+porto-real-rj,divida,2023,semestral,2,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+rio-claro-rj,divida,2021,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+rio-claro-rj,divida,2026,quadrimestral,1,erro_da_fonte,"receita 35,6 mi vs mediana 196,3 mi da série não marcada (18%): receita lançada parcial; percentual distorcido pelo denominador"
+rio-claro-rj,divida,2026,quadrimestral,2,erro_da_fonte,"RCL de 12 meses soma só 6 meses informados no RREO Anexo 03 (123,80 mi); média mensal 20,6 mi; previsão 2026 246,3 mi"
+rio-claro-rj,pessoal,2026,quadrimestral,1,erro_da_fonte,"receita 35,3 mi vs mediana 195,7 mi da série não marcada (18%); gasto 101,9 mi (107% da mediana): receita lançada parcial; gasto estável"
+rio-claro-rj,pessoal,2026,quadrimestral,2,erro_da_fonte,"RCL de 12 meses soma só 6 meses informados no RREO Anexo 03 (123,80 mi); média mensal 20,6 mi; previsão 2026 246,3 mi"
+valenca-rj,divida,2021,quadrimestral,1,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+valenca-rj,divida,2021,quadrimestral,2,erro_da_fonte,limite em reais do Siconfi destoa 100.0% do limite legal sobre a mesma receita
+valenca-rj,divida,2024,quadrimestral,1,erro_da_fonte,"receita 58,1 mi vs mediana 348,1 mi da série não marcada (17%): receita lançada parcial; percentual distorcido pelo denominador"
+valenca-rj,pessoal,2024,quadrimestral,1,indeterminado,"receita 57,0 mi vs mediana 344,3 mi da série não marcada (17%); gasto 114,0 mi (78% da mediana): a evidência não decide"

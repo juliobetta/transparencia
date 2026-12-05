@@ -1,0 +1,13 @@
+slug: teresopolis-rj
+display_name: Prefeitura de Teresópolis
+uf: RJ
+cod_ibge: 3305802
+portal_url: ''
+base_host: ''
+cidade_clean: TERESOPOLIS
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/teresopolis-rj.svg
+cnpj_prefeitura: '29138369000147'

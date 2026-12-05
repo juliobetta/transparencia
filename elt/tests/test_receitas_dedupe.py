@@ -45,7 +45,7 @@ _SQL_FOLHAS = """
 """
 
 
-PORTAIS = ["porciuncula_prefeitura", "natividade_prefeitura"]
+PORTAIS = ["porciuncula-rj", "natividade-rj"]
 
 
 @pytest.fixture(params=PORTAIS)

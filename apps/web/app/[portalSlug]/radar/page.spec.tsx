@@ -23,6 +23,7 @@ function makeRaw(overrides: Partial<RawData> = {}): RawData {
     } as unknown as RawData["portalConfig"],
     entidades: [],
     alertas: [],
+    semProvedorMunicipal: false,
     entidade: undefined,
     ...overrides,
   };
@@ -51,6 +52,33 @@ describe("RadarPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("cidade sem provedor municipal: aviso informativo com links, nunca 'Plena Conformidade'", async () => {
+    loadRadarDataMock.mockResolvedValue(
+      makeRaw({ alertas: [], semProvedorMunicipal: true }),
+    );
+
+    const page = await RadarPage({
+      params: Promise.resolve({ portalSlug: "porciuncula" }),
+      searchParams: Promise.resolve({}),
+    });
+
+    const { container } = render(page);
+
+    expect(
+      screen.getByText("Ainda não analisamos esta cidade"),
+    ).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/Plena Conformidade/);
+    expect(screen.queryByTestId("radar-empty-state")).toBeNull();
+    expect(screen.getByRole("link", { name: "Saúde" })).toHaveAttribute(
+      "href",
+      "/porciuncula/saude",
+    );
+    expect(screen.getByRole("link", { name: "Educação" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Licitações" }),
+    ).toBeInTheDocument();
+  });
+
   it("renderiza seções anuais cronológicas, barra de âncoras e cards de alerta", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-10-31T12:00:00"));
@@ -70,6 +98,7 @@ describe("RadarPage", () => {
             mesInicial: 1,
             mesFinal: 12,
             licitacaoNumero: null,
+            numeroControlePncp: null,
             metodoDeteccao: "limite_normativo",
           },
           {
@@ -85,6 +114,7 @@ describe("RadarPage", () => {
             mesInicial: 12,
             mesFinal: 12,
             licitacaoNumero: null,
+            numeroControlePncp: null,
             metodoDeteccao: "iqr_estoque",
           },
         ],

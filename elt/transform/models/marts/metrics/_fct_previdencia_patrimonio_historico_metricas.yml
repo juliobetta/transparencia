@@ -85,20 +85,20 @@ unit_tests:
     given:
       - input: ref('dim_portais')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", cod_ibge: 3304102 }
+          - { portal_slug: "porciuncula-rj", cod_ibge: 3304102 }
       - input: ref('stg_siconfi__msc_patrimonial')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", cod_ibge: 3304102, ano: 2024, mes_referencia: 12, conta_contabil: "114110100", poder_orgao: "10132", saldo_valor: 10000000.00 }
-          - { portal_slug: "porciuncula_prefeitura", cod_ibge: 3304102, ano: 2025, mes_referencia: 12, conta_contabil: "111110200", poder_orgao: "10132", saldo_valor: 1000000.00 }
-          - { portal_slug: "porciuncula_prefeitura", cod_ibge: 3304102, ano: 2025, mes_referencia: 12, conta_contabil: "121310902", poder_orgao: "10132", saldo_valor: 8000000.00 }
+          - { portal_slug: "porciuncula-rj", cod_ibge: 3304102, ano: 2024, mes_referencia: 12, conta_contabil: "114110100", poder_orgao: "10132", saldo_valor: 10000000.00 }
+          - { portal_slug: "porciuncula-rj", cod_ibge: 3304102, ano: 2025, mes_referencia: 12, conta_contabil: "111110200", poder_orgao: "10132", saldo_valor: 1000000.00 }
+          - { portal_slug: "porciuncula-rj", cod_ibge: 3304102, ano: 2025, mes_referencia: 12, conta_contabil: "121310902", poder_orgao: "10132", saldo_valor: 8000000.00 }
           # Registro de outro órgão (deve ser descartado)
-          - { portal_slug: "porciuncula_prefeitura", cod_ibge: 3304102, ano: 2025, mes_referencia: 12, conta_contabil: "111110200", poder_orgao: "10131", saldo_valor: 5000000.00 }
+          - { portal_slug: "porciuncula-rj", cod_ibge: 3304102, ano: 2025, mes_referencia: 12, conta_contabil: "111110200", poder_orgao: "10131", saldo_valor: 5000000.00 }
           # Mês intermediário de 2025 (deve ser descartado pelo max(mes_referencia))
-          - { portal_slug: "porciuncula_prefeitura", cod_ibge: 3304102, ano: 2025, mes_referencia: 6, conta_contabil: "111110200", poder_orgao: "10132", saldo_valor: 500000.00 }
+          - { portal_slug: "porciuncula-rj", cod_ibge: 3304102, ano: 2025, mes_referencia: 6, conta_contabil: "111110200", poder_orgao: "10132", saldo_valor: 500000.00 }
     expect:
       rows:
-        - { portal_slug: "porciuncula_prefeitura", ano: 2024, mes_referencia: 12, saldo_caixa: 0.00, saldo_aplicacoes: 10000000.00, patrimonio_total: 10000000.00, inconsistencia_declaracao_flag: false, variacao_abs: null, variacao_pct: null }
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, mes_referencia: 12, saldo_caixa: 1000000.00, saldo_aplicacoes: 8000000.00, patrimonio_total: 9000000.00, inconsistencia_declaracao_flag: false, variacao_abs: -1000000.00, variacao_pct: -10.0 }
+        - { portal_slug: "porciuncula-rj", ano: 2024, mes_referencia: 12, saldo_caixa: 0.00, saldo_aplicacoes: 10000000.00, patrimonio_total: 10000000.00, inconsistencia_declaracao_flag: false, variacao_abs: null, variacao_pct: null }
+        - { portal_slug: "porciuncula-rj", ano: 2025, mes_referencia: 12, saldo_caixa: 1000000.00, saldo_aplicacoes: 8000000.00, patrimonio_total: 9000000.00, inconsistencia_declaracao_flag: false, variacao_abs: -1000000.00, variacao_pct: -10.0 }
 
   - name: test_previdencia_patrimonio_inconsistencia_quebra_serie
     description: "Valida detecção de inconsistência contábil de declaração e quebra de série nas variações"
@@ -106,16 +106,16 @@ unit_tests:
     given:
       - input: ref('dim_portais')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", cod_ibge: 3304102 }
+          - { portal_slug: "porciuncula-rj", cod_ibge: 3304102 }
       - input: ref('stg_siconfi__msc_patrimonial')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", cod_ibge: 3304102, ano: 2021, mes_referencia: 12, conta_contabil: "114110100", poder_orgao: "10132", saldo_valor: 20000000.00 }
-          - { portal_slug: "porciuncula_prefeitura", cod_ibge: 3304102, ano: 2022, mes_referencia: 12, conta_contabil: "111110200", poder_orgao: "10132", saldo_valor: 500000.00 }
-          - { portal_slug: "porciuncula_prefeitura", cod_ibge: 3304102, ano: 2023, mes_referencia: 12, conta_contabil: "114110100", poder_orgao: "10132", saldo_valor: 15000000.00 }
-          - { portal_slug: "porciuncula_prefeitura", cod_ibge: 3304102, ano: 2024, mes_referencia: 12, conta_contabil: "114110100", poder_orgao: "10132", saldo_valor: 12000000.00 }
+          - { portal_slug: "porciuncula-rj", cod_ibge: 3304102, ano: 2021, mes_referencia: 12, conta_contabil: "114110100", poder_orgao: "10132", saldo_valor: 20000000.00 }
+          - { portal_slug: "porciuncula-rj", cod_ibge: 3304102, ano: 2022, mes_referencia: 12, conta_contabil: "111110200", poder_orgao: "10132", saldo_valor: 500000.00 }
+          - { portal_slug: "porciuncula-rj", cod_ibge: 3304102, ano: 2023, mes_referencia: 12, conta_contabil: "114110100", poder_orgao: "10132", saldo_valor: 15000000.00 }
+          - { portal_slug: "porciuncula-rj", cod_ibge: 3304102, ano: 2024, mes_referencia: 12, conta_contabil: "114110100", poder_orgao: "10132", saldo_valor: 12000000.00 }
     expect:
       rows:
-        - { portal_slug: "porciuncula_prefeitura", ano: 2021, mes_referencia: 12, saldo_caixa: 0.00, saldo_aplicacoes: 20000000.00, patrimonio_total: 20000000.00, inconsistencia_declaracao_flag: false, variacao_abs: null, variacao_pct: null }
-        - { portal_slug: "porciuncula_prefeitura", ano: 2022, mes_referencia: 12, saldo_caixa: 500000.00, saldo_aplicacoes: 0.00, patrimonio_total: 500000.00, inconsistencia_declaracao_flag: true, variacao_abs: null, variacao_pct: null }
-        - { portal_slug: "porciuncula_prefeitura", ano: 2023, mes_referencia: 12, saldo_caixa: 0.00, saldo_aplicacoes: 15000000.00, patrimonio_total: 15000000.00, inconsistencia_declaracao_flag: false, variacao_abs: null, variacao_pct: null }
-        - { portal_slug: "porciuncula_prefeitura", ano: 2024, mes_referencia: 12, saldo_caixa: 0.00, saldo_aplicacoes: 12000000.00, patrimonio_total: 12000000.00, inconsistencia_declaracao_flag: false, variacao_abs: -3000000.00, variacao_pct: -20.0 }
+        - { portal_slug: "porciuncula-rj", ano: 2021, mes_referencia: 12, saldo_caixa: 0.00, saldo_aplicacoes: 20000000.00, patrimonio_total: 20000000.00, inconsistencia_declaracao_flag: false, variacao_abs: null, variacao_pct: null }
+        - { portal_slug: "porciuncula-rj", ano: 2022, mes_referencia: 12, saldo_caixa: 500000.00, saldo_aplicacoes: 0.00, patrimonio_total: 500000.00, inconsistencia_declaracao_flag: true, variacao_abs: null, variacao_pct: null }
+        - { portal_slug: "porciuncula-rj", ano: 2023, mes_referencia: 12, saldo_caixa: 0.00, saldo_aplicacoes: 15000000.00, patrimonio_total: 15000000.00, inconsistencia_declaracao_flag: false, variacao_abs: null, variacao_pct: null }
+        - { portal_slug: "porciuncula-rj", ano: 2024, mes_referencia: 12, saldo_caixa: 0.00, saldo_aplicacoes: 12000000.00, patrimonio_total: 12000000.00, inconsistencia_declaracao_flag: false, variacao_abs: -3000000.00, variacao_pct: -20.0 }

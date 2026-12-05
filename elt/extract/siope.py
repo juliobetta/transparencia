@@ -7,7 +7,7 @@ A API é interna e não documentada: toda resposta é validada antes de gravar e
 divergência encerra a coleta sem gerar arquivo (ver `SiopeError`).
 
 Cada município é pedido sozinho. Em lote, a API devolve a média dos municípios com
-`codEnte` zerado (verificado em 2026-11-01: Porciúncula 16.789,15 e Natividade 19.463,73
+`codEnte` zerado (verificado em 2026-11-01 com duas cidades: 16.789,15 e 19.463,73
 viram 18.126,44 em lote), então o lote não serve para ler cada município.
 """
 
@@ -38,7 +38,7 @@ TIPO_PERIODO_BIMESTRAL_CODIGO = "bimestral"
 # o `numPeri` pedido. Ano em andamento volta sem linhas (verificado em 2026-11-01).
 PERIODO_ANUAL = 6
 # Na consulta bimestral a API devolve o valor ACUMULADO no ano até o bimestre (verificado em 2026-11-01 em
-# Porciúncula: 4.9 de 2026 = 4.836,80 / 7.804,75 / 11.325,75 nos bimestres 2 a 4; 5º e 6º ainda sem linhas) e
+# uma cidade: 4.9 de 2026 = 4.836,80 / 7.804,75 / 11.325,75 nos bimestres 2 a 4; 5º e 6º ainda sem linhas) e
 # pode omitir um indicador em bimestres iniciais. Só o ano sem fechamento usa bimestres parciais (1 a 5).
 PERIODOS_PARCIAIS = (1, 2, 3, 4, 5)
 UNIDADE_POR_TIPO_VALOR = {"P": "percentual", "M": "monetario"}
@@ -58,6 +58,10 @@ CAMPOS_LINHA = ("codEnte", "numAno", "numPeri", "codIndi", "codExib", "valIndi")
 
 class SiopeError(RuntimeError):
     """Resposta inesperada, incompleta ou indisponível: a coleta termina sem gerar nenhum arquivo."""
+
+
+class SiopeSemDadosError(SiopeError):
+    """A API respondeu no formato esperado, mas sem nenhum dado do município: falta na fonte, não falha de coleta."""
 
 
 def codigo_siope(cod_ibge: int) -> str:
@@ -267,7 +271,7 @@ class SiopeExtractor:
         if sem_dado:
             logger.warning("SIOPE sem dados para %s nos anos %s; nada gravado para eles", portal.slug, sem_dado)
         if not anuais and not parciais:
-            raise SiopeError(f"SIOPE sem nenhum dado para {portal.slug} nos anos {anos}")
+            raise SiopeSemDadosError(f"SIOPE sem nenhum dado para {portal.slug} nos anos {anos}")
 
         coletado_em = datetime.now(timezone.utc).isoformat()
         return [

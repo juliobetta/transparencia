@@ -10,15 +10,21 @@ const anoBase: SaudeMinimoAnoDTO = {
   ano: 2024,
   periodo: 6,
   situacao: "encerrado",
+  anoEmTransmissaoIncompleta: false,
   percentualAplicadoSaude: 21.4,
   despesaSaudePorHabitante: 1500,
   percentualTransferenciasSaude: 40,
+  percentualTransferenciasSaudeTabnet: 40,
+  divergenciaTransferenciasAcimaDoLimiar: false,
+  transferenciasSaudeAcimaDaDespesaTotal: false,
   receitaImpostosTransferenciasConstitucionais: 50_000_000,
   despesaRecursosProprios: 10_700_000,
   despesaTotalSaude: 30_000_000,
   divergenciaEntreVias: false,
   indicadoresDivergentes: [],
   coletadoEm: "2026-11-01T10:00:00.000Z",
+  ocultoPorAnoAnterior: false,
+  motivoOcultacao: null,
 };
 
 const base: SaudeMinimoConstitucionalDTO = {
@@ -155,6 +161,137 @@ describe("SaudeMinimoDestaque", () => {
       screen.getByText(/não tem dado de saúde publicado para 2026/),
     ).toBeTruthy();
     expect(screen.queryByTestId("saude-minimo-ver-detalhes")).toBeNull();
+  });
+
+  it("nota de transferências acima de 100% aparece só quando a flag vem ligada, e avisa se o ano está em andamento", () => {
+    const acima = (situacao: "encerrado" | "parcial") => ({
+      ...base,
+      atual: {
+        ...anoBase,
+        situacao,
+        percentualTransferenciasSaude: 125.2,
+        transferenciasSaudeAcimaDaDespesaTotal: true,
+      },
+    });
+    const { unmount } = render(
+      <SaudeMinimoDestaque minimoSaude={acima("encerrado")} />,
+    );
+    fireEvent.click(screen.getByTestId("saude-minimo-ver-detalhes"));
+    const nota = screen.getByTestId("nota-transferencias-acima").textContent;
+    expect(nota).toMatch(/passa de 100% porque a Prefeitura recebeu do SUS/);
+    expect(nota).not.toMatch(/em andamento/);
+    expect(screen.getByText(/125,20%/)).toBeTruthy();
+    unmount();
+
+    const parcial = render(
+      <SaudeMinimoDestaque minimoSaude={acima("parcial")} />,
+    );
+    fireEvent.click(screen.getByTestId("saude-minimo-ver-detalhes"));
+    expect(screen.getByTestId("nota-transferencias-acima").textContent).toMatch(
+      /ano ainda está em andamento/,
+    );
+    parcial.unmount();
+
+    render(<SaudeMinimoDestaque minimoSaude={base} />);
+    fireEvent.click(screen.getByTestId("saude-minimo-ver-detalhes"));
+    expect(screen.queryByTestId("nota-transferencias-acima")).toBeNull();
+  });
+
+  it("dados do ano incompletos: aviso neutro, sem percentual, sem barra e sem a nota de mais de 100%", () => {
+    render(
+      <SaudeMinimoDestaque
+        minimoSaude={{
+          ...base,
+          ano: 2026,
+          atual: {
+            ...anoBase,
+            ano: 2026,
+            periodo: 4,
+            situacao: "parcial",
+            anoEmTransmissaoIncompleta: true,
+            percentualAplicadoSaude: null,
+            despesaSaudePorHabitante: null,
+            percentualTransferenciasSaude: null,
+            transferenciasSaudeAcimaDaDespesaTotal: false,
+          },
+          minimo: {
+            ...base.minimo,
+            percentualAplicado: null,
+            resultado: "dados_incompletos",
+            comparavel: false,
+            mesesCobertos: null,
+          },
+          serie: [],
+        }}
+        isCurrentYear
+      />,
+    );
+
+    expect(screen.getByText("Dados de 2026 ainda incompletos")).toBeTruthy();
+    const aviso = screen.getByText(/ainda não tem os dados completos de 2026/);
+    expect(aviso.textContent).toMatch(
+      /Isso não quer dizer que a Prefeitura deixou de gastar com saúde/,
+    );
+    expect(aviso.textContent).not.toMatch(
+      /Aguardando envio|ainda está enviando/,
+    );
+    expect(screen.queryByRole("meter", { hidden: true })).toBeNull();
+    expect(screen.queryByText(/Exigido por lei/)).toBeNull();
+    expect(screen.queryByText(/Valor parcial de 2026/)).toBeNull();
+    expect(screen.queryByText(/%/, { selector: ".stat-value-lg" })).toBeNull();
+    fireEvent.click(screen.getByTestId("saude-minimo-ver-detalhes"));
+    expect(screen.queryByTestId("nota-transferencias-acima")).toBeNull();
+  });
+
+  it("nota de divergência do SIOPS só aparece acima do limiar, com as duas consultas", () => {
+    const divergente = {
+      ...base,
+      atual: {
+        ...anoBase,
+        percentualTransferenciasSaude: 73.92,
+        percentualTransferenciasSaudeTabnet: 50.78,
+        divergenciaTransferenciasAcimaDoLimiar: true,
+      },
+    };
+    const { unmount } = render(
+      <SaudeMinimoDestaque minimoSaude={divergente} />,
+    );
+    fireEvent.click(screen.getByTestId("saude-minimo-ver-detalhes"));
+    const nota = screen.getByTestId("nota-divergencia-siops").textContent;
+    expect(nota).toMatch(/50,78%/);
+    expect(nota).toMatch(/73,92%/);
+    expect(nota).toMatch(/Ainda não sabemos o motivo/);
+    unmount();
+
+    render(<SaudeMinimoDestaque minimoSaude={base} />);
+    fireEvent.click(screen.getByTestId("saude-minimo-ver-detalhes"));
+    expect(screen.queryByTestId("nota-divergencia-siops")).toBeNull();
+  });
+
+  it("indicador 3.1 de ano anterior ao recente some, com o motivo, e os outros indicadores ficam", () => {
+    const oculto = {
+      ...base,
+      atual: {
+        ...anoBase,
+        percentualTransferenciasSaude: 211.27,
+        percentualTransferenciasSaudeTabnet: 18.44,
+        divergenciaTransferenciasAcimaDoLimiar: true,
+        transferenciasSaudeAcimaDaDespesaTotal: true,
+        ocultoPorAnoAnterior: true,
+        motivoOcultacao: "valores_inconsistentes_entre_si" as const,
+      },
+    };
+    const { container } = render(<SaudeMinimoDestaque minimoSaude={oculto} />);
+    fireEvent.click(screen.getByTestId("saude-minimo-ver-detalhes"));
+
+    expect(screen.getByTestId("nota-indicador-oculto").textContent).toMatch(
+      /^Não mostramos este indicador neste ano/,
+    );
+    expect(screen.getByText("não mostrado")).toBeTruthy();
+    expect(container.textContent).not.toMatch(/211,27|18,44/);
+    expect(screen.queryByTestId("nota-divergencia-siops")).toBeNull();
+    expect(screen.queryByTestId("nota-transferencias-acima")).toBeNull();
+    expect(screen.getByText(/Despesa total com saúde/)).toBeTruthy();
   });
 
   it("detalhes mostram a memória de cálculo e o intervalo dos anos fechados", () => {

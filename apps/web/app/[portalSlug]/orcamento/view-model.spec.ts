@@ -6,7 +6,7 @@ type RawData = Awaited<ReturnType<typeof loadOrcamentoData>>;
 
 function makeRaw(overrides: Record<string, unknown> = {}): RawData {
   return {
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     context: {
       selectedYear: 2024,
       isCurrentYear: false,
@@ -82,5 +82,41 @@ describe("buildOrcamentoViewModel", () => {
       }),
     );
     expect(vm.funcItems[0].funcao).toBe("Grande");
+  });
+
+  it("a dívida segue o ano escolhido e some com um órgão filtrado", () => {
+    const lrfDivida = {
+      ano: 2024,
+      rgf: { periodo: 3, statusDivida: "abaixo_do_alerta" },
+      baseLegalLimite: null,
+    };
+    expect(
+      buildOrcamentoViewModel(makeRaw({ lrfDivida })).divida?.periodo,
+    ).toBe(3);
+    expect(buildOrcamentoViewModel(makeRaw()).divida).toBeNull();
+    expect(
+      buildOrcamentoViewModel(
+        makeRaw({
+          lrfDivida,
+          context: {
+            selectedYear: 2024,
+            isCurrentYear: false,
+            entidadesIds: ["1"],
+          },
+        }),
+      ).divida,
+    ).toBeNull();
+  });
+
+  it("a dívida sobrevive ao cache, que guarda o dado bruto como JSON", () => {
+    const raw = makeRaw({
+      lrfDivida: {
+        ano: 2024,
+        rgf: { periodo: 3, statusDivida: "abaixo_do_alerta" },
+        baseLegalLimite: null,
+      },
+    });
+    const cached = JSON.parse(JSON.stringify(raw)) as typeof raw;
+    expect(buildOrcamentoViewModel(cached).divida?.periodo).toBe(3);
   });
 });

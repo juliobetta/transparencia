@@ -81,7 +81,7 @@ describe("POST /api/push/dispatch", () => {
         Authorization: "Bearer test-internal-secret",
       },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         // title e body ausentes
       }),
     });
@@ -111,10 +111,10 @@ describe("POST /api/push/dispatch", () => {
         Authorization: "Bearer test-internal-secret",
       },
       body: JSON.stringify({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         title: "Atualização de Receitas",
         body: "Dados do 2º quadrimestre",
-        url: "/porciuncula_prefeitura/receitas",
+        url: "/porciuncula-rj/receitas",
         topic: "extracoes",
         dryRun: false,
       }),
@@ -126,10 +126,10 @@ describe("POST /api/push/dispatch", () => {
     expect(data).toEqual(mockResult);
 
     expect(mockDispatchPushNotification).toHaveBeenCalledWith({
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       title: "Atualização de Receitas",
       body: "Dados do 2º quadrimestre",
-      url: "/porciuncula_prefeitura/receitas",
+      url: "/porciuncula-rj/receitas",
       topic: "extracoes",
       dryRun: false,
     });

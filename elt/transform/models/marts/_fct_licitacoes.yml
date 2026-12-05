@@ -77,7 +77,19 @@ models:
         data_type: text
       - name: fonte_objeto
         data_type: text
-        description: "Origem do objeto enriquecido: pncp, contrato_local, tce_rj ou municipal"
+        description: "Origem do objeto: pncp, contrato_local, tce_rj, municipal ou empenhos_do_portal (licitação derivada dos empenhos, sem registro na lista)"
+        tests:
+          - accepted_values:
+              values: ['pncp', 'contrato_local', 'tce_rj', 'municipal', 'empenhos_do_portal']
       - name: link_sistema_origem
         data_type: text
         description: "Link externo para sala de disputa ou sistema de origem no PNCP"
+      - name: valor_empenhado_liquido
+        data_type: numeric(15, 2)
+        description: "Soma dos empenhos líquidos do processo. Só existe na licitação derivada dos empenhos (fonte_objeto = empenhos_do_portal); nulo nas demais."
+      - name: valor_liquidado
+        data_type: numeric(15, 2)
+        description: "Soma liquidada dos empenhos do processo. Só na licitação derivada; nulo nas demais."
+      - name: valor_pago
+        data_type: numeric(15, 2)
+        description: "Soma paga dos empenhos do processo. Só na licitação derivada; nulo nas demais."

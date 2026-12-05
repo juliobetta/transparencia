@@ -4,6 +4,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 from elt.core.config import PortalConfig
 from elt.extract.siops import (
+    INDICADORES_SEM_TETO_PERCENTUAL,
+    INDICADORES_TABNET,
+    INDICADORES_TELA,
     VIA_CONSULTA_ANO,
     VIA_TABNET,
     SiopsError,
@@ -11,6 +14,7 @@ from elt.extract.siops import (
     codigo_siops,
     divergencias_entre_vias,
     extrair_siops,
+    extrair_siops_por_cidade,
     parse_consulta_ano,
     parse_tabnet,
     validar_faixa,
@@ -106,6 +110,75 @@ def test_validar_faixa_rejeita_percentual_fora_de_0_a_100_e_negativo():
         validar_faixa(Decimal("-1"), "monetario", "x")
 
 
+def test_validar_faixa_sem_teto_aceita_acima_de_100_e_continua_recusando_negativo():
+    assert validar_faixa(Decimal("134.79"), "percentual", "x", tem_teto=False) == Decimal("134.79")
+    assert validar_faixa(Decimal("1250.00"), "percentual", "x", tem_teto=False) == Decimal("1250.00")
+    with pytest.raises(SiopsError):
+        validar_faixa(Decimal("-0.01"), "percentual", "x", tem_teto=False)
+
+
+def test_so_percentual_da_tela_pode_ficar_sem_teto():
+    assert INDICADORES_SEM_TETO_PERCENTUAL == {"3.1"}
+    assert all(INDICADORES_TELA[codigo]["unidade"] == "percentual" for codigo in INDICADORES_SEM_TETO_PERCENTUAL)
+
+
+def test_parse_consulta_ano_le_transferencias_do_sus_acima_de_100_como_a_fonte_devolve():
+    valores = {"2.1": "R$ 1.240,84", "3.1": "134,79         %", "3.2": "25,43         %"}
+
+    dados = parse_consulta_ano(_consulta(ano=2026, bimestre=5, valores=valores), "330410", 2026, 5)
+
+    assert dados == {"2.1": Decimal("1240.84"), "3.1": Decimal("134.79"), "3.2": Decimal("25.43")}
+
+
+def test_extrair_transferencias_do_sus_acima_de_100_nao_aborta_a_carga_e_grava_o_valor():
+    portal = PortalConfig.load("porciuncula-rj")
+    extrator = SiopsExtractor(min_interval_seconds=0)
+    ano_corrente = 2026
+
+    def consulta(cod_ibge, ano, periodo):
+        if ano < ano_corrente:
+            return {"2.1": Decimal("1"), "3.1": Decimal("134.79"), "3.2": Decimal("20.18")}
+        return {"2.1": Decimal("1"), "3.1": Decimal("134.79"), "3.2": Decimal("25.43")} if periodo == 5 else None
+
+    def tabnet(ano, incremento):
+        return {
+            "330410": Decimal("1250.00") if incremento == INDICADORES_TELA["3.1"]["incremento"] else Decimal("20.18")
+        }
+
+    with (
+        patch("elt.extract.siops.date") as data,
+        patch.object(SiopsExtractor, "baixar_tabnet", side_effect=tabnet),
+        patch.object(SiopsExtractor, "consultar_ano", side_effect=consulta),
+    ):
+        data.today.return_value.year = ano_corrente
+        linhas = extrator.extrair([portal], [2025, ano_corrente])
+
+    transferencias = {(item["ano"], item["via"]): item["valor"] for item in linhas if item["codigo_indicador"] == "3.1"}
+    assert transferencias == {
+        (2025, VIA_TABNET): Decimal("1250.00"),
+        (2025, VIA_CONSULTA_ANO): Decimal("134.79"),
+        (ano_corrente, VIA_CONSULTA_ANO): Decimal("134.79"),
+    }
+
+
+def test_extrair_minimo_de_saude_acima_de_100_continua_abortando_a_carga():
+    portal = PortalConfig.load("porciuncula-rj")
+    extrator = SiopsExtractor(min_interval_seconds=0)
+
+    with (
+        patch("elt.extract.siops.date") as data,
+        patch.object(SiopsExtractor, "baixar_tabnet", return_value={"330410": Decimal("20.18")}),
+        patch.object(
+            SiopsExtractor,
+            "consultar_ano",
+            return_value={"2.1": Decimal("1"), "3.1": Decimal("2"), "3.2": Decimal("100.01")},
+        ),
+    ):
+        data.today.return_value.year = 2026
+        with pytest.raises(SiopsError, match="fora da faixa"):
+            extrator.extrair([portal], [2025])
+
+
 def test_codigo_siops_remove_digito_verificador():
     assert codigo_siops(3304102) == "330410"
     with pytest.raises(SiopsError):
@@ -161,7 +234,7 @@ def test_vias_incompletas_aponta_so_valor_em_uma_via_e_nao_diverge():
 
 
 def test_tabnet_ainda_nao_publicado_aborta_com_mensagem_clara():
-    portal = PortalConfig.load("porciuncula_prefeitura")
+    portal = PortalConfig.load("porciuncula-rj")
     extrator = SiopsExtractor(min_interval_seconds=0)
     with (
         patch.object(extrator, "baixar_tabnet", side_effect=SiopsError("sem tabela")),
@@ -196,7 +269,7 @@ def test_post_http_nao_transitorio_falha_sem_repetir():
 
 
 def test_extrair_ano_fechado_grava_as_duas_vias_e_ano_corrente_so_o_bimestre_mais_avancado():
-    portal = PortalConfig.load("porciuncula_prefeitura")
+    portal = PortalConfig.load("porciuncula-rj")
     extrator = SiopsExtractor(min_interval_seconds=0)
     ano_corrente = 2026
 
@@ -223,7 +296,7 @@ def test_extrair_ano_fechado_grava_as_duas_vias_e_ano_corrente_so_o_bimestre_mai
 
 
 def test_extrair_ano_fechado_sem_transmissao_grava_nulo_nunca_zero():
-    portal = PortalConfig.load("porciuncula_prefeitura")
+    portal = PortalConfig.load("porciuncula-rj")
     with (
         patch.object(SiopsExtractor, "baixar_tabnet", return_value={"330410": None}),
         patch.object(SiopsExtractor, "consultar_ano", return_value=None),
@@ -233,7 +306,7 @@ def test_extrair_ano_fechado_sem_transmissao_grava_nulo_nunca_zero():
 
 
 def test_extrair_municipio_ausente_no_tabnet_falha():
-    portal = PortalConfig.load("porciuncula_prefeitura")
+    portal = PortalConfig.load("porciuncula-rj")
     with (
         patch.object(SiopsExtractor, "baixar_tabnet", return_value={"999999": Decimal("1")}),
         patch.object(SiopsExtractor, "consultar_ano", return_value=None),
@@ -243,14 +316,14 @@ def test_extrair_municipio_ausente_no_tabnet_falha():
 
 
 def test_extrair_siops_devolve_linhas_do_extrator():
-    portal = PortalConfig.load("porciuncula_prefeitura")
+    portal = PortalConfig.load("porciuncula-rj")
     extrator = MagicMock()
     extrator.extrair.return_value = [{"x": 1}, {"x": 2}]
     assert extrair_siops([portal], [2024], extractor=extrator) == [{"x": 1}, {"x": 2}]
 
 
 def test_extrair_divergencia_do_minimo_entre_vias_falha_e_a_dos_demais_so_avisa():
-    portal = PortalConfig.load("porciuncula_prefeitura")
+    portal = PortalConfig.load("porciuncula-rj")
 
     def consulta(percentual_aplicado, despesa_por_habitante):
         return lambda *_: {
@@ -270,3 +343,101 @@ def test_extrair_divergencia_do_minimo_entre_vias_falha_e_a_dos_demais_so_avisa(
         with patch.object(SiopsExtractor, "consultar_ano", side_effect=consulta("22.00", "10")):
             with pytest.raises(SiopsError, match="mínimo de saúde"):
                 SiopsExtractor(min_interval_seconds=0).extrair([portal], [2024])
+
+
+def _portal_sintetico(slug: str, cod_ibge: int) -> PortalConfig:
+    return PortalConfig(
+        slug=slug,
+        display_name=slug,
+        uf="ZZ",
+        portal_url="",
+        base_host="",
+        cidade_clean=slug,
+        ano_inicial=2024,
+        empresa_padrao="",
+        assets={},
+        cod_ibge=cod_ibge,
+    )
+
+
+PORTAL_ALFA = _portal_sintetico("alfa-zz", 9900011)
+PORTAL_BETA = _portal_sintetico("beta-zz", 9900029)
+PORTAL_GAMA = _portal_sintetico("gama-zz", 9900037)
+
+
+def _valores(percentual: str = "20.18"):
+    return {"2.1": Decimal("1"), "3.1": Decimal("2"), "3.2": Decimal(percentual)}
+
+
+def test_por_cidade_baixa_o_tabnet_uma_vez_por_ano_e_grava_so_cidades_completas_com_portal_slug():
+    tabnet = MagicMock(
+        return_value={"990001": Decimal("20.18"), "990002": Decimal("20.18"), "990003": Decimal("20.18")}
+    )
+    with (
+        patch.object(SiopsExtractor, "baixar_tabnet", tabnet),
+        patch.object(SiopsExtractor, "consultar_ano", return_value=_valores()),
+    ):
+        resultado = SiopsExtractor(min_interval_seconds=0).extrair_por_cidade([PORTAL_ALFA, PORTAL_BETA], [2024])
+
+    # Um download por indicador do TABNET e por ano, não por cidade.
+    assert tabnet.call_count == len(INDICADORES_TABNET)
+    assert resultado.erros == {}
+    assert set(resultado.linhas) == {"alfa-zz", "beta-zz"}
+    assert all(item["portal_slug"] == slug for slug, linhas in resultado.linhas.items() for item in linhas)
+
+
+def test_por_cidade_cidade_fora_do_tabnet_falha_sozinha_e_as_demais_seguem():
+    # O TABNET só tem a alfa e a gama: a beta (código de 6 dígitos ausente) não grava nada.
+    with (
+        patch.object(
+            SiopsExtractor, "baixar_tabnet", return_value={"990001": Decimal("20.18"), "990003": Decimal("20.18")}
+        ),
+        patch.object(SiopsExtractor, "consultar_ano", return_value=_valores()),
+    ):
+        resultado = SiopsExtractor(min_interval_seconds=0).extrair_por_cidade(
+            [PORTAL_ALFA, PORTAL_BETA, PORTAL_GAMA], [2024]
+        )
+
+    assert set(resultado.linhas) == {"alfa-zz", "gama-zz"}
+    assert set(resultado.erros) == {"beta-zz"}
+    assert "beta-zz" in resultado.erros["beta-zz"]
+
+
+def test_por_cidade_divergencia_critica_do_minimo_derruba_so_a_cidade():
+    def consulta(cod_ibge, ano, periodo):
+        return _valores("30.00" if cod_ibge == PORTAL_BETA.cod_ibge else "20.18")
+
+    with (
+        patch.object(
+            SiopsExtractor, "baixar_tabnet", return_value={"990001": Decimal("20.18"), "990002": Decimal("20.18")}
+        ),
+        patch.object(SiopsExtractor, "consultar_ano", side_effect=consulta),
+    ):
+        resultado = SiopsExtractor(min_interval_seconds=0).extrair_por_cidade([PORTAL_ALFA, PORTAL_BETA], [2024])
+
+    assert set(resultado.linhas) == {"alfa-zz"}
+    assert "mínimo de saúde" in resultado.erros["beta-zz"]
+
+
+def test_por_cidade_tabnet_fora_do_ar_aborta_o_lote_inteiro():
+    with (
+        patch.object(SiopsExtractor, "baixar_tabnet", side_effect=SiopsError("fora do ar")),
+        pytest.raises(SiopsError, match="TABNET"),
+    ):
+        SiopsExtractor(min_interval_seconds=0).extrair_por_cidade([PORTAL_ALFA], [2024])
+
+
+def test_extrair_estrito_continua_levantando_na_primeira_cidade_com_lacuna():
+    with (
+        patch.object(SiopsExtractor, "baixar_tabnet", return_value={"990001": Decimal("20.18")}),
+        patch.object(SiopsExtractor, "consultar_ano", return_value=_valores()),
+        pytest.raises(SiopsError, match="beta-zz"),
+    ):
+        SiopsExtractor(min_interval_seconds=0).extrair([PORTAL_ALFA, PORTAL_BETA], [2024])
+
+
+def test_extrair_siops_por_cidade_delega_ao_extrator():
+    extrator = MagicMock()
+    assert (
+        extrair_siops_por_cidade([PORTAL_ALFA], [2024], extractor=extrator) is extrator.extrair_por_cidade.return_value
+    )

@@ -14,6 +14,7 @@ export interface EntidadeSaldoCaixaDTO {
   saldoCaixaAnoAnterior?: number | null;
   variacaoAnualPercentual?: number | null;
   saldoDescobertoFlag: boolean;
+  recursosLivresNegativosFlag: boolean;
 }
 
 export interface SiconfiPosicaoFinanceiraDTO {
@@ -29,9 +30,66 @@ export interface SiconfiPosicaoFinanceiraDTO {
   totalCaixaGeralAnoAnterior?: number | null;
   variacaoAnualPercentual?: number | null;
   hasSaldoDescoberto: boolean;
+  hasRecursosLivresNegativos: boolean;
   entidades: EntidadeSaldoCaixaDTO[];
   previdencia: EntidadeSaldoCaixaDTO[];
 }
+
+/** Maior de duas datas em texto (ISO): comparação de texto, não numérica. */
+const dataMaisRecente = (a: string, b: string): string =>
+  a.localeCompare(b) >= 0 ? a : b;
+
+/**
+ * Saldo a descoberto só existe quando o caixa total da entidade é negativo.
+ * Livres ou vinculados negativos com caixa total positivo são efeito da
+ * classificação por fonte de recurso (um grupo compensa o outro), não de
+ * saídas acima das disponibilidades.
+ */
+export const temSaldoDescoberto = (saldoCaixaBancos: number): boolean =>
+  saldoCaixaBancos < 0;
+
+/**
+ * Recursos livres negativos com caixa total positivo: a parte livre do caixa
+ * está coberta por dinheiro vinculado. Não vale para o RPPS, cujo caixa é
+ * todo vinculado por natureza (o negativo ali é resíduo de classificação).
+ */
+export const temRecursosLivresNegativos = (
+  poderOrgao: string,
+  saldoCaixaBancos: number,
+  saldoRecursosLivres: number,
+): boolean =>
+  poderOrgao !== "10132" && saldoCaixaBancos >= 0 && saldoRecursosLivres < 0;
+
+/**
+ * Alertas de uma entidade-grupo (fatia do caixa por destinação) considerando o
+ * caixa total do mesmo poder/órgão:
+ * - `sem_fonte` é balde residual de classificação (MSC): nunca alerta;
+ * - grupo `livre` negativo com o total do poder positivo é "livres negativos
+ *   cobertos por vinculados", aviso neutro e não saldo a descoberto.
+ */
+export const classificarAlertasCaixa = (
+  entidade: EntidadeSaldoCaixaDTO,
+  caixaTotalPoderOrgao: number,
+): Pick<
+  EntidadeSaldoCaixaDTO,
+  "saldoDescobertoFlag" | "recursosLivresNegativosFlag"
+> => {
+  if (entidade.grupoDestinacao === "sem_fonte") {
+    return { saldoDescobertoFlag: false, recursosLivresNegativosFlag: false };
+  }
+  if (
+    entidade.grupoDestinacao === "livre" &&
+    entidade.saldoCaixaBancos < 0 &&
+    entidade.poderOrgao !== "10132" &&
+    caixaTotalPoderOrgao >= 0
+  ) {
+    return { saldoDescobertoFlag: false, recursosLivresNegativosFlag: true };
+  }
+  return {
+    saldoDescobertoFlag: entidade.saldoDescobertoFlag,
+    recursosLivresNegativosFlag: entidade.recursosLivresNegativosFlag,
+  };
+};
 
 function agruparEntidades(
   rowsList: Array<{
@@ -87,16 +145,17 @@ function agruparEntidades(
         saldoRecursosLivres: novoSaldoLivres,
         saldoRecursosVinculados: novoSaldoVinculados,
         mesReferencia: Math.max(existente.mesReferencia, mesRef),
-        dataReferencia:
-          dataRef > existente.dataReferencia
-            ? dataRef
-            : existente.dataReferencia,
+        dataReferencia: dataMaisRecente(dataRef, existente.dataReferencia),
         grupoDestinacao:
           existente.grupoDestinacao !== r.grupo_destinacao
             ? "multiplos"
             : existente.grupoDestinacao,
-        saldoDescobertoFlag:
-          novoSaldoCaixa < 0 || novoSaldoLivres < 0 || novoSaldoVinculados < 0,
+        saldoDescobertoFlag: temSaldoDescoberto(novoSaldoCaixa),
+        recursosLivresNegativosFlag: temRecursosLivresNegativos(
+          r.poder_orgao,
+          novoSaldoCaixa,
+          novoSaldoLivres,
+        ),
       });
     } else {
       map.set(chave, {
@@ -110,8 +169,12 @@ function agruparEntidades(
         saldoRecursosVinculados: Number(saldoVinculados.toFixed(2)),
         mesReferencia: mesRef,
         dataReferencia: dataRef,
-        saldoDescobertoFlag:
-          saldoCaixa < 0 || saldoLivres < 0 || saldoVinculados < 0,
+        saldoDescobertoFlag: temSaldoDescoberto(saldoCaixa),
+        recursosLivresNegativosFlag: temRecursosLivresNegativos(
+          r.poder_orgao,
+          saldoCaixa,
+          saldoLivres,
+        ),
       });
     }
     return map;
@@ -169,8 +232,25 @@ export async function getSiconfiPosicaoFinanceira(
   const isPrevidencia = (ent: EntidadeSaldoCaixaDTO) =>
     ent.poderOrgao === "10132";
 
+  const caixaTotalPorPoderOrgao = Array.from(
+    entidadesAgrupadasMap.values(),
+  ).reduce<Record<string, number>>(
+    (acc, ent) => ({
+      ...acc,
+      [ent.poderOrgao]: (acc[ent.poderOrgao] ?? 0) + ent.saldoCaixaBancos,
+    }),
+    {},
+  );
+
   const todasEntidades = Array.from(entidadesAgrupadasMap.entries())
-    .map(([chave, ent]) => {
+    .map(([chave, entidadeBruta]) => {
+      const ent = {
+        ...entidadeBruta,
+        ...classificarAlertasCaixa(
+          entidadeBruta,
+          caixaTotalPorPoderOrgao[entidadeBruta.poderOrgao] ?? 0,
+        ),
+      };
       const anterior = entidadesAnteriorMap.get(chave);
       const saldoAnterior = anterior ? anterior.saldoCaixaBancos : null;
       const variacaoAnualPercentual = (() => {
@@ -233,15 +313,13 @@ export async function getSiconfiPosicaoFinanceira(
   );
 
   const dataHomologacao = todasEntidades.reduce(
-    (latest, ent) =>
-      ent.dataReferencia > latest ? ent.dataReferencia : latest,
+    (latest, ent) => dataMaisRecente(ent.dataReferencia, latest),
     "",
   );
 
   const hasSaldoDescoberto =
     entidades.some((e) => e.saldoDescobertoFlag) ||
-    totaisExecutivo.recursosLivres < 0 ||
-    totaisExecutivo.recursosVinculados < 0;
+    temSaldoDescoberto(totaisExecutivo.caixaGeral);
 
   return {
     portalSlug,
@@ -260,6 +338,9 @@ export async function getSiconfiPosicaoFinanceira(
     totalCaixaGeralAnoAnterior,
     variacaoAnualPercentual: variacaoAnualGeralPct,
     hasSaldoDescoberto,
+    hasRecursosLivresNegativos: entidades.some(
+      (e) => e.recursosLivresNegativosFlag,
+    ),
     entidades,
     previdencia,
   };

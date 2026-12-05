@@ -34,7 +34,7 @@ def _lista(grupo):
 
 
 def _portal():
-    return PortalConfig.load("porciuncula_prefeitura")
+    return PortalConfig.load("porciuncula-rj")
 
 
 def _fake_request(linhas_por_grupo, bimestrais_por_grupo=None):

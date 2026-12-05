@@ -1,0 +1,13 @@
+slug: duas-barras-rj
+display_name: Prefeitura de Duas Barras
+uf: RJ
+cod_ibge: 3301603
+portal_url: ''
+base_host: ''
+cidade_clean: DUAS BARRAS
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/duas-barras-rj.png
+cnpj_prefeitura: '28564177000130'

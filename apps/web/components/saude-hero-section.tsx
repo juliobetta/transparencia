@@ -39,6 +39,8 @@ export interface SaudeHeroSectionProps {
   dataColeta: string | null;
   /** Resumo de "Para fiscalizar", calculado em `@transparencia/db`. */
   resumoFiscalizacao: string[];
+  /** Cidade sem os dados do portal municipal: sem origem do dinheiro, farmácia nem "quanto o Fundo pagou". */
+  semPortalMunicipal?: boolean;
 }
 
 /** Topo: o mínimo exigido, de onde vem o dinheiro e o que a população encontra (atendimento, leitos e remédios). */
@@ -55,6 +57,7 @@ export function SaudeHeroSection({
   portalUrl,
   dataColeta,
   resumoFiscalizacao,
+  semPortalMunicipal = false,
 }: SaudeHeroSectionProps) {
   const { baseLegal, urlBaseLegal } = minimoSaude.minimo;
 
@@ -90,28 +93,37 @@ export function SaudeHeroSection({
             minimoSaude={minimoSaude}
             isCurrentYear={isCurrentYear}
           />
-          <SaudeDestaqueOrigem
-            fontes={fontesReceita}
-            ano={ano}
-            isCurrentYear={isCurrentYear}
-          />
+          {semPortalMunicipal ? (
+            <SaudeDestaqueRede rede={redePorMilMoradores} />
+          ) : (
+            <SaudeDestaqueOrigem
+              fontes={fontesReceita}
+              ano={ano}
+              isCurrentYear={isCurrentYear}
+            />
+          )}
         </div>
       </section>
 
-      <section
-        aria-label="Retrato da saúde hoje"
-        data-testid="saude-retrato-hoje"
-        className="space-y-4"
-      >
-        <p className="eyebrow">
-          Hoje, não muda com o ano escolhido
-          {dataColeta ? ` · coletado em ${fmtDate(dataColeta)}` : ""}
-        </p>
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-          <SaudeDestaqueRede rede={redePorMilMoradores} />
-          <SaudeDestaqueFarmacia farmacia={farmacia} portalSlug={portalSlug} />
-        </div>
-      </section>
+      {!semPortalMunicipal && (
+        <section
+          aria-label="Retrato da saúde hoje"
+          data-testid="saude-retrato-hoje"
+          className="space-y-4"
+        >
+          <p className="eyebrow">
+            Hoje, não muda com o ano escolhido
+            {dataColeta ? ` · coletado em ${fmtDate(dataColeta)}` : ""}
+          </p>
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
+            <SaudeDestaqueRede rede={redePorMilMoradores} />
+            <SaudeDestaqueFarmacia
+              farmacia={farmacia}
+              portalSlug={portalSlug}
+            />
+          </div>
+        </section>
+      )}
 
       <LinhaLeiEFonte
         laws={
@@ -132,23 +144,31 @@ export function SaudeHeroSection({
             />
           </>
         }
-        extra={dataColeta ? `Coletado em ${fmtDate(dataColeta)}` : undefined}
+        extra={
+          dataColeta && !semPortalMunicipal
+            ? `Coletado em ${fmtDate(dataColeta)}`
+            : undefined
+        }
       />
 
-      <SaudeMemoriaCalculo
-        ano={ano}
-        isCurrentYear={isCurrentYear}
-        orcamento={orcamento}
-        portalUrl={portalUrl}
-      />
+      {!semPortalMunicipal && (
+        <SaudeMemoriaCalculo
+          ano={ano}
+          isCurrentYear={isCurrentYear}
+          orcamento={orcamento}
+          portalUrl={portalUrl}
+        />
+      )}
 
-      <p className="caption" data-testid="saude-resumo-fiscalizar">
-        <strong className="text-ink font-semibold">Para fiscalizar:</strong>{" "}
-        {resumoFiscalizacao.join(" · ")}{" "}
-        <a href="#para-fiscalizar" className="font-semibold">
-          Ver seção
-        </a>
-      </p>
+      {resumoFiscalizacao.length > 0 && (
+        <p className="caption" data-testid="saude-resumo-fiscalizar">
+          <strong className="text-ink font-semibold">Para fiscalizar:</strong>{" "}
+          {resumoFiscalizacao.join(" · ")}{" "}
+          <a href="#para-fiscalizar" className="font-semibold">
+            Ver seção
+          </a>
+        </p>
+      )}
     </div>
   );
 }

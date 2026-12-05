@@ -1,0 +1,13 @@
+slug: cantagalo-rj
+display_name: Prefeitura de Cantagalo
+uf: RJ
+cod_ibge: 3301108
+portal_url: ''
+base_host: ''
+cidade_clean: CANTAGALO
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/cantagalo-rj.jpg
+cnpj_prefeitura: '28645794000160'

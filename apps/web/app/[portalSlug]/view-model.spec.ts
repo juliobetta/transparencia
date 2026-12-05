@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { makeEmendas } from "./emendas/fixtures";
 import type { loadVisaoGeralData } from "./loader";
 import { buildVisaoGeralViewModel } from "./view-model";
 
@@ -216,6 +217,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "iqr_estoque",
         },
         {
@@ -231,6 +233,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 12,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "iqr_estoque",
         },
         {
@@ -246,6 +249,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 8,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "iqr_fluxo_homologo",
         },
         {
@@ -261,6 +265,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 8,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "iqr_fluxo_homologo",
         },
       ],
@@ -329,7 +334,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
       "48.5% dos processos de contratação foram realizados por dispensa",
     );
     expect(cardDispensa.valorObservadoFormatted).toBe("48.5%");
-    expect(cardDispensa.ctaLabel).toBe("Examinar Licitações e Compras");
+    expect(cardDispensa.ctaLabel).toBe("Ver as licitações do ano");
     expect(cardDispensa.ctaUrl).toBe("/porciuncula/licitacoes?ano=2024");
   });
 
@@ -349,6 +354,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 8,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "iqr_fluxo_homologo",
         },
       ],
@@ -382,6 +388,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "limite_prudencial",
         },
       ],
@@ -418,6 +425,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "limite_normativo_adimplencia",
         },
       ],
@@ -459,6 +467,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "fluxo_patronal_em_aberto",
         },
       ],
@@ -484,92 +493,6 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
     );
   });
 
-  it("monta card para desconto nulo em pregão com fundamentação no Art. 5º da Lei 14.133/2021", () => {
-    const raw = makeRawVisaoGeral({
-      radarAlertas: [
-        {
-          anomaliaId: "anomalia-desconto-nulo",
-          portalSlug: "porciuncula",
-          ano: 2026,
-          tipoAnomalia: "desconto_nulo_pregao",
-          dimensaoReferencia: "licitacao_000517",
-          grauSeveridade: "critico",
-          desvioPercentual: 10.0,
-          valorObservado: 0.0,
-          valorEsperado: 10.0,
-          mesInicial: 1,
-          mesFinal: 12,
-          licitacaoNumero: "000517",
-          metodoDeteccao: "limite_competitividade_pregao",
-        },
-      ],
-    });
-
-    const vm = buildVisaoGeralViewModel(raw);
-    const card = vm.radarCivicoFeedData[0];
-    expect(card.titulo).toBe("Desconto Nulo em Pregão");
-    expect(card.metodologiaBadge).toBe("Competitividade PNCP");
-    expect(card.esperadoLabel).toBe("Margem Esperada");
-    expect(card.tipoMetodologia).toBe("estoque");
-    expect(card.valorObservadoFormatted).toBe("0%");
-    expect(card.valorEsperadoFormatted).toBe("10%");
-    expect(card.desvioPercentualFormatted).toBe("-10%");
-    expect(card.ctaLabel).toBe("Auditar Itens do Pregão");
-    expect(card.ctaUrl).toBe(
-      "/porciuncula/licitacoes?ano=2026&numero=000517#itens",
-    );
-    expect(card.fundamentacaoLegal).toEqual({
-      label: "Art. 5º da Lei nº 14.133/2021",
-      url: "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm#art5",
-    });
-    expect(card.textoFactual).toContain(
-      "indicando ausência de competitividade efetiva em relação à margem prudencial esperada (10%)",
-    );
-  });
-
-  it("monta card para risco de inexequibilidade com fundamentação no Art. 59, III da Lei 14.133/2021", () => {
-    const raw = makeRawVisaoGeral({
-      radarAlertas: [
-        {
-          anomaliaId: "anomalia-desagio-extremo",
-          portalSlug: "porciuncula",
-          ano: 2026,
-          tipoAnomalia: "desagio_extremo_inexequibilidade",
-          dimensaoReferencia: "licitacao_000290",
-          grauSeveridade: "critico",
-          desvioPercentual: 22.37,
-          valorObservado: 72.37,
-          valorEsperado: 50.0,
-          mesInicial: 1,
-          mesFinal: 12,
-          licitacaoNumero: "000290",
-          metodoDeteccao: "limite_inexequibilidade_art59",
-        },
-      ],
-    });
-
-    const vm = buildVisaoGeralViewModel(raw);
-    const card = vm.radarCivicoFeedData[0];
-    expect(card.titulo).toBe("Risco de Inexequibilidade Contratual");
-    expect(card.metodologiaBadge).toBe("Risco de Inexequibilidade");
-    expect(card.esperadoLabel).toBe("Limite de Exequibilidade");
-    expect(card.tipoMetodologia).toBe("estoque");
-    expect(card.valorObservadoFormatted).toBe("72.4%");
-    expect(card.valorEsperadoFormatted).toBe("50%");
-    expect(card.desvioPercentualFormatted).toBe("+22.4%");
-    expect(card.ctaLabel).toBe("Verificar Propostas Homologadas");
-    expect(card.ctaUrl).toBe(
-      "/porciuncula/licitacoes?ano=2026&numero=000290#itens",
-    );
-    expect(card.fundamentacaoLegal).toEqual({
-      label: "Art. 59, III da Lei nº 14.133/2021",
-      url: "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/l14133.htm#art59",
-    });
-    expect(card.textoFactual).toContain(
-      "patamar que exige comprovação de exequibilidade da proposta contratual (50%)",
-    );
-  });
-
   it("monta card para inconsistência em vínculos de pessoal com fundamentação no Art. 37 da CF/88", () => {
     const raw = makeRawVisaoGeral({
       radarAlertas: [
@@ -586,6 +509,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "harmonizacao_vinculo_art37",
         },
       ],
@@ -627,6 +551,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "art11_lrf_arrecadacao_propria",
         },
       ],
@@ -668,6 +593,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "variacao_trienal_patrimonio",
         },
       ],
@@ -716,6 +642,7 @@ describe("buildVisaoGeralViewModel - radarCivicoFeedData", () => {
           mesInicial: 1,
           mesFinal: 12,
           licitacaoNumero: null,
+          numeroControlePncp: null,
           metodoDeteccao: "art20_lrf_limite_maximo",
         },
       ],
@@ -1183,5 +1110,87 @@ describe("buildVisaoGeralViewModel - detailShortcuts", () => {
       }),
     );
     expect(vm.detailShortcuts.map((atalho) => atalho.title)).toEqual(generico);
+  });
+});
+
+describe("buildVisaoGeralViewModel - cidade sem provedor municipal", () => {
+  it("atalhos só para páginas com conteúdo real, sem números nem Receitas, Despesas e Emendas", () => {
+    const vm = buildVisaoGeralViewModel(
+      makeRawVisaoGeral({ semProvedorMunicipal: true }),
+    );
+    expect(vm.somenteFederalEstadual).toBe(true);
+    expect(vm.detailShortcuts.map((atalho) => atalho.label)).toEqual([
+      "Execução Orçamentária",
+      "Pessoal",
+      "Previdência",
+      "Licitações e Contratos",
+    ]);
+    expect(vm.detailShortcuts.map((atalho) => atalho.url)).toEqual([
+      expect.stringContaining("/orcamento"),
+      expect.stringContaining("/pessoal"),
+      expect.stringContaining("/previdencia"),
+      expect.stringContaining("/licitacoes"),
+    ]);
+    expect(vm.detailShortcuts.some((atalho) => /\d/.test(atalho.title))).toBe(
+      false,
+    );
+  });
+
+  it("portal municipal entregando: atalhos como hoje", () => {
+    const vm = buildVisaoGeralViewModel(
+      makeRawVisaoGeral({ semProvedorMunicipal: false }),
+    );
+    expect(vm.somenteFederalEstadual).toBe(false);
+    expect(vm.detailShortcuts).toHaveLength(3);
+  });
+});
+
+describe("buildVisaoGeralViewModel - emendas federais", () => {
+  const dadosComEmendas = (
+    emendas: ReturnType<typeof makeEmendas> | null,
+    temEmendasEmOutrosAnos = false,
+  ) =>
+    makeRawVisaoGeral({
+      emendasFederais: {
+        portalSlug: "cidade",
+        selectedYear: 2026,
+        emendas,
+        favorecidos: null,
+        temEmendasEmOutrosAnos,
+      },
+    });
+
+  it("sem consulta ou com falha: o card não existe", () => {
+    expect(
+      buildVisaoGeralViewModel(makeRawVisaoGeral()).emendasResumo,
+    ).toBeNull();
+    expect(
+      buildVisaoGeralViewModel(dadosComEmendas(null)).emendasResumo,
+    ).toBeNull();
+  });
+
+  it("com emendas no ano: entrega os totais que o db calculou, sem recalcular", () => {
+    const emendas = makeEmendas();
+    const vm = buildVisaoGeralViewModel(dadosComEmendas(emendas));
+    expect(vm.emendasResumo).toEqual({
+      ano: vm.selectedYear,
+      recebidoFavorecido: emendas.totais.recebidoFavorecido,
+      pagoEmenda: emendas.totais.pagoEmenda,
+      quantidadeEmendas: emendas.totais.quantidadeEmendas,
+      quantidadeChegou: emendas.totais.quantidadeChegou,
+      dataArquivo: emendas.dataArquivo,
+    });
+    expect(vm.emendasDetailUrl).toContain("/emendas");
+  });
+
+  it("ano sem pagamento: some se a cidade nunca teve emendas, fica se tem em outros anos", () => {
+    expect(
+      buildVisaoGeralViewModel(dadosComEmendas(makeEmendas([]), false))
+        .emendasResumo,
+    ).toBeNull();
+    expect(
+      buildVisaoGeralViewModel(dadosComEmendas(makeEmendas([]), true))
+        .emendasResumo?.quantidadeEmendas,
+    ).toBe(0);
   });
 });

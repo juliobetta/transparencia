@@ -1,0 +1,13 @@
+slug: marica-rj
+display_name: Prefeitura de Maricá
+uf: RJ
+cod_ibge: 3302700
+portal_url: ''
+base_host: ''
+cidade_clean: MARICA
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/marica-rj.jpg
+cnpj_prefeitura: '29131075000193'

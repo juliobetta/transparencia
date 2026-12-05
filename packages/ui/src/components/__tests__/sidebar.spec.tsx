@@ -3,11 +3,37 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Sidebar } from "../sidebar";
 
 describe("Sidebar Component", () => {
+  it("cidade sem provedor municipal marca Receitas e Despesas com 'em breve'", () => {
+    render(
+      <Sidebar
+        portalSlug="cidade_sem_provedor"
+        currentPathname="/cidade_sem_provedor"
+        semProvedorMunicipal
+      />,
+    );
+    expect(screen.getByRole("link", { name: /Receitas/ })).toHaveTextContent(
+      "em breve",
+    );
+    expect(
+      screen.getByRole("link", { name: /Despesas Detalhadas/ }),
+    ).toHaveTextContent("em breve");
+    expect(
+      screen.getByRole("link", { name: /Execução Orçamentária/ }),
+    ).not.toHaveTextContent("em breve");
+  });
+
+  it("cidade com provedor municipal não mostra 'em breve'", () => {
+    render(
+      <Sidebar portalSlug="porciuncula-rj" currentPathname="/porciuncula-rj" />,
+    );
+    expect(screen.queryByText("em breve")).toBeNull();
+  });
+
   it("renderiza itens de navegacao como <a href> por padrao", () => {
     render(
       <Sidebar
-        portalSlug="porciuncula_prefeitura"
-        currentPathname="/porciuncula_prefeitura/radar"
+        portalSlug="porciuncula-rj"
+        currentPathname="/porciuncula-rj/radar"
       />,
     );
     const radar = screen.getByRole("link", { name: /Radar Cívico/ });
@@ -18,8 +44,8 @@ describe("Sidebar Component", () => {
   it("usa o componente de link injetado", () => {
     render(
       <Sidebar
-        portalSlug="porciuncula_prefeitura"
-        currentPathname="/porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
+        currentPathname="/porciuncula-rj"
         linkComponent={({ href, className, children }) => (
           <a href={href} className={className} data-injetado="sim">
             {children}
@@ -41,9 +67,9 @@ describe("Sidebar Component", () => {
   it("exibe badge com contagem e pulso suave ao lado de Radar Cívico quando radarAlertCount > 0", () => {
     render(
       <Sidebar
-        currentPathname="/porciuncula_prefeitura"
+        currentPathname="/porciuncula-rj"
         portalName="Porciúncula"
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         radarAlertCount={3}
       />,
     );
@@ -62,9 +88,9 @@ describe("Sidebar Component", () => {
   it("não exibe badge quando radarAlertCount for 0", () => {
     render(
       <Sidebar
-        currentPathname="/porciuncula_prefeitura"
+        currentPathname="/porciuncula-rj"
         portalName="Porciúncula"
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         radarAlertCount={0}
       />,
     );
@@ -79,8 +105,8 @@ describe("Sidebar Component", () => {
     render(
       <Sidebar
         portalName="Porciúncula"
-        portalSlug="porciuncula_prefeitura"
-        currentPathname="/porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
+        currentPathname="/porciuncula-rj"
       />,
     );
 
@@ -93,9 +119,9 @@ describe("Sidebar Component", () => {
   it("renderiza o item de navegação Radar Cívico", () => {
     render(
       <Sidebar
-        currentPathname="/porciuncula_prefeitura"
+        currentPathname="/porciuncula-rj"
         portalName="Porciúncula"
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         radarAlertCount={5}
       />,
     );
@@ -107,15 +133,15 @@ describe("Sidebar Component", () => {
     render(
       <Sidebar
         portalName="Porciúncula"
-        portalSlug="porciuncula_prefeitura"
-        currentPathname="/porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
+        currentPathname="/porciuncula-rj"
       />,
     );
 
     const farmacia = screen.getByRole("link", { name: /^Farmácia SUS$/ });
     expect(farmacia).toHaveAttribute(
       "href",
-      expect.stringContaining("/porciuncula_prefeitura/farmacia"),
+      expect.stringContaining("/porciuncula-rj/farmacia"),
     );
     const radar = screen.getByRole("link", { name: /Radar Cívico/ });
     expect(
@@ -129,8 +155,8 @@ describe("Sidebar Component", () => {
     render(
       <Sidebar
         portalName="Porciúncula"
-        portalSlug="porciuncula_prefeitura"
-        currentPathname="/porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
+        currentPathname="/porciuncula-rj"
       />,
     );
 
@@ -138,7 +164,7 @@ describe("Sidebar Component", () => {
     expect(obrasLink).toBeInTheDocument();
     expect(obrasLink).toHaveAttribute(
       "href",
-      expect.stringContaining("/porciuncula_prefeitura/obras"),
+      expect.stringContaining("/porciuncula-rj/obras"),
     );
   });
 
@@ -146,8 +172,8 @@ describe("Sidebar Component", () => {
     render(
       <Sidebar
         portalName="Porciúncula"
-        portalSlug="porciuncula_prefeitura"
-        currentPathname="/porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
+        currentPathname="/porciuncula-rj"
       />,
     );
 
@@ -163,8 +189,8 @@ describe("Sidebar Component", () => {
     render(
       <Sidebar
         portalName="Porciúncula"
-        portalSlug="porciuncula_prefeitura"
-        currentPathname="/porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
+        currentPathname="/porciuncula-rj"
       />,
     );
 
@@ -176,8 +202,8 @@ describe("Sidebar Component", () => {
     render(
       <Sidebar
         portalName="Porciúncula"
-        portalSlug="porciuncula_prefeitura"
-        currentPathname="/porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
+        currentPathname="/porciuncula-rj"
       />,
     );
 
@@ -192,9 +218,9 @@ describe("Sidebar Component", () => {
   it("renderiza o item de previdência com a sigla correspondente quando habilitado", () => {
     render(
       <Sidebar
-        currentPathname="/porciuncula_prefeitura"
+        currentPathname="/porciuncula-rj"
         portalName="Natividade"
-        portalSlug="natividade_prefeitura"
+        portalSlug="natividade-rj"
         previdencia={{
           habilitado: true,
           sigla: "NATPREVI",
@@ -207,14 +233,14 @@ describe("Sidebar Component", () => {
     expect(prevLink).toBeInTheDocument();
     expect(prevLink).toHaveAttribute(
       "href",
-      expect.stringContaining("/natividade_prefeitura/previdencia"),
+      expect.stringContaining("/natividade-rj/previdencia"),
     );
   });
 
   it("oculta o item de previdência quando previdencia.habilitado for false", () => {
     render(
       <Sidebar
-        currentPathname="/porciuncula_prefeitura"
+        currentPathname="/porciuncula-rj"
         portalName="Município Sem RPPS"
         portalSlug="sem_rpps"
         previdencia={{
@@ -236,12 +262,12 @@ describe("Sidebar Component", () => {
     const onPortalChange = vi.fn();
     const mockPortais = [
       {
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         displayName: "Porciúncula",
         uf: "RJ",
       },
       {
-        portalSlug: "natividade_prefeitura",
+        portalSlug: "natividade-rj",
         displayName: "Natividade",
         uf: "RJ",
       },
@@ -254,31 +280,32 @@ describe("Sidebar Component", () => {
 
     render(
       <Sidebar
-        currentPathname="/porciuncula_prefeitura"
+        currentPathname="/porciuncula-rj"
         portalName="Porciúncula"
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         portais={mockPortais}
         onPortalChange={onPortalChange}
       />,
     );
 
-    const selectors = screen.getAllByLabelText(/selecionar município/i);
-    expect(selectors.length).toBeGreaterThan(0);
-
-    const desktopSelect = selectors[0];
-    fireEvent.change(desktopSelect, {
-      target: { value: "natividade_prefeitura" },
+    const gatilhos = screen.getAllByRole("button", {
+      name: /selecionar município/i,
     });
+    expect(gatilhos.length).toBeGreaterThan(0);
+    expect(document.querySelector("select#portal-select-desktop")).toBeNull();
 
-    expect(onPortalChange).toHaveBeenCalledWith("natividade_prefeitura");
+    fireEvent.click(gatilhos[0]);
+    fireEvent.click(screen.getByRole("button", { name: /natividade/i }));
+
+    expect(onPortalChange).toHaveBeenCalledWith("natividade-rj");
   });
 
   it("renderiza os botões de compartilhamento no cabeçalho mobile e no rodapé do sidebar", () => {
     render(
       <Sidebar
         portalName="Porciúncula"
-        portalSlug="porciuncula_prefeitura"
-        currentPathname="/porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
+        currentPathname="/porciuncula-rj"
       />,
     );
 
@@ -296,9 +323,9 @@ describe("Sidebar Component", () => {
   it("permite customização via mobileShareSlot e desktopShareSlot", () => {
     render(
       <Sidebar
-        currentPathname="/porciuncula_prefeitura"
+        currentPathname="/porciuncula-rj"
         portalName="Porciúncula"
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         mobileShareSlot={<button type="button">Custom Mobile Share</button>}
         desktopShareSlot={<button type="button">Custom Desktop Share</button>}
       />,
@@ -327,9 +354,9 @@ describe("Sidebar Component", () => {
     try {
       render(
         <Sidebar
-          currentPathname="/porciuncula_prefeitura"
+          currentPathname="/porciuncula-rj"
           portalName="Porciúncula"
-          portalSlug="porciuncula_prefeitura"
+          portalSlug="porciuncula-rj"
           onShare={onShare}
         />,
       );
@@ -355,8 +382,8 @@ describe("Sidebar Component", () => {
     render(
       <Sidebar
         portalName="Porciúncula"
-        portalSlug="porciuncula_prefeitura"
-        currentPathname="/porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
+        currentPathname="/porciuncula-rj"
       />,
     );
 
@@ -364,7 +391,7 @@ describe("Sidebar Component", () => {
     expect(educacaoLink).toBeInTheDocument();
     expect(educacaoLink).toHaveAttribute(
       "href",
-      expect.stringContaining("/porciuncula_prefeitura/educacao"),
+      expect.stringContaining("/porciuncula-rj/educacao"),
     );
   });
 
@@ -412,7 +439,7 @@ describe("Sidebar Component", () => {
   });
 
   it("exibe o nome da marca no topo do sidebar e da topbar mobile", () => {
-    render(<Sidebar portalSlug="porciuncula_prefeitura" brandName="MarcaX" />);
+    render(<Sidebar portalSlug="porciuncula-rj" brandName="MarcaX" />);
 
     expect(screen.getAllByText("MarcaX")).toHaveLength(2);
   });
@@ -420,12 +447,12 @@ describe("Sidebar Component", () => {
   it("mostra o nome da cidade e o estado nas opções do seletor de municípios", () => {
     render(
       <Sidebar
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         portalName="Porciúncula"
         onPortalChange={vi.fn()}
         portais={[
           {
-            portalSlug: "porciuncula_prefeitura",
+            portalSlug: "porciuncula-rj",
             displayName: "Prefeitura Municipal de Porciúncula",
             uf: "RJ",
           },
@@ -435,7 +462,7 @@ describe("Sidebar Component", () => {
             uf: "RJ",
           },
           {
-            portalSlug: "natividade_prefeitura",
+            portalSlug: "natividade-rj",
             displayName: "Natividade",
             uf: "RJ",
           },
@@ -443,12 +470,15 @@ describe("Sidebar Component", () => {
       />,
     );
 
+    fireEvent.click(
+      screen.getAllByRole("button", { name: /selecionar município/i })[0],
+    );
     const opcoes = screen
-      .getAllByRole("option")
-      .map((opcao) => opcao.textContent);
-    expect(opcoes).toContain("Porciúncula · RJ");
-    expect(opcoes).toContain("São Fidélis · RJ");
-    expect(opcoes).toContain("Natividade · RJ");
-    expect(opcoes.some((texto) => texto?.includes("Prefeitura"))).toBe(false);
+      .getAllByRole("button")
+      .map((botao) => botao.textContent ?? "");
+    expect(opcoes.some((t) => t.startsWith("São Fidélis"))).toBe(true);
+    expect(opcoes.some((t) => t.startsWith("Natividade"))).toBe(true);
+    expect(opcoes.some((t) => t.includes("Prefeitura"))).toBe(false);
+    expect(screen.getByText("Cidade atual")).toBeInTheDocument();
   });
 });

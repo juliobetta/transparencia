@@ -47,9 +47,18 @@ describe("licitacoes/loader", () => {
   });
 
   describe("loadLicitacoesData / fetchRawLicitacoesData", () => {
+    it("dá 404 quando o portal não tem entidades (sem provedor municipal)", async () => {
+      vi.mocked(dbModule.getEntidades).mockResolvedValue([]);
+
+      await expect(loadLicitacoesData("portal_x", {})).rejects.toMatchObject({
+        digest: expect.stringContaining("404"),
+      });
+      expect(dbModule.getLicitacaoGapsMetrics).not.toHaveBeenCalled();
+    });
+
     it("chama getLicitacaoItensBatch com números de licitação filtrados e anexa itensByLicitacao", async () => {
       vi.mocked(dbModule.getPortalConfig).mockResolvedValue({
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         nomeMunicipio: "Porciúncula",
       } as unknown as Awaited<ReturnType<typeof dbModule.getPortalConfig>>);
 
@@ -107,12 +116,12 @@ describe("licitacoes/loader", () => {
       );
       vi.mocked(dbModule.getRadarCivicoAlertas).mockResolvedValue([]);
 
-      const data = await loadLicitacoesData("porciuncula_prefeitura", {
+      const data = await loadLicitacoesData("porciuncula-rj", {
         ano: "2024",
       });
 
       expect(dbModule.getLicitacaoItensBatch).toHaveBeenCalledWith(
-        "porciuncula_prefeitura",
+        "porciuncula-rj",
         {
           ano: 2024,
           licitacoesNumeros: ["001/2024", "002/2024"],
@@ -123,7 +132,7 @@ describe("licitacoes/loader", () => {
         "001/2024": [{ itemId: "item-1", descricao: "Tijolo" }],
         "002/2024": [{ itemId: "item-2", descricao: "Cimento" }],
       });
-      expect(data.portalSlug).toBe("porciuncula_prefeitura");
+      expect(data.portalSlug).toBe("porciuncula-rj");
     });
   });
 });

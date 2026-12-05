@@ -18,8 +18,8 @@ vi.mock("@transparencia/db", () => ({
             status: "em_andamento",
             modalidade: "Pregão Eletrônico",
             ano: ano || 2024,
-            portalSlug: "porciuncula_prefeitura",
-            href: "/porciuncula_prefeitura/licitacoes?ano=2024&numero=0043%2F24#licitacoes-em-andamento",
+            portalSlug: "porciuncula-rj",
+            href: "/porciuncula-rj/licitacoes?ano=2024&numero=0043%2F24#licitacoes-em-andamento",
           },
         ],
         contratos: [
@@ -33,8 +33,8 @@ vi.mock("@transparencia/db", () => ({
             status: "vigente",
             modalidade: "Dispensa",
             ano: ano || 2024,
-            portalSlug: "porciuncula_prefeitura",
-            href: "/porciuncula_prefeitura/licitacoes?ano=2024&numero=0043%2F24#contratos-servicos-vigentes",
+            portalSlug: "porciuncula-rj",
+            href: "/porciuncula-rj/licitacoes?ano=2024&numero=0043%2F24#contratos-servicos-vigentes",
           },
         ],
         total: 2,
@@ -56,10 +56,10 @@ describe("API /api/[portalSlug]/licitacoes/search", () => {
 
   it("deve retornar vazio se o termo tiver menos de 2 caracteres sem chamar o banco", async () => {
     const req = new Request(
-      "http://localhost:3000/api/porciuncula_prefeitura/licitacoes/search?q=a",
+      "http://localhost:3000/api/porciuncula-rj/licitacoes/search?q=a",
     );
     const res = await GET(req as unknown as NextRequest, {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     });
 
     expect(res.status).toBe(200);
@@ -71,10 +71,10 @@ describe("API /api/[portalSlug]/licitacoes/search", () => {
 
   it("deve retornar resultados formatados para termo válido", async () => {
     const req = new Request(
-      "http://localhost:3000/api/porciuncula_prefeitura/licitacoes/search?q=0043/24&ano=2024",
+      "http://localhost:3000/api/porciuncula-rj/licitacoes/search?q=0043/24&ano=2024",
     );
     const res = await GET(req as unknown as NextRequest, {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     });
 
     expect(res.status).toBe(200);
@@ -88,7 +88,7 @@ describe("API /api/[portalSlug]/licitacoes/search", () => {
   it("deve respeitar rate limiting ao exceder 60 requisições", async () => {
     const makeReq = () =>
       new Request(
-        "http://localhost:3000/api/porciuncula_prefeitura/licitacoes/search?q=termo",
+        "http://localhost:3000/api/porciuncula-rj/licitacoes/search?q=termo",
         {
           headers: { "x-forwarded-for": "192.168.1.10" },
         },
@@ -96,14 +96,14 @@ describe("API /api/[portalSlug]/licitacoes/search", () => {
 
     for (let i = 0; i < 60; i++) {
       const res = await GET(makeReq() as unknown as NextRequest, {
-        params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+        params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
       });
       expect(res.status).toBe(200);
     }
 
     // 61ª requisição deve estourar o limite de 60/min
     const blockedRes = await GET(makeReq() as unknown as NextRequest, {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     });
     expect(blockedRes.status).toBe(429);
     const errorData = await blockedRes.json();

@@ -13,10 +13,11 @@ import { PageEyebrow } from "@/components/page-eyebrow";
 import { RadarGastosSensiveis } from "@/components/radar-gastos-sensiveis";
 import { RestosAPagarVendorsChart } from "@/components/restos-a-pagar-vendors-chart";
 import { RestosHistoricoLista } from "@/components/restos-historico-lista";
+import { secaoIndisponivelSemProvedor } from "@/components/secao-indisponivel";
 import { SeloFonte } from "@/components/selo-fonte";
 import { ShowYourWorkButton } from "@/components/show-your-work-button";
 import { TermometroOpacidadeFiscal } from "@/components/termometro-opacidade-fiscal";
-import { createPortalMetadata } from "@/lib/metadata";
+import { createSecaoMunicipalMetadata } from "@/lib/metadata";
 import { loadDespesasData } from "./loader";
 import { buildDespesasViewModel } from "./view-model";
 
@@ -31,7 +32,7 @@ export async function generateMetadata({
   params,
 }: DespesasPageProps): Promise<Metadata> {
   const { portalSlug } = await params;
-  return createPortalMetadata("Despesas", portalSlug, {
+  return createSecaoMunicipalMetadata("Despesas", portalSlug, {
     description:
       "Auditoria cidadã das despesas municipais: contas sensíveis (combustível, locações, obras, diárias), áreas de investimento e restos a pagar.",
     path: "/despesas",
@@ -53,6 +54,12 @@ export default async function DespesasPage({
 }: DespesasPageProps) {
   const { portalSlug } = await params;
   const resolvedSearchParams = await searchParams;
+  const secaoIndisponivel = await secaoIndisponivelSemProvedor(
+    portalSlug,
+    "Despesas",
+    "como a Prefeitura gasta o dinheiro público",
+  );
+  if (secaoIndisponivel) return secaoIndisponivel;
   const rawData = await loadDespesasData(portalSlug, resolvedSearchParams);
   const viewModel = buildDespesasViewModel(rawData);
 

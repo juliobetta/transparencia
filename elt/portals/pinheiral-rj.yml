@@ -1,0 +1,13 @@
+slug: pinheiral-rj
+display_name: Prefeitura de Pinheiral
+uf: RJ
+cod_ibge: 3303955
+portal_url: ''
+base_host: ''
+cidade_clean: PINHEIRAL
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/pinheiral-rj.png
+cnpj_prefeitura: 01612981000190

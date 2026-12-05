@@ -7,10 +7,10 @@ _ANO = "2043"
 
 # (portal_slug, empresa, matricula): mesma chave de origem em dois portais
 _LINHAS = [
-    ("porciuncula_prefeitura", "001", "m1"),
-    ("porciuncula_prefeitura", "000", "m2"),
-    ("natividade_prefeitura", "001", "m1"),
-    ("natividade_prefeitura", "000", "m2"),
+    ("porciuncula-rj", "001", "m1"),
+    ("porciuncula-rj", "000", "m2"),
+    ("natividade-rj", "001", "m1"),
+    ("natividade-rj", "000", "m2"),
 ]
 
 
@@ -50,8 +50,8 @@ def test_codigo_de_entidade_segue_o_mapeamento_de_cada_portal(conn):
     ).all()
     # empresa_id é recalculado com max(mes) por portal/ano/empresa; ambas as matrículas ficam no mês 1
     assert {(r.portal_slug, r.matricula): r.empresa_id for r in rows} == {
-        ("porciuncula_prefeitura", "m1"): "7",
-        ("porciuncula_prefeitura", "m2"): "7",
-        ("natividade_prefeitura", "m1"): "1",
-        ("natividade_prefeitura", "m2"): "6",
+        ("porciuncula-rj", "m1"): "7",
+        ("porciuncula-rj", "m2"): "7",
+        ("natividade-rj", "m1"): "1",
+        ("natividade-rj", "m2"): "1",
     }

@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from elt.core.config import PortalConfig
 from elt.extract.base import EndpointConfig
+from elt.extract.endpoints import endpoint_configs_for
 from elt.extract.fiorilli.api_endpoints import (
     ENDPOINT_NAMES,
     get_endpoint_configs,
@@ -30,7 +31,6 @@ from elt.extract.fiorilli.extractor import (
     SigcorpExtractor,
     TransferenciasExtractor,
 )
-from elt.extract.fiorilli.porciuncula_prefeitura.extractor import PorciunculaExtractor
 
 
 @pytest.fixture(autouse=True)
@@ -61,7 +61,7 @@ def test_fiorilli_extractor_dynamic_parametrization():
     """Valida que FiorilliExtractor constrói URLs e parâmetros com host e slug específicos."""
     extractor = FiorilliExtractor(
         base_url="https://transparencia.natividade.rj.gov.br",
-        portal_slug="natividade_prefeitura",
+        portal_slug="natividade-rj",
         base_path="/Transparencia/VersaoJson/Despesas/",
         listagem="DespesasGerais",
         table="despesas_gerais",
@@ -79,10 +79,10 @@ def test_fiorilli_extractor_dynamic_parametrization():
 def test_fiorilli_extractor_validation_errors():
     """Valida que parâmetros obrigatórios vazios disparam ValueError precocemente."""
     with pytest.raises(ValueError, match="base_url é obrigatório"):
-        FiorilliExtractor(base_url="", portal_slug="natividade_prefeitura")
+        FiorilliExtractor(base_url="", portal_slug="natividade-rj")
 
     with pytest.raises(ValueError, match="base_url é obrigatório"):
-        FiorilliExtractor(base_url="   ", portal_slug="natividade_prefeitura")
+        FiorilliExtractor(base_url="   ", portal_slug="natividade-rj")
 
     with pytest.raises(ValueError, match="portal_slug é obrigatório"):
         FiorilliExtractor(base_url="https://transparencia.natividade.rj.gov.br", portal_slug="")
@@ -90,14 +90,14 @@ def test_fiorilli_extractor_validation_errors():
     with pytest.raises(ValueError, match="base_path é obrigatório"):
         FiorilliExtractor(
             base_url="https://transparencia.natividade.rj.gov.br",
-            portal_slug="natividade_prefeitura",
+            portal_slug="natividade-rj",
             base_path="",
         )
 
     with pytest.raises(ValueError, match="listagem é obrigatório"):
         FiorilliExtractor(
             base_url="https://transparencia.natividade.rj.gov.br",
-            portal_slug="natividade_prefeitura",
+            portal_slug="natividade-rj",
             listagem="",
         )
 
@@ -105,8 +105,8 @@ def test_fiorilli_extractor_validation_errors():
 def test_portal_config_declarative_loading():
     """Valida carregamento tipado de Natividade e Porciúncula."""
     # Natividade
-    cfg_nat = PortalConfig.load("natividade_prefeitura")
-    assert cfg_nat.slug == "natividade_prefeitura"
+    cfg_nat = PortalConfig.load("natividade-rj")
+    assert cfg_nat.slug == "natividade-rj"
     assert cfg_nat.cod_ibge == 3303104
     assert cfg_nat.base_host == "https://portal-pm-natividade.transpgp.com.br"
     assert cfg_nat.empresa_padrao == "1"
@@ -118,8 +118,8 @@ def test_portal_config_declarative_loading():
     assert "NATIVIDADE" in orgaos_nat["1"].upper()
 
     # Porciúncula
-    cfg_porc = PortalConfig.load("porciuncula_prefeitura")
-    assert cfg_porc.slug == "porciuncula_prefeitura"
+    cfg_porc = PortalConfig.load("porciuncula-rj")
+    assert cfg_porc.slug == "porciuncula-rj"
     assert cfg_porc.cod_ibge == 3304102
     assert cfg_porc.provider == "fiorilli"
 
@@ -135,7 +135,7 @@ def test_pessoal_extractor_monthly_pagination():
         listagem="Servidores",
         table="pessoal",
         base_url="https://transparencia.natividade.rj.gov.br",
-        portal_slug="natividade_prefeitura",
+        portal_slug="natividade-rj",
     )
 
     call_urls = []
@@ -161,7 +161,7 @@ def test_pessoal_extractor_empty_month_one_halts_early():
         listagem="Servidores",
         table="pessoal",
         base_url="https://transparencia.natividade.rj.gov.br",
-        portal_slug="natividade_prefeitura",
+        portal_slug="natividade-rj",
     )
 
     mock_fetch = MagicMock(return_value=[])
@@ -199,7 +199,7 @@ def test_receitas_extractor_year_guard():
         listagem="ReceitaOrcamentaria",
         table="receita_orcamentaria",
         base_url="https://transparencia.natividade.rj.gov.br",
-        portal_slug="natividade_prefeitura",
+        portal_slug="natividade-rj",
     )
 
     with pytest.raises(ValueError, match="aceita apenas o ano atual"):
@@ -294,26 +294,11 @@ def test_post_processors():
     assert processed_exig["empenho"] == "123"
 
 
-def test_porciuncula_backward_compatibility():
-    """Valida compatibilidade reversa total com PorciunculaExtractor."""
-    assert issubclass(PorciunculaExtractor, FiorilliExtractor)
-    assert issubclass(PorciunculaExtractor, SigcorpExtractor)
-
-    extractor = PorciunculaExtractor()
-    assert extractor.portal_slug == "porciuncula_prefeitura"
-    assert extractor.cod_ibge == 3304102
-
-    params = extractor.get_params(empresa_id="7", year=2024)
-    assert params["ConectarExercicio"] == "2024"
-    assert params["Empresa"] == "7"
-    assert params["Listagem"] == "DespesasGerais"
-
-
 def test_get_endpoint_configs_factory():
     """Valida que get_endpoint_configs retorna os 20 endpoints com base_url e classes corretas."""
     configs = get_endpoint_configs(
         base_url="https://transparencia.natividade.rj.gov.br",
-        portal_slug="natividade_prefeitura",
+        portal_slug="natividade-rj",
     )
     assert len(configs) == 20
     for cfg in configs:
@@ -330,27 +315,27 @@ def test_get_endpoint_configs_factory():
     assert "pessoal" in table_names
 
 
-def test_municipal_endpoints_modules():
-    """Valida módulos específicos de endpoints de cada município sob fiorilli e aliases."""
-    from elt.extract.fiorilli.natividade_prefeitura.api_endpoints import (
-        ENDPOINT_CONFIGS as NAT_CONFIGS,
-    )
-    from elt.extract.fiorilli.porciuncula_prefeitura.api_endpoints import (
-        ENDPOINT_CONFIGS as PORC_CONFIGS,
-    )
+@pytest.mark.parametrize("slug", ["natividade-rj", "porciuncula-rj"])
+def test_endpoints_do_municipio_vem_do_cadastro(slug):
+    """Os endpoints de cada município Fiorilli saem do yml do portal, sem módulo por cidade."""
+    portal = PortalConfig.load(slug)
+    configs = endpoint_configs_for(portal)
 
-    assert len(NAT_CONFIGS) == 20
-    assert NAT_CONFIGS[0].base_url == "https://portal-pm-natividade.transpgp.com.br"
+    assert len(configs) == 20
+    assert all(cfg.base_url == portal.base_host for cfg in configs)
 
-    assert len(PORC_CONFIGS) == 20
-    assert PORC_CONFIGS[0].base_url == "https://transparencia.porciuncula.rj.gov.br"
+
+def test_endpoints_de_portal_sem_provedor_sao_vazios():
+    portal = PortalConfig.load("natividade-rj")
+    portal.provider = ""
+    assert endpoint_configs_for(portal) == []
 
 
 def test_licitacoes_and_transferencias_extractors():
     """Valida subclasses diretas e lista de nomes de endpoints."""
     lic = LicitacoesExtractor(
         base_url="https://transparencia.natividade.rj.gov.br",
-        portal_slug="natividade_prefeitura",
+        portal_slug="natividade-rj",
     )
     assert isinstance(lic, FiorilliExtractor)
     assert isinstance(lic, SigcorpExtractor)
@@ -371,7 +356,7 @@ def test_extractors_with_mock_fiorilli_fetch(mock_fiorilli_fetch, fiorilli_synth
         listagem="DespesasPorOrgao",
         table="despesas_por_orgao",
         base_url="https://transparencia.natividade.rj.gov.br",
-        portal_slug="natividade_prefeitura",
+        portal_slug="natividade-rj",
     )
     rows_desp = desp.extract(empresa_id="1", year=2024)
     assert len(rows_desp) == len(fiorilli_synthetic_payload["DespesasPorOrgao"])
@@ -393,7 +378,7 @@ def test_extractors_with_mock_fiorilli_fetch(mock_fiorilli_fetch, fiorilli_synth
         listagem="EmendasImpositivasArt166A",
         table="emendas_impositivas",
         base_url="https://transparencia.natividade.rj.gov.br",
-        portal_slug="natividade_prefeitura",
+        portal_slug="natividade-rj",
     )
     rows_emendas = emendas.extract(empresa_id="1", year=2024)
     assert len(rows_emendas) == len(fiorilli_synthetic_payload["EmendasImpositivasArt166A"])
@@ -424,7 +409,7 @@ def test_extract_run_cli_with_fiorilli_endpoint(tmp_path, monkeypatch):
         [
             "run.py",
             "--portal",
-            "natividade_prefeitura",
+            "natividade-rj",
             "--only",
             "DespesasPorOrgao",
             "--years",
@@ -435,7 +420,7 @@ def test_extract_run_cli_with_fiorilli_endpoint(tmp_path, monkeypatch):
 
     extract_run.main()
 
-    out_file = tmp_path / "data" / "raw_runs" / "natividade_prefeitura"
+    out_file = tmp_path / "data" / "raw_runs" / "natividade-rj"
     assert out_file.exists()
     json_files = list(out_file.rglob("*.json"))
     assert len(json_files) >= 1

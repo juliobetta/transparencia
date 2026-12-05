@@ -1,0 +1,13 @@
+slug: engenheiro-paulo-de-frontin-rj
+display_name: Prefeitura de Engenheiro Paulo de Frontin
+uf: RJ
+cod_ibge: 3301801
+portal_url: ''
+base_host: ''
+cidade_clean: ENGENHEIRO PAULO DE FRONTIN
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/engenheiro-paulo-de-frontin-rj.jpg
+cnpj_prefeitura: '29079480000100'

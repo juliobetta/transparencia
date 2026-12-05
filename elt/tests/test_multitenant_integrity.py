@@ -13,8 +13,8 @@ _METRICS_DIR = _MARTS_DIR / "metrics"
 
 # Padrões proibidos em modelos marts/metrics
 TENANT_SLUGS = [
-    "porciuncula_prefeitura",
-    "natividade_prefeitura",
+    "porciuncula-rj",
+    "natividade-rj",
 ]
 
 # Exceções estritas permitidas apenas para união de fontes brutas
@@ -35,9 +35,9 @@ def test_no_hardcoded_tenant_slugs_in_metrics_and_marts():
         content = sql_file.read_text(encoding="utf-8")
 
         for slug in TENANT_SLUGS:
-            # Detecta literais como: 'porciuncula_prefeitura' as portal_slug
-            # ou surrogate_key com 'porciuncula_prefeitura'
-            # ou coalesce(..., 'porciuncula_prefeitura')
+            # Detecta literais como: 'porciuncula-rj' as portal_slug
+            # ou surrogate_key com 'porciuncula-rj'
+            # ou coalesce(..., 'porciuncula-rj')
             pattern_as = rf"['\"]{slug}['\"]\s+as\s+portal_slug"
             pattern_surrogate = rf"generate_surrogate_key\(\[[^\]]*['\"]{slug}['\"]"
             pattern_coalesce = rf"coalesce\([^)]*['\"]{slug}['\"]\)"

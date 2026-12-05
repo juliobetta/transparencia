@@ -205,7 +205,7 @@ def seed_conferencia(conn, seed_emendas):  # noqa: ARG001 - depende da lista do 
                 """
                 INSERT INTO raw_fiorilli.emendas_cad
                     (portal_slug, ano, empresa, numero, numero_emenda, resumo, valor_total, empenhado, autor)
-                VALUES ('porciuncula_prefeitura', '2026', '1', :numero || :autor, :numero, 'resumo ' || :autor, :valor, '30000', :autor)
+                VALUES ('porciuncula-rj', '2026', '1', :numero || :autor, :numero, 'resumo ' || :autor, :valor, '30000', :autor)
                 """
             ),
             {"numero": numero, "autor": autor, "valor": valor},

@@ -563,6 +563,7 @@ export interface PessoalRgfRow {
   despesaPessoal12Meses: number;
   receitaCorrenteLiquidaAjustada: number;
   percentualDespesaPessoal: number;
+  qualidadeDado?: "consistente" | "dado_a_conferir";
 }
 
 export async function seedPessoalRgf(row: PessoalRgfRow): Promise<void> {
@@ -577,6 +578,75 @@ export async function seedPessoalRgf(row: PessoalRgfRow): Promise<void> {
       despesa_pessoal_12_meses: row.despesaPessoal12Meses,
       receita_corrente_liquida_ajustada: row.receitaCorrenteLiquidaAjustada,
       percentual_despesa_pessoal: row.percentualDespesaPessoal,
+      qualidade_dado: row.qualidadeDado ?? "consistente",
+    })
+    .execute();
+}
+
+export interface DividaRgfRow {
+  portalSlug: string;
+  ano: number;
+  periodicidade?: "quadrimestral" | "semestral";
+  periodo: number;
+  origemAnexo?: "divida_consolidada" | "simplificado";
+  dividaConsolidada?: number | null;
+  deducoesDividaConsolidada?: number | null;
+  dividaConsolidadaLiquida: number;
+  receitaCorrenteLiquidaAjustada?: number | null;
+  limitePercentualReceita?: number | null;
+  alertaPercentualDoLimite?: number | null;
+  limiteDividaReais?: number | null;
+  percentualDoLimite?: number | null;
+  motivoDadoAConferir?: string | null;
+  statusDivida: string;
+}
+
+/** Ano recente da cidade (`fct_qualidade_por_cidade`): período marcado de ano menor que `anoRecenteInicial` fica oculto. */
+export async function seedAnoRecente(
+  portalSlug: string,
+  anoRecenteInicial: number,
+): Promise<void> {
+  await db
+    .insertInto("fct_qualidade_por_cidade")
+    .values({
+      portal_slug: portalSlug,
+      periodos_pessoal_total: 0,
+      periodos_pessoal_a_conferir: 0,
+      series_pessoal_curtas: 0,
+      periodos_divida_total: 0,
+      periodos_divida_a_conferir: 0,
+      fontes_total: 0,
+      fontes_ausentes_total: 0,
+      fontes_ausentes: [],
+      ano_referencia_rgf: anoRecenteInicial + 1,
+      ano_recente_inicial: anoRecenteInicial,
+      rgf_carregado_e_vencido: false,
+      tce_estadual_sem_registros: false,
+    })
+    .execute();
+}
+
+export async function seedDividaRgf(row: DividaRgfRow): Promise<void> {
+  await db
+    .insertInto("fct_divida_rgf_metricas")
+    .values({
+      divida_rgf_metricas_id: nextId("drgf"),
+      portal_slug: row.portalSlug,
+      ano: row.ano,
+      periodicidade: row.periodicidade ?? "quadrimestral",
+      periodo: row.periodo,
+      origem_anexo: row.origemAnexo ?? "divida_consolidada",
+      divida_consolidada: row.dividaConsolidada ?? null,
+      deducoes_divida_consolidada: row.deducoesDividaConsolidada ?? null,
+      divida_consolidada_liquida: row.dividaConsolidadaLiquida,
+      receita_corrente_liquida_ajustada:
+        row.receitaCorrenteLiquidaAjustada ?? null,
+      limite_percentual_receita: row.limitePercentualReceita ?? null,
+      alerta_percentual_do_limite: row.alertaPercentualDoLimite ?? null,
+      limite_divida_reais: row.limiteDividaReais ?? null,
+      percentual_do_limite: row.percentualDoLimite ?? null,
+      motivo_dado_a_conferir: row.motivoDadoAConferir ?? null,
+      status_divida: row.statusDivida,
     })
     .execute();
 }
@@ -849,6 +919,7 @@ export interface AnomaliaFiscalRow {
   mesInicial?: number;
   mesFinal?: number;
   licitacaoNumero?: string | null;
+  numeroControlePncp?: string | null;
   metodoDeteccao?: string | null;
 }
 
@@ -870,6 +941,9 @@ export async function seedAnomaliaFiscal(
       mes_inicial: row.mesInicial ?? 1,
       mes_final: row.mesFinal ?? 12,
       licitacao_numero: row.licitacaoNumero ?? null,
+      ...(row.numeroControlePncp !== undefined && {
+        numero_controle_pncp: row.numeroControlePncp,
+      }),
       metodo_deteccao: row.metodoDeteccao ?? "iqr_fluxo_homologo",
     })
     .execute();
@@ -893,10 +967,16 @@ export interface LicitacaoRow {
   carona?: string | null;
   fonteObjeto?: string | null;
   linkSistemaOrigem?: string | null;
+  valorEmpenhadoLiquido?: number | null;
+  valorLiquidado?: number | null;
+  valorPago?: number | null;
 }
 
 export interface LicitacaoItemRow {
   itemId?: string;
+  /** Itens da mesma licitação compartilham o número de controle; o padrão é derivado do portal, do ano e do número. */
+  numeroControlePncp?: string;
+  modalidade?: string;
   portalSlug: string;
   ano: number;
   licitacaoNumero: string;
@@ -978,6 +1058,9 @@ export async function seedLicitacao(row: LicitacaoRow): Promise<void> {
       carona: row.carona ?? null,
       fonte_objeto: row.fonteObjeto ?? "municipal",
       link_sistema_origem: row.linkSistemaOrigem ?? null,
+      valor_empenhado_liquido: row.valorEmpenhadoLiquido ?? null,
+      valor_liquidado: row.valorLiquidado ?? null,
+      valor_pago: row.valorPago ?? null,
     })
     .execute();
 }
@@ -988,6 +1071,10 @@ export async function seedLicitacaoItem(row: LicitacaoItemRow): Promise<void> {
     .values({
       item_id: row.itemId ?? nextId("item"),
       portal_slug: row.portalSlug,
+      numero_controle_pncp:
+        row.numeroControlePncp ??
+        `${row.portalSlug}-${row.ano}-${row.licitacaoNumero}`,
+      modalidade: row.modalidade ?? "pregao_eletronico",
       ano: row.ano,
       licitacao_numero: row.licitacaoNumero,
       numero_item: row.numeroItem,
@@ -1296,6 +1383,38 @@ export async function seedFarmaciaSentinela(
     .execute();
 }
 
+export interface FarmaciaMunicipiosPorSistemaRow {
+  codigoUf: string;
+  siglaSistemaOrigem: string;
+  totalMunicipiosNoSistema: number;
+  totalMunicipiosUf: number;
+  dataColeta?: string;
+}
+
+export async function seedFarmaciaMunicipiosPorSistema(
+  row: FarmaciaMunicipiosPorSistemaRow,
+): Promise<void> {
+  await db
+    .insertInto("fct_farmacia_municipios_por_sistema")
+    .values({
+      codigo_uf: row.codigoUf,
+      sigla_sistema_origem: row.siglaSistemaOrigem,
+      total_municipios_no_sistema: row.totalMunicipiosNoSistema,
+      total_municipios_uf: row.totalMunicipiosUf,
+      data_coleta: row.dataColeta ?? "2026-11-01",
+    })
+    .execute();
+}
+
+export async function cleanupFarmaciaMunicipiosPorSistema(
+  codigoUf: string,
+): Promise<void> {
+  await db
+    .deleteFrom("fct_farmacia_municipios_por_sistema")
+    .where("codigo_uf", "=", codigoUf)
+    .execute();
+}
+
 export interface ObraEmpenhoRow {
   portalSlug: string;
   idProjeto: string;
@@ -1561,10 +1680,14 @@ export interface SaudeMinimoRow {
   ano: number;
   periodo?: number;
   situacao?: "encerrado" | "parcial" | "sem_dado";
+  transmissaoIncompleta?: boolean;
   percentualAplicadoSaude?: number | null;
   minimoAplicacaoSaudePercentual?: number | null;
   cumpreMinimo?: boolean | null;
   despesaSaudePorHabitante?: number | null;
+  percentualTransferenciasSaude?: number | null;
+  percentualTransferenciasSaudeTabnet?: number | null;
+  divergenciaTransferenciasAcimaDoLimiar?: boolean;
   divergenciaEntreVias?: boolean;
   indicadoresDivergentes?: string | null;
   coletadoEm?: string | null;
@@ -1584,11 +1707,18 @@ export async function seedSaudeMinimo(
         ano: r.ano,
         periodo: r.periodo ?? 6,
         situacao: r.situacao ?? "encerrado",
+        transmissao_incompleta: r.transmissaoIncompleta ?? false,
         percentual_aplicado_saude: r.percentualAplicadoSaude ?? null,
         minimo_aplicacao_saude_percentual:
           r.minimoAplicacaoSaudePercentual ?? null,
         cumpre_minimo: r.cumpreMinimo ?? null,
         despesa_saude_por_habitante: r.despesaSaudePorHabitante ?? null,
+        percentual_transferencias_saude:
+          r.percentualTransferenciasSaude ?? null,
+        percentual_transferencias_saude_tabnet:
+          r.percentualTransferenciasSaudeTabnet ?? null,
+        divergencia_transferencias_acima_do_limiar:
+          r.divergenciaTransferenciasAcimaDoLimiar ?? false,
         divergencia_entre_vias: r.divergenciaEntreVias ?? false,
         indicadores_divergentes: r.indicadoresDivergentes ?? null,
         coletado_em: r.coletadoEm ?? null,
@@ -1792,6 +1922,10 @@ export async function seedSaudeProducaoSus(
 /** Remove tudo que os `seed*` acima inseriram para o `portalSlug` dado. */
 export async function cleanupFixtures(portalSlug: string): Promise<void> {
   await db
+    .deleteFrom("fct_licitacoes_busca")
+    .where("portal_slug", "=", portalSlug)
+    .execute();
+  await db
     .deleteFrom("fct_licitacoes_metricas")
     .where("portal_slug", "=", portalSlug)
     .execute();
@@ -1933,6 +2067,14 @@ export async function cleanupFixtures(portalSlug: string): Promise<void> {
     .execute();
   await db
     .deleteFrom("fct_pessoal_rgf_metricas")
+    .where("portal_slug", "=", portalSlug)
+    .execute();
+  await db
+    .deleteFrom("fct_qualidade_por_cidade")
+    .where("portal_slug", "=", portalSlug)
+    .execute();
+  await db
+    .deleteFrom("fct_divida_rgf_metricas")
     .where("portal_slug", "=", portalSlug)
     .execute();
   await db

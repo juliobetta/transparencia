@@ -595,3 +595,59 @@ status: open
 - source_spec: `_bmad-output/implementation-artifacts/26-6-fiorilli-em-raw-fiorilli-tabelas-restantes-numa-story-so.md`
   summary: Desempatar de forma explicita o `distinct on` do perfil do fornecedor em `fct_despesas` (restos a pagar), por exemplo pela chave do empenho.
   evidence: 244 linhas de restos a pagar mudaram `funcao`/`subfuncao`/`elemento` apos a migracao da 26.6 por empate (mesmo ano e data de empenho, subfuncao 361 e 364); defeito anterior, a ordem fisica mudou. Resolver antes do fechamento da epic 26, pois a migracao de producao pode reordenar de novo.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-21-fontes-em-lote-uma-leitura-para-todas-as-cidades.md`
+  summary: Story 28.21b: SICONFI só com o delta (RGF do período fechado, teto de paralelismo, `Retry-After`), sondagem do MSC com 3 a 5 simultâneas e do limite acima de 8, MSC opção 2 (`MONTHS`, 3 últimos meses), carga histórica única do MSC com custo medido, e lacunas de pesquisa (SIOPE Olinda, BNAFAR, ComprasGov x PNCP, PNCP por data).
+  evidence: decisão do Julio (2026-12-02) de dividir a 28.21 em a e b; a b depende de sondagem que pode mudar o desenho e roda na mesma branch. Andamento (2026-12-03): delta do RGF, teto de 3 workers, `Retry-After` e MSC opção 2 travada por teste implementados; ComprasGov x PNCP e PNCP por data baixados (API do PNCP saiu na 28.22); sondagem feita (MSC limpa com 3 e 5 simultâneas; teto na 28.21c); SIOPE Olinda e BNAFAR documentadas com resposta parcial, sem nova sondagem.
+
+- source_spec: none
+  summary: Pendências (b) duplicação de compras em `int_licitacoes` e (c) Porciúncula sem as 43 compras da Licitanet: resolvidas na story 28.22 (implementada e mesclada em `feature/epic28` em 2026-12-03; a pendência (b) fecha como "não é duplicata": amostra dos 12 grupos locais de número igual entre ComprasGov e lista, todos em Natividade 2026, mostrou objeto, modalidade e valor diferentes em cada par, ou seja, compras distintas que dividem o número da modalidade; chave normalizada de número+ano, usada só contra a lista municipal, e licitação derivada dos empenhos); a API do PNCP sai do pipeline na mesma story, e os alertas de preço (`desagio_extremo_inexequibilidade`, `desconto_nulo_pregao`) foram removidos (alertas de preço removidos, não mais vazios).
+  evidence: decisão do Julio (2026-12-02) de desligar o PNCP; conferido em leitura do código pelo orquestrador da epic 28. Descartados na mesma conferência: aviso ao cidadão (os textos de estado vazio da home e do radar não citam preço nem licitações) e soma de itens/anomalia de desconto (`compras-pncp.ts` filtra `origem = api_pncp`, então ficam vazias sem perda de tela). Alertas de preço vazios já registrados em `docs/atualizacao-de-fontes-e-copia-raw.md`.
+
+- source_spec: 28-22-licitacao-derivada-dos-empenhos.md
+  summary: Enriquecimento de `int_licitacoes` casa a lista municipal com o ComprasGov por `numero_compra = licitacao_numero` (ou processo/edital). O número do ComprasGov conta compras dentro da modalidade; o da lista municipal é o do processo. Se uma cidade futura tiver os dois iguais, a licitação real recebe o objeto de outra compra (`fonte_objeto = 'pncp'`). Salvaguarda possível: exigir `modalidade` compatível, ou valor e data próximos, quando o casamento for só por número.
+  evidence: verificado no banco local em 2026-12-02: 0 licitações municipais enriquecidas pelo ComprasGov em Porciúncula e Natividade, por qualquer das três regras, então não há objeto errado hoje. Sem pares para calibrar a regra. A chave normalizada deixou de ser usada contra o ComprasGov na 28.22 (3 falsos positivos em Natividade); o anti-join da derivada contra o ComprasGov foi retirado.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-21b-siconfi-so-delta-e-sondagem-do-msc.md`
+  summary: Baixa das lacunas de pesquisa "ComprasGov x PNCP" e "PNCP por data" da 28.21b: perderam o sentido porque a API do PNCP saiu do pipeline na 28.22. SIOPE Olinda e BNAFAR ficaram documentadas (28.21c).
+  evidence: 28.22 mesclada em `feature/epic28` em 2026-12-03; compras vêm do ComprasGov e da lista municipal, sem origem `api_pncp`.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-23-empenhos-do-processo-e-link-pncp-com-municipio.md`
+  summary: Consulta de empenhos do processo usa regex em toda `fct_despesas` a cada abertura do modal.
+  evidence: revisão da 28.23 (2026-12-03), adiado por decisão do Julio; coluna pré-calculada (chave e ano do processo) em `fct_despesas` evitaria o regex; medir antes.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-23-empenhos-do-processo-e-link-pncp-com-municipio.md`
+  summary: Custo do mart `fct_licitacoes_busca` no full-refresh.
+  evidence: revisão da 28.23 (2026-12-03), adiado por decisão do Julio; filtrar `ano >= 2021` e pôr teto no `string_agg` das descrições; medir o build antes de mudar.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-23-empenhos-do-processo-e-link-pncp-com-municipio.md`
+  summary: Nome da coluna `busca_fts` abrevia a métrica (Regra 9).
+  evidence: revisão da 28.23 (2026-12-03), adiado por decisão do Julio; renomear para nome explícito em story própria.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-23-empenhos-do-processo-e-link-pncp-com-municipio.md`
+  summary: Mapeamento de portal triplicado nas rotas e loaders de licitações.
+  evidence: revisão da 28.23 (2026-12-03), adiado por decisão do Julio; centralizar em um helper da camada de dados.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-23-empenhos-do-processo-e-link-pncp-com-municipio.md`
+  summary: Singular "1 processos" e estado vazio da seção de compras derivadas.
+  evidence: revisão da 28.23 (2026-12-03), adiado por decisão do Julio; ajustar plural e texto do estado vazio.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-23-empenhos-do-processo-e-link-pncp-com-municipio.md`
+  summary: `onTotalCarregado` de `EmpenhosDoProcessoTable` não é estável (depende do chamador memoizar).
+  evidence: revisão da 28.23 (2026-12-03), adiado por decisão do Julio; estabilizar com ref ou exigir `useCallback`.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-23-empenhos-do-processo-e-link-pncp-com-municipio.md`
+  summary: Falta teste de `observarUrl={false}` em `LicitacoesEmAndamentoSection`.
+  evidence: revisão da 28.23 (2026-12-03), adiado por decisão do Julio; cobrir que a URL não muda quando desligado.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-23-empenhos-do-processo-e-link-pncp-com-municipio.md`
+  summary: Hipótese: mesmo número e ano em modalidades diferentes na mesma empresa viram uma derivada só.
+  evidence: revisão da 28.23 (2026-12-03), adiado por decisão do Julio; verificar no dado real; o agrupamento de `int_licitacoes` não usa modalidade.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-21c-teto-rgf-e-msc-concorrente.md`
+  summary: Os tetos 3 e 5 estão escritos à mão nos textos de `--workers` (`atualizar_fontes_nacionais.py` e `run_national_sources.py`), em `plan_phases` e no docstring; derivar das constantes `SICONFI_RGF_MAX_CONCURRENCY` e `SICONFI_MSC_MAX_CONCURRENCY`.
+  evidence: revisão da 28.21c (2026-12-04), adiado; trocar a constante deixa esses textos defasados.
+
+- source_spec: `_bmad-output/implementation-artifacts/28-21c-teto-rgf-e-msc-concorrente.md`
+  summary: `test_msc_nunca_roda_junto_com_outra_fonte` só rastreia comandos com `--only`; estender às fases de ComprasGov, UF e PNCP.
+  evidence: revisão da 28.21c (2026-12-04), adiado; hoje o teste pega a MSC misturada com fontes por cidade, mas não com essas três fases.

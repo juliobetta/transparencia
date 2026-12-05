@@ -149,33 +149,33 @@ unit_tests:
     given:
       - input: ref('dim_orgao')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", empresa_id: "2", orgao_nome: "FUNDO MUNICIPAL DE SAUDE" }
+          - { portal_slug: "porciuncula-rj", empresa_id: "2", orgao_nome: "FUNDO MUNICIPAL DE SAUDE" }
       - input: ref('fct_despesas')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, funcao: "10", subfuncao: "303", elemento: "30", empresa_id: "2", fornecedor_nome: "FARMACEUTICA A", dotacao_atualizada: 200000.00, empenhado_liquido: 100000.00, liquidado: 80000.00, pago: 60000.00, subfuncao_nome: "ASSISTENCIA FARMACEUTICA", fonte: "exercicio" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, funcao: "10", subfuncao: "301", elemento: "91", empresa_id: "2", fornecedor_nome: "FORNECEDOR B", dotacao_atualizada: 100000.00, empenhado_liquido: 50000.00, liquidado: 40000.00, pago: 30000.00, subfuncao_nome: "ATENCAO BASICA", fonte: "exercicio" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, funcao: "10", subfuncao: "301", elemento: "30", natureza_despesa_codigo: "3.3.90.30.09", empresa_id: "2", fornecedor_nome: "FORNECEDOR C", dotacao_atualizada: 0, empenhado_liquido: 20000.00, liquidado: 15000.00, pago: 10000.00, subfuncao_nome: "ATENCAO BASICA", fonte: "exercicio" }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, funcao: "10", subfuncao: "301", elemento: "32", natureza_despesa_codigo: "3.3.90.32.99", empresa_id: "2", fornecedor_nome: "FORNECEDOR D", dotacao_atualizada: 0, empenhado_liquido: 10000.00, liquidado: 8000.00, pago: 5000.00, subfuncao_nome: "ATENCAO BASICA", fonte: "exercicio" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, funcao: "10", subfuncao: "303", elemento: "30", empresa_id: "2", fornecedor_nome: "FARMACEUTICA A", dotacao_atualizada: 200000.00, empenhado_liquido: 100000.00, liquidado: 80000.00, pago: 60000.00, subfuncao_nome: "ASSISTENCIA FARMACEUTICA", fonte: "exercicio" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, funcao: "10", subfuncao: "301", elemento: "91", empresa_id: "2", fornecedor_nome: "FORNECEDOR B", dotacao_atualizada: 100000.00, empenhado_liquido: 50000.00, liquidado: 40000.00, pago: 30000.00, subfuncao_nome: "ATENCAO BASICA", fonte: "exercicio" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, funcao: "10", subfuncao: "301", elemento: "30", natureza_despesa_codigo: "3.3.90.30.09", empresa_id: "2", fornecedor_nome: "FORNECEDOR C", dotacao_atualizada: 0, empenhado_liquido: 20000.00, liquidado: 15000.00, pago: 10000.00, subfuncao_nome: "ATENCAO BASICA", fonte: "exercicio" }
+          - { portal_slug: "porciuncula-rj", ano: 2025, funcao: "10", subfuncao: "301", elemento: "32", natureza_despesa_codigo: "3.3.90.32.99", empresa_id: "2", fornecedor_nome: "FORNECEDOR D", dotacao_atualizada: 0, empenhado_liquido: 10000.00, liquidado: 8000.00, pago: 5000.00, subfuncao_nome: "ATENCAO BASICA", fonte: "exercicio" }
       - input: ref('fct_despesas_por_orgao')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, empresa: "2", dotacao_atualizada: 300000.00, empenhado: 150000.00, liquidado: 120000.00, pago: 90000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, empresa: "2", dotacao_atualizada: 300000.00, empenhado: 150000.00, liquidado: 120000.00, pago: 90000.00 }
       - input: ref('fct_emendas')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, empresa_id: "2", destinacao: "EQUIPAMENTOS SAUDE", resumo: "EMENDA SAUDE", valor_total: 50000.00, empenhado: 50000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, empresa_id: "2", destinacao: "EQUIPAMENTOS SAUDE", resumo: "EMENDA SAUDE", valor_total: 50000.00, empenhado: 50000.00 }
       - input: ref('fct_receitas')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, empresa_id: "2", tipo_receita: "uniao", codigo: "1713.00.0.0.00.00", descricao: "SUS UNIAO", previsao_atualizada: 60000.00, arrecadado: 60000.00 }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, empresa_id: "2", tipo_receita: "estado", codigo: "1720.00.0.0.00.00", descricao: "SUS ESTADO", previsao_atualizada: 30000.00, arrecadado: 30000.00 }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, empresa_id: "2", tipo_receita: "estado", codigo: "1723.50.0.1.00.00", descricao: "SUS ESTADO FILHO", previsao_atualizada: 30000.00, arrecadado: 30000.00 }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, empresa_id: "2", tipo_receita: "orcamentaria", codigo: "1000.00.0.0.00.00", descricao: "RECEITAS CORRENTES", previsao_atualizada: 100000.00, arrecadado: 100000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, empresa_id: "2", tipo_receita: "uniao", codigo: "1713.00.0.0.00.00", descricao: "SUS UNIAO", previsao_atualizada: 60000.00, arrecadado: 60000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, empresa_id: "2", tipo_receita: "estado", codigo: "1720.00.0.0.00.00", descricao: "SUS ESTADO", previsao_atualizada: 30000.00, arrecadado: 30000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, empresa_id: "2", tipo_receita: "estado", codigo: "1723.50.0.1.00.00", descricao: "SUS ESTADO FILHO", previsao_atualizada: 30000.00, arrecadado: 30000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, empresa_id: "2", tipo_receita: "orcamentaria", codigo: "1000.00.0.0.00.00", descricao: "RECEITAS CORRENTES", previsao_atualizada: 100000.00, arrecadado: 100000.00 }
       - input: ref('fct_saude_origem_recursos_metricas')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, grupo_fonte: "uniao", arrecadado_receita: 60000.00 }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, grupo_fonte: "estado", arrecadado_receita: 30000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, grupo_fonte: "uniao", arrecadado_receita: 60000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, grupo_fonte: "estado", arrecadado_receita: 30000.00 }
       - input: ref('fct_transferencias')
         rows:
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, empresa_id: "7", entidade_pagadora: "PREFEITURA", entidade_recebedora: "FMS - Fundo Mun. de Saúde", repasse: 100000.00, devolucao: 0 }
-          - { portal_slug: "porciuncula_prefeitura", ano: 2025, empresa_id: "2", entidade_pagadora: "PREFEITURA", entidade_recebedora: "FMS - Fundo Mun. de Saúde", repasse: 0, devolucao: 100000.00 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, empresa_id: "7", entidade_pagadora: "PREFEITURA", entidade_recebedora: "FMS - Fundo Mun. de Saúde", repasse: 100000.00, devolucao: 0 }
+          - { portal_slug: "porciuncula-rj", ano: 2025, empresa_id: "2", entidade_pagadora: "PREFEITURA", entidade_recebedora: "FMS - Fundo Mun. de Saúde", repasse: 0, devolucao: 100000.00 }
     expect:
       rows:
-        - { portal_slug: "porciuncula_prefeitura", ano: 2025, dotacao_total: 300000.00, total_empenhado: 180000.00, total_liquidado: 143000.00, total_pago: 105000.00, medicamentos_insumos_empenhado: 130000.00, medicamentos_insumos_pago: 75000.00, judicializacao_empenhado: 50000.00, judicializacao_pago: 30000.00, emendas_saude_arrecadado: 50000.00, hhi_concentracao_fornecedores: 4012, receita_uniao_saude: 60000.00, receita_estado_saude: 30000.00, repasses_prefeitura_saude: 100000.00, receita_outras_saude: 10000.00, total_entrada_saude: 200000.00, percentual_uniao_sus: 30, percentual_estado: 15, percentual_propria: 50, percentual_outras_receitas: 5 }
+        - { portal_slug: "porciuncula-rj", ano: 2025, dotacao_total: 300000.00, total_empenhado: 180000.00, total_liquidado: 143000.00, total_pago: 105000.00, medicamentos_insumos_empenhado: 130000.00, medicamentos_insumos_pago: 75000.00, judicializacao_empenhado: 50000.00, judicializacao_pago: 30000.00, emendas_saude_arrecadado: 50000.00, hhi_concentracao_fornecedores: 4012, receita_uniao_saude: 60000.00, receita_estado_saude: 30000.00, repasses_prefeitura_saude: 100000.00, receita_outras_saude: 10000.00, total_entrada_saude: 200000.00, percentual_uniao_sus: 30, percentual_estado: 15, percentual_propria: 50, percentual_outras_receitas: 5 }

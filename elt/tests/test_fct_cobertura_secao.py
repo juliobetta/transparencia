@@ -1,0 +1,374 @@
+"""Integration tests for the fct_cobertura_secao mart."""
+
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from sqlalchemy import text
+
+
+def _utc_today():
+    return datetime.now(timezone.utc).date()
+
+
+def _day(days_ago: int) -> str:
+    return (_utc_today() - timedelta(days=days_ago)).isoformat()
+
+
+def _now_utc(days_ago: int = 0) -> str:
+    return (datetime.now(timezone.utc) - timedelta(days=days_ago)).isoformat()
+
+
+@pytest.fixture
+def portais(conn):
+    # Selected by attribute: first a portal without a municipal provider, then one with.
+    slugs = [
+        conn.execute(
+            text(
+                "SELECT portal_slug FROM analytics.dim_portais WHERE cod_ibge IS NOT NULL "
+                f"AND (nullif(trim(base_host), '') IS NOT NULL) = {with_provider} ORDER BY portal_slug LIMIT 1"
+            )
+        ).scalar()
+        for with_provider in ("false", "true")
+    ]
+    assert all(slugs)
+    return slugs
+
+
+@pytest.fixture
+def raw(conn):
+    def wipe():
+        conn.execute(text("DELETE FROM raw_coletas.registro_coletas"))
+        conn.execute(text("TRUNCATE TABLE raw_siconfi.siconfi_msc_patrimonial CASCADE"))
+        for table in ("estoque_medicamentos", "estabelecimentos_cnes", "coletas"):
+            conn.execute(text(f"DELETE FROM raw_farmacia_sus.{table}"))
+        conn.commit()
+
+    wipe()
+
+    def collection(portal, source, result="sucesso", total_rows="10", error_code=None, days_ago=0):
+        conn.execute(
+            text(
+                "INSERT INTO raw_coletas.registro_coletas "
+                "(portal_slug, fonte, coletado_em, frequencia_esperada, total_linhas, resultado, erro_codigo) "
+                "VALUES (:p, :f, :c, 'diaria', :t, :r, :e)"
+            ),
+            {"p": portal, "f": source, "c": _now_utc(days_ago), "t": total_rows, "r": result, "e": error_code},
+        )
+
+    def pharmacy_collection(portal):
+        conn.execute(
+            text(
+                "INSERT INTO raw_farmacia_sus.coletas (portal_slug, status_coleta, total_registros_estoque, data_coleta) "
+                "VALUES (:p, 'sucesso', '0', :d)"
+            ),
+            {"p": portal, "d": f"{_day(0)}T12:00:00"},
+        )
+
+    def stock(portal, days_ago):
+        conn.execute(
+            text(
+                "INSERT INTO raw_farmacia_sus.estoque_medicamentos "
+                "(portal_slug, id_registro, codigo_cnes, nome_medicamento, quantidade_estoque, data_posicao_estoque) "
+                "VALUES (:p, 'a1', '0001234', 'Dipirona', '10', :d)"
+            ),
+            {"p": portal, "d": _day(days_ago)},
+        )
+
+    yield type(
+        "Raw",
+        (),
+        {
+            "collection": staticmethod(collection),
+            "pharmacy_collection": staticmethod(pharmacy_collection),
+            "stock": staticmethod(stock),
+        },
+    )
+    conn.rollback()
+    wipe()
+
+
+def _levels(conn, portal):
+    return dict(
+        conn.execute(
+            text("SELECT secao, nivel_cobertura FROM analytics.fct_cobertura_secao WHERE portal_slug = :p"),
+            {"p": portal},
+        ).fetchall()
+    )
+
+
+def _reasons(conn, portal):
+    return dict(
+        conn.execute(
+            text("SELECT secao, motivo_cobertura FROM analytics.fct_cobertura_secao WHERE portal_slug = :p"),
+            {"p": portal},
+        ).fetchall()
+    )
+
+
+def _source_level(conn, portal, section, source):
+    return conn.execute(
+        text(
+            "SELECT n->>'nivel' FROM analytics.fct_cobertura_secao, jsonb_array_elements(niveis_fontes) AS n "
+            "WHERE portal_slug = :p AND secao = :s AND n->>'fonte' = :f"
+        ),
+        {"p": portal, "s": section, "f": source},
+    ).scalar()
+
+
+def _pharmacy_status(conn, portal):
+    return conn.execute(
+        text("SELECT DISTINCT status_conformidade FROM analytics.fct_farmacia_estoque WHERE portal_slug = :p"),
+        {"p": portal},
+    ).scalar()
+
+
+@pytest.mark.usefixtures("raw")
+def test_every_section_is_listed_per_portal_with_a_cod_ibge_and_nothing_is_presumed_delivered(conn, portais):
+    sections = conn.execute(text("SELECT count(DISTINCT secao) FROM seed_cobertura_secoes")).scalar()
+    portals_without_ibge = conn.execute(
+        text(
+            "SELECT count(*) FROM analytics.fct_cobertura_secao c JOIN analytics.dim_portais p USING (portal_slug) WHERE p.cod_ibge IS NULL"
+        )
+    ).scalar()
+    levels = _levels(conn, portais[0])
+
+    assert len(levels) == sections
+    assert portals_without_ibge == 0
+    assert levels["receitas"] == "fonte_nao_configurada"
+    assert levels["farmacia"] == "fonte_nao_configurada"
+
+
+@pytest.mark.usefixtures("raw")
+def test_reason_tells_apart_never_collected_and_not_yet_registered(conn, portais):
+    reasons = _reasons(conn, portais[0])
+
+    assert reasons["receitas"] == "coleta_nunca_registrada"
+    assert reasons["contratos_licitacoes"] == "coleta_nunca_registrada"
+    assert reasons["emendas"] == "coleta_nunca_registrada"
+
+
+def test_section_is_judged_only_by_configured_sources_and_lists_the_unconfigured_ones(conn, raw, portais):
+    # The municipal source only applies to a portal with a provider; the state audit source does not.
+    portal_b, portal_a = portais
+    for source in ("siconfi_msc", "portal_municipal", "pncp", "tce_estadual"):
+        raw.collection(portal_a, source)
+    conn.commit()
+
+    row = conn.execute(
+        text(
+            "SELECT nivel_cobertura, motivo_cobertura, fontes_total, fontes_entregues, fontes_nao_configuradas "
+            "FROM analytics.fct_cobertura_secao WHERE portal_slug = :p AND secao = 'contratos_licitacoes'"
+        ),
+        {"p": portal_a},
+    ).one()
+
+    assert _levels(conn, portal_a)["receitas"] == "completa"
+    unconfigured_in_emendas = conn.execute(
+        text(
+            "SELECT fontes_nao_configuradas FROM analytics.fct_cobertura_secao "
+            "WHERE portal_slug = :p AND secao = 'emendas'"
+        ),
+        {"p": portal_a},
+    ).scalar_one()
+
+    assert row == ("completa", None, 1, 1, [])
+    assert unconfigured_in_emendas == []
+    assert _levels(conn, portal_b)["receitas"] == "fonte_nao_configurada"
+
+
+def test_section_is_partial_when_only_part_of_the_configured_sources_delivered(conn, raw, portais):
+    raw.collection(portais[0], "siops")
+    conn.commit()
+
+    row = conn.execute(
+        text(
+            "SELECT nivel_cobertura, fontes_total, fontes_entregues FROM analytics.fct_cobertura_secao "
+            "WHERE portal_slug = :p AND secao = 'saude'"
+        ),
+        {"p": portais[0]},
+    ).one()
+
+    assert row == ("parcial", 3, 1)
+    assert _source_level(conn, portais[0], "saude", "saude_rede") == "fonte_nao_configurada"
+
+
+def test_unmonitored_source_does_not_count_for_the_level_and_is_listed(conn, raw, portais):
+    raw.collection(portais[0], "siope")
+    conn.commit()
+
+    row = conn.execute(
+        text(
+            "SELECT nivel_cobertura, fontes_sem_monitoramento, fontes_total FROM analytics.fct_cobertura_secao "
+            "WHERE portal_slug = :p AND secao = 'educacao'"
+        ),
+        {"p": portais[0]},
+    ).one()
+
+    assert row == ("completa", ["inep_censo"], 1)
+    assert _source_level(conn, portais[0], "educacao", "inep_censo") == "nao_monitorada"
+
+
+def test_source_that_failed_without_any_success_is_unavailable(conn, raw, portais):
+    portal_a, portal_b = portais
+    raw.collection(portal_a, "siope", result="falha", total_rows=None, error_code="fonte_fora_do_ar")
+    conn.commit()
+
+    assert _levels(conn, portal_a)["educacao"] == "fonte_indisponivel"
+    assert _levels(conn, portal_b)["educacao"] == "fonte_nao_configurada"
+
+
+def test_source_that_answered_without_records_has_no_data_at_the_source(conn, raw, portais):
+    raw.collection(portais[0], "obrasgov", total_rows="0")
+    conn.commit()
+
+    assert _levels(conn, portais[0])["obras"] == "sem_dado_na_fonte"
+
+
+def test_stale_collection_beyond_the_tolerance_is_outdated_even_when_it_came_back_empty(conn, raw, portais):
+    raw.collection(portais[0], "obrasgov", total_rows="0", days_ago=60)
+    raw.collection(portais[0], "pncp", days_ago=60)
+    conn.commit()
+
+    assert _levels(conn, portais[0])["obras"] == "defasada"
+    assert _levels(conn, portais[0])["contratos_licitacoes"] == "defasada"
+
+
+def test_published_period_beyond_the_publication_lag_is_outdated_and_a_recent_one_is_complete(conn, raw, portais):
+    portal = portais[0]
+    raw.collection(portal, "farmacia_sus")
+    raw.pharmacy_collection(portal)
+    raw.stock(portal, 40)
+    conn.commit()
+
+    assert _source_level(conn, portal, "farmacia", "farmacia_sus") == "defasada"
+    assert _levels(conn, portal)["farmacia"] == "defasada"
+
+    raw.stock(portal, 0)
+    conn.commit()
+
+    assert _source_level(conn, portal, "farmacia", "farmacia_sus") == "completa"
+    assert _levels(conn, portal)["farmacia"] == "completa"
+
+
+def test_period_shown_comes_only_from_delivered_sources(conn, raw, portais):
+    portal = portais[0]
+    raw.pharmacy_collection(portal)
+    raw.stock(portal, 0)
+    conn.commit()
+
+    period = conn.execute(
+        text(
+            "SELECT periodo_mais_recente_fim FROM analytics.fct_cobertura_secao WHERE portal_slug = :p AND secao = 'farmacia'"
+        ),
+        {"p": portal},
+    ).scalar()
+
+    assert period is None
+
+
+def test_pharmacy_outside_the_federal_base_is_not_a_blackout(conn, raw, portais):
+    portal_a, portal_b = portais
+    raw.collection(portal_a, "farmacia_sus")
+    raw.pharmacy_collection(portal_a)
+    conn.commit()
+
+    assert _pharmacy_status(conn, portal_a) == "apagao"
+    assert _levels(conn, portal_a)["farmacia"] == "sem_envio_base_federal"
+    assert _levels(conn, portal_b)["farmacia"] == "fonte_nao_configurada"
+
+
+def test_pharmacy_with_stale_stock_stays_a_blackout_and_the_section_is_outdated(conn, raw, portais):
+    raw.collection(portais[0], "farmacia_sus")
+    raw.pharmacy_collection(portais[0])
+    raw.stock(portais[0], 40)
+    conn.commit()
+
+    assert _pharmacy_status(conn, portais[0]) == "apagao"
+    assert _levels(conn, portais[0])["farmacia"] == "defasada"
+
+
+def test_pharmacy_collection_without_a_pharmacy_mart_row_is_never_complete(conn, raw, portais):
+    raw.collection(portais[0], "farmacia_sus")
+    conn.commit()
+
+    assert _levels(conn, portais[0])["farmacia"] == "fonte_indisponivel"
+
+
+def test_pharmacy_join_does_not_leak_into_other_sources_or_other_portals(conn, raw, portais):
+    portal_a, portal_b = portais
+    raw.pharmacy_collection(portal_a)
+    raw.stock(portal_a, 0)
+    raw.collection(portal_a, "farmacia_sus")
+    raw.collection(portal_a, "obrasgov")
+    raw.collection(portal_b, "obrasgov")
+    conn.commit()
+
+    rows = conn.execute(
+        text("SELECT portal_slug, secao, count(*) FROM analytics.fct_cobertura_secao GROUP BY 1, 2 HAVING count(*) > 1")
+    ).fetchall()
+
+    assert rows == []
+    assert _levels(conn, portal_a)["obras"] == "completa"
+    assert _levels(conn, portal_b)["farmacia"] == "fonte_nao_configurada"
+
+
+def test_pharmacy_api_without_stock_is_no_data_at_the_source_never_unavailable(conn, raw, portais):
+    raw.collection(portais[0], "farmacia_sus", total_rows=0)
+    conn.execute(
+        text(
+            "INSERT INTO raw_farmacia_sus.coletas (portal_slug, status_coleta, total_registros_estoque, data_coleta) "
+            "VALUES (:p, 'sem_dado', '0', :d)"
+        ),
+        {"p": portais[0], "d": f"{_day(0)}T12:00:00"},
+    )
+    conn.commit()
+
+    assert _levels(conn, portais[0])["farmacia"] == "sem_dado_na_fonte"
+
+
+def test_pharmacy_stale_stock_prevails_over_an_empty_collection(conn, raw, portais):
+    raw.collection(portais[0], "farmacia_sus", total_rows=0)
+    raw.pharmacy_collection(portais[0])
+    raw.stock(portais[0], 40)
+    conn.commit()
+
+    assert _levels(conn, portais[0])["farmacia"] == "defasada"
+
+
+def test_pharmacy_failure_after_an_empty_collection_is_not_no_data_at_the_source(conn, raw, portais):
+    raw.collection(portais[0], "farmacia_sus", total_rows=0, days_ago=1)
+    raw.collection(portais[0], "farmacia_sus", result="falha", total_rows=None, error_code="fonte_fora_do_ar")
+    conn.commit()
+
+    assert _levels(conn, portais[0])["farmacia"] == "fonte_indisponivel"
+
+
+def test_tce_estadual_and_pncp_are_both_active_sources_of_contracts_and_never_summed(conn, raw, portais):
+    raw.collection(portais[0], "pncp")
+    conn.commit()
+
+    row = conn.execute(
+        text(
+            "SELECT nivel_cobertura, fontes_total, fontes_entregues, fontes_nao_configuradas "
+            "FROM analytics.fct_cobertura_secao WHERE portal_slug = :p AND secao = 'contratos_licitacoes'"
+        ),
+        {"p": portais[0]},
+    ).one()
+
+    assert row == ("parcial", 2, 1, [])
+
+
+def test_tce_estadual_does_not_apply_to_a_portal_with_municipal_provider(conn, raw, portais):
+    provider_portal = portais[1]
+    raw.collection(provider_portal, "pncp")
+    conn.commit()
+
+    row = conn.execute(
+        text(
+            "SELECT nivel_cobertura, fontes_total, fontes_entregues, fontes, fontes_nao_configuradas "
+            "FROM analytics.fct_cobertura_secao WHERE portal_slug = :p AND secao = 'contratos_licitacoes'"
+        ),
+        {"p": provider_portal},
+    ).one()
+
+    assert row == ("completa", 1, 1, ["pncp"], [])

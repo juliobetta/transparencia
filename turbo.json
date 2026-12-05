@@ -3,6 +3,15 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
+      "env": [
+        "DATABASE_URL",
+        "DATABASE_WRITE_URL",
+        "DATABASE_POOL_MAX",
+        "CRON_SECRET",
+        "INTERNAL_API_SECRET",
+        "SOCIAL_SECRET",
+        "NEXT_PUBLIC_*"
+      ],
       "outputs": [".next/**", "!-next/cache/**", "dist/**"]
     },
     "lint": {

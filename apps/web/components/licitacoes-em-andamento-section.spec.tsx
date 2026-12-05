@@ -13,7 +13,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
   const sampleItems: LicitacaoEmAndamentoDTO[] = [
     {
       licitacaoId: "lic-001",
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2025,
       empresaId: "1",
       licitacaoNumero: "PE 001/2025",
@@ -32,7 +32,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     },
     {
       licitacaoId: "lic-002",
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2025,
       empresaId: "1",
       licitacaoNumero: "CP 002/2025",
@@ -218,7 +218,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
         itemId: "item-1",
         licitacaoNumero: "PE 001/2025",
         ano: 2025,
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         numeroItem: 1,
         descricao: "Paracetamol 500mg comprimido",
         quantidade: 1000,
@@ -270,6 +270,258 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     expect(
       screen.queryByText("Distribuidora Farmacêutica LTDA"),
     ).not.toBeInTheDocument();
+  });
+
+  it("licitação derivada dos empenhos não mostra o bloco de itens e avisa que o valor vem dos empenhos", () => {
+    const derivada: LicitacaoEmAndamentoDTO = {
+      ...sampleItems[0],
+      licitacaoNumero: "000145",
+      objeto: "Serviços médicos complementares",
+      situacao: "",
+      situacaoCodigo: "nao_informada",
+      valor: 216451.76,
+      valorEstimado: null,
+      fonteObjeto: "empenhos_do_portal",
+      valorEmpenhadoLiquido: 216451.76,
+      valorLiquidado: 216451.76,
+      valorPago: 100,
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockReturnValue(
+        Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              empenhos: [],
+              totalEmpenhos: 0,
+              totalEmpenhado: 0,
+              totalLiquidado: 0,
+              totalPago: 0,
+            }),
+        }),
+      ),
+    );
+    render(
+      <LicitacoesEmAndamentoSection
+        licitacoes={[derivada]}
+        portalSlug="portal-teste"
+        municipio={{ nome: "Cidade Teste", uf: "UF", codIbge: 1234567 }}
+      />,
+    );
+
+    fireEvent.click(screen.getAllByRole("button", { name: "000145" })[0]);
+
+    expect(screen.getByTestId("aviso-licitacao-derivada")).toHaveTextContent(
+      "soma desses empenhos",
+    );
+    expect(screen.getAllByText("Empenhado").length).toBeGreaterThan(0);
+    expect(
+      screen.queryByRole("heading", { name: /Itens Licitados/i }),
+    ).toBeNull();
+    expect(screen.queryByText(/itens listados/i)).toBeNull();
+
+    const link = screen.getByRole("link", { name: /Consultar no PNCP/i });
+    expect(link).toHaveAttribute(
+      "href",
+      "https://pncp.gov.br/app/editais?q=000145%2F2025&ufs=UF&municipios=1234567&pagina=1&status=todos",
+    );
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getAllByText("Derivada dos empenhos").length).toBeGreaterThan(
+      0,
+    );
+    expect(
+      screen.getByRole("heading", { name: "Empenhos do processo" }),
+    ).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("lista mista rotula a data da compra derivada como primeiro empenho", () => {
+    const derivada: LicitacaoEmAndamentoDTO = {
+      ...sampleItems[0],
+      licitacaoNumero: "000145",
+      dataAbertura: "2025-03-10",
+      fonteObjeto: "empenhos_do_portal",
+      valorEmpenhadoLiquido: 1000,
+      valorLiquidado: 500,
+      valorPago: 100,
+    };
+    render(
+      <LicitacoesEmAndamentoSection
+        licitacoes={[sampleItems[0], derivada]}
+        portalSlug="portal-teste"
+        observarUrl={false}
+      />,
+    );
+
+    expect(screen.getAllByText("Abertura").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("primeiro empenho").length).toBeGreaterThan(0);
+  });
+
+  it("lista só de derivadas mostra no rodapé a soma exata de todas as compras, não da página", () => {
+    const derivada = (indice: number): LicitacaoEmAndamentoDTO => ({
+      ...sampleItems[0],
+      licitacaoId: `derivada-${indice}`,
+      licitacaoNumero: `0001${indice}`,
+      valorEstimado: null,
+      fonteObjeto: "empenhos_do_portal",
+      valorEmpenhadoLiquido: 1000,
+      valorLiquidado: 500,
+      valorPago: 250,
+    });
+    render(
+      <LicitacoesEmAndamentoSection
+        licitacoes={Array.from({ length: 12 }, (_, indice) => derivada(indice))}
+        portalSlug="portal-teste"
+        observarUrl={false}
+      />,
+    );
+
+    const resumo = screen.getByLabelText(
+      "Soma exata dos empenhos de todos os processos da lista",
+    );
+    expect(resumo).toHaveTextContent(/R\$\s*6\.000,00/);
+    expect(resumo).toHaveTextContent(/R\$\s*3\.000,00/);
+    const rodape = document.querySelector("tfoot") as HTMLElement;
+    expect(rodape).toHaveTextContent(/R\$\s*12\.000,00/);
+    expect(rodape).toHaveTextContent(/R\$\s*6\.000,00/);
+    expect(rodape).toHaveTextContent(/R\$\s*3\.000,00/);
+    expect(resumo).toHaveClass("sm:hidden");
+    expect(screen.getByText("Total da lista")).toBeInTheDocument();
+  });
+
+  it("lista com licitações reais não mostra linha de total no rodapé", () => {
+    render(
+      <LicitacoesEmAndamentoSection
+        licitacoes={sampleItems}
+        portalSlug="portal-teste"
+        observarUrl={false}
+      />,
+    );
+    expect(document.querySelector("tfoot")).toBeNull();
+    expect(
+      screen.queryByLabelText(
+        "Soma exata dos empenhos de todos os processos da lista",
+      ),
+    ).toBeNull();
+  });
+
+  it("lista só de derivadas mostra primeiro empenho e accordion de pagamento", () => {
+    const derivada: LicitacaoEmAndamentoDTO = {
+      ...sampleItems[0],
+      licitacaoNumero: "000145",
+      objeto: "Serviços médicos complementares",
+      situacao: "",
+      situacaoCodigo: "nao_informada",
+      valor: 216451.76,
+      valorEstimado: null,
+      dataAbertura: "2025-03-10",
+      fonteObjeto: "empenhos_do_portal",
+      valorEmpenhadoLiquido: 216451.76,
+      valorLiquidado: 200000,
+      valorPago: 100000,
+    };
+    render(
+      <LicitacoesEmAndamentoSection
+        licitacoes={[derivada]}
+        portalSlug="portal-teste"
+        observarUrl={false}
+      />,
+    );
+
+    expect(screen.getAllByText("Primeiro empenho").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Valor Est.")).toBeNull();
+    expect(screen.queryByText("Abertura")).toBeNull();
+
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Expandir detalhes da linha" })[0],
+    );
+    expect(screen.getAllByText("Falta pagar").length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("progressbar").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/do empenhado foi pago/).length).toBeGreaterThan(
+      0,
+    );
+  });
+
+  describe("empenhos na licitação da lista", () => {
+    const respostaEmpenhos = (totalEmpenhos: number) =>
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            empenhos:
+              totalEmpenhos === 0
+                ? []
+                : [
+                    {
+                      empenhoId: "e1",
+                      dataEmpenho: "2026-05-04",
+                      fornecedorNome: "Fornecedor Teste",
+                      descricao: "DRONE PROFISSIONAL COM CÂMERA",
+                      empenhadoLiquido: 1000,
+                      liquidado: 500,
+                      pago: 100,
+                    },
+                  ],
+            totalEmpenhos,
+            totalEmpenhado: totalEmpenhos * 1000,
+            totalLiquidado: totalEmpenhos * 500,
+            totalPago: totalEmpenhos * 100,
+          }),
+      });
+    const licitacaoReal: LicitacaoEmAndamentoDTO = {
+      ...sampleItems[0],
+      licitacaoNumero: "000480",
+      fonteObjeto: "municipal",
+    };
+    const abrir = () => {
+      render(
+        <LicitacoesEmAndamentoSection
+          licitacoes={[licitacaoReal]}
+          itensByLicitacao={{}}
+          portalSlug="portal-teste"
+          observarUrl={false}
+        />,
+      );
+      fireEvent.click(screen.getAllByRole("button", { name: "000480" })[0]);
+    };
+
+    it("mostra os empenhos do processo, sem o texto de valor derivado, no lugar dos itens vazios", async () => {
+      vi.stubGlobal("fetch", respostaEmpenhos(1));
+      abrir();
+
+      expect(
+        await screen.findByRole("heading", { name: "Empenhos do processo" }),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/o dinheiro que reservou/)).toBeInTheDocument();
+      expect(screen.queryByText(/soma dos empenhos abaixo/)).toBeNull();
+      await waitFor(() =>
+        expect(
+          screen.queryByText(
+            "Nenhum item individual cadastrado para este processo.",
+          ),
+        ).toBeNull(),
+      );
+      vi.unstubAllGlobals();
+    });
+
+    it("sem empenhos, não mostra o bloco e mantém o aviso de itens vazios", async () => {
+      const buscar = respostaEmpenhos(0);
+      vi.stubGlobal("fetch", buscar);
+      abrir();
+
+      await waitFor(() => expect(buscar).toHaveBeenCalled());
+      expect(
+        screen.queryByRole("heading", { name: "Empenhos do processo" }),
+      ).toBeNull();
+      expect(
+        screen.getByText(
+          "Nenhum item individual cadastrado para este processo.",
+        ),
+      ).toBeInTheDocument();
+      vi.unstubAllGlobals();
+    });
   });
 
   it("exibe valorHomologado e badge de economia quando homologado", () => {
@@ -433,7 +685,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
         itemId: "item-1",
         licitacaoNumero: "PE 001/2025",
         ano: 2025,
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         numeroItem: 1,
         descricao: "Item de Teste Deep Link",
         quantidade: 10,
@@ -505,13 +757,13 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     window.history.replaceState(
       null,
       "",
-      "/porciuncula_prefeitura/licitacoes?ano=2026",
+      "/porciuncula-rj/licitacoes?ano=2026",
     );
 
     render(
       <LicitacoesEmAndamentoSection
         licitacoes={sampleItems}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2026}
       />,
     );
@@ -537,14 +789,14 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     expect(link).toBeInTheDocument();
     expect(link).toHaveAttribute(
       "href",
-      "/porciuncula_prefeitura/licitacoes?ano=2024&numero=PE%20001%2F2024#licitacoes-em-andamento",
+      "/porciuncula-rj/licitacoes?ano=2024&numero=PE%20001%2F2024#licitacoes-em-andamento",
     );
 
     // Simula a URL intermediária aplicada pelo Spotlight ao selecionar o item de 2024
     Object.defineProperty(window, "location", {
       writable: true,
       value: new URL(
-        "http://localhost:3000/porciuncula_prefeitura/licitacoes?ano=2024&numero=PE%20001%2F2024#licitacoes-em-andamento",
+        "http://localhost:3000/porciuncula-rj/licitacoes?ano=2024&numero=PE%20001%2F2024#licitacoes-em-andamento",
       ),
     });
 
@@ -576,7 +828,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     render(
       <LicitacoesEmAndamentoSection
         licitacoes={sampleItems}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2026}
       />,
     );
@@ -601,7 +853,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
   it("exibe botão 'Voltar ao Contrato' e reabre o contrato ao clicar quando aberto a partir de um contrato", async () => {
     Object.defineProperty(window, "location", {
       writable: true,
-      value: new URL("http://localhost:3000/porciuncula_prefeitura/licitacoes"),
+      value: new URL("http://localhost:3000/porciuncula-rj/licitacoes"),
     });
 
     const contratoSelectedListener = vi.fn();
@@ -610,7 +862,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     render(
       <LicitacoesEmAndamentoSection
         licitacoes={sampleItems}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -618,11 +870,11 @@ describe("LicitacoesEmAndamentoSection Component", () => {
       new CustomEvent("licitacao:selected", {
         detail: {
           numero: "PE 001/2025",
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           fromContrato: {
             contratoNumero: "0462/25",
             ano: 2025,
-            portalSlug: "porciuncula_prefeitura",
+            portalSlug: "porciuncula-rj",
           },
         },
       }),
@@ -642,7 +894,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
           detail: expect.objectContaining({
             contratoNumero: "0462/25",
             ano: 2025,
-            portalSlug: "porciuncula_prefeitura",
+            portalSlug: "porciuncula-rj",
           }),
         }),
       );
@@ -655,14 +907,14 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     Object.defineProperty(window, "location", {
       writable: true,
       value: new URL(
-        "http://localhost:3000/porciuncula_prefeitura/licitacoes?numero=PE 001/2025",
+        "http://localhost:3000/porciuncula-rj/licitacoes?numero=PE 001/2025",
       ),
     });
 
     render(
       <LicitacoesEmAndamentoSection
         licitacoes={sampleItems}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
       />,
     );
 
@@ -673,7 +925,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     // Simula clique em voltar no navegador: a URL muda e remove o param ?numero=
     Object.defineProperty(window, "location", {
       writable: true,
-      value: new URL("http://localhost:3000/porciuncula_prefeitura/licitacoes"),
+      value: new URL("http://localhost:3000/porciuncula-rj/licitacoes"),
     });
 
     window.dispatchEvent(new PopStateEvent("popstate"));
@@ -689,7 +941,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
         itemId: "item-1",
         licitacaoNumero: "PE 001/2025",
         ano: 2025,
-        portalSlug: "porciuncula_prefeitura",
+        portalSlug: "porciuncula-rj",
         numeroItem: 1,
         descricao: "Item de Teste Scroll",
         quantidade: 10,
@@ -743,7 +995,7 @@ describe("LicitacoesEmAndamentoSection Component", () => {
     render(
       <LicitacoesEmAndamentoSection
         licitacoes={sampleItems}
-        portalSlug="porciuncula_prefeitura"
+        portalSlug="porciuncula-rj"
         ano={2026}
       />,
     );

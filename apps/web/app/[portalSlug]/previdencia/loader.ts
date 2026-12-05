@@ -38,9 +38,6 @@ function requirePortalSlug(portalSlug: string): string {
   if (!normalized) {
     throw new Error("portalSlug vazio: o tenant deve ser informado.");
   }
-  if (normalized === "porciuncula") {
-    return "porciuncula_prefeitura";
-  }
   return normalized;
 }
 

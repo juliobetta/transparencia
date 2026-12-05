@@ -1,0 +1,13 @@
+slug: sapucaia-rj
+display_name: Prefeitura de Sapucaia
+uf: RJ
+cod_ibge: 3305406
+portal_url: ''
+base_host: ''
+cidade_clean: SAPUCAIA
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/sapucaia-rj.png
+cnpj_prefeitura: '29138393000186'

@@ -1,0 +1,13 @@
+slug: cachoeiras-de-macacu-rj
+display_name: Prefeitura de Cachoeiras de Macacu
+uf: RJ
+cod_ibge: 3300803
+portal_url: ''
+base_host: ''
+cidade_clean: CACHOEIRAS DE MACACU
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/cachoeiras-de-macacu-rj.png
+cnpj_prefeitura: '29128766000138'

@@ -33,6 +33,7 @@ import {
   FarmaciaBuscaForm,
   type FarmaciaBuscaFormProps,
 } from "./farmacia/farmacia-busca-form";
+import { CLASSE_LINK_LEI, MedidorLimite } from "./medidor-limite";
 import type { ObraMiniMapMarker } from "./obras-resumo-card";
 
 export interface SituacaoCidadeSectionProps extends BuildSituacaoCidadeParams {
@@ -57,16 +58,39 @@ const CLASSE_BORDA_POR_TOM = {
   atencao: "panel-warn",
 } as const;
 
-const CLASSE_LINK_LEI =
-  "font-medium underline underline-offset-2 hover:text-ink";
-
-function LinhaApoioMinimo({ apoio }: { apoio: ApoioMinimoModel }) {
+function LinhaApoioMinimo({
+  apoio,
+  somenteBarra = false,
+}: {
+  apoio: ApoioMinimoModel;
+  /** A manchete do card já diz a resposta: aqui só a barra, no mesmo par Aplicado / Exigido de /saude. */
+  somenteBarra?: boolean;
+}) {
+  // Dados do ano ainda incompletos: sem barra nem percentuais; a manchete do card, quando é o mesmo texto, já basta.
+  if (apoio.estado === "incompleto") {
+    if (somenteBarra) return null;
+    return (
+      <div className="border-line space-y-1.5 border-t pt-3 md:first:border-t-0 md:first:pt-0">
+        <p className="eyebrow">{apoio.pergunta}</p>
+        <p className="text-ink text-sm">{apoio.texto}</p>
+      </div>
+    );
+  }
   const tom = apoio.estado === "abaixo" ? "warn" : "brand";
   const classeTexto = apoio.estado === "abaixo" ? "text-warn-text" : "text-ink";
   return (
     <div className="border-line space-y-1.5 border-t pt-3 md:first:border-t-0 md:first:pt-0">
-      <p className="eyebrow">{apoio.pergunta}</p>
-      <p className={`text-sm ${classeTexto}`}>{apoio.texto}</p>
+      {somenteBarra ? (
+        <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm font-semibold tabular-nums">
+          <span>Aplicado: {apoio.aplicadoTexto}</span>
+          <span>Exigido por lei: {apoio.limiteTexto}</span>
+        </p>
+      ) : (
+        <>
+          <p className="eyebrow">{apoio.pergunta}</p>
+          <p className={`text-sm ${classeTexto}`}>{apoio.texto}</p>
+        </>
+      )}
       <ThresholdMeter
         value={apoio.barraPercentual}
         threshold={apoio.tracoMinimoPercentual}
@@ -403,17 +427,23 @@ function SituacaoCard({
         )}
       </>
     ) : null;
-  const temDetalhe = Boolean(extrasSaude || extrasObras || card.apoio);
+  const temDetalhe = Boolean(
+    extrasSaude || extrasObras || card.apoio || card.medidorLimite,
+  );
 
   // Resposta à esquerda e detalhe (busca, barra, mapa, mínimo) à direita a
   // partir de md, com as ações embaixo da resposta; no celular tudo empilha
-  // na ordem de leitura e as ações fecham o card.
+  // na ordem de leitura e as ações fecham o card. Sem detalhe, a coluna única
+  // ocupa a largura toda, em vez de deixar a metade direita vazia.
   return (
     <article
+      id={card.ancora ?? undefined}
       aria-label={card.eyebrow}
       className={`panel panel-top ${CLASSE_BORDA_POR_TOM[card.tom]}`}
     >
-      <div className="grid gap-x-10 gap-y-5 md:grid-cols-2 md:grid-rows-[auto_1fr]">
+      <div
+        className={`grid gap-x-10 gap-y-5 ${temDetalhe ? "md:grid-cols-2 md:grid-rows-[auto_1fr]" : ""}`}
+      >
         <div className="min-w-0 md:col-start-1 md:row-start-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="eyebrow">{card.eyebrow}</p>
@@ -433,6 +463,9 @@ function SituacaoCard({
               )}
             </p>
           )}
+          {card.linhaComplementar && (
+            <p className="mt-1">{card.linhaComplementar}</p>
+          )}
           {card.notaPeriodo && (
             <p className="caption text-mute2 mt-1">{card.notaPeriodo}</p>
           )}
@@ -445,7 +478,17 @@ function SituacaoCard({
           <div className="min-w-0 space-y-4 md:col-start-2 md:row-span-2 md:row-start-1">
             {extrasSaude}
             {extrasObras}
-            {card.apoio && <LinhaApoioMinimo apoio={card.apoio} />}
+            {card.apoio && (
+              <LinhaApoioMinimo
+                apoio={card.apoio}
+                somenteBarra={card.manchete === card.apoio.texto}
+              />
+            )}
+            {card.medidorLimite && (
+              <div className="border-line border-t pt-3 md:first:border-t-0 md:first:pt-0">
+                <MedidorLimite medidor={card.medidorLimite} />
+              </div>
+            )}
           </div>
         )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 md:col-start-1 md:row-start-2 md:self-end">

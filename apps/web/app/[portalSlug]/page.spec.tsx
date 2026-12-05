@@ -18,7 +18,7 @@ const { default: VisaoGeralPage } = await import("./page");
 
 function makeRaw(overrides: Record<string, unknown> = {}): RawData {
   return {
-    portalSlug: "porciuncula_prefeitura",
+    portalSlug: "porciuncula-rj",
     context: {
       currentYear: 2024,
       selectedYear: 2024,
@@ -60,7 +60,7 @@ function makeRaw(overrides: Record<string, unknown> = {}): RawData {
       totalEmpenhado: 50000,
     },
     posicaoFinanceira: {
-      portalSlug: "porciuncula_prefeitura",
+      portalSlug: "porciuncula-rj",
       ano: 2024,
       mesMaisRecente: 12,
       dataHomologacao: "2024-12-31",
@@ -114,7 +114,7 @@ function makeRaw(overrides: Record<string, unknown> = {}): RawData {
 }
 
 const props = {
-  params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+  params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
   searchParams: Promise.resolve({}),
 };
 
@@ -328,7 +328,7 @@ describe("VisaoGeralPage", () => {
     loadVisaoGeralDataMock.mockResolvedValue(
       makeRaw({
         resumoEducacao: {
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2023,
           notaIdeb: 5.9,
           crescimentoPontosIdeb: 1.4,
@@ -428,7 +428,7 @@ describe("VisaoGeralPage", () => {
       makeRaw({
         resumoFarmacia: { status: "apagao" },
         resumoEducacao: {
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2023,
           notaIdeb: 5.9,
           crescimentoPontosIdeb: 1.4,
@@ -491,7 +491,7 @@ describe("VisaoGeralPage", () => {
         resumoObras: null,
         resumoFarmacia: { status: "indisponivel" },
         resumoEducacao: {
-          portalSlug: "porciuncula_prefeitura",
+          portalSlug: "porciuncula-rj",
           ano: 2023,
           notaIdeb: null,
           crescimentoPontosIdeb: null,
@@ -605,5 +605,109 @@ describe("VisaoGeralPage", () => {
     );
     expect(screen.getByText(/Dados de 2027/)).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/Porci[uú]ncula|Natividade/);
+  });
+  describe("cidade só com dados federais e estaduais", () => {
+    const renderSoFederalEstadual = async (overrides = {}) => {
+      loadVisaoGeralDataMock.mockResolvedValue(
+        makeRaw({
+          semProvedorMunicipal: true,
+          resumoFarmacia: { status: "indisponivel" },
+          ...overrides,
+        }),
+      );
+      return render(
+        await VisaoGeralPage({
+          params: Promise.resolve({ portalSlug: "outra_cidade_prefeitura" }),
+          searchParams: Promise.resolve({}),
+        }),
+      );
+    };
+
+    it("mostra a faixa sem link para o bloco de cobertura e sem Merece atenção", async () => {
+      const { container } = await renderSoFederalEstadual();
+      expect(
+        screen.getByText(/Os dados vêm de órgãos federais e estaduais/),
+      ).toBeInTheDocument();
+      expect(container.querySelector("#cobertura")).toBeNull();
+      expect(screen.queryByText("O que este portal cobre")).toBeNull();
+      expect(
+        screen.queryByRole("link", { name: "O que este portal cobre" }),
+      ).toBeNull();
+      expect(screen.queryByText("Merece atenção")).not.toBeInTheDocument();
+      expect(container.textContent).not.toMatch(/obrigat|descumpr/i);
+    });
+
+    it("Mais detalhes leva só às páginas com conteúdo real e avisa sobre Receitas e Despesas", async () => {
+      const { container } = await renderSoFederalEstadual();
+      const secao = container.querySelector("#mais-detalhes") as HTMLElement;
+      expect(secao).not.toBeNull();
+      expect(
+        within(secao)
+          .getAllByRole("link")
+          .map((link) => link.getAttribute("href")),
+      ).toEqual([
+        expect.stringContaining("/orcamento"),
+        expect.stringContaining("/pessoal"),
+        expect.stringContaining("/previdencia"),
+        expect.stringContaining("/licitacoes"),
+        "/outra_cidade_prefeitura/receitas",
+      ]);
+      expect(
+        within(secao).getByText(
+          /Receitas e Despesas vêm do portal da Prefeitura/,
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("Quanto dinheiro entrou")).toBeNull();
+      expect(screen.queryByText("Para onde vai o dinheiro público")).toBeNull();
+    });
+
+    it("mostra só o caixa do Tesouro, em seção própria, sem 'Pago no ano' nem link para a página neutra de orçamento", async () => {
+      const { container } = await renderSoFederalEstadual();
+      const secao = container.querySelector("#caixa-bancos") as HTMLElement;
+      expect(
+        within(secao).getByText(
+          "Quanto dinheiro a Prefeitura tem em caixa e bancos?",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(secao).getByText(/não equivale a superávit orçamentário livre/),
+      ).toBeInTheDocument();
+      expect(
+        within(secao).queryByRole("link", { name: /Execução Orçamentária/ }),
+      ).toBeNull();
+      expect(screen.queryByText(/Pago no ano/)).toBeNull();
+      const maisDetalhes = container.querySelector("#mais-detalhes") as Node;
+      expect(
+        secao.compareDocumentPosition(maisDetalhes) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it("a seção do caixa termina com Ver detalhes para a seção do caixa em orçamento", async () => {
+      const { container } = await renderSoFederalEstadual();
+      const secao = container.querySelector("#caixa-bancos") as HTMLElement;
+      const href = within(secao)
+        .getByRole("link", { name: /Ver detalhes/ })
+        .getAttribute("href");
+      expect(href).toMatch(
+        /^\/[^/]+\/orcamento\?ano=\d{4}#disponibilidade-caixa$/,
+      );
+    });
+
+    it("sem dado de caixa ou com falha: a seção não existe", async () => {
+      const { container } = await renderSoFederalEstadual({
+        posicaoFinanceira: null,
+      });
+      expect(container.querySelector("#caixa-bancos")).toBeNull();
+    });
+
+    it("portal com provedor municipal: home como hoje, sem faixa nem bloco", async () => {
+      const { container } = await renderSoFederalEstadual({
+        semProvedorMunicipal: false,
+      });
+      expect(screen.queryByText(/órgãos federais e estaduais/)).toBeNull();
+      expect(container.querySelector("#mais-detalhes")).not.toBeNull();
+      expect(screen.queryByText(/Quer ser avisado\?/)).toBeNull();
+    });
   });
 });

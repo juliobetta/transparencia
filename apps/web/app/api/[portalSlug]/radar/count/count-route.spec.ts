@@ -4,9 +4,16 @@ import { clearRateLimits } from "@/lib/rate-limit";
 import { GET } from "./route";
 
 vi.mock("@transparencia/db", () => ({
+  getPortalConfig: vi.fn(async (portalSlug: string) =>
+    portalSlug === "cidade-sem-provedor"
+      ? { baseHost: "" }
+      : { baseHost: "portal.exemplo.gov.br" },
+  ),
+  portalSemProvedorMunicipal: (config: { baseHost: string }) =>
+    config.baseHost.trim() === "",
   getRadarAnomaliasCount: vi.fn(async ({ portalSlug, ano }) => {
     if (ano !== undefined && Number.isNaN(ano)) return 0;
-    if (portalSlug === "porciuncula_prefeitura") {
+    if (portalSlug === "porciuncula-rj") {
       if (ano === 2024) return 3;
       if (ano === 2026) return 0;
       if (ano === undefined) return 5;
@@ -36,10 +43,10 @@ describe("API /api/[portalSlug]/radar/count", () => {
 
   it("deve retornar contagem correta para portal e ano especificados", async () => {
     const req = new Request(
-      "http://localhost:3000/api/porciuncula_prefeitura/radar/count?ano=2024",
+      "http://localhost:3000/api/porciuncula-rj/radar/count?ano=2024",
     ) as unknown as NextRequest;
     const res = await GET(req, {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     });
 
     expect(res.status).toBe(200);
@@ -47,12 +54,26 @@ describe("API /api/[portalSlug]/radar/count", () => {
     expect(body).toEqual({ count: 3 });
   });
 
-  it("deve retornar contagem consolidada quando ano não for informado", async () => {
+  it("cidade sem portal municipal: contagem 0 e sem consultar o mart", async () => {
+    const { getRadarAnomaliasCount } = await import("@transparencia/db");
     const req = new Request(
-      "http://localhost:3000/api/porciuncula_prefeitura/radar/count",
+      "http://localhost:3000/api/cidade-sem-provedor/radar/count",
     ) as unknown as NextRequest;
     const res = await GET(req, {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "cidade-sem-provedor" }),
+    });
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ count: 0 });
+    expect(getRadarAnomaliasCount).not.toHaveBeenCalled();
+  });
+
+  it("deve retornar contagem consolidada quando ano não for informado", async () => {
+    const req = new Request(
+      "http://localhost:3000/api/porciuncula-rj/radar/count",
+    ) as unknown as NextRequest;
+    const res = await GET(req, {
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     });
 
     expect(res.status).toBe(200);
@@ -62,10 +83,10 @@ describe("API /api/[portalSlug]/radar/count", () => {
 
   it("deve retornar 0 se ano for inválido", async () => {
     const req = new Request(
-      "http://localhost:3000/api/porciuncula_prefeitura/radar/count?ano=invalido",
+      "http://localhost:3000/api/porciuncula-rj/radar/count?ano=invalido",
     ) as unknown as NextRequest;
     const res = await GET(req, {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     });
 
     expect(res.status).toBe(400);
@@ -75,7 +96,7 @@ describe("API /api/[portalSlug]/radar/count", () => {
 
   it("deve retornar 429 se exceder o limite de requisições por minuto", async () => {
     const req = new Request(
-      "http://localhost:3000/api/porciuncula_prefeitura/radar/count?ano=2024",
+      "http://localhost:3000/api/porciuncula-rj/radar/count?ano=2024",
       {
         headers: { "x-forwarded-for": "192.168.1.50" },
       },
@@ -84,14 +105,14 @@ describe("API /api/[portalSlug]/radar/count", () => {
     // Executa 60 requisições permitidas
     for (let i = 0; i < 60; i++) {
       const res = await GET(req, {
-        params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+        params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
       });
       expect(res.status).toBe(200);
     }
 
     // A 61ª requisição deve sofrer rate limit (429)
     const blockedRes = await GET(req, {
-      params: Promise.resolve({ portalSlug: "porciuncula_prefeitura" }),
+      params: Promise.resolve({ portalSlug: "porciuncula-rj" }),
     });
     expect(blockedRes.status).toBe(429);
     const body = await blockedRes.json();

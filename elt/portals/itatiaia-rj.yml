@@ -1,0 +1,13 @@
+slug: itatiaia-rj
+display_name: Prefeitura de Itatiaia
+uf: RJ
+cod_ibge: 3302254
+portal_url: ''
+base_host: ''
+cidade_clean: ITATIAIA
+ano_inicial: 2021
+empresa_padrao: '1'
+provider: ''
+assets:
+  brasao: brasoes/itatiaia-rj.jpg
+cnpj_prefeitura: '31846892000170'

@@ -1,6 +1,7 @@
 """Carregador para persistir publicações, itens e resultados do PNCP no PostgreSQL com colunas TEXT."""
 
 import logging
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import MetaData, Table, text
@@ -36,9 +37,16 @@ def ensure_pncp_tables(engine: Connectable, schema: str = "raw_pncp") -> None:
         "valor_total_homologado" TEXT,
         "informacao_complementar" TEXT,
         "srp" TEXT,
+        "razao_social_orgao" TEXT,
+        "nome_unidade_orgao" TEXT,
+        "data_atualizacao_global" TEXT,
         "data_extracao" TEXT,
         PRIMARY KEY ("numero_controle_pncp")
     );
+
+    ALTER TABLE "{schema}"."compras" ADD COLUMN IF NOT EXISTS "razao_social_orgao" TEXT;
+    ALTER TABLE "{schema}"."compras" ADD COLUMN IF NOT EXISTS "nome_unidade_orgao" TEXT;
+    ALTER TABLE "{schema}"."compras" ADD COLUMN IF NOT EXISTS "data_atualizacao_global" TEXT;
 
     CREATE TABLE IF NOT EXISTS "{schema}"."itens" (
         "numero_controle_pncp" TEXT NOT NULL,
@@ -130,6 +138,38 @@ def _upsert_rows(
         engine.execute(stmt)
 
     return len(deduped)
+
+
+def read_last_extraction(engine: Engine, cnpj: str, schema: str = "raw_pncp") -> datetime | None:
+    """Momento da última extração de compras do órgão já carregada (leitura apenas); `None` = primeira carga.
+
+    É o ponto de partida do incremental por `atualizacao`. Conta também a carga do extrator antigo (por sequencial),
+    que varria tudo até a sua data. Compara como timestamp (valores que não são data ISO são ignorados). Tabela
+    inexistente ou ilegível devolve `None`, ou seja, carga completa.
+    """
+    cnpj_digits = "".join(ch for ch in str(cnpj or "") if ch.isdigit())
+    query = text(
+        f"""
+        SELECT max(CASE WHEN data_extracao ~ '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}' THEN data_extracao::timestamptz END)
+        FROM "{schema}"."compras"
+        WHERE regexp_replace(coalesce(cnpj_orgao, ''), '[^0-9]', '', 'g') = :cnpj
+        """
+    )
+    try:
+        with engine.connect() as connection:
+            value = connection.execute(query, {"cnpj": cnpj_digits}).scalar_one_or_none()
+    except Exception as err:
+        logger.warning("PNCP incremental: não deu para ler a última carga (%s); carga completa", err)
+        return None
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value
+    try:
+        return datetime.fromisoformat(str(value))
+    except ValueError:
+        logger.warning("PNCP incremental: última carga com valor ilegível %r; carga completa", value)
+        return None
 
 
 def load_pncp_compras(engine: Connectable, rows: list[dict[str, Any]], schema: str = "raw_pncp") -> int:

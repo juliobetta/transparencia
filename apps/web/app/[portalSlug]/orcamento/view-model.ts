@@ -1,10 +1,14 @@
 import { fmtCompact, getPartialYearPeriod } from "@transparencia/ui";
+import { lrfDividaEntrada } from "@/lib/divida-lrf";
 import type { loadOrcamentoData } from "./loader";
 
 type OrcamentoRawData = Awaited<ReturnType<typeof loadOrcamentoData>>;
 
 export function buildOrcamentoViewModel(raw: OrcamentoRawData) {
   const { summary, funcionalData } = raw;
+  const hasEntityFilter = Boolean(
+    raw.context.entidadesIds && raw.context.entidadesIds.length > 0,
+  );
 
   const totalDotacao = summary.totalDotacao;
   const totalEmpenhado = summary.totalEmpenhado;
@@ -69,8 +73,8 @@ export function buildOrcamentoViewModel(raw: OrcamentoRawData) {
     restosPagosNoAno: raw.restosPagosNoAno,
     posicaoFinanceira: raw.posicaoFinanceira,
     evolucaoMensal: raw.evolucaoMensal,
-    hasEntityFilter: Boolean(
-      raw.context.entidadesIds && raw.context.entidadesIds.length > 0,
-    ),
+    hasEntityFilter,
+    // A dívida é do Executivo inteiro: com um órgão filtrado ela não se aplica.
+    divida: hasEntityFilter ? null : lrfDividaEntrada(raw.lrfDivida),
   };
 }
