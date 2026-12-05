@@ -98,15 +98,27 @@ def test_count_municipalities_unions_slugs_across_indexed_and_unindexed_tables(p
             )
         )
         conn.execute(text("CREATE TABLE raw_escala.sem_indice (portal_slug text)"))
+        conn.execute(text("CREATE TABLE raw_escala.indice_vazio (portal_slug text)"))
+        conn.execute(text("CREATE INDEX ON raw_escala.indice_vazio (portal_slug)"))
+        conn.execute(text("CREATE TABLE raw_escala.indice_so_nulos (portal_slug text)"))
+        conn.execute(text("CREATE INDEX ON raw_escala.indice_so_nulos (portal_slug)"))
+        conn.execute(text("INSERT INTO raw_escala.indice_so_nulos VALUES (NULL), (NULL)"))
         conn.execute(text("CREATE TABLE raw_escala.sem_coluna (ano int)"))
         conn.execute(text("INSERT INTO raw_escala.com_indice VALUES ('a', 1), ('a', 2), ('b', 1), ('c', 1)"))
         conn.execute(text("INSERT INTO raw_escala.indice_nao_inicial VALUES (1, 'c'), (1, 'd')"))
         conn.execute(text("INSERT INTO raw_escala.sem_indice VALUES ('e'), ('e'), (NULL), ('a')"))
         conn.execute(text("INSERT INTO raw_escala.sem_coluna VALUES (1)"))
 
-    tables = [TableScale(n, 0, 0, 0) for n in ("com_indice", "indice_nao_inicial", "sem_indice", "sem_coluna")]
+    tables = [
+        TableScale(n, 0, 0, 0)
+        for n in ("com_indice", "indice_nao_inicial", "sem_indice", "sem_coluna", "indice_vazio", "indice_so_nulos")
+    ]
 
     assert scale_monitor.count_municipalities(eng, "raw_escala", tables) == 5
 
     with eng.connect() as conn:
-        assert scale_monitor._tables_indexed_by_portal_slug(conn, "raw_escala") == {"com_indice"}
+        assert scale_monitor._tables_indexed_by_portal_slug(conn, "raw_escala") == {
+            "com_indice",
+            "indice_vazio",
+            "indice_so_nulos",
+        }

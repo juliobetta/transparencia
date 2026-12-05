@@ -462,6 +462,7 @@ export async function getContratosPorObrasBatch(
     -- normaliza o texto de cada contrato uma única vez, e não a cada par obra x contrato
     contrato_texto AS MATERIALIZED (
       SELECT
+        portal_slug,
         contrato_id,
         unaccent(lower(coalesce(objeto_completo, '') || ' ' || coalesce(objeto, ''))) AS texto
       FROM fct_contratos
@@ -515,7 +516,8 @@ export async function getContratosPorObrasBatch(
       ) AS licitacao_ano
     FROM fct_contratos c
     INNER JOIN contrato_texto t
-      ON t.contrato_id = c.contrato_id
+      ON t.portal_slug = c.portal_slug
+      AND t.contrato_id = c.contrato_id
     INNER JOIN obra_alvo o
       ON c.portal_slug = o.portal_slug
     WHERE
