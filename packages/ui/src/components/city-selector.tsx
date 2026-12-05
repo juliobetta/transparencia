@@ -714,26 +714,31 @@ export function CitySelector<T extends CitySelectorPortal>(
           )
         : null}
 
-      {open && variant === "sheet" ? (
-        <div
-          id={`${baseId}-panel`}
-          ref={sheetRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Escolher cidade"
-          onKeyDown={trapFocus}
-          className="bg-page border-ink fixed inset-x-0 top-12 bottom-0 z-50 flex flex-col border-t"
-        >
-          <div className="border-line flex items-center justify-between border-b px-4 py-2">
-            <p className="font-serif text-sm font-bold">Escolher cidade</p>
-            <Button onClick={() => close()}>
-              <X aria-hidden="true" strokeWidth={1.6} className="h-4 w-4" />
-              Fechar
-            </Button>
-          </div>
-          <div className="overflow-y-auto overscroll-contain p-4">{panel}</div>
-        </div>
-      ) : null}
+      {open && variant === "sheet"
+        ? createPortal(
+            <div
+              id={`${baseId}-panel`}
+              ref={sheetRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Escolher cidade"
+              onKeyDown={trapFocus}
+              className="bg-page border-ink fixed inset-x-0 top-12 bottom-0 z-50 flex flex-col border-t"
+            >
+              <div className="border-line flex items-center justify-between border-b px-4 py-2">
+                <p className="font-serif text-sm font-bold">Escolher cidade</p>
+                <Button onClick={() => close()}>
+                  <X aria-hidden="true" strokeWidth={1.6} className="h-4 w-4" />
+                  Fechar
+                </Button>
+              </div>
+              <div className="overflow-y-auto overscroll-contain p-4">
+                {panel}
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }
