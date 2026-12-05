@@ -61,5 +61,14 @@ models:
         data_type: text
       - name: cod_ibge
         data_type: integer
+      - name: populacao_residente
+        data_type: integer
+        description: "População residente estimada do ano mais recente da fonte do Ministério da Saúde; vazio = cidade sem população"
+        tests:
+          - dbt_utils.accepted_range:
+              min_value: 1
+      - name: ano_populacao_referencia
+        data_type: integer
+        description: "Ano da estimativa de população exibida; vazio quando não há população"
       - name: data_extracao
         data_type: date

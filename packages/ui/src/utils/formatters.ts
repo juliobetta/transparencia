@@ -43,6 +43,19 @@ export function fmtNumber(value: number): string {
   return new Intl.NumberFormat("pt-BR").format(value);
 }
 
+/** Rótulo de população ("137.906 habitantes"); `compact` abrevia milhões ("2,4 mi habitantes"). `null` sem valor (a tela não mostra nada). */
+export function fmtPopulationLabel(
+  populacao: number | null | undefined,
+  compact = false,
+): string | null {
+  if (!populacao || populacao <= 0) return null;
+  const valor =
+    compact && populacao >= 1_000_000
+      ? `${fmtCompactDecimal(populacao / 1_000_000)} mi`
+      : fmtNumber(populacao);
+  return `${valor} habitantes`;
+}
+
 export function fmtDate(val: string | Date | null | undefined): string {
   if (!val) return "N/D";
   if (val instanceof Date) {

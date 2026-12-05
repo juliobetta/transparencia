@@ -188,3 +188,33 @@ describe("parseRowToPortalConfig: previdencia.habilitado", () => {
     expect(config.previdencia.habilitado).toBe(false);
   });
 });
+
+describe("parseRowToPortalConfig: população", () => {
+  const cadastro = (campos: Record<string, unknown>) =>
+    parseRowToPortalConfig({
+      portal_slug: "cidade_teste",
+      display_name: "Prefeitura de Cidade Teste",
+      ...campos,
+    });
+
+  it("leva a população e o ano de referência", () => {
+    const config = cadastro({
+      populacao_residente: 179142,
+      ano_populacao_referencia: 2025,
+    });
+    expect(config.populacaoResidente).toBe(179142);
+    expect(config.anoPopulacaoReferencia).toBe(2025);
+  });
+
+  it.each([
+    [null, null],
+    [0, 2025],
+    [undefined, undefined],
+  ])("população ausente (%s, %s) fica indefinida", (populacao, ano) => {
+    const config = cadastro({
+      populacao_residente: populacao,
+      ano_populacao_referencia: ano,
+    });
+    expect(config.populacaoResidente).toBeUndefined();
+  });
+});

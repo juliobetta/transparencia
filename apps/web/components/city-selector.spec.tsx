@@ -10,6 +10,7 @@ type Portal = {
   displayName: string;
   uf?: string;
   regiao?: string;
+  populacaoResidente?: number;
 };
 
 const portal = (nome: string, uf?: string, regiao?: string): Portal => ({
@@ -258,4 +259,63 @@ describe("CitySelector regiões e teclado", () => {
     expect(regiao2).toHaveAttribute("aria-expanded", "true");
     expect(regiao1).toHaveAttribute("aria-expanded", "false");
   });
+});
+
+describe("CitySelector: população", () => {
+  it("mostra a população abaixo do nome e nada quando a cidade não tem", () => {
+    const comDado = {
+      ...portal("Cidade Com", "UF-A", "Região 1"),
+      populacaoResidente: 179142,
+    };
+    const semDado = portal("Cidade Sem", "UF-A", "Região 1");
+    montar("page", [comDado, semDado]);
+    expect(screen.getByText("179.142 habitantes")).toBeInTheDocument();
+    expect(screen.getAllByText(/habitantes/)).toHaveLength(1);
+  });
+});
+
+describe("CitySelector: população por região e no botão", () => {
+  const comPopulacao = (nome: string, populacao: number, regiao: string) => ({
+    ...portal(nome, "UF-A", regiao),
+    populacaoResidente: populacao,
+  });
+  const cidades = [
+    comPopulacao("Cidade A", 1_500_000, "Região 1"),
+    comPopulacao("Cidade B", 900_000, "Região 1"),
+    portal("Cidade C", "UF-A", "Região 2"),
+    ...["D", "E", "F"].map((n) => portal(`Cidade ${n}`, "UF-A", "Região 3")),
+  ];
+
+  it("soma a população da região ao lado do número de cidades e omite quando ninguém tem dado", () => {
+    montar("page", cidades);
+    expect(
+      screen.getByText("2 cidades (2,4 mi habitantes)"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("1 cidade")).toBeInTheDocument();
+    expect(screen.getByText("3 cidades")).toBeInTheDocument();
+  });
+
+  it("mostra a população da cidade atual abaixo do nome no botão", () => {
+    montar("popover", cidades);
+    const botao = screen.getByRole("button", { name: /selecionar município/i });
+    expect(within(botao).getByText("1.500.000 habitantes")).toBeInTheDocument();
+  });
+
+  it.each(["page", "popover", "sheet"] as const)(
+    "o botão da cidade tem cor de texto própria, distinta da linha de população (%s)",
+    (variant) => {
+      montar(variant, cidades);
+      const regiao = screen.queryByRole("button", { name: /^Região 1/ });
+      if (regiao?.getAttribute("aria-expanded") === "false") {
+        fireEvent.click(regiao);
+      }
+      const botaoCidade = Array.from(
+        document.querySelectorAll("[data-city-nav]"),
+      ).find((el) => el.textContent?.includes("Cidade A"));
+      expect(botaoCidade).toHaveClass("text-ink");
+      expect(
+        within(botaoCidade as HTMLElement).getByText("1.500.000 habitantes"),
+      ).toHaveClass("text-mute");
+    },
+  );
 });
